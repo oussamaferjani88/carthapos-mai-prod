@@ -72,6 +72,8 @@ export interface DemoCartLine {
   readonly itemId?: string;
   /** The choices made for this line (« Fromage, Sans oignon »); absent = none. */
   readonly detail?: string;
+  /** Sold by measure (« kg »: demo/quantity.ts); absent = by the piece. */
+  readonly unit?: string;
   /** Units already sent to the kitchen (restaurant service); absent = none. */
   readonly sent?: number;
   /** A kitchen note for this line ("sans oignons"); absent = none. */

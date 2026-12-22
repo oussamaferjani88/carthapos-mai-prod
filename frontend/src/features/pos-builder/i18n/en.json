@@ -538,6 +538,7 @@
       "discount": "Discount",
       "hold": "Hold the ticket",
       "recall": "Recall a ticket",
+      "changeQuantity": "Change the quantity",
       "removeLine": "Remove",
       "increase": "Increase quantity",
       "decrease": "Decrease quantity",

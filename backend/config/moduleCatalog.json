@@ -216,6 +216,12 @@
       "modules": ["tables", "kitchen", "menu-management", "takeaway", "customer-management"]
     },
     {
+      "id": "fast-food", "icon": "🍔", "editorTemplate": "cafe",
+      "name": { "fr": "Fast-food / Restauration rapide", "en": "Fast food" },
+      "description": { "fr": "Commande au comptoir, cuisine, menus, à emporter", "en": "Counter orders, kitchen, set menus, takeaway" },
+      "modules": ["kitchen", "menu-management", "takeaway", "customer-management"]
+    },
+    {
       "id": "cafe", "icon": "☕", "editorTemplate": "cafe",
       "name": { "fr": "Café / Bar", "en": "Café / Bar" },
       "description": { "fr": "Vente rapide au comptoir, terrasse", "en": "Quick counter sales, terrace" },
@@ -251,6 +257,7 @@
     "grocery": "bakery",
     "services": "beauty",
     "boulangerie": "bakery",
+    "fastfood": "fast-food",
     "salon": "beauty",
     "commerce": "retail",
     "boutique": "retail"

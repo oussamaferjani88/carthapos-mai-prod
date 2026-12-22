@@ -7,6 +7,7 @@ import { Calculator, Percent, StickyNote, User, type LucideIcon } from 'lucide-r
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { formatCents, withCurrency } from '../../demo/money';
+import { articlesOf } from '../../demo/quantity';
 import { MOCK_CART_TOTAL } from '../mockData';
 import { PaymentPad, type PaymentPadProps } from '../PaymentPad';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
@@ -34,7 +35,7 @@ export function PaymentPadMinimal(props: PaymentPadProps) {
 
   const cart = sales ? sales.cart : [];
   const last = cart[cart.length - 1];
-  const count = sales ? cart.reduce((sum, line) => sum + line.quantity, 0) : 4;
+  const count = sales ? cart.reduce((sum, line) => sum + articlesOf(line.quantity, line.unit), 0) : 4;
   const currency = props.currency ?? 'TND';
   const position = props.currencyPosition ?? 'after';
   const total = sales

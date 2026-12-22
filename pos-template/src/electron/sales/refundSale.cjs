@@ -16,6 +16,7 @@
 
 const { centsFromDb } = require('../money.cjs');
 const { applyRefund, receiptPoints } = require('./loyalty.cjs');
+const { measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
 const { METHODS, SaleRefusal } = require('./pricing.cjs');
 const { readOptions } = require('./productOptions.cjs');
 
@@ -58,7 +59,7 @@ function partOf(cents, sold, returned, quantity) {
 
 /** A line's price paid before the ticket discount: VAT is on top when the price was « HT ». */
 function lineGross(item) {
-  const base = centsFromDb(item.price) * item.quantity;
+  const base = Math.round(centsFromDb(item.price) * item.quantity);
   const vat = centsFromDb(item.vat_amount);
   const rate = Number(item.vat_rate) || 0;
   if (!rate || !vat) return base;
@@ -86,8 +87,8 @@ async function loadRefundable({ get, all }, rawId) {
 
   const items = await all(
     `SELECT si.id, si.product_id, si.quantity, si.price, si.vat_rate, si.vat_amount, si.options, si.detail,
-            p.id IS NOT NULL AS product_exists, COALESCE(p.name, 'Article #' || si.product_id) AS name, p.manage_stock, p.requires_kitchen,
-            (SELECT COALESCE(SUM(-r.quantity), 0) FROM sale_items r WHERE r.refund_of_item = si.id) AS returned
+            p.id IS NOT NULL AS product_exists, COALESCE(p.name, 'Article #' || si.product_id) AS name, p.manage_stock, p.requires_kitchen, p.unit,
+            (SELECT ROUND(COALESCE(SUM(-r.quantity), 0), 3) FROM sale_items r WHERE r.refund_of_item = si.id) AS returned
      FROM sale_items si LEFT JOIN products p ON p.id = si.product_id
      WHERE si.sale_id = ? AND si.quantity > 0 ORDER BY si.id`, [saleId]);
 
@@ -111,9 +112,10 @@ async function loadRefundable({ get, all }, rawId) {
     options: item.options || null,
     detail: item.detail || null,
     shelf: parts.get(item.id).filter((part) => part.managed),
+    ...(measureOf(item.unit) ? { unit: measureOf(item.unit).unit } : {}),
     quantity: item.quantity,
     returned: Number(item.returned) || 0,
-    remaining: item.quantity - (Number(item.returned) || 0),
+    remaining: roundQuantity(item.quantity - (Number(item.returned) || 0)),
     price: item.price,
     vatRate: Number(item.vat_rate) || 0,
     grossCents: gross[index],
@@ -137,8 +139,8 @@ function refundableView({ sale, lines, returns }) {
     cashier: sale.cashier_name || '',
     method: METHODS.includes(sale.payment_method) ? sale.payment_method : 'other',
     totalCents: centsFromDb(sale.total),
-    lines: lines.map(({ itemId, name, quantity, returned, remaining, paidCents, managesStock: managed, restockByDefault }) =>
-      ({ itemId, name, quantity, returned, remaining, paidCents, managesStock: managed, restockByDefault })),
+    lines: lines.map(({ itemId, name, unit, quantity, returned, remaining, paidCents, managesStock: managed, restockByDefault }) =>
+      ({ itemId, name, ...(unit ? { unit } : {}), quantity, returned, remaining, paidCents, managesStock: managed, restockByDefault })),
     returns: returns.map((row) => ({ receiptNumber: row.receipt_number, time: row.local_time, totalCents: -centsFromDb(row.total) })),
   };
 }
@@ -154,7 +156,7 @@ async function recordRefund(databaseManager, author, asked) {
   const wanted = new Map();
   for (const line of Array.isArray(asked.lines) ? asked.lines : []) {
     const quantity = Number(line?.quantity);
-    if (!Number.isInteger(quantity) || quantity < 0 || wanted.has(Number(line.itemId))) throw new SaleRefusal('invalid-line', 'Retour refusé: quantité invalide');
+    if (!(quantity >= 0) || quantity !== roundQuantity(quantity) || wanted.has(Number(line.itemId))) throw new SaleRefusal('invalid-line', 'Retour refusé: quantité invalide');
     if (quantity > 0) wanted.set(Number(line.itemId), { quantity, restock: line.restock === true });
   }
   if (wanted.size === 0) throw new SaleRefusal('empty-cart', 'Retour refusé: aucun article choisi');
@@ -166,8 +168,10 @@ async function recordRefund(databaseManager, author, asked) {
       const line = lines.find((candidate) => candidate.itemId === itemId);
       if (!line) throw new SaleRefusal('invalid-line', 'Retour refusé: article absent du ticket');
       if (quantity > line.remaining) {
-        throw new SaleRefusal('already-returned', `Retour refusé: ${line.name}, il reste ${line.remaining} à rendre`);
+        throw new SaleRefusal('already-returned', `Retour refusé: ${line.name}, il reste ${quantityText(line.remaining, line.unit)} à rendre`);
       }
+      // By the piece, whole ones; a weight goes back whole (it was cut for this customer).
+      if (quantity !== line.remaining && (line.unit || !Number.isInteger(quantity))) throw new SaleRefusal('invalid-line', 'Retour refusé: quantité invalide');
       const part = (cents) => partOf(cents, line.quantity, line.returned, quantity);
       given.push({ ...line, given: quantity, restock: restock && line.managesStock, totalCents: part(line.paidCents), lineTaxCents: part(line.taxCents), lineGrossCents: part(line.grossCents) });
     }
@@ -198,11 +202,11 @@ async function recordRefund(databaseManager, author, asked) {
         [refundId, line.productId, -line.given, line.price, line.vatRate, negative(line.lineTaxCents), line.itemId, line.options, line.detail]);
       for (const part of line.restock ? line.shelf : []) {
         const before = Number((await get('SELECT stock FROM products WHERE id = ?', [part.id]))?.stock) || 0;
-        await run('UPDATE products SET stock = stock + ? WHERE id = ?', [line.given, part.id]);
+        await run('UPDATE products SET stock = ROUND(stock + ?, 3) WHERE id = ?', [line.given, part.id]);
         await run(
           `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
            VALUES (?, ?, 'return', ?, ?, ?, ?, ?, ?)`,
-          [part.id, part.name, line.given, before, before + line.given, `Retour ${receiptNumber} du ticket ${sale.receipt_number || sale.id}`, `REFUND-${refundId}`, author.name]);
+          [part.id, part.name, line.given, before, roundQuantity(before + line.given), `Retour ${receiptNumber} du ticket ${sale.receipt_number || sale.id}`, `REFUND-${refundId}`, author.name]);
       }
     }
 
@@ -210,7 +214,7 @@ async function recordRefund(databaseManager, author, asked) {
     const column = { cash: 'cash_sales', card: 'card_sales', other: 'other_sales' }[asked.method];
     await run(`UPDATE shifts SET ${column} = ROUND(COALESCE(${column}, 0) - ?, 2) WHERE id = ?`, [totalCents / 100, shift.id]);
 
-    const leftOver = lines.some((line) => line.remaining - (wanted.get(line.itemId)?.quantity || 0) > 0);
+    const leftOver = lines.some((line) => line.remaining > (wanted.get(line.itemId)?.quantity || 0));
 
     // The customer keeps the visit; the money and its points go back.
     if (sale.customer_id) {
@@ -247,7 +251,7 @@ async function recordRefund(databaseManager, author, asked) {
       cashier: author.name,
       method: asked.method,
       reason,
-      lines: given.map((line) => ({ name: line.name, quantity: line.given, lineTotalCents: line.lineGrossCents, vatRate: line.vatRate })),
+      lines: given.map((line) => ({ name: line.name, ...(line.unit ? { unit: line.unit } : {}), quantity: line.given, lineTotalCents: line.lineGrossCents, vatRate: line.vatRate })),
       grossCents: sum('lineGrossCents'),
       discountCents,
       taxCents,
@@ -272,9 +276,9 @@ async function findRefundable(db, rawQuery) {
     `SELECT s.id, s.receipt_number, s.total, s.payment_method, u.full_name AS cashier,
             strftime('%d/%m/%Y', s.created_at, 'localtime') AS day, strftime('%H:%M', s.created_at, 'localtime') AS hour,
             DATE(s.created_at, 'localtime') = DATE('now', 'localtime') AS today,
-            (SELECT GROUP_CONCAT(i.quantity || ' × ' || COALESCE(p.name, 'Article'), ', ') FROM sale_items i LEFT JOIN products p ON p.id = i.product_id WHERE i.sale_id = s.id) AS content,
-            (SELECT COALESCE(SUM(i.quantity), 0) FROM sale_items i WHERE i.sale_id = s.id) AS sold,
-            (SELECT COALESCE(SUM(-i.quantity), 0) FROM sale_items i JOIN sales r ON r.id = i.sale_id WHERE r.refund_of = s.id) AS returned
+            (SELECT GROUP_CONCAT(i.quantity || CASE WHEN i.quantity <> CAST(i.quantity AS INTEGER) THEN ' ' || COALESCE(p.unit, '') ELSE '' END || ' × ' || COALESCE(p.name, 'Article'), ', ') FROM sale_items i LEFT JOIN products p ON p.id = i.product_id WHERE i.sale_id = s.id) AS content,
+            (SELECT ROUND(COALESCE(SUM(i.quantity), 0), 3) FROM sale_items i WHERE i.sale_id = s.id) AS sold,
+            (SELECT ROUND(COALESCE(SUM(-i.quantity), 0), 3) FROM sale_items i JOIN sales r ON r.id = i.sale_id WHERE r.refund_of = s.id) AS returned
      FROM sales s LEFT JOIN users u ON u.id = s.user_id LEFT JOIN customers c ON c.id = s.customer_id
      WHERE ${SOURCE_STATUS.replace('status', 's.status')} AND ${filter}
      ORDER BY s.id DESC LIMIT ${SEARCH_LIMIT}`, params);

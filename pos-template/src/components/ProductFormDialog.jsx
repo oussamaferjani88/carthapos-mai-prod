@@ -11,6 +11,7 @@ import { Upload, Sparkles, Barcode, Image as ImageIcon, X, Package, DollarSign, 
 import { Switch } from './ui/switch';
 import { getCurrencySymbol } from '../utils/currency';
 import { parseImageSettings } from '../utils/imageSettings';
+import { measureOf, roundQuantity } from '../lib/units';
 
 const EMPTY_PRODUCT = {
   name: '', price: '', cost_price: '', barcode: '', description: '',
@@ -46,6 +47,8 @@ const ProductFormDialog = memo(function ProductFormDialog({
   vatRates = [],
   taxEnabled = false,
   kitchenDepartments = [],
+  // (family) => { cooked, department }: what the family's products do; a new one does the same.
+  kitchenOf,
   // The shop's default VAT rate (settings.defaultVatRateId): a new product starts with it.
   defaultVatRateId = null,
   // A new product starts as this one (« Dupliquer »).
@@ -75,7 +78,11 @@ const ProductFormDialog = memo(function ProductFormDialog({
   const [requiresKitchen, setRequiresKitchen] = useState(false);
   const [preparationDepartment, setPreparationDepartment] = useState('');
   const [preparationTime, setPreparationTime] = useState('');
+  // A choice made by hand stands, whatever family is picked next.
+  const [kitchenTouched, setKitchenTouched] = useState(false);
   const [manageStock, setManageStock] = useState(true);
+  // Sold by weight, by litre...: the price is for one, the till asks how much.
+  const measure = measureOf(unit);
   const [formError, setFormError] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -99,6 +106,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
     setPriceType(product?.price_type || 'ttc');
     setRequiresKitchen(product?.requires_kitchen === 1 || product?.requires_kitchen === true);
     setPreparationDepartment(product?.preparation_department || '');
+    setKitchenTouched(Boolean(product?.name));
     setPreparationTime(product?.preparation_time?.toString() || '');
     setManageStock(product?.manage_stock === 0 || product?.manage_stock === false ? false : true);
     setFormError('');
@@ -199,6 +207,15 @@ const ProductFormDialog = memo(function ProductFormDialog({
   }, []);
 
   // A shop without any family types its first one.
+  /** A new product goes to the kitchen when its family does. */
+  const chooseFamily = (next) => {
+    setFamily(next);
+    if (kitchenTouched || !isKitchenEnabled || !kitchenOf) return;
+    const asFamily = kitchenOf(next);
+    setRequiresKitchen(asFamily?.cooked === true);
+    setPreparationDepartment(asFamily?.cooked ? asFamily.department || '' : '');
+  };
+
   const typingFamily = Boolean(onAddFamily) && (newFamily !== null || families.length === 0);
 
   const handleSubmit = useCallback(async (e) => {
@@ -224,13 +241,15 @@ const ProductFormDialog = memo(function ProductFormDialog({
           reader.readAsDataURL(imageFileRef.current);
         });
       }
+      // Whole for what is counted by the piece, three decimals for a weight.
+      const figure = (text) => (measure?.decimals ? roundQuantity(text) : Math.trunc(Number(text)) || 0);
       const productData = {
         name: name.trim(), family: chosenFamily,
         price: parseFloat(price),
         cost_price: parseFloat(costPrice) || 0,
         barcode: barcode.trim(),
-        stock: parseInt(stock) || 0,
-        min_stock: parseInt(minStock) || 0,
+        stock: figure(stock),
+        min_stock: figure(minStock),
         unit, supplier: supplier.trim(),
         image: imageData, description: description.trim(),
         image_settings: JSON.stringify(imageSettings),
@@ -290,7 +309,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                     {typingFamily ? (
                       <Input id="family" value={newFamily || ''} onChange={(e) => setNewFamily(e.target.value)} placeholder="Ex: Boissons, Hauts, Papeterie..." autoFocus={newFamily === ''} />
                     ) : (
-                      <Select value={family} onValueChange={setFamily}>
+                      <Select value={family} onValueChange={chooseFamily}>
                         <SelectTrigger id="family"><SelectValue placeholder="Sélectionnez une famille" /></SelectTrigger>
                         <SelectContent>
                           {families.map((f) => (<SelectItem key={f} value={f}>{f}</SelectItem>))}
@@ -332,7 +351,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-2">
                     <Label htmlFor="price">
-                      {taxEnabled && priceType === 'ht' ? 'Prix HT *' : taxEnabled ? 'Prix TTC *' : 'Prix de vente *'}
+                      {taxEnabled && priceType === 'ht' ? 'Prix HT' : taxEnabled ? 'Prix TTC' : 'Prix de vente'}{measure ? ` pour 1 ${measure.unit}` : ''} *
                     </Label>
                     <div className="relative">
                       <Input id="price" type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" className="pr-8" required />
@@ -340,7 +359,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                     </div>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="cost_price">Prix d'achat</Label>
+                    <Label htmlFor="cost_price">Prix d'achat{measure ? ` pour 1 ${measure.unit}` : ''}</Label>
                     <div className="relative">
                       <Input id="cost_price" type="number" step="0.01" min="0" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} placeholder="0.00" className="pr-8" />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol('TND')}</span>
@@ -386,29 +405,29 @@ const ProductFormDialog = memo(function ProductFormDialog({
                 {manageStock && !editingProduct?.variants && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-2">
-                    <Label htmlFor="stock">Stock initial</Label>
-                    <Input id="stock" type="number" min="0" step="1" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" />
+                    <Label htmlFor="stock">Stock initial{measure ? ` (${measure.unit})` : ''}</Label>
+                    <Input id="stock" type="number" min="0" step={measure?.decimals ? '0.001' : '1'} value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="min_stock">Stock minimum</Label>
-                    <Input id="min_stock" type="number" min="0" step="1" value={minStock} onChange={(e) => setMinStock(e.target.value)} placeholder="0" />
+                    <Label htmlFor="min_stock">Stock minimum{measure ? ` (${measure.unit})` : ''}</Label>
+                    <Input id="min_stock" type="number" min="0" step={measure?.decimals ? '0.001' : '1'} value={minStock} onChange={(e) => setMinStock(e.target.value)} placeholder="0" />
                   </div>
                 </div>
                 )}
                 <div className={`grid gap-3 ${showSupplier ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="grid gap-2">
-                    <Label>Unité</Label>
+                    <Label>Se vend</Label>
                     <Select value={unit} onValueChange={setUnit}>
                       <SelectTrigger><SelectValue placeholder="Sélectionnez" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="pièce">Pièce</SelectItem>
-                        <SelectItem value="kg">Kilogramme (kg)</SelectItem>
-                        <SelectItem value="g">Gramme (g)</SelectItem>
-                        <SelectItem value="L">Litre (L)</SelectItem>
-                        <SelectItem value="cl">Centilitre (cl)</SelectItem>
-                        <SelectItem value="ml">Millilitre (ml)</SelectItem>
-                        <SelectItem value="m">Mètre (m)</SelectItem>
-                        <SelectItem value="pack">Pack</SelectItem>
+                        <SelectItem value="pièce">À la pièce</SelectItem>
+                        <SelectItem value="kg">Au kilo (kg)</SelectItem>
+                        <SelectItem value="g">Au gramme (g)</SelectItem>
+                        <SelectItem value="L">Au litre (L)</SelectItem>
+                        <SelectItem value="cl">Au centilitre (cl)</SelectItem>
+                        <SelectItem value="ml">Au millilitre (ml)</SelectItem>
+                        <SelectItem value="m">Au mètre (m)</SelectItem>
+                        <SelectItem value="pack">Par pack</SelectItem>
                         <SelectItem value="unit">Unité</SelectItem>
                       </SelectContent>
                     </Select>
@@ -437,7 +456,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                     </div>
                     <div className="flex items-center gap-2">
                       <Label className="text-xs text-muted-foreground">Préparation cuisine</Label>
-                      <Switch checked={requiresKitchen} onCheckedChange={setRequiresKitchen} />
+                      <Switch aria-label="Préparation cuisine" checked={requiresKitchen} onCheckedChange={(on) => { setKitchenTouched(true); setRequiresKitchen(on); }} />
                     </div>
                   </div>
                   {requiresKitchen && (

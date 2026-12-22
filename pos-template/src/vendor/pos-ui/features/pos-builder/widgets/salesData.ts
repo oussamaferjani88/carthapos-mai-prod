@@ -3,6 +3,7 @@ import { createContext, useContext, useMemo, type Dispatch } from 'react';
 
 import type { DemoProduct, DemoRegister, DemoSale } from '../demo/demoData';
 import { useDemo } from '../demo/demoContext';
+import { articlesOf, lineCents, roundQuantity } from '../demo/quantity';
 import {
   selectAutoPrint,
   selectCart,
@@ -80,14 +81,14 @@ export interface TicketCustomerActions {
 
 /** The units of a product on the ticket, whatever was chosen with it (« 12 », « 12~3.7 », a size of it). */
 export function unitsInCart(cart: readonly DemoCartLine[], productId: string): number {
-  return cart.reduce((sum, line) => ((line.itemId ?? line.productId.split('~')[0]) === productId ? sum + line.quantity : sum), 0);
+  return cart.reduce((sum, line) => ((line.itemId ?? line.productId.split('~')[0]) === productId ? sum + articlesOf(line.quantity, line.unit) : sum), 0);
 }
 
 /** The units the kitchen should have and does not yet. */
 export function unitsToSend({ cart, products }: Pick<SalesView, 'cart' | 'products'>): number {
   return cart.reduce((sum, line) => {
     const product = products.find((candidate) => candidate.id === line.productId.split('~')[0]);
-    return product?.kitchen === false ? sum : sum + Math.max(0, line.quantity - (line.sent ?? 0));
+    return product?.kitchen === false ? sum : sum + articlesOf(Math.max(0, roundQuantity(line.quantity - (line.sent ?? 0))), line.unit);
   }, 0);
 }
 
@@ -208,6 +209,8 @@ export function useSales(): SalesView | null {
 export interface PricedLine {
   readonly unitPriceCents: number;
   readonly quantity: number;
+  /** Sold by measure: one article, whatever it weighs. */
+  readonly unit?: string;
   readonly vatRate: number;
   readonly priceType: 'ttc' | 'ht';
   /** For a reward only: the product, the item it is a size of, its price without supplements. */
@@ -250,7 +253,7 @@ export function ticketTotals(lines: readonly PricedLine[], discount: DemoDiscoun
   let vatCents = 0;
   let itemCount = 0;
   for (const line of lines) {
-    const base = line.unitPriceCents * line.quantity;
+    const base = lineCents(line);
     let lineTotal = base;
     let lineVat = 0;
     if (line.vatRate) {
@@ -263,7 +266,7 @@ export function ticketTotals(lines: readonly PricedLine[], discount: DemoDiscoun
     }
     grossCents += lineTotal;
     vatCents += lineVat;
-    itemCount += line.quantity;
+    itemCount += articlesOf(line.quantity, line.unit);
   }
   let discountCents = 0;
   if (discount?.type === 'percent') discountCents = Math.round((grossCents * discount.value) / 100);

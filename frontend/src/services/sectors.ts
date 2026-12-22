@@ -1,18 +1,19 @@
 /**
- * Sector ids (MODULES_AUDIT.md item 5). THE canonical ids are the wizard's six, from the
- * module catalogue (backend/config/moduleCatalog.json `sectors`): restaurant, cafe,
+ * Sector ids (MODULES_AUDIT.md item 5). THE canonical ids are the wizard's, from the
+ * module catalogue (backend/config/moduleCatalog.json `sectors`): restaurant, fast-food, cafe,
  * bakery, retail, pharmacy, beauty. The editor's sector templates have their own ids
  * (frontend/src/features/pos-builder/templates/sectorTemplates.ts: restaurant, cafe,
  * retail, grocery, services, pharmacy); each canonical sector names the template it
  * opens (`editorTemplate`). Ids stored by older code are mapped, never rejected.
  */
 
-export const SECTOR_IDS = ['restaurant', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty'] as const;
+export const SECTOR_IDS = ['restaurant', 'fast-food', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty'] as const;
 export type SectorId = (typeof SECTOR_IDS)[number];
 
 /** Canonical sector -> the editor template it opens (the catalogue's `editorTemplate`). */
 export const EDITOR_TEMPLATE_BY_SECTOR: Readonly<Record<SectorId, string>> = {
   restaurant: 'restaurant',
+  'fast-food': 'cafe',
   cafe: 'cafe',
   bakery: 'grocery',
   retail: 'retail',
@@ -25,6 +26,7 @@ export const LEGACY_SECTOR_IDS: Readonly<Record<string, SectorId>> = {
   grocery: 'bakery',
   services: 'beauty',
   boulangerie: 'bakery',
+  fastfood: 'fast-food',
   salon: 'beauty',
   commerce: 'retail',
   boutique: 'retail',

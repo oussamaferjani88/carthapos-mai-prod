@@ -208,7 +208,7 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
     async bestSellers(limit) {
       const rows = await db.getData(
         `SELECT si.product_id AS id, COALESCE(p.name, 'Produit #' || si.product_id) AS name,
-                SUM(si.quantity) AS sold, SUM(${centsSql('si.price')} * si.quantity) AS cents
+                ROUND(SUM(si.quantity), 3) AS sold, ROUND(SUM(${centsSql('si.price')} * si.quantity)) AS cents
          FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
          WHERE DATE(s.created_at, 'localtime') = ? AND ${PAID}
          GROUP BY si.product_id HAVING sold > 0 ORDER BY sold DESC, cents DESC LIMIT ?`,
@@ -222,7 +222,7 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
       const rows = await db.getData(
         `SELECT s.id AS id, strftime('%H:%M', s.created_at, 'localtime') AS time, s.payment_method AS payment,
                 ${centsSql('s.total')} AS cents,
-                (SELECT COALESCE(SUM(ABS(quantity)), 0) FROM sale_items WHERE sale_id = s.id) AS items
+                (SELECT COALESCE(SUM(CASE WHEN quantity = CAST(quantity AS INTEGER) THEN ABS(quantity) ELSE 1 END), 0) FROM sale_items WHERE sale_id = s.id) AS items
          FROM sales s WHERE ${PAID} ORDER BY s.created_at DESC, s.id DESC LIMIT ?`,
         [clampLimit(limit, 5)]
       );

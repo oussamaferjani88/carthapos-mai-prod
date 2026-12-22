@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { formatCents } from '../demo/money';
+import { fitsUnit, perUnit, quantityText } from '../demo/quantity';
 import type { MockStockRow } from './mockData';
 import { useSampleShop } from './tradeSamples';
 import { EmptyState, StatusBadge } from './primitives';
@@ -138,10 +139,10 @@ function ProductCardItem({
           <StatusBadge text={t(`widgets.productCards.${status === 'out' ? 'statusOut' : 'statusLow'}`)} tone={status === 'out' ? 'danger' : 'warn'} />
         ) : null}
         <span className="shrink-0 tabular-nums" style={{ minWidth: 88, textAlign: 'right', fontWeight: 600 }}>
-          {formatCents(row.priceCents, currency, currencyPosition)}
+          {formatCents(row.priceCents, currency, currencyPosition)}{perUnit(row.unit)}
         </span>
         <strong className="shrink-0 tabular-nums" data-testid={`product-card-stock-${row.id}`} style={{ minWidth: 44, textAlign: 'right', fontSize: 17, color: stockColor }}>
-          {row.stock}
+          {quantityText(row.stock, row.unit)}
         </strong>
         {controls}
       </article>
@@ -183,7 +184,7 @@ function ProductCardItem({
         <div className="flex items-end justify-between" style={{ gap: 4 }}>
           <div className="min-w-0">
             <span className="truncate" style={{ ...truncateStyle, fontWeight: 700, fontSize: 18 }}>
-              {formatCents(row.priceCents, currency, currencyPosition)}
+              {formatCents(row.priceCents, currency, currencyPosition)}{perUnit(row.unit)}
             </span>
             {row.costCents ? (
               <span className="block truncate" style={mutedTextStyle({ fontSize: 13 })}>
@@ -225,7 +226,7 @@ function ProductCardItem({
             data-testid={`product-card-stock-${row.id}`}
             style={{ fontSize: 16, fontWeight: 700, color: stockColor }}
           >
-            {row.stock}
+            {quantityText(row.stock, row.unit)}
           </span>
         </div>
         {controls}
@@ -359,7 +360,7 @@ function LiveProductCards({
                       type="button"
                       data-testid={`product-card-dec-${row.id}`}
                       aria-label={t('widgets.stockTable.decrease')}
-                      disabled={disabled || row.stock <= 0}
+                      disabled={disabled || row.stock < 1}
                       style={smallButton}
                       onClick={() => view.dispatch({ type: 'stock/adjust', productId: row.id, delta: -1 })}
                     >
@@ -392,6 +393,7 @@ function LiveProductCards({
                       <ThresholdInput
                         id={row.id}
                         value={row.threshold}
+                        unit={row.unit}
                         disabled={disabled}
                         onCommit={(threshold) => view.dispatch({ type: 'product/setThreshold', productId: row.id, threshold })}
                       />
@@ -411,25 +413,27 @@ function LiveProductCards({
 function ThresholdInput({
   id,
   value,
+  unit,
   disabled,
   onCommit,
 }: {
   readonly id: string;
   readonly value: number;
+  readonly unit?: string;
   readonly disabled: boolean;
   readonly onCommit: (value: number) => void;
 }) {
   const [text, setText] = useState<string | null>(null);
   const commit = () => {
     if (text === null) return;
-    const next = Number(text);
+    const next = Number(text.replace(',', '.'));
     setText(null);
-    if (Number.isInteger(next) && next >= 0 && next !== value) onCommit(next);
+    if (text.trim() !== '' && fitsUnit(next, unit) && next >= 0 && next !== value) onCommit(next);
   };
   return (
     <input
       data-testid={`product-card-threshold-${id}`}
-      inputMode="numeric"
+      inputMode="decimal"
       disabled={disabled}
       value={text ?? String(value)}
       onChange={(event) => setText(event.target.value)}

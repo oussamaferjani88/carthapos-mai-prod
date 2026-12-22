@@ -95,7 +95,7 @@ describe('reads', () => {
     expect(taxEnabled).toBe(true);
     expect(categories).toEqual(['Boissons', 'Pâtisserie']);
     const cafe = products.find((p) => p.name === 'Café');
-    expect(cafe).toEqual({ id: '1', name: 'Café', category: 'Boissons', priceCents: 250, stock: 10, lowStockThreshold: 2, manageStock: true, barcode: '6191234500017', vatRate: 19, priceType: 'ttc' });
+    expect(cafe).toEqual({ id: '1', name: 'Café', category: 'Boissons', priceCents: 250, stock: 10, lowStockThreshold: 2, manageStock: true, barcode: '6191234500017', vatRate: 19, priceType: 'ttc', kitchenUnsaid: true });
     expect(products.find((p) => p.name === 'Eau')).toEqual(expect.objectContaining({ vatRate: 0, manageStock: false, stock: 0 }));
   });
 

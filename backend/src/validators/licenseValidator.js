@@ -2,7 +2,7 @@ const Joi = require('joi');
 
 // Canonical ids (backend/config/moduleCatalog.json `sectors`) plus older values that are
 // still accepted and mapped on creation (`legacySectorIds`), and 'other'.
-const validSectors = ['restaurant', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty', 'boutique', 'grocery', 'services', 'other'];
+const validSectors = ['restaurant', 'fast-food', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty', 'boutique', 'grocery', 'services', 'other'];
 const validBindingTypes = ['MACHINE', 'USB', 'HYBRID'];
 
 const createLicenseSchema = Joi.object({

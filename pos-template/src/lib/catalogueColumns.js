@@ -3,6 +3,8 @@
  * use are recognised; the owner corrects the rest on screen before anything is imported.
  */
 
+import { fitsUnit } from './units';
+
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** In the order they are shown. `module`: only for a shop that has it. */
@@ -18,6 +20,7 @@ export const FIELDS = [
   { id: 'minStock', label: 'Stock minimum', titles: ['stock min', 'stock minimum', 'stock mini', 'seuil', 'seuil d alerte', 'stock alerte', 'min stock'] },
   { id: 'unit', label: 'Unité', titles: ['unite', 'unit'] },
   { id: 'supplier', label: 'Fournisseur', module: 'suppliers', titles: ['fournisseur', 'supplier', 'vendor'] },
+  { id: 'kitchen', label: 'Cuisine', module: 'kitchen', titles: ['cuisine', 'en cuisine', 'prepare en cuisine', 'kitchen'] },
   { id: 'description', label: 'Description', titles: ['description', 'details', 'note', 'notes'] },
 ];
 
@@ -54,7 +57,8 @@ export function unitsFromCell(cell) {
   const clean = String(cell ?? '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.').replace(/[a-zéè]+\.?$/i, '');
   if (clean === '') return String(cell ?? '').trim() === '' ? null : undefined;
   const number = Number(clean);
-  return Number.isFinite(number) && Number.isInteger(number) ? Math.max(0, number) : undefined;
+  // « 12,5 kg »: the till says whether this product takes decimals.
+  return Number.isFinite(number) && fitsUnit(number, 'kg') ? Math.max(0, number) : undefined;
 }
 
 /**
@@ -80,7 +84,7 @@ export function readCatalogue(rows, titles, columns) {
     const barcode = codeFromCell(cell(row, 'barcode'));
     return [{
       line: index + 1,
-      ...Object.fromEntries(['name', 'family', 'supplier', 'unit', 'description', 'size', 'color'].map((field) => [field, cell(row, field)])),
+      ...Object.fromEntries(['name', 'family', 'supplier', 'unit', 'description', 'size', 'color', 'kitchen'].map((field) => [field, cell(row, field)])),
       ...numbers,
       barcode: barcode ?? '',
       ...(barcode === undefined ? { problem: `Code-barres abîmé par Excel : « ${cell(row, 'barcode')} ». Mettez la colonne au format Texte.` } : {}),

@@ -14,7 +14,9 @@
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
 const { moveStock } = require('./stockLevel.cjs');
 const { StockRefusal } = require('./purchases.cjs');
+const { fitsUnit, measureOf, roundQuantity } = require('./units.cjs');
 const { keyOf, variantLabel, writeVariants } = require('./variants.cjs');
+const { listFamilies } = require('../sales/kitchenFamilies.cjs');
 
 const MAX_ROWS = 5000;
 const MAX_CENTS = 99999999;
@@ -31,6 +33,19 @@ const whole = (value, max, what) => {
   return number;
 };
 
+/** A stock figure: decimals for what is sold by weight only. */
+const amount = (value, unit, what) => {
+  if (value === null || value === undefined) return null;
+  const number = Number(value);
+  if (!(number >= 0) || number > MAX_QUANTITY || !fitsUnit(number, unit)) refuse(measureOf(unit) ? `${what} illisible` : `${what} : un nombre entier, ou l'unité « kg »`);
+  return number;
+};
+
+const checkStock = (row, unit) => {
+  row.stock = amount(row.stock, row.unit || unit, 'Stock');
+  row.minStock = amount(row.minStock, row.unit || unit, 'Stock minimum');
+};
+
 function readRow(raw) {
   if (raw?.problem) refuse(text(raw.problem, 120));
   const row = {
@@ -45,10 +60,14 @@ function readRow(raw) {
     color: text(raw?.color, 40),
     priceCents: whole(raw?.priceCents, MAX_CENTS, 'Prix'),
     costCents: whole(raw?.costCents, MAX_CENTS, 'Prix d\'achat'),
-    stock: whole(raw?.stock, MAX_QUANTITY, 'Stock'),
-    minStock: whole(raw?.minStock, MAX_QUANTITY, 'Stock minimum'),
   };
   if (!row.name) refuse('Pas de nom');
+  // Checked with the product (`checkStock`): one already known may be sold by weight.
+  row.stock = raw?.stock ?? null;
+  row.minStock = raw?.minStock ?? null;
+  // « oui », « non », or nothing: then the product does as its family.
+  const cooked = fold(raw?.kitchen);
+  row.kitchen = cooked === '' ? null : /^(oui|o|yes|y|1|x|vrai|true|cuisine)$/.test(cooked);
   return row;
 }
 
@@ -58,7 +77,7 @@ const UNDO = Symbol('undo');
  * @param {{ rows: object[], updateExisting?: boolean, updateStock?: boolean, preview?: boolean }} asked
  * @returns {{ created: number, updated: number, skipped: number, families: string[], problems: { line: number, name: string, reason: string }[] }}
  */
-async function importCatalogue(databaseManager, asked, author) {
+async function importCatalogue(databaseManager, asked, author, { kitchen = false } = {}) {
   const rows = Array.isArray(asked?.rows) ? asked.rows : [];
   if (rows.length === 0) refuse('Le fichier ne contient aucun produit');
   if (rows.length > MAX_ROWS) refuse(`${MAX_ROWS} lignes au plus par fichier`);
@@ -81,6 +100,14 @@ async function importCatalogue(databaseManager, asked, author) {
       remember(product);
       if (product.family) families.set(fold(product.family), product.family);
     }
+    const kitchenOf = new Map(kitchen ? (await listFamilies({ get, all })).map((family) => [fold(family.name), family]) : []);
+    /** In a shop with a kitchen: the file's answer, else the family's. */
+    const cookedAs = (row, family) => {
+      if (!kitchen) return { cooked: 0, department: null };
+      const known = kitchenOf.get(fold(family));
+      const cooked = row.kitchen ?? known?.cooked === true;
+      return { cooked: cooked ? 1 : 0, department: cooked ? known?.department || null : null };
+    };
     // What the line being read wrote: known to the next ones only once it went through.
     let written = [];
     let newFamilies = [];
@@ -99,9 +126,9 @@ async function importCatalogue(databaseManager, asked, author) {
     };
     const insert = async (row, { family, priceCents, barcode }) => {
       const { lastID } = await run(
-        `INSERT INTO products (name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, description, vat_rate_id, price_type, manage_stock)
-         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'ttc', 1)`,
-        [row.name, priceCents / 100, (row.costCents ?? 0) / 100, family, family, barcode || null, row.minStock ?? 0, row.unit || 'pièce', row.supplier, row.description, vatRateId]);
+        `INSERT INTO products (name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, description, vat_rate_id, price_type, manage_stock, requires_kitchen, preparation_department)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'ttc', 1, ?, ?)`,
+        [row.name, priceCents / 100, (row.costCents ?? 0) / 100, family, family, barcode || null, row.minStock ?? 0, row.unit || 'pièce', row.supplier, row.description, vatRateId, cookedAs(row, family).cooked, cookedAs(row, family).department]);
       const product = await get('SELECT * FROM products WHERE id = ?', [lastID]);
       written.push(product);
       return product;
@@ -110,7 +137,7 @@ async function importCatalogue(databaseManager, asked, author) {
     const stockTo = async (product, stock) => {
       if (stock === null) return;
       const { stock: now } = await get('SELECT stock FROM products WHERE id = ?', [product.id]);
-      const delta = stock - (Number(now) || 0);
+      const delta = roundQuantity(stock - (Number(now) || 0));
       if (delta !== 0) await moveStock(tx, { productId: product.id, delta, type: delta > 0 ? 'in' : 'out', reason: 'Import de la liste de produits', reference: 'IMPORT', userName });
     };
 
@@ -125,6 +152,7 @@ async function importCatalogue(databaseManager, asked, author) {
         ...(row.unit ? { unit: row.unit } : {}),
         ...(row.description ? { description: row.description } : {}),
         ...(row.barcode ? { barcode: row.barcode } : {}),
+        ...(kitchen && row.kitchen !== null ? { requires_kitchen: row.kitchen ? 1 : 0 } : {}),
       };
       const columns = Object.keys(changes);
       if (columns.length > 0) {
@@ -139,6 +167,7 @@ async function importCatalogue(databaseManager, asked, author) {
     const importVariant = async (row) => {
       let item = byName.get(fold(row.name));
       const known = (row.barcode && byCode.get(row.barcode)) || (item && byVariant.get(`${item.id}|${keyOf(row.size, row.color)}`));
+      checkStock(row, 'pièce');
       if (known && Number(known.on_sale ?? 1) !== 0) {
         if (!known.parent_id || keyOf(known.size, known.color) !== keyOf(row.size, row.color)) refuse(`Le code-barres ${row.barcode} est déjà celui de « ${known.name} »`);
         if (!asked.updateExisting) return 'skipped';
@@ -161,6 +190,7 @@ async function importCatalogue(databaseManager, asked, author) {
 
     const importProduct = async (row) => {
       const known = (row.barcode && byCode.get(row.barcode)) || byName.get(fold(row.name));
+      checkStock(row, known?.unit);
       if (known) {
         if (!asked.updateExisting) return 'skipped';
         await update(known, row);

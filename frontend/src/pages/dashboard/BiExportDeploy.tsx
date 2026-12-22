@@ -175,6 +175,7 @@ export default function BiExportDeploy() {
                   onChange={(e) => setBusinessType(e.target.value)}
                 >
                   <option value="restaurant">Restaurant</option>
+                  <option value="fast-food">Fast-food</option>
                   <option value="cafe">Café / Bar</option>
                   <option value="bakery">Boulangerie</option>
                   <option value="retail">Commerce</option>

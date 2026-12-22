@@ -303,7 +303,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
                   s.created_at, s.user_id, s.notes,
                   u.full_name as cashier_name,
                   (SELECT COUNT(*) FROM sale_items si WHERE si.sale_id = s.id) as item_count,
-                  (SELECT SUM(si.quantity) FROM sale_items si WHERE si.sale_id = s.id) as total_items
+                  (SELECT ROUND(SUM(si.quantity), 3) FROM sale_items si WHERE si.sale_id = s.id) as total_items
            FROM sales s
            LEFT JOIN users u ON u.id = s.user_id
            WHERE s.customer_id = ?
@@ -374,7 +374,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
       return await new Promise((resolve, reject) => {
         db.all(
           `SELECT p.id, p.name, p.price as current_price,
-                  SUM(si.quantity) as total_qty,
+                  ROUND(SUM(si.quantity), 3) as total_qty,
                   COUNT(DISTINCT CASE WHEN si.quantity > 0 THEN si.sale_id END) as times_bought,
                   AVG(si.price) as avg_purchase_price,
                   MIN(si.price) as first_price,

@@ -222,7 +222,7 @@ class WarehouseService {
     summary.revenue = await this.getRevenueByDay(tenantId, 30, timezone);
     summary.topProducts = await this.getTopProducts(tenantId);
 
-    if (['restaurant', 'cafe'].includes(businessType)) {
+    if (['restaurant', 'fast-food', 'cafe'].includes(businessType)) {
       summary.tableTurnover = await this.getTableTurnover(tenantId);
       summary.kitchenPerformance = await this.getKitchenPerformance(tenantId);
       summary.averageTicket = await this.getAverageTicket(tenantId);

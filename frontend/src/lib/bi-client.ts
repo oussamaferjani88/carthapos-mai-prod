@@ -282,6 +282,7 @@ export const PROCESSING_JOB_STATUS_LABELS: Record<string, string> = {
 /** The business types a client sees, in French (retired keys kept so old rows still read well). */
 export const BUSINESS_TYPE_LABELS: Record<string, string> = {
   restaurant: "Restaurant",
+  "fast-food": "Fast-food / Restauration rapide",
   cafe: "Café / Bar",
   bakery: "Boulangerie / Pâtisserie",
   retail: "Commerce de détail",

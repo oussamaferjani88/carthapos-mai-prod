@@ -83,7 +83,7 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
       if (!db) return reject(new Error('Database not available'));
       db.all(
         `SELECT p.id, p.name, p.family, p.category, p.unit, p.supplier, p.cost_price, p.price,
-                SUM(sm.quantity) as total_consumed,
+                ROUND(SUM(sm.quantity), 3) as total_consumed,
                 p.stock, p.min_stock
          FROM stock_movements sm
          JOIN products p ON p.id = sm.product_id
@@ -104,7 +104,7 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
       if (!db) return reject(new Error('Database not available'));
       db.all(
         `SELECT p.id, p.name, p.family, p.category, p.unit, p.supplier, p.cost_price, p.price,
-                COALESCE(SUM(sm.quantity), 0) as total_consumed,
+                ROUND(COALESCE(SUM(sm.quantity), 0), 3) as total_consumed,
                 p.stock, p.min_stock
          FROM products p
          LEFT JOIN stock_movements sm ON p.id = sm.product_id

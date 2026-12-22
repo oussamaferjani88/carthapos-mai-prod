@@ -11,6 +11,7 @@
  */
 
 const { lineId } = require('./productOptions.cjs');
+const { articlesOf, roundQuantity } = require('../stock/units.cjs');
 const { ORDER_LABELS } = require('./takeaway.cjs');
 const { createKitchenOrder, broadcastKitchenEvent, safeJsonParse, syncSaleKitchenStatus } = require('../handlers/ipc-kitchen-handlers.cjs');
 
@@ -35,7 +36,7 @@ async function departmentsOf(all, lines) {
   const dishes = lines.flatMap((item) => [
     { ...item, instructions: [item.detail, item.note] },
     ...(item.options || []).filter((option) => option.productId)
-      .map((option) => ({ line: item.line, id: option.productId, part: option.id, name: option.name, quantity: item.quantity, price: 0, instructions: [item.name, item.note] })),
+      .map((option) => ({ line: item.line, id: option.productId, part: option.id, name: option.name, unit: undefined, quantity: item.quantity, price: 0, instructions: [item.name, item.note] })),
   ]);
   const ids = [...new Set(dishes.map((dish) => dish.id).filter(Boolean))];
   if (ids.length === 0) return [];
@@ -49,7 +50,7 @@ async function departmentsOf(all, lines) {
     if (!departments.has(name)) departments.set(name, []);
     const instructions = dish.instructions.filter(Boolean).join(', ');
     departments.get(name).push({
-      line: String(dish.line ?? dish.id), id: dish.id, ...(dish.part ? { part: dish.part } : {}), name: dish.name, product_name: dish.name, quantity: dish.quantity, price: dish.price,
+      line: String(dish.line ?? dish.id), id: dish.id, ...(dish.part ? { part: dish.part } : {}), name: dish.name, product_name: dish.name, quantity: dish.quantity, ...(dish.unit ? { unit: dish.unit } : {}), price: dish.price,
       ...(instructions ? { special_instructions: instructions } : {}),
       preparation_time: product.preparation_time || null,
     });
@@ -74,7 +75,7 @@ const placeOf = (table, orderType) => (table ? String(table) : ORDER_LABELS[orde
 
 /** The lines the kitchen does not have yet, with only the units that are new. */
 const newLines = (lines, sent) => lines
-  .map((line) => ({ ...line, quantity: line.quantity - (sent.get(String(line.line)) || 0) }))
+  .map((line) => ({ ...line, quantity: roundQuantity(line.quantity - (sent.get(String(line.line)) || 0)) }))
   .filter((line) => line.quantity > 0);
 
 /**
@@ -96,11 +97,11 @@ async function takeBack({ run, all }, heldId, gone, removed = []) {
       const key = `${item.line}/${item.part ?? 0}`;
       const wanted = left.has(key) ? left.get(key) : units;
       const taken = ticket.status === 'pending' ? Math.min(wanted, item.quantity) : 0;
-      left.set(key, wanted - taken);
+      left.set(key, roundQuantity(wanted - taken));
       names.set(key, item.name);
       touched = touched || taken > 0;
       if (taken > 0) off.push({ ...item, quantity: taken });
-      return { ...item, quantity: item.quantity - taken };
+      return { ...item, quantity: roundQuantity(item.quantity - taken) };
     }).filter((item) => item.quantity > 0);
     if (!touched) continue;
     removed.push({ department: ticket.department, place: ticket.table_number, items: off });
@@ -119,7 +120,7 @@ async function takeBack({ run, all }, heldId, gone, removed = []) {
 /** The units sent that the order no longer holds. */
 const goneFrom = (sent, lines) => {
   const kept = new Map(lines.map((line) => [String(line.line), line.quantity]));
-  return new Map([...sent].map(([line, units]) => [line, units - (kept.get(line) || 0)]).filter(([, units]) => units > 0));
+  return new Map([...sent].map(([line, units]) => [line, roundQuantity(units - (kept.get(line) || 0))]).filter(([, units]) => units > 0));
 };
 
 /**
@@ -133,14 +134,14 @@ async function updateKitchen(databaseManager, { heldId, lines, send, place, serv
     const sent = readSent(row?.sent);
     const gone = goneFrom(sent, lines);
     const cooking = await takeBack(tx, heldId, gone, removed);
-    for (const [line, units] of gone) sent.set(line, sent.get(line) - units);
+    for (const [line, units] of gone) sent.set(line, roundQuantity(sent.get(line) - units));
     const departments = await departmentsOf(tx.all, newLines(lines, sent));
     const cooked = new Set(departments.flatMap(({ items }) => items.map((item) => item.line)));
     const fresh = newLines(lines, sent).filter((line) => cooked.has(String(line.line)));
-    const units = fresh.reduce((sum, line) => sum + line.quantity, 0);
+    const units = fresh.reduce((sum, line) => sum + articlesOf(line.quantity, line.unit), 0);
     if (send) {
       await createTickets(databaseManager, departments, { heldId, place, server, customer });
-      for (const line of fresh) sent.set(String(line.line), (sent.get(String(line.line)) || 0) + line.quantity);
+      for (const line of fresh) sent.set(String(line.line), roundQuantity((sent.get(String(line.line)) || 0) + line.quantity));
     }
     for (const [line, quantity] of sent) if (quantity <= 0) sent.delete(line);
     await tx.run('UPDATE held_orders SET sent = ? WHERE id = ?', [writeSent(sent), heldId]);
@@ -175,7 +176,7 @@ async function mergeInto(databaseManager, targetId, sourceIds) {
   await databaseManager.runTransaction(async ({ run, get }) => {
     const sent = readSent((await get('SELECT sent FROM held_orders WHERE id = ?', [targetId]))?.sent);
     for (const id of sources) {
-      for (const [line, units] of readSent((await get('SELECT sent FROM held_orders WHERE id = ?', [id]))?.sent)) sent.set(line, (sent.get(line) || 0) + units);
+      for (const [line, units] of readSent((await get('SELECT sent FROM held_orders WHERE id = ?', [id]))?.sent)) sent.set(line, roundQuantity((sent.get(line) || 0) + units));
       await run('UPDATE kitchen_orders SET held_order_id = ? WHERE held_order_id = ?', [targetId, id]);
       await run('DELETE FROM held_orders WHERE id = ?', [id]);
     }
@@ -215,7 +216,7 @@ function unsentOf(row, cooked) {
   return safeJsonParse(row.items).reduce((sum, item) => {
     const options = Array.isArray(item.options) ? item.options : [];
     if (!cooked.products.has(Number(item.id)) && !options.some((id) => cooked.answers.has(Number(id)))) return sum;
-    return sum + Math.max(0, (Number(item.quantity) || 0) - (sent.get(String(lineId(item.id, options))) || 0));
+    return sum + articlesOf(Math.max(0, roundQuantity((Number(item.quantity) || 0) - (sent.get(String(lineId(item.id, options))) || 0))), item.unit);
   }, 0);
 }
 

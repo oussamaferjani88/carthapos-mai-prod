@@ -10,6 +10,7 @@
  */
 
 const { centsFromDb } = require('../money.cjs');
+const { fitsUnit, measureOf, roundQuantity } = require('./units.cjs');
 const { moveStock } = require('./stockLevel.cjs');
 const { StockRefusal } = require('./purchases.cjs');
 
@@ -43,7 +44,7 @@ async function setCounted(db, { productId, quantity, add } = {}) {
   return db.runTransaction(async ({ run, get }) => {
     const count = await needOpen(get);
     const { sql, params } = scopeOf(count.family);
-    const product = await get(`SELECT id, name, stock, cost_price FROM products WHERE id = ? AND ${sql}`, [Number(productId), ...params]);
+    const product = await get(`SELECT id, name, stock, cost_price, unit FROM products WHERE id = ? AND ${sql}`, [Number(productId), ...params]);
     if (!product) refuse('not-in-count', count.family ? `Ce produit n'est pas dans la famille « ${count.family} »` : "Ce produit n'est pas suivi en stock");
     const key = [count.id, product.id];
     if (quantity === null) {
@@ -52,8 +53,8 @@ async function setCounted(db, { productId, quantity, add } = {}) {
     }
     const line = await get('SELECT counted, expected FROM stock_count_items WHERE count_id = ? AND product_id = ?', key);
     const adding = add !== undefined;
-    const counted = adding ? (line?.counted ?? 0) + Number(add) : Number(quantity);
-    if (!Number.isInteger(counted) || counted < 0 || counted > MAX_QUANTITY) refuse('invalid-quantity', 'Quantité invalide');
+    const counted = adding ? roundQuantity((line?.counted ?? 0) + Number(add)) : Number(quantity);
+    if (!fitsUnit(counted, product.unit) || counted < 0 || counted > MAX_QUANTITY) refuse('invalid-quantity', 'Quantité invalide');
     const expected = adding && line ? line.expected : product.stock || 0;
     await run('INSERT OR REPLACE INTO stock_count_items (count_id, product_id, product_name, counted, expected, unit_cost) VALUES (?, ?, ?, ?, ?, ?)',
       [...key, product.name, counted, expected, product.cost_price || 0]);
@@ -66,12 +67,12 @@ async function currentCount(db) {
   const [count] = await db.getData("SELECT * FROM stock_counts WHERE status = 'open' ORDER BY id DESC LIMIT 1", []);
   if (!count) return null;
   const { sql, params } = scopeOf(count.family);
-  const products = await db.getData(`SELECT id, name, ${FAMILY} AS shelf, barcode, stock, cost_price FROM products WHERE ${sql} ORDER BY shelf COLLATE NOCASE, name COLLATE NOCASE`, params);
+  const products = await db.getData(`SELECT id, name, ${FAMILY} AS shelf, barcode, stock, cost_price, unit FROM products WHERE ${sql} ORDER BY shelf COLLATE NOCASE, name COLLATE NOCASE`, params);
   const items = new Map((await db.getData('SELECT product_id, counted, expected FROM stock_count_items WHERE count_id = ?', [count.id])).map((item) => [item.product_id, item]));
   return {
     id: count.id, family: count.family || '', startedAt: count.created_at, by: count.user_name || '',
     products: products.map((row) => ({
-      id: String(row.id), name: row.name, family: row.shelf, barcode: row.barcode || '', costCents: centsFromDb(row.cost_price),
+      id: String(row.id), name: row.name, family: row.shelf, barcode: row.barcode || '', ...(measureOf(row.unit) ? { unit: measureOf(row.unit).unit } : {}), costCents: centsFromDb(row.cost_price),
       counted: items.get(row.id)?.counted ?? null, expected: items.get(row.id)?.expected ?? (row.stock || 0),
     })),
   };
@@ -103,14 +104,16 @@ async function closeCount(db, author, zeroMissing = false) {
     let surplus = 0;
     let valueCents = 0;
     for (const item of items) {
-      const delta = item.counted - item.expected;
+      const delta = roundQuantity(item.counted - item.expected);
       if (delta === 0) continue;
       if (delta < 0) missing -= delta; else surplus += delta;
-      valueCents += delta * centsFromDb(item.unit_cost);
+      valueCents += Math.round(delta * centsFromDb(item.unit_cost));
       if (await get('SELECT id FROM products WHERE id = ?', [item.product_id])) {
         await moveStock({ run, get }, { productId: item.product_id, delta, type: 'correction', reason: 'Inventaire', reference: `INVENTAIRE-${count.id}`, userName: author.name });
       }
     }
+    missing = roundQuantity(missing);
+    surplus = roundQuantity(surplus);
     await run("UPDATE stock_counts SET status = 'done', closed_at = CURRENT_TIMESTAMP, closed_by = ?, counted = ?, missing = ?, surplus = ?, difference_value = ? WHERE id = ?",
       [author.name, items.length, missing, surplus, valueCents / 100, count.id]);
     return { id: count.id, counted: items.length, missing, surplus, valueCents };
@@ -121,12 +124,12 @@ async function closeCount(db, author, zeroMissing = false) {
 async function listCounts(db, limit = 50) {
   const rows = await db.getData("SELECT * FROM stock_counts WHERE status = 'done' ORDER BY id DESC LIMIT ?", [limit]);
   const items = rows.length > 0
-    ? await db.getData(`SELECT * FROM stock_count_items WHERE counted <> expected AND count_id IN (${rows.map(() => '?').join(',')}) ORDER BY product_name COLLATE NOCASE`, rows.map((row) => row.id)) : [];
+    ? await db.getData(`SELECT i.*, p.unit FROM stock_count_items i LEFT JOIN products p ON p.id = i.product_id WHERE i.counted <> i.expected AND i.count_id IN (${rows.map(() => '?').join(',')}) ORDER BY product_name COLLATE NOCASE`, rows.map((row) => row.id)) : [];
   return rows.map((row) => ({
     id: row.id, family: row.family || '', closedAt: row.closed_at, by: row.closed_by || '',
     counted: row.counted, missing: row.missing, surplus: row.surplus, valueCents: centsFromDb(row.difference_value),
     differences: items.filter((item) => item.count_id === row.id).map((item) => ({
-      productId: String(item.product_id), name: item.product_name, counted: item.counted, expected: item.expected, costCents: centsFromDb(item.unit_cost),
+      productId: String(item.product_id), name: item.product_name, ...(measureOf(item.unit) ? { unit: measureOf(item.unit).unit } : {}), counted: item.counted, expected: item.expected, costCents: centsFromDb(item.unit_cost),
     })),
   }));
 }

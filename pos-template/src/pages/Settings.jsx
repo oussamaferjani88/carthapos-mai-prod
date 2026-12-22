@@ -57,7 +57,7 @@ const DEFAULT_SETTINGS = {
 
 /** The shop types of the portal's catalogue (backend/config/moduleCatalog.json), as the owner reads them. */
 const SECTOR_LABELS = {
-  restaurant: 'Restaurant', cafe: 'Café', bakery: 'Boulangerie', retail: 'Commerce', pharmacy: 'Pharmacie', beauty: 'Beauté'
+  restaurant: 'Restaurant', 'fast-food': 'Fast-food', cafe: 'Café', bakery: 'Boulangerie', retail: 'Commerce', pharmacy: 'Pharmacie', beauty: 'Beauté'
 };
 
 const MODULES = [

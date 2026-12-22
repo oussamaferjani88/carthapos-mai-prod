@@ -36,6 +36,8 @@ export interface DemoProduct {
   readonly stock: number;
   /** At or below this (and above zero) the product is "low stock". */
   readonly lowStockThreshold: number;
+  /** Sold by measure (« kg »: demo/quantity.ts), the price being for one; absent = by the piece. */
+  readonly unit?: string;
   /** Cooked to order (or a menu with a cooked dish). Absent: not known, taken as yes. */
   readonly kitchen?: boolean;
 }

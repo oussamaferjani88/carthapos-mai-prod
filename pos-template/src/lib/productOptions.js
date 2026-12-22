@@ -23,6 +23,7 @@ export function lineWith(product, optionIds) {
     name: product.itemName ?? product.name,
     emoji: product.emoji ?? '',
     unitPriceCents: product.priceCents + chosen.reduce((sum, option) => sum + option.priceCents, 0),
+    ...(product.unit ? { unit: product.unit } : {}),
     ...(detail ? { detail } : {}),
   };
 }

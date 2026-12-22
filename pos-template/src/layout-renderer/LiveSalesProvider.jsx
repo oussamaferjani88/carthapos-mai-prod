@@ -49,6 +49,8 @@ import { printSaleReceipt, settingOn } from '../lib/receiptPrint';
 import { SALE_REFUNDED, openRefund } from '../lib/refund';
 import { baseId, configuredLine, lineWith } from '../lib/productOptions';
 import ProductOptionsDialog from '../components/ProductOptionsDialog';
+import WeightDialog from '../components/WeightDialog';
+import { measureOf, quantityText, roundQuantity } from '../lib/units';
 import { useScanner } from '../hooks/useScanner';
 import VariantPickerDialog from '../components/VariantPickerDialog';
 import { groupCatalogue, withItemPhotos } from '../lib/productVariants';
@@ -102,6 +104,9 @@ const REGISTER_TEXT = {
 };
 const registerText = (key) => (String(i18n.language || 'fr').startsWith('en') ? REGISTER_TEXT.en : REGISTER_TEXT.fr)[key];
 const afterSaleText = (key) => (String(i18n.language || 'fr').startsWith('en') ? AFTER_SALE_TEXT.en : AFTER_SALE_TEXT.fr)[key];
+const kitchenText = (names) => (String(i18n.language || 'fr').startsWith('en')
+  ? `Not sent to the kitchen: ${names}. In Products, « Cuisine », say which families are cooked.`
+  : `Pas envoyé en cuisine : ${names}. Dans Produits, bouton « Cuisine », dites quelles familles se préparent.`);
 const fold = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const clock = () => {
   const now = new Date();
@@ -118,7 +123,9 @@ function toWidgetProduct(product) {
     emoji: '',
     stock: product.manageStock ? Math.max(0, product.stock) : UNLIMITED_STOCK,
     lowStockThreshold: product.manageStock ? product.lowStockThreshold : 0,
-    kitchen: Boolean(product.kitchen),
+    // Unknown when nobody said whether its family is cooked: the send button stays available.
+    ...(product.kitchenUnsaid ? { kitchenUnsaid: true } : { kitchen: Boolean(product.kitchen) }),
+    ...(product.unit ? { unit: product.unit } : {}),
     ...(product.optionGroups ? { optionGroups: product.optionGroups } : {}),
     ...(product.parentId ? { parentId: product.parentId, itemName: product.itemName, size: product.size, color: product.color } : {}),
     ...(product.variants ? { variants: product.variants } : {}),
@@ -140,19 +147,19 @@ function initialLiveState() {
   };
 }
 
-/** More of a configured line, within the product's stock (every line of it counted). */
-function addUnits(state, line, quantity) {
+/** More of a configured line, within the product's stock (every line of it counted); `set`: exactly that much. */
+function addUnits(state, line, quantity, set = false) {
   const product = state.products.find((candidate) => candidate.id === baseId(line.productId));
   if (!product) return state;
-  const taken = state.cart.reduce((sum, other) => (baseId(other.productId) === product.id ? sum + other.quantity : sum), 0);
-  if (taken + quantity > product.stock) {
+  const taken = state.cart.reduce((sum, other) => (baseId(other.productId) === product.id && !(set && other.productId === line.productId) ? sum + other.quantity : sum), 0);
+  if (roundQuantity(taken + quantity) > product.stock) {
     return { ...state, notice: { code: product.stock <= 0 ? 'out-of-stock' : 'stock-limit', seq: (state.notice?.seq ?? 0) + 1 } };
   }
   const known = state.cart.some((other) => other.productId === line.productId);
   return {
     ...state,
     cart: known
-      ? state.cart.map((other) => (other.productId === line.productId ? { ...other, quantity: other.quantity + quantity } : other))
+      ? state.cart.map((other) => (other.productId === line.productId ? { ...other, quantity: set ? quantity : roundQuantity(other.quantity + quantity) } : other))
       : [...state.cart, { ...line, quantity }],
   };
 }
@@ -169,6 +176,8 @@ function liveReducer(state, action) {
     // A line with choices is one product with several prices: the demo's cart knows products only.
     case 'live/addLine':
       return addUnits(state, action.line, action.quantity ?? 1);
+    case 'live/setQuantity':
+      return addUnits(state, action.line, action.quantity, true);
     case 'cart/inc':
     {
       const line = state.cart.find((candidate) => candidate.productId === action.productId);
@@ -310,7 +319,7 @@ function OpenRegisterDialog({ open, busy, onConfirm, onCancel }) {
 function addLines(saved, added) {
   const lines = saved.map((line) => {
     const more = added.find((other) => other.productId === line.productId);
-    return more ? { ...line, quantity: line.quantity + more.quantity, ...(line.note || more.note ? { note: line.note || more.note } : {}) } : line;
+    return more ? { ...line, quantity: roundQuantity(line.quantity + more.quantity), ...(line.note || more.note ? { note: line.note || more.note } : {}) } : line;
   });
   return [...lines, ...added.filter((line) => !saved.some((other) => other.productId === line.productId))];
 }
@@ -354,6 +363,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   const setCustomer = useCallback((next) => { customerRef.current = next; setCustomerState(next); setReward(null); }, [setReward]);
   const [tablesOpen, setTablesOpen] = useState(false);
   const [choosing, setChoosing] = useState(null);
+  const [weighing, setWeighing] = useState(null); // { line, quantity? }: sold by weight
   const [picking, setPicking] = useState(null); // an item whose size or colour is asked
   const setOrder = useCallback((next) => {
     const { type = NO_ORDER, customer: who = null, ...rest } = next;
@@ -528,7 +538,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     const byId = new Map(catalog.products.map((product) => [product.id, product]));
     return cart.map((line) => {
       const product = byId.get(baseId(line.productId));
-      return { unitPriceCents: line.unitPriceCents, quantity: line.quantity, vatRate: product?.vatRate ?? 0, priceType: product?.priceType ?? 'ttc', productId: product?.id, parentId: product?.parentId, ownPriceCents: product?.priceCents ?? 0 };
+      return { unitPriceCents: line.unitPriceCents, quantity: line.quantity, unit: line.unit, vatRate: product?.vatRate ?? 0, priceType: product?.priceType ?? 'ttc', productId: product?.id, parentId: product?.parentId, ownPriceCents: product?.priceCents ?? 0 };
     });
   }, [catalog.products]);
 
@@ -546,6 +556,16 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     setReward(null);
     toast(`Récompense retirée : plus rien sur ce ticket pour « ${reward.name} »`, { id: 'pos-sales-notice' });
   }, [reward, setReward, totals.rewardCents]);
+
+  /** Sold, and never told to the kitchen because nobody said whether their family is cooked. */
+  const toldRef = useRef(false);
+  const warnUnsaid = useCallback((cart, once = false) => {
+    if (!kitchen || (once && toldRef.current)) return;
+    const names = [...new Set(cart.filter((line) => stateRef.current.products.find((product) => product.id === baseId(line.productId))?.kitchenUnsaid).map((line) => line.name))];
+    if (names.length === 0) return;
+    toldRef.current = true;
+    toast.warning(kitchenText(names.join(', ')), { id: 'pos-sales-unsaid', duration: 12000 });
+  }, [kitchen]);
 
   const checkout = useCallback(async (method, receivedCents) => {
     const current = stateRef.current;
@@ -582,7 +602,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
             time: clock(),
             method: receipt.method,
             totalCents: receipt.totalCents,
-            lines: receipt.lines.map((line) => ({ productId: line.productId, name: line.name, detail: line.detail, emoji: '', unitPriceCents: line.unitPriceCents, quantity: line.quantity })),
+            lines: receipt.lines.map((line) => ({ productId: line.productId, name: line.name, detail: line.detail, ...(line.unit ? { unit: line.unit } : {}), emoji: '', unitPriceCents: line.unitPriceCents, quantity: line.quantity })),
             lineTotalsCents: receipt.lines.map((line) => line.lineTotalCents),
             discountCents: receipt.discountCents,
             taxCents: receipt.taxCents,
@@ -594,13 +614,14 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         });
         window.dispatchEvent(new CustomEvent('sale-completed', { detail: { saleId: receipt.saleId } }));
         afterSale(receipt, order.table ? order.table.number : undefined);
+        warnUnsaid(current.cart, true);
         refreshHeld();
       } else {
         const code = result?.code;
         if (code === 'register-closed') {
           setWaitingPayment({ method, receivedCents });
         } else if (code === 'insufficient-stock') {
-          const products = (result.details?.products ?? []).map((product) => `${product.name} (${product.available})`).join(', ');
+          const products = (result.details?.products ?? []).map((product) => `${product.name} (${quantityText(product.available, stateRef.current.products.find((known) => known.id === product.productId)?.unit)})`).join(', ');
           toast.error(t('widgets.sales.notices.insufficientStock', { products }), { id: 'pos-sales-refusal' });
         } else {
           toast.error(REFUSAL_KEYS[code] ? t(REFUSAL_KEYS[code]) : t('widgets.sales.notices.refused', { reason: result?.message ?? code }), { id: 'pos-sales-refusal' });
@@ -619,7 +640,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       refreshCatalog();
       refreshRegister();
     }
-  }, [afterSale, api, pricedLines, refreshCatalog, refreshHeld, refreshRegister, refreshRewards, setCustomer, setOrder, setReward, takeaway]);
+  }, [afterSale, api, pricedLines, refreshCatalog, refreshHeld, refreshRegister, refreshRewards, setCustomer, setOrder, setReward, takeaway, warnUnsaid]);
 
   /** Opens this user's till, then goes on with the payment that was waiting for it. */
   const openRegister = useCallback(async (openingFloat) => {
@@ -667,6 +688,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   const hold = useCallback(async (send = false) => {
     const order = orderRef.current;
     if (stateRef.current.cart.length === 0 && !order.opened && !order.heldId) return true;
+    const { cart } = stateRef.current;
     // A split bill in progress is only a part of the table's order, which stays saved.
     if (order.split) { base({ type: 'live/cart', cart: [], discount: null }); setOrder({}); return true; }
     try {
@@ -680,6 +702,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       toast(send ? t(result.sent > 0 ? 'demo.noticeSentToKitchen' : 'demo.noticeNothingToSend')
         : t(order.table ? 'widgets.sales.notices.tableSaved' : 'widgets.sales.notices.held', { table: order.table?.number }), { id: 'pos-sales-notice' });
       warnCooking(result);
+      if (send) warnUnsaid(cart);
       return true;
     } catch (error) {
       toast.error(noticeForError(error), { id: 'pos-sales-refusal' });
@@ -687,7 +710,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     } finally {
       refreshHeld();
     }
-  }, [api, refreshHeld, setOrder]);
+  }, [api, refreshHeld, setOrder, warnUnsaid]);
 
   /** Put a held ticket on screen; a table's order keeps its table (and stays saved). */
   const showTicket = useCallback(async (ticket, part, added = []) => {
@@ -796,6 +819,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     const product = stateRef.current.products.find((candidate) => candidate.id === String(productId));
     if (product?.variants && product.stock > 0) setPicking(product);
     else if (product?.optionGroups?.length && product.stock > 0) setChoosing(product);
+    else if (measureOf(product?.unit) && product.stock > 0) setWeighing({ line: lineWith(product, []) });
     else if (product?.parentId) base({ type: 'live/addLine', line: lineWith(product, []) });
     else base({ type: 'cart/add', productId: String(productId) });
   }, []);
@@ -855,6 +879,15 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       case 'cart/add':
         add(action.productId);
         return;
+      case 'cart/inc':
+      case 'cart/dec':
+      {
+        // A weight is typed again, never one kilo more or less.
+        const line = stateRef.current.cart.find((candidate) => candidate.productId === action.productId);
+        if (measureOf(line?.unit)) setWeighing({ line, quantity: line.quantity });
+        else base(action);
+        return;
+      }
       case 'cart/clear':
         base(action);
         // A new order for another customer; the saved one it was opened from is untouched until held.
@@ -940,7 +973,20 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   const options = {
     product: choosing,
     close: () => setChoosing(null),
-    confirm: (line, quantity) => { base({ type: 'live/addLine', line, quantity }); setChoosing(null); },
+    confirm: (line, quantity) => {
+      setChoosing(null);
+      if (measureOf(line.unit)) setWeighing({ line });
+      else base({ type: 'live/addLine', line, quantity });
+    },
+  };
+  const weight = {
+    asked: weighing,
+    /** What this line may still take: the stock, less the product's other lines. */
+    stock: weighing ? roundQuantity((state.products.find((product) => product.id === baseId(weighing.line.productId))?.stock ?? 0)
+      - state.cart.reduce((sum, line) => (baseId(line.productId) === baseId(weighing.line.productId) && !(weighing.quantity !== undefined && line.productId === weighing.line.productId) ? sum + line.quantity : sum), 0)) : 0,
+    close: () => setWeighing(null),
+    confirm: (quantity) => { base({ type: weighing.quantity === undefined ? 'live/addLine' : 'live/setQuantity', line: weighing.line, quantity }); setWeighing(null); },
+    remove: () => { base({ type: 'cart/remove', productId: weighing.line.productId }); setWeighing(null); },
   };
   const sizes = {
     item: picking,
@@ -965,11 +1011,11 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     customer, choices, rewardsOpen, closeRewards: () => setRewardsOpen(false), pickReward: (next) => { setReward(next); setRewardsOpen(false); },
   };
   const register = { open: waitingPayment !== null, busy: opening, close: () => setWaitingPayment(null), confirm: openRegister };
-  return { view, options, sizes, contact, register, picker, people, catalogLoaded: catalog.loaded, cash: { open: cashOpen, close: () => setCashOpen(false), confirm: (received) => checkout('cash', received) } };
+  return { view, options, weight, sizes, contact, register, picker, people, catalogLoaded: catalog.loaded, cash: { open: cashOpen, close: () => setCashOpen(false), confirm: (received) => checkout('cash', received) } };
 }
 
 export default function LiveSalesProvider({ api, canWrite, canRefund, currency = 'EUR', currencyPosition = 'before', tables = true, printByDefault = false, openTable = null, onTableSaved, takeaway = false, kitchen = false, customers = false, loyalty = false, children }) {
-  const { view, cash, options, sizes, contact, register, picker, people } = useLiveSales({ api, canWrite, canRefund, currency, currencyPosition, tables, printByDefault, openTable, onTableSaved, takeaway, kitchen, customers, loyalty });
+  const { view, cash, options, weight, sizes, contact, register, picker, people } = useLiveSales({ api, canWrite, canRefund, currency, currencyPosition, tables, printByDefault, openTable, onTableSaved, takeaway, kitchen, customers, loyalty });
   return (
     <SalesContext.Provider value={view}>
       <Toaster position="top-center" richColors closeButton />
@@ -987,6 +1033,7 @@ export default function LiveSalesProvider({ api, canWrite, canRefund, currency =
       <OpenRegisterDialog open={register.open} busy={register.busy} onConfirm={register.confirm} onCancel={register.close} />
       <VariantPickerDialog item={sizes.item} money={(cents) => formatCents(cents, currency, currencyPosition)} onPick={sizes.pick} onClose={sizes.close} />
       <ProductOptionsDialog product={options.product} money={(cents) => formatCents(cents, currency, currencyPosition)} onConfirm={options.confirm} onClose={options.close} />
+      <WeightDialog asked={weight.asked} stock={weight.stock} money={(cents) => formatCents(cents, currency, currencyPosition)} onConfirm={weight.confirm} onRemove={weight.remove} onClose={weight.close} />
       <CustomerPickerDialog open={people.open} api={api} loyalty={loyalty} onPick={people.pick} onClose={people.close} />
       <RewardPickerDialog open={people.rewardsOpen} customer={people.customer} choices={people.choices} money={(cents) => formatCents(cents, currency, currencyPosition)} onPick={people.pickReward} onClose={people.closeRewards} />
       <OrderContactDialog open={contact.open} order={contact.order} onSave={contact.save} onClose={contact.close} />

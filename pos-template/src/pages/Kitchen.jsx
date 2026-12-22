@@ -31,6 +31,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from '../components/ui/select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
+import { quantityText } from '../lib/units';
 
 const VALID_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
 
@@ -179,7 +180,7 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
       <ul className="mt-3 space-y-1.5 border-t pt-3">
         {showItems.map((item, idx) => (
           <li key={idx} className="flex items-baseline gap-2.5 text-base">
-            <span className="w-7 shrink-0 text-right font-bold tabular-nums">{item.quantity}×</span>
+            <span className="min-w-7 shrink-0 text-right font-bold tabular-nums">{item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity}×`}</span>
             <span className="min-w-0 flex-1 font-medium leading-snug">
               {item.name || item.product_name}
               {item.special_instructions ? <span className="block text-sm font-semibold text-warning">{item.special_instructions}</span> : null}
@@ -397,7 +398,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
             {(order.items || []).map((item, idx) => (
               <div key={idx} className="flex items-start justify-between p-2.5 rounded-lg border bg-muted/30">
                 <div>
-                  <span className="font-medium text-sm">{item.quantity}x {item.name || item.product_name}</span>
+                  <span className="font-medium text-sm">{item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity}x`} {item.name || item.product_name}</span>
                   {item.special_instructions && <p className="text-xs text-warning italic mt-0.5">{item.special_instructions}</p>}
                 </div>
               </div>

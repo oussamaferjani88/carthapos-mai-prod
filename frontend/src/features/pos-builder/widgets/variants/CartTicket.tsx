@@ -5,11 +5,13 @@ import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { type DemoPaymentMethod } from '../../demo/demoState';
 import { formatCents, withCurrency } from '../../demo/money';
+import { lineCents, quantityText } from '../../demo/quantity';
 import { MOCK_CART_SUBTOTAL, MOCK_CART_TAX, MOCK_CART_TOTAL } from '../mockData';
 import { useSampleShop } from '../tradeSamples';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
 import { ReceiptDialog, type CartProps } from '../Cart';
 import { LineDetail } from '../LineDetail';
+import { MeasureButton } from '../MeasureButton';
 
 interface TicketLine {
   readonly id: string;
@@ -17,6 +19,8 @@ interface TicketLine {
   readonly detail?: string;
   readonly glyph: string;
   readonly quantity: number;
+  /** Sold by measure: « kg ». */
+  readonly measure?: string;
   readonly amount: string;
 }
 
@@ -43,7 +47,8 @@ export function CartTicket({ showGlyphs, currency, currencyPosition }: CartProps
         detail: line.detail,
         glyph: line.emoji,
         quantity: line.quantity,
-        amount: money(line.unitPriceCents * line.quantity),
+        measure: line.unit,
+        amount: money(lineCents(line)),
       }))
     : samples.cart.map((line) => ({
         id: line.id,
@@ -116,6 +121,9 @@ export function CartTicket({ showGlyphs, currency, currencyPosition }: CartProps
                   {line.amount}
                 </span>
               </span>
+              {line.measure ? (
+                <MeasureButton text={quantityText(line.quantity, line.measure)} name={line.name} height={36} onClick={sales ? () => sales.dispatch({ type: 'cart/inc', productId: line.id }) : undefined} />
+              ) : (<>
               <button
                 type="button"
                 aria-label={`${t('widgets.cart.decrease')} — ${line.name}`}
@@ -136,6 +144,7 @@ export function CartTicket({ showGlyphs, currency, currencyPosition }: CartProps
               >
                 <Plus aria-hidden style={{ width: 16, height: 16 }} />
               </button>
+              </>)}
               <button
                 type="button"
                 aria-label={`${t('widgets.cart.removeLine')} — ${line.name}`}

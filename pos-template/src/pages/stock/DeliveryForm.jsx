@@ -12,6 +12,7 @@ import { usePermissions } from '../../contexts/PermissionsContext';
 import { centsFromText, textFromCents, useMoney } from '../../hooks/useMoney';
 import { fold, localDay, quantityOf, readDelivery, reasonOf } from '../../lib/stockWork';
 import { cn } from '../../lib/utils';
+import { lineCents, quantityText, roundQuantity } from '../../lib/units';
 
 const EMPTY = { supplierId: '', reference: '', date: '', lines: [], pay: 'later', amount: '', method: 'cash' };
 /** A long delivery survives a visit to another page; it goes once it is recorded or abandoned. */
@@ -56,8 +57,8 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
       return {
         ...now,
         lines: known
-          ? now.lines.map((line) => (line.productId === product.id ? { ...line, quantity: String((quantityOf(line.quantity) ?? 0) + 1) } : line))
-          : [...now.lines, { productId: product.id, name: product.name, stock: product.stock, quantity: '1', cost: textFromCents(product.costCents) }],
+          ? now.lines.map((line) => (line.productId === product.id ? { ...line, quantity: line.unit ? line.quantity : String((quantityOf(line.quantity) ?? 0) + 1) } : line))
+          : [...now.lines, { productId: product.id, name: product.name, stock: product.stock, unit: product.unit, quantity: product.unit ? '' : '1', cost: textFromCents(product.costCents) }],
       };
     });
     setQuery('');
@@ -72,7 +73,7 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
     else if (code) toast.error(`Aucun produit suivi en stock pour « ${code} »`, { id: 'delivery-search' });
   };
   const change = (productId, values) => set({ lines: form.lines.map((line) => (line.productId === productId ? { ...line, ...values } : line)) });
-  const step = (line, by) => change(line.productId, { quantity: String(Math.max(1, (quantityOf(line.quantity) ?? 0) + by)) });
+  const step = (line, by) => change(line.productId, { quantity: String(Math.max(1, roundQuantity((quantityOf(line.quantity, line.unit) ?? 0) + by))) });
 
   const { read, valid, totalCents } = readDelivery(form.lines, centsFromText);
   const paidCents = form.pay === 'all' ? totalCents : form.pay === 'part' ? centsFromText(form.amount) : 0;
@@ -126,7 +127,7 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
                 {found.map((product) => (
                   <button key={product.id} type="button" className="flex h-12 w-full items-center gap-3 border-b px-4 text-left last:border-b-0 hover:bg-muted" onClick={() => add(product)}>
                     <span className="min-w-0 flex-1 truncate font-medium">{product.name}</span>
-                    <span className="shrink-0 text-sm text-muted-foreground">{product.stock} en stock</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{quantityText(product.stock, product.unit)} en stock</span>
                   </button>
                 ))}
                 {found.length === 0 ? <p className="px-4 py-3 text-sm text-muted-foreground">Aucun produit suivi en stock à ce nom. Un nouveau produit se crée d'abord dans Produits.</p> : null}
@@ -147,16 +148,16 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
                 {read.map((line) => (
                   <div key={line.productId} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0" data-testid="delivery-line">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold">{line.name}</p>
-                      <p className="text-[13px] text-muted-foreground">{line.stock} en stock{line.units ? `, ${line.stock + line.units} après` : ''}</p>
+                      <p className="truncate font-semibold">{line.name}{line.unit ? <span className="font-normal text-muted-foreground"> ({line.unit})</span> : null}</p>
+                      <p className="text-[13px] text-muted-foreground">{quantityText(line.stock, line.unit)} en stock{line.units ? `, ${quantityText(line.stock + line.units, line.unit)} après` : ''}</p>
                     </div>
                     <div className="flex w-[152px] shrink-0 items-center gap-1">
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Moins de ${line.name}`} onClick={() => step(line, -1)}><Minus className="h-4 w-4" /></Button>
-                      <Input aria-label={`Quantité de ${line.name}`} aria-invalid={!line.units} inputMode="numeric" className={cn('h-11 px-1 text-center text-base font-semibold', !line.units && 'border-destructive')} value={line.quantity} onChange={(event) => change(line.productId, { quantity: event.target.value })} onFocus={(event) => event.target.select()} />
+                      <Input aria-label={`Quantité de ${line.name}`} aria-invalid={!line.units} inputMode="decimal" placeholder={line.unit} className={cn('h-11 px-1 text-center text-base font-semibold', !line.units && 'border-destructive')} value={line.quantity} onChange={(event) => change(line.productId, { quantity: event.target.value })} onFocus={(event) => event.target.select()} />
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Plus de ${line.name}`} onClick={() => step(line, 1)}><Plus className="h-4 w-4" /></Button>
                     </div>
                     <Input aria-label={`Prix d'achat de ${line.name}`} aria-invalid={line.cents === null} inputMode="decimal" placeholder="0.00" className={cn('h-11 w-28 shrink-0 text-right text-base', line.cents === null && 'border-destructive')} value={line.cost} onChange={(event) => change(line.productId, { cost: event.target.value })} onFocus={(event) => event.target.select()} />
-                    <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents((line.units ?? 0) * (line.cents ?? 0))}</span>
+                    <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents(lineCents({ unitPriceCents: line.cents ?? 0, quantity: line.units ?? 0 }))}</span>
                     <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Retirer ${line.name}`} onClick={() => set({ lines: form.lines.filter((item) => item.productId !== line.productId) })}><X className="h-4 w-4" /></Button>
                   </div>
                 ))}

@@ -24,6 +24,7 @@ const { OptionRefusal, chooseOptions, detailOf, lineId, loadGroups, parseLineId 
 const { isItemSql } = require('../stock/variants.cjs');
 const { rewardCents } = require('./loyalty.cjs');
 const { SaleRefusal } = require('./saleRefusal.cjs');
+const { articlesOf, fitsUnit, measureOf, roundQuantity } = require('../stock/units.cjs');
 
 const MAX_LINES = 200;
 const MAX_QUANTITY = 9999;
@@ -41,11 +42,12 @@ function normaliseLines(lines) {
     const parsed = parseLineId(line?.productId);
     const quantity = Number(line?.quantity);
     if (!parsed) throw new SaleRefusal('invalid-line', 'Vente refusée: article invalide');
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+    // Three decimals at most here; whether this product takes them: priceTicket.
+    if (!(quantity > 0) || quantity > MAX_QUANTITY || !fitsUnit(quantity, 'kg')) {
       throw new SaleRefusal('invalid-quantity', 'Vente refusée: quantité invalide');
     }
     const id = lineId(parsed.productId, parsed.optionIds);
-    merged.set(id, { ...parsed, quantity: (merged.get(id)?.quantity || 0) + quantity });
+    merged.set(id, { ...parsed, quantity: roundQuantity((merged.get(id)?.quantity || 0) + quantity) });
   }
   for (const { quantity } of merged.values()) {
     if (quantity > MAX_QUANTITY) throw new SaleRefusal('invalid-quantity', 'Vente refusée: quantité invalide');
@@ -64,7 +66,7 @@ function normaliseDiscount(discount) {
 
 /** VAT (cents) and VAT-inclusive total (cents) of one line. */
 function lineAmounts(unitPriceCents, quantity, ratePercent, priceType) {
-  const base = unitPriceCents * quantity;
+  const base = Math.round(unitPriceCents * quantity);
   if (!ratePercent) return { totalCents: base, vatCents: 0 };
   if (priceType === 'ht') {
     const vatCents = Math.round((base * ratePercent) / 100);
@@ -86,7 +88,7 @@ function ticketTotals(lines, discount, reward = null) {
     const amounts = lineAmounts(line.unitPriceCents, line.quantity, line.vatRate, line.priceType);
     grossCents += amounts.totalCents;
     vatCents += amounts.vatCents;
-    itemCount += line.quantity;
+    itemCount += articlesOf(line.quantity, line.unit);
     return { ...line, lineTotalCents: amounts.totalCents, vatCents: amounts.vatCents };
   });
   let discountCents = 0;
@@ -117,7 +119,7 @@ async function priceTicket(db, rawLines, rawDiscount, reward = null) {
   const discount = normaliseDiscount(rawDiscount);
   const ids = [...new Set(lines.map((line) => line.productId))];
   const rows = await db.getData(
-    `SELECT p.id, p.parent_id, p.name, p.price, p.stock, p.manage_stock, p.price_type, v.rate AS vat_rate, v.is_active AS vat_active,
+    `SELECT p.id, p.parent_id, p.name, p.price, p.stock, p.manage_stock, p.price_type, p.unit, v.rate AS vat_rate, v.is_active AS vat_active,
             ${isItemSql('p')} AS is_item
      FROM products p LEFT JOIN vat_rates v ON v.id = p.vat_rate_id
      WHERE p.id IN (${ids.map(() => '?').join(',')})`,
@@ -130,6 +132,7 @@ async function priceTicket(db, rawLines, rawDiscount, reward = null) {
     const row = byId.get(productId);
     if (!row) throw new SaleRefusal('unknown-product', `Vente refusée: article #${productId} introuvable`);
     if (Number(row.is_item) === 1) throw new SaleRefusal('options-missing', `Vente refusée: « ${row.name} » : choisissez la taille ou la couleur`);
+    if (!fitsUnit(quantity, row.unit)) throw new SaleRefusal('invalid-quantity', `Vente refusée: « ${row.name} » se vend en quantité entière`);
     const rate = withTax && row.vat_rate !== null && row.vat_rate !== undefined && Number(row.vat_active) !== 0 ? Number(row.vat_rate) || 0 : 0;
     let options;
     try {
@@ -145,6 +148,7 @@ async function priceTicket(db, rawLines, rawDiscount, reward = null) {
       options,
       detail: detailOf(options),
       quantity,
+      ...(measureOf(row.unit) ? { unit: measureOf(row.unit).unit } : {}),
       unitPriceCents: centsFromDb(row.price) + options.reduce((sum, option) => sum + option.priceCents, 0),
       ownPriceCents: centsFromDb(row.price),
       vatRate: rate,

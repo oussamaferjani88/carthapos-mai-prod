@@ -1076,21 +1076,21 @@ class EtlPipeline {
         otherSales: num(row.other_sales), refundCount: int(row.refund_count), refundTotal: num(row.refund_total),
         openingFloat: num(row.opening_float), closingExpected: num(row.closing_expected),
         closingActual: num(row.closing_actual), difference: num(row.difference),
-        transactionCount: int(row.transaction_count), itemsSold: int(row.items_sold),
+        transactionCount: int(row.transaction_count), itemsSold: num(row.items_sold),
       });
     }
     for (const row of rowsOf('stock_movements', 'FactStockMovement')) {
-      const before = int(row.stock_before);
-      const after = int(row.stock_after);
+      const before = num(row.stock_before);
+      const after = num(row.stock_after);
       const known = row.product_id != null && productKeys.has(String(row.product_id));
       out.FactStockMovement.push({
         tenantId, exportId: uploadId, movementId: id(row.movement_id),
         dimTimeId: this._dayIdAt(row.created_at, timeZone),
         dimProductId: known ? `prod_${tenantId}_${row.product_id}` : null,
         productId: id(row.product_id), productName: row.product_name || null,
-        movementType: row.movement_type || null, quantity: int(row.quantity),
+        movementType: row.movement_type || null, quantity: num(row.quantity),
         stockBefore: before, stockAfter: after,
-        stockChange: before != null && after != null ? after - before : null,
+        stockChange: before != null && after != null ? Math.round((after - before) * 1000) / 1000 : null,
         reason: row.reason || null, userName: row.user_name || null,
         occurredAt: this._toDate(row.created_at), occurredHour: this._hourAt(row.created_at, timeZone),
       });
@@ -1127,7 +1127,7 @@ class EtlPipeline {
         dimTimeId: delivery.dimTimeId, dimProductId: known ? `prod_${tenantId}_${row.product_id}` : null,
         productId: id(row.product_id), productName: row.product_name || null,
         supplierId: delivery.supplierId, supplierName: delivery.supplierName,
-        quantity: int(row.quantity) ?? 0, unitCost: num(row.unit_cost), previousCost: num(row.previous_cost),
+        quantity: num(row.quantity) ?? 0, unitCost: num(row.unit_cost), previousCost: num(row.previous_cost),
         lineTotal: num(row.line_total),
       });
     }

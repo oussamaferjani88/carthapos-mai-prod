@@ -291,7 +291,8 @@ export interface FloorAction {
 
 export interface FloorLine {
   readonly id: string;
-  readonly quantity: number;
+  /** « 2 », or « 0.350 kg » already written. */
+  readonly quantity: number | string;
   readonly name: string;
   readonly amount: string;
 }
@@ -339,7 +340,7 @@ export function FloorPanel({
           <ul className="m-0 list-none p-0" style={{ margin: 0, padding: 0 }}>
             {lines.map((line) => (
               <li key={line.id} className="flex items-baseline" style={{ gap: 10, padding: '9px 0', borderTop: '1px solid var(--pb-border)' }}>
-                <span style={{ minWidth: 26, fontWeight: 600, color: 'var(--pb-muted)' }}>{line.quantity}×</span>
+                <span style={{ minWidth: 26, fontWeight: 600, color: 'var(--pb-muted)' }}>{typeof line.quantity === 'number' ? `${line.quantity}×` : line.quantity}</span>
                 <span className="min-w-0 flex-1">{line.name}</span>
                 <span className="tabular-nums" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{line.amount}</span>
               </li>

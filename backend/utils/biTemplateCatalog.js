@@ -25,6 +25,17 @@ const TEMPLATES = [
     active: true,
   },
   {
+    businessType: 'fast-food',
+    metabaseDashboardId: 1007,
+    name: 'Fast-food',
+    description: 'Ventes, cuisine, heures de pointe, sur place et à emporter d’un fast-food.',
+    image: 'Sandwich',
+    kpis: [...SHARED_KPIS, 'Temps de préparation', 'Sur place / à emporter'],
+    dimensions: ['Jour / Heure', 'Produit / Catégorie', 'Type de commande', 'Caissier', 'Poste de cuisine'],
+    facts: ['Ventes', 'Commandes cuisine', 'Caisse', 'Stock', 'Clients'],
+    active: true,
+  },
+  {
     businessType: 'cafe',
     metabaseDashboardId: 1002,
     name: 'Café / Bar',

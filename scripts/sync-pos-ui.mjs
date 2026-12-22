@@ -44,6 +44,7 @@ const ENTRIES = [
   // The designed Sales page (M5): the provider context, the shared ticket arithmetic, the
   // cart reducer the renderer's cart store reuses, money formatting and the dialog parts.
   [`${BUILDER}/widgets/salesData`, ['SalesContext', 'rewardCents', 'ticketTotals']],
+  [`${BUILDER}/demo/quantity`, ['articlesOf', 'fitsUnit', 'lineCents', 'measureOf', 'perUnit', 'quantityText', 'roundQuantity']],
   [`${BUILDER}/widgets/stockData`, ['StockContext']],
   [`${BUILDER}/demo/demoState`, ['createInitialDemoState', 'demoReducer', 'selectKeypadDisplay']],
   [`${BUILDER}/demo/money`, ['formatCents', 'fromCents', 'toCents']],

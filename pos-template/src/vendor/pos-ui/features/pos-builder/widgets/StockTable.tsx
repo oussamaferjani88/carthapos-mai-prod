@@ -6,6 +6,7 @@ import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { StockActions } from './StockActions';
 import { useStock, type StockView } from './stockData';
 import { formatCents } from '../demo/money';
+import { quantityText } from '../demo/quantity';
 import type { MockStockRow } from './mockData';
 import { useSampleShop } from './tradeSamples';
 import { EmptyState } from './primitives';
@@ -45,6 +46,7 @@ interface StockRow {
   readonly category: string;
   readonly stock: number;
   readonly threshold: number;
+  readonly unit?: string;
   /** `stock * priceCents`: the real Inventory page's "Valeur" column. */
   readonly valueCents: number;
 }
@@ -380,10 +382,10 @@ function StockTableRow({
         {row.category}
       </span>
       <span className="truncate text-right" data-testid="stock-row-quantity">
-        {row.stock}
+        {quantityText(row.stock, row.unit)}
       </span>
       <span className="truncate text-right" style={mutedTextStyle()}>
-        {row.threshold}
+        {quantityText(row.threshold, row.unit)}
       </span>
       <span className="truncate text-right" style={mutedTextStyle()}>
         {formatCents(row.valueCents, currency, currencyPosition)}
@@ -457,14 +459,14 @@ function StockQuantityField({
   const [value, setValue] = useState('');
   const submit = () => {
     if (!onSubmit || value.trim() === '') return;
-    onSubmit(Number(value));
+    onSubmit(Number(value.replace(',', '.')));
     setValue('');
   };
   return (
     <span className="inline-flex shrink-0 items-center" style={{ gap: 2 }}>
       <input
         type="text"
-        inputMode="numeric"
+        inputMode="decimal"
         aria-label={label}
         data-testid="stock-quantity-input"
         value={value}
@@ -526,7 +528,8 @@ function staticRow(row: MockStockRow): StockRow {
     category: row.category,
     stock: row.stock,
     threshold: row.threshold,
-    valueCents: row.stock * row.priceCents,
+    unit: row.unit,
+    valueCents: Math.round(row.stock * row.priceCents),
   };
 }
 
@@ -537,7 +540,8 @@ function viewRows(view: StockView): readonly StockRow[] {
     category: row.category,
     stock: row.stock,
     threshold: row.threshold,
-    valueCents: row.stock * row.priceCents,
+    unit: row.unit,
+    valueCents: Math.round(row.stock * row.priceCents),
   }));
 }
 

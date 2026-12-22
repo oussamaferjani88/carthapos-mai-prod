@@ -7,6 +7,7 @@
  * nothing left to prepare for it.
  */
 
+const { measureOf } = require('../stock/units.cjs');
 const { centsFromDb } = require('../money.cjs');
 
 const ORDER_TYPES = Object.freeze(['dine_in', 'takeaway', 'delivery']);
@@ -42,22 +43,22 @@ async function listOrders(db, kitchen) {
             (SELECT COUNT(*) FROM kitchen_orders k WHERE k.sale_id = s.id AND k.status IN ('pending', 'preparing')) AS cooking
      FROM (SELECT * FROM sales WHERE order_type IN ('takeaway', 'delivery') AND status = 'paid') s
      WHERE (DATE(s.handed_at, 'localtime') = DATE('now', 'localtime') OR (s.handed_at IS NULL AND s.created_at >= datetime('now', '-3 days')))
-       AND (SELECT COALESCE(SUM(i.quantity), 0) FROM sale_items i WHERE i.sale_id = s.id)
-         > (SELECT COALESCE(SUM(-i.quantity), 0) FROM sale_items i JOIN sales r ON r.id = i.sale_id WHERE r.refund_of = s.id)
+       AND (SELECT ROUND(COALESCE(SUM(i.quantity), 0), 3) FROM sale_items i WHERE i.sale_id = s.id)
+         > (SELECT ROUND(COALESCE(SUM(-i.quantity), 0), 3) FROM sale_items i JOIN sales r ON r.id = i.sale_id WHERE r.refund_of = s.id)
      ORDER BY s.id LIMIT 200`);
   const ids = (sales || []).map((sale) => sale.id);
   const items = ids.length === 0 ? [] : await db.getData(
-    `SELECT i.sale_id, i.quantity, i.detail, COALESCE(p.name, 'Article') AS name FROM sale_items i LEFT JOIN products p ON p.id = i.product_id
+    `SELECT i.sale_id, i.quantity, i.detail, p.unit, COALESCE(p.name, 'Article') AS name FROM sale_items i LEFT JOIN products p ON p.id = i.product_id
      WHERE i.sale_id IN (${ids.map(() => '?').join(',')}) ORDER BY i.id`, ids);
   const common = (row) => ({ ...orderOf(row), id: row.id, time: row.day === row.today ? row.hour : `${row.day.slice(8)}/${row.day.slice(5, 7)} ${row.hour}`, totalCents: centsFromDb(row.total) });
   return [
     ...(held || []).map((row) => ({
       ...common(row), paid: false, number: '', state: 'unpaid', kitchen: kitchen?.states.get(row.id) ?? null, toSend: kitchen?.toSend(row) ?? 0,
-      lines: parse(row.items).map((item) => ({ quantity: item.quantity, name: item.name || '', detail: item.detail || '' })),
+      lines: parse(row.items).map((item) => ({ quantity: item.quantity, ...(item.unit ? { unit: item.unit } : {}), name: item.name || '', detail: item.detail || '' })),
     })),
     ...(sales || []).map((row) => ({
       ...common(row), paid: true, number: row.receipt_number || `#${row.id}`, state: row.handed_at ? 'done' : Number(row.cooking) > 0 ? 'preparing' : 'ready',
-      lines: items.filter((item) => item.sale_id === row.id).map((item) => ({ quantity: item.quantity, name: item.name, detail: item.detail || '' })),
+      lines: items.filter((item) => item.sale_id === row.id).map((item) => ({ quantity: item.quantity, ...(measureOf(item.unit) ? { unit: item.unit } : {}), name: item.name, detail: item.detail || '' })),
     })),
   ];
 }

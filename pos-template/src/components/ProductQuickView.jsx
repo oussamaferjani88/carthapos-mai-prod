@@ -7,6 +7,7 @@ import { Badge } from './ui/badge';
 import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
 import { getImageStyle } from '../utils/imageSettings';
+import { measureOf, perUnit, quantityText } from '../lib/units';
 
 const ProductQuickView = memo(function ProductQuickView({
   open,
@@ -95,7 +96,7 @@ const ProductQuickView = memo(function ProductQuickView({
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-lg bg-muted/50">
                   <p className="text-xs text-muted-foreground mb-1">Prix de vente</p>
-                  <p className="text-lg font-bold" style={{ color: config?.primaryColor }}>{formatPrice(product.price)}</p>
+                  <p className="text-lg font-bold" style={{ color: config?.primaryColor }}>{formatPrice(product.price)}{perUnit(product.unit)}</p>
                 </div>
                 <div className="p-3 rounded-lg bg-muted/50">
                   <p className="text-xs text-muted-foreground mb-1">Prix d'achat</p>
@@ -164,7 +165,7 @@ const ProductQuickView = memo(function ProductQuickView({
                   {product.manage_stock === 0 || product.manage_stock === false ? (
                     <p className="font-medium">—</p>
                   ) : (
-                    <p className="font-medium">{product.stock ?? 0} unités</p>
+                    <p className="font-medium">{measureOf(product.unit) ? quantityText(product.stock ?? 0, product.unit) : `${product.stock ?? 0} unités`}</p>
                   )}
                 </div>
               </div>

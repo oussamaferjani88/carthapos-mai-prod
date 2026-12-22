@@ -58,7 +58,7 @@ function registerIpcHandlers({ ipcMain, app, loadAppConfig, authManager, databas
   registerHardwareHandlers(ipcMain, databaseManager);
   registerPosSalesHandlers(ipcMain, databaseManager, hasModule);
   registerPosLoyaltyHandlers(ipcMain, databaseManager);
-  registerPosStockHandlers(ipcMain, databaseManager);
+  registerPosStockHandlers(ipcMain, databaseManager, hasModule);
   registerBackupHandlers(ipcMain, databaseManager, { app, authManager, getMainWindow });
 }
 

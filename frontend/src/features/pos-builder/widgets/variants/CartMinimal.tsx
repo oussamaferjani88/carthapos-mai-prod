@@ -5,11 +5,13 @@ import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { type DemoPaymentMethod } from '../../demo/demoState';
 import { formatCents, withCurrency } from '../../demo/money';
+import { articlesOf, lineCents, perUnit, quantityText } from '../../demo/quantity';
 import { MOCK_CART_SUBTOTAL, MOCK_CART_TAX, MOCK_CART_TOTAL } from '../mockData';
 import { useSampleShop } from '../tradeSamples';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
 import { ReceiptDialog, type CartProps } from '../Cart';
 import { LineDetail } from '../LineDetail';
+import { MeasureButton } from '../MeasureButton';
 import { clockTime } from './service';
 
 const METHODS: readonly DemoPaymentMethod[] = ['cash', 'card', 'other'];
@@ -24,6 +26,8 @@ interface MinimalLine {
   readonly name: string;
   readonly detail?: string;
   readonly quantity: number;
+  /** Sold by measure: « kg ». */
+  readonly measure?: string;
   readonly unit: string;
   readonly amount: string;
 }
@@ -48,8 +52,9 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
         name: line.name,
         detail: line.detail,
         quantity: line.quantity,
-        unit: money(line.unitPriceCents),
-        amount: money(line.unitPriceCents * line.quantity),
+        measure: line.unit,
+        unit: `${money(line.unitPriceCents)}${perUnit(line.unit)}`,
+        amount: money(lineCents(line)),
       }))
     : samples.cart.map((line) => ({
         id: line.id,
@@ -71,7 +76,7 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
     : { subtotal: amount(MOCK_CART_SUBTOTAL), discount: '—', tax: amount(MOCK_CART_TAX), total: amount(MOCK_CART_TOTAL) };
   const method = sales ? sales.paymentMethod : 'card';
   const empty = lines.length === 0;
-  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const count = lines.reduce((sum, line) => sum + articlesOf(line.quantity, line.measure), 0);
 
   const stepper = {
     width: 32,
@@ -125,6 +130,9 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
                   {line.unit}
                 </span>
               </span>
+              {line.measure ? (
+                <MeasureButton text={quantityText(line.quantity, line.measure)} name={line.name} height={36} onClick={sales ? () => sales.dispatch({ type: 'cart/inc', productId: line.id }) : undefined} />
+              ) : (
               <span className="inline-flex shrink-0 items-center" style={{ gap: 8 }}>
                 <button
                   type="button"
@@ -147,6 +155,7 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
                   <Plus aria-hidden style={{ width: 14, height: 14 }} />
                 </button>
               </span>
+              )}
               <span className="shrink-0 tabular-nums" style={{ minWidth: 64, textAlign: 'right', fontWeight: 600 }}>
                 {line.amount}
               </span>

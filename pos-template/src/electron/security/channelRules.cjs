@@ -200,6 +200,8 @@ const RULES = Object.freeze({
   // Sizes and colours; a product list (updating what exists also asks for `update`: the handler)
   'pos:variants-save': perm(['inventory', 'update']),
   'pos:catalogue-import': perm(['inventory', 'create']),
+  'pos:kitchen-families': perm(['inventory', 'read']),
+  'pos:kitchen-families-save': perm(['inventory', 'update']),
   // Dashboard reads (the handlers check it too: ipc-dashboard-handlers.cjs)
   'dashboard:kpis': perm(['dashboard', 'read']),
   'dashboard:revenue-series': perm(['dashboard', 'read']),
@@ -343,6 +345,8 @@ const CHANNEL_MODULES = Object.freeze({
   'update-kitchen-department': ['kitchen'],
   'delete-kitchen-department': ['kitchen'],
   'get-kitchen-departments': ['kitchen'],
+  'pos:kitchen-families': ['kitchen'],
+  'pos:kitchen-families-save': ['kitchen'],
   'get-kitchen-orders': ['kitchen'],
   'get-active-kitchen-orders': ['kitchen'],
   'get-kitchen-order': ['kitchen'],

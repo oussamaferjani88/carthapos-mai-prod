@@ -12,6 +12,7 @@ import { useMoney } from '../../hooks/useMoney';
 import { fromDb } from '../../lib/dbTime';
 import { countSummary, fold, quantityOf, reasonOf } from '../../lib/stockWork';
 import { cn } from '../../lib/utils';
+import { quantityText, roundQuantity } from '../../lib/units';
 
 const WHOLE_SHOP = '__all__';
 /** Rows drawn at once: a shop of thousands stays quick to type in. */
@@ -103,7 +104,7 @@ export default function StockCount({ onBack }) {
                     {done.differences.map((line) => (
                       <p key={line.productId} className="flex justify-between gap-4 py-1">
                         <span className="truncate">{line.name}</span>
-                        <span className="shrink-0 tabular-nums text-muted-foreground">{line.expected} attendus, {line.counted} trouvés</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{quantityText(line.expected, line.unit)} attendus, {quantityText(line.counted, line.unit)} trouvés</span>
                       </p>
                     ))}
                   </div>
@@ -154,7 +155,11 @@ function OpenCount({ count, onBack, onFinished }) {
     if (event.key !== 'Enter') return;
     const code = query.trim();
     const product = products.find((item) => item.barcode && item.barcode === code);
-    if (product) {
+    if (product?.unit) {
+      // Weighed, not scanned one by one: its field asks for the figure.
+      setShow('all');
+      setTimeout(() => document.getElementById(`count-${product.id}`)?.focus(), 0);
+    } else if (product) {
       send({ productId: Number(product.id), add: 1 });
       setLast(product.id);
       setQuery('');
@@ -272,11 +277,11 @@ function OpenCount({ count, onBack, onFinished }) {
 function CountRow({ product, onCount, onNext }) {
   const [text, setText] = useState(product.counted === null ? '' : String(product.counted));
   useEffect(() => { setText(product.counted === null ? '' : String(product.counted)); }, [product.counted]);
-  const gap = product.counted === null ? null : product.counted - product.expected;
+  const gap = product.counted === null ? null : roundQuantity(product.counted - product.expected);
 
   const commit = (event) => {
     const typed = event.target.value.trim();
-    const quantity = typed === '' ? null : quantityOf(typed);
+    const quantity = typed === '' ? null : quantityOf(typed, product.unit);
     if (typed !== '' && quantity === null) { setText(product.counted === null ? '' : String(product.counted)); return; }
     if (quantity !== product.counted) onCount(quantity);
   };
@@ -294,8 +299,8 @@ function CountRow({ product, onCount, onNext }) {
         <p className="truncate font-semibold">{product.name}</p>
         {product.family ? <p className="truncate text-[13px] text-muted-foreground">{product.family}</p> : null}
       </div>
-      <span className="w-24 text-right tabular-nums text-muted-foreground">{product.expected}</span>
-      <Input id={`count-${product.id}`} data-count-field="" aria-label={`En rayon : ${product.name}`} inputMode="numeric" className="h-11 w-28 text-center text-base font-semibold" placeholder="—" value={text} onChange={(event) => setText(event.target.value)} onBlur={commit} onKeyDown={onKey} onFocus={(event) => event.target.select()} />
+      <span className="w-24 text-right tabular-nums text-muted-foreground">{quantityText(product.expected, product.unit)}</span>
+      <Input id={`count-${product.id}`} data-count-field="" aria-label={`En rayon : ${product.name}`} inputMode="decimal" className="h-11 w-28 text-center text-base font-semibold" placeholder={product.unit ?? '—'} value={text} onChange={(event) => setText(event.target.value)} onBlur={commit} onKeyDown={onKey} onFocus={(event) => event.target.select()} />
       <span className={cn('w-24 text-right font-semibold tabular-nums', gap === null || gap === 0 ? 'text-muted-foreground' : gap < 0 ? 'text-destructive' : 'text-warning')}>{gap === null ? '' : gap === 0 ? 'Juste' : gap > 0 ? `+${gap}` : `−${-gap}`}</span>
     </div>
   );

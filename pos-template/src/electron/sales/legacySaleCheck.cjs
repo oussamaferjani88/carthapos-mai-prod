@@ -18,6 +18,7 @@
  * is what an older screen sent).
  */
 
+const { fitsUnit, roundQuantity } = require('../stock/units.cjs');
 const { isItemSql } = require('../stock/variants.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { priceTicket } = require('./pricing.cjs');
@@ -43,10 +44,10 @@ async function checkLegacySale(db, sale, { userId } = {}) {
   }));
   for (const line of lines) {
     if (!Number.isInteger(line.id) || line.id <= 0) throw refuse('article invalide');
-    if (!Number.isInteger(line.quantity) || line.quantity < 1) throw refuse('quantité invalide');
+    if (!(line.quantity > 0)) throw refuse('quantité invalide');
   }
   const ids = [...new Set(lines.map((line) => line.id))];
-  const rows = await db.getData(`SELECT id, name, price, ${isItemSql('products')} AS is_item FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
+  const rows = await db.getData(`SELECT id, name, price, unit, ${isItemSql('products')} AS is_item FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
   const byId = new Map((rows || []).map((row) => [Number(row.id), row]));
   const groups = await loadGroups(db, ids);
   let grossCents = 0;
@@ -54,6 +55,7 @@ async function checkLegacySale(db, sale, { userId } = {}) {
     const product = byId.get(line.id);
     if (!product) throw refuse(`article #${line.id} introuvable`);
     if (Number(product.is_item) === 1) throw refuse(`« ${product.name} » : choisissez la taille ou la couleur`);
+    if (!fitsUnit(line.quantity, product.unit)) throw refuse('quantité invalide');
     const needed = (groups.get(line.id) || []).find((group) => group.min > 0);
     if (needed) throw refuse(`« ${product.name} » se vend avec un choix (« ${needed.name} »), depuis l'écran Ventes`);
     // This path records plain products only.
@@ -66,7 +68,7 @@ async function checkLegacySale(db, sale, { userId } = {}) {
     }
     line.price = dbCents / 100;
     line.name = line.name || product.name;
-    grossCents += dbCents * line.quantity;
+    grossCents += Math.round(dbCents * line.quantity);
   }
 
   const discount = centsFromDb(sale.discount);
@@ -111,7 +113,7 @@ async function checkLegacySale(db, sale, { userId } = {}) {
 function stockCheck(lines) {
   return async ({ all }) => {
     const needed = new Map();
-    for (const line of lines) needed.set(line.id, (needed.get(line.id) || 0) + line.quantity);
+    for (const line of lines) needed.set(line.id, roundQuantity((needed.get(line.id) || 0) + line.quantity));
     const ids = [...needed.keys()];
     const rows = await all(`SELECT id, name, stock, manage_stock FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
     for (const row of rows) {

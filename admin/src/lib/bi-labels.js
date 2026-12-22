@@ -14,6 +14,7 @@ import {
   MessageCircleQuestion,
   Pill,
   Rocket,
+  Sandwich,
   Scissors,
   Store,
   Utensils,
@@ -98,6 +99,7 @@ export function paymentStatusClass(paymentStatus) {
 
 export const BUSINESS_TYPES = [
   { value: 'restaurant', label: 'Restaurant' },
+  { value: 'fast-food', label: 'Fast-food' },
   { value: 'cafe', label: 'Café' },
   { value: 'bakery', label: 'Boulangerie' },
   { value: 'retail', label: 'Commerce' },
@@ -113,6 +115,7 @@ const RETIRED_BUSINESS_TYPES = [
 
 const BUSINESS_TYPE_ICONS = {
   restaurant: Utensils,
+  'fast-food': Sandwich,
   cafe: Coffee,
   bakery: Croissant,
   retail: Store,

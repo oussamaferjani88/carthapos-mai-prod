@@ -47,7 +47,7 @@ async function generateInsights(clientId, businessType, timezone = 'UTC') {
     }
 
     // Business-type specific insights
-    if (businessType === 'restaurant' || businessType === 'cafe') {
+    if (['restaurant', 'fast-food', 'cafe'].includes(businessType)) {
       if (summary.peakHours && summary.peakHours.length > 0) {
         const peak = summary.peakHours.reduce((a, b) => ((a.count || 0) > (b.count || 0) ? a : b), {});
         insights.push({

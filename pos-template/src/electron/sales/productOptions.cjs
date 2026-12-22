@@ -16,6 +16,7 @@
  * that holds one can still be paid.
  */
 
+const { roundQuantity } = require('../stock/units.cjs');
 const { centsFromDb } = require('../money.cjs');
 
 const MAX_CHOICES = 30;
@@ -104,7 +105,7 @@ const detailOf = (chosen) => chosen.map((option) => option.name).join(', ');
 /** productId -> units leaving the shelf for these lines, chosen products included. */
 function unitsOf(lines) {
   const units = new Map();
-  const add = (id, quantity) => units.set(Number(id), (units.get(Number(id)) || 0) + quantity);
+  const add = (id, quantity) => units.set(Number(id), roundQuantity((units.get(Number(id)) || 0) + quantity));
   for (const line of lines) {
     add(line.productId, line.quantity);
     for (const option of line.options || []) if (option.productId) add(option.productId, line.quantity);

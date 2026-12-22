@@ -7,6 +7,7 @@ import { Input } from './ui/input';
 import { REFUND_REASONS, SALE_REFUNDED, refundCents } from '../lib/refund';
 import { formatReceiptMoney, printSaleReceipt, settingOn } from '../lib/receiptPrint';
 import { getCurrencySymbol } from '../utils/currency';
+import { articlesOf, quantityText } from '../lib/units';
 
 const METHODS = [
   { id: 'cash', label: 'Espèces', icon: <Banknote className="mr-2 h-4 w-4" /> },
@@ -81,7 +82,7 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
   const totalCents = useMemo(
     () => (sale ? sale.lines.reduce((sum, line) => sum + (picked[line.itemId] ? refundCents(line, picked[line.itemId]) : 0), 0) : 0),
     [picked, sale]);
-  const count = sale ? sale.lines.reduce((sum, line) => sum + quantityOf(line), 0) : 0;
+  const count = sale ? sale.lines.reduce((sum, line) => sum + articlesOf(quantityOf(line), line.unit), 0) : 0;
   const open = sale ? sale.lines.filter((line) => line.remaining > 0) : [];
   const everything = open.length > 0 && open.every((line) => quantityOf(line) === line.remaining);
   let missing = '';
@@ -155,14 +156,14 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{line.name}</p>
             <p className="text-sm text-muted-foreground">
-              {line.quantity} pour {money(line.paidCents)}{line.returned > 0 ? `, ${line.returned} déjà rendu${line.returned > 1 ? 's' : ''}` : ''}
+              {quantityText(line.quantity, line.unit)} pour {money(line.paidCents)}{line.returned > 0 ? `, ${quantityText(line.returned, line.unit)} déjà rendu${line.returned > 1 ? 's' : ''}` : ''}
             </p>
           </div>
           {line.remaining > 0 && (
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Un ${line.name} de moins`} disabled={quantity === 0} onClick={() => setQuantity(line, quantity - 1)}><Minus className="h-4 w-4" /></Button>
-              <span className="w-9 text-center text-lg font-semibold tabular-nums" data-testid="refund-quantity">{quantity}</span>
-              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Un ${line.name} de plus`} disabled={quantity === line.remaining} onClick={() => setQuantity(line, quantity + 1)}><Plus className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Un ${line.name} de moins`} disabled={quantity === 0} onClick={() => setQuantity(line, line.unit ? 0 : quantity - 1)}><Minus className="h-4 w-4" /></Button>
+              <span className={`text-center text-lg font-semibold tabular-nums ${line.unit ? 'min-w-20' : 'w-9'}`} data-testid="refund-quantity">{quantityText(quantity, line.unit)}</span>
+              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Un ${line.name} de plus`} disabled={quantity === line.remaining} onClick={() => setQuantity(line, line.unit ? line.remaining : quantity + 1)}><Plus className="h-4 w-4" /></Button>
             </div>
           )}
         </div>

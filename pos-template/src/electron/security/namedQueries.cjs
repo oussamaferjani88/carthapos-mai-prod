@@ -37,7 +37,7 @@ const STATEMENTS = {
            JOIN sales s ON si.sale_id = s.id
            LEFT JOIN products p ON si.product_id = p.id
            WHERE DATE(s.created_at, 'localtime') = ?` },
-  'dashboard.saleItemCount': { module: 'dashboard', params: 1, sql: 'SELECT SUM(quantity) as items FROM sale_items WHERE sale_id = ?' },
+  'dashboard.saleItemCount': { module: 'dashboard', params: 1, sql: 'SELECT ROUND(SUM(quantity), 3) as items FROM sale_items WHERE sale_id = ?' },
   'dashboard.chartToday': { module: 'dashboard', params: 0, sql: `SELECT strftime('%H:00', created_at) as period, COALESCE(SUM(total), 0) as revenue
                  FROM sales WHERE DATE(created_at, 'localtime') = date('now')
                  GROUP BY period ORDER BY period ASC` },
@@ -57,7 +57,7 @@ const STATEMENTS = {
                  GROUP BY month_num, period ORDER BY month_num ASC` },
   'dashboard.chartMonths': { module: 'dashboard', params: 0, sql: `SELECT strftime('%Y-%m', created_at) as period, COALESCE(SUM(total), 0) as revenue
                  FROM sales GROUP BY period ORDER BY period DESC LIMIT 12` },
-  'dashboard.bestSellers': { module: 'dashboard', params: 0, sql: `SELECT p.name, SUM(si.quantity) as total_sold, SUM(si.quantity * si.price) as total_revenue
+  'dashboard.bestSellers': { module: 'dashboard', params: 0, sql: `SELECT p.name, ROUND(SUM(si.quantity), 3) as total_sold, SUM(si.quantity * si.price) as total_revenue
        FROM sale_items si JOIN products p ON si.product_id = p.id
        GROUP BY si.product_id ORDER BY total_sold DESC LIMIT 5` },
 

@@ -12,6 +12,7 @@ export { breakpointForWidth } from './features/pos-builder/contract/breakpoints'
 export { POS_BUILDER_NAMESPACE, registerBuilderI18n } from './features/pos-builder/i18n/register';
 export { DashboardDataContext, EMPTY_VALUE } from './features/pos-builder/widgets/dashboardData';
 export { SalesContext, rewardCents, ticketTotals } from './features/pos-builder/widgets/salesData';
+export { articlesOf, fitsUnit, lineCents, measureOf, perUnit, quantityText, roundQuantity } from './features/pos-builder/demo/quantity';
 export { StockContext } from './features/pos-builder/widgets/stockData';
 export { createInitialDemoState, demoReducer, selectKeypadDisplay } from './features/pos-builder/demo/demoState';
 export { formatCents, fromCents, toCents } from './features/pos-builder/demo/money';

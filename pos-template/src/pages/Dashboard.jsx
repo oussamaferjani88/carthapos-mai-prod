@@ -121,7 +121,7 @@ const Dashboard = () => {
         const saleItems = await window.electronAPI.query('dashboard.todaySaleItems', [today]);
         saleItems.forEach(item => {
           const cost = parseFloat(item.cost_price) || parseFloat(item.unit_price) || 0;
-          todayProfit += (parseFloat(item.price) - cost) * parseInt(item.quantity);
+          todayProfit += (parseFloat(item.price) - cost) * (Number(item.quantity) || 0);
         });
       } catch (e) {
         console.error('[DASHBOARD] Profit calc error:', e);

@@ -26,7 +26,9 @@ const { recordSale } = require('../sales/recordSale.cjs');
 const { cookedProducts, dropOrders, giveToSale, kitchenStates, mergeInto, placeOf, readSent, unsentOf, updateKitchen, writeSent } = require('../sales/kitchenTickets.cjs');
 const { OptionRefusal, lineId, listSetup, loadGroups, parseLineId, removeGroup, saveGroup, saveMenu, setMenuOnSale, unitsOf } = require('../sales/productOptions.cjs');
 const { handOver, LEAVES, listOrders, normaliseOrder, orderOf } = require('../sales/takeaway.cjs');
+const { measureOf, roundQuantity } = require('../stock/units.cjs');
 const { saleableRows } = require('../stock/variants.cjs');
+const { listFamilies } = require('../sales/kitchenFamilies.cjs');
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
 const { readProgram, readReward, receiptPoints, requirePoints } = require('../sales/loyalty.cjs');
 const { ticketCustomer } = require('./ipc-pos-loyalty-handlers.cjs');
@@ -56,7 +58,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
   async function loadProducts() {
     const rows = await db.getData(
       `SELECT p.id, p.name, p.price, p.category, p.family, p.barcode, p.stock, p.min_stock, p.manage_stock, p.requires_kitchen,
-              p.parent_id, p.size, p.color, p.variant_position, p.price_type, v.rate AS vat_rate, v.is_active AS vat_active
+              p.parent_id, p.size, p.color, p.variant_position, p.price_type, p.unit, v.rate AS vat_rate, v.is_active AS vat_active
        FROM products p LEFT JOIN vat_rates v ON v.id = p.vat_rate_id
        WHERE COALESCE(p.on_sale, 1) <> 0
        ORDER BY p.name COLLATE NOCASE`
@@ -68,6 +70,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       ...(row.parent_id ? { parentId: String(row.parent_id), size: row.size || '', color: row.color || '' } : {}),
       ...(row.hasVariants ? { hasVariants: true } : {}),
       category: row.family || row.category || '',
+      ...(measureOf(row.unit) ? { unit: measureOf(row.unit).unit } : {}),
       priceCents: centsFromDb(row.price),
       stock: Number(row.stock) || 0,
       lowStockThreshold: Number(row.min_stock) || 0,
@@ -92,6 +95,10 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
 
   // ── Reads ─────────────────────────────────────────────────────────────
   ipcMain.handle('pos:catalog', async () => {
+    // Families nobody said anything about: their dishes would be sold and never cooked.
+    const unsaid = (await hasModule('kitchen'))
+      ? new Set((await listFamilies({ get: (...args) => db.getRow(...args), all: (...args) => db.getData(...args) })).filter((family) => family.cooked === null).map((family) => family.name))
+      : new Set();
     const [products, categoryRows, taxRow] = await Promise.all([
       loadProducts(),
       db.getData('SELECT name FROM categories ORDER BY id'),
@@ -102,7 +109,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     const ordered = (categoryRows || []).map((row) => row.name).filter((name) => used.has(name));
     const categories = [...ordered, ...[...used].filter((name) => !ordered.includes(name)).sort((a, b) => a.localeCompare(b))];
     const taxEnabled = !taxRow || taxRow.value === 'true' || taxRow.value === '1';
-    return { products: products.map(({ vatRate, ...product }) => ({ ...product, vatRate: taxEnabled ? vatRate : 0 })), categories, taxEnabled };
+    return { products: products.map(({ vatRate, ...product }) => ({ ...product, ...(!product.kitchen && unsaid.has(product.category) && !product.optionGroups?.length ? { kitchenUnsaid: true } : {}), vatRate: taxEnabled ? vatRate : 0 })), categories, taxEnabled };
   });
 
   ipcMain.handle('pos:find-products', async (_event, query) => {
@@ -148,7 +155,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       db.getRow('SELECT COALESCE(MAX(id), 0) AS id FROM sales'),
       db.getData(
         `SELECT s.id, s.receipt_number, s.total, s.payment_method, strftime('%H:%M', s.created_at, 'localtime') AS time,
-                (SELECT COALESCE(SUM(quantity), 0) FROM sale_items WHERE sale_id = s.id) AS items
+                (SELECT COALESCE(SUM(CASE WHEN quantity = CAST(quantity AS INTEGER) THEN quantity ELSE 1 END), 0) FROM sale_items WHERE sale_id = s.id) AS items
          FROM sales s WHERE s.user_id = ? AND s.status = 'paid' ORDER BY s.id DESC LIMIT ${RECENT_LIMIT}`,
         [author.id]
       ),
@@ -211,12 +218,12 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
   }));
   /** Priced lines as the kitchen reads them. */
   const kitchenLines = (priced, notes) => priced.lines.map((line) => ({
-    line: String(line.id), id: line.productId, name: line.name, quantity: line.quantity, price: line.unitPriceCents / 100, options: line.options, detail: line.detail, note: notes.get(String(line.id)),
+    line: String(line.id), id: line.productId, name: line.name, unit: line.unit, quantity: line.quantity, price: line.unitPriceCents / 100, options: line.options, detail: line.detail, note: notes.get(String(line.id)),
   }));
   const heldIdsOf = async (number) => ((await db.getData('SELECT id FROM held_orders WHERE table_number = ?', [number])) || []).map((row) => row.id);
   const heldValues = (priced, notes = new Map()) => {
     const items = priced.lines.map((line) => ({
-      id: line.productId, name: line.name, quantity: line.quantity, price: line.unitPriceCents / 100,
+      id: line.productId, name: line.name, ...(line.unit ? { unit: line.unit } : {}), quantity: line.quantity, price: line.unitPriceCents / 100,
       ...(line.options.length > 0 ? { options: line.options.map((option) => option.id), detail: line.detail } : {}),
       ...(notes.has(String(line.id)) ? { note: notes.get(String(line.id)) } : {}),
     }));
@@ -229,7 +236,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       const parsed = parseLineId(line.productId);
       if (!parsed) throw new SaleRefusal('invalid-line', 'Vente refusée: article invalide');
       const id = lineId(parsed.productId, parsed.optionIds);
-      byId.set(id, (byId.get(id) || 0) + (Number(line.quantity) || 0));
+      byId.set(id, roundQuantity((byId.get(id) || 0) + (Number(line.quantity) || 0)));
     }
     return [...byId].filter(([, quantity]) => quantity > 0).map(([productId, quantity]) => ({ productId, quantity }));
   };
@@ -250,7 +257,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       order: orderOf(row),
       kitchen: states.get(row.id) ?? null,
       toSend: unsentOf(row, cooked),
-      lines: readItems(row.items).map((item) => ({ productId: String(heldLineId(item)), name: item.name || '', ...(item.detail ? { detail: item.detail } : {}), quantity: Number(item.quantity) || 0, unitPriceCents: centsFromDb(item.price) })),
+      lines: readItems(row.items).map((item) => ({ productId: String(heldLineId(item)), name: item.name || '', ...(item.detail ? { detail: item.detail } : {}), ...(item.unit ? { unit: item.unit } : {}), quantity: Number(item.quantity) || 0, unitPriceCents: centsFromDb(item.price) })),
     }));
   });
 
@@ -482,6 +489,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           note: lineNotes.get(String(line.id)),
           id: line.productId,
           name: line.name,
+          unit: line.unit,
           quantity: line.quantity,
           price: line.unitPriceCents / 100,
           options: line.options,
@@ -531,7 +539,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
                 [...heldValues(left, notesOf(heldLines(order))), order.id]);
               // The part paid takes its dishes out of what was sent; the rest is as it was.
               for (const line of priced.lines) {
-                const units = Math.max(0, (sent.get(String(line.id)) || 0) - line.quantity);
+                const units = Math.max(0, roundQuantity((sent.get(String(line.id)) || 0) - line.quantity));
                 if (units > 0) sent.set(String(line.id), units); else sent.delete(String(line.id));
               }
               await db.runQuery('UPDATE held_orders SET sent = ? WHERE id = ?', [writeSent(sent), order.id]);
@@ -567,7 +575,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           ...(reward ? { reward: { name: reward.name, cents: priced.rewardCents } } : {}),
           ...(withPoints ? { loyalty: await receiptPoints(db, { saleId: result.id, customerId: customer.id }) } : {}),
           lines: priced.lines.map((line) => ({
-            productId: String(line.id), name: line.name, ...(line.detail ? { detail: line.detail } : {}), quantity: line.quantity,
+            productId: String(line.id), name: line.name, ...(line.detail ? { detail: line.detail } : {}), ...(line.unit ? { unit: line.unit } : {}), quantity: line.quantity,
             unitPriceCents: line.unitPriceCents, lineTotalCents: line.lineTotalCents, vatRate: line.vatRate,
           })),
           itemCount: priced.itemCount,

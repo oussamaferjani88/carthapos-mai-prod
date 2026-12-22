@@ -13,6 +13,7 @@
  */
 
 const printers = require('./printers.cjs');
+const { quantityText } = require('../stock/units.cjs');
 
 const RETRY_MS = 1500;
 const SETTLE_MS = 250;
@@ -26,7 +27,7 @@ const localTime = (stored) => {
   return (Number.isNaN(date.getTime()) ? new Date() : date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 };
 const dishLines = (items) => items.flatMap((item) => [
-  { text: `${item.quantity} x ${item.name || item.product_name || ''}`, align: 'left', big: true },
+  { text: `${item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity} x`} ${item.name || item.product_name || ''}`, align: 'left', big: true },
   ...(item.special_instructions ? [{ text: `   ${item.special_instructions}`, align: 'left', bold: true }] : []),
 ]);
 

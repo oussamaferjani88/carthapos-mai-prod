@@ -15,6 +15,7 @@
  * the customer move with the sale.
  */
 
+const { roundQuantity } = require('../stock/units.cjs');
 const { managed } = require('./productOptions.cjs');
 const { ORDER_LABELS } = require('./takeaway.cjs');
 const { applySale } = require('./loyalty.cjs');
@@ -77,11 +78,11 @@ async function recordSale(databaseManager, sale) {
       const prod = await get('SELECT stock, manage_stock FROM products WHERE id = ?', [productId]);
       const stockBefore = prod?.stock || 0;
       const isStockManaged = !prod || managed(prod.manage_stock);
-      if (isStockManaged) await run('UPDATE products SET stock = stock - ? WHERE id = ?', [quantity, productId]);
+      if (isStockManaged) await run('UPDATE products SET stock = ROUND(stock - ?, 3) WHERE id = ?', [quantity, productId]);
       await run(
         `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
          VALUES (?, ?, 'sale', ?, ?, ?, ?, ?, ?)`,
-        [productId, name || `Product #${productId}`, quantity, stockBefore, isStockManaged ? stockBefore - quantity : stockBefore,
+        [productId, name || `Product #${productId}`, quantity, stockBefore, isStockManaged ? roundQuantity(stockBefore - quantity) : stockBefore,
           `Vente #${saleId}`, `SALE-${saleId}`, userName]
       );
     };

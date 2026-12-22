@@ -9,10 +9,12 @@ import { useShopFeatures } from '../shopFeatures';
 import { useSampleShop } from '../tradeSamples';
 import { DEMO_TABLE } from '../../demo/demoData';
 import { formatCents, withCurrency } from '../../demo/money';
+import { articlesOf, lineCents, perUnit, quantityText } from '../../demo/quantity';
 import { MOCK_CART_TAX, MOCK_CART_TOTAL } from '../mockData';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
 import { ReceiptDialog, type CartProps } from '../Cart';
 import { LineDetail } from '../LineDetail';
+import { MeasureButton } from '../MeasureButton';
 import { TableDialog } from './ServiceDialogs';
 import { clockTime } from './service';
 import { TICKET_DEFAULTS } from '../ticketOptions';
@@ -31,6 +33,8 @@ interface Line {
   readonly name: string;
   readonly detail?: string;
   readonly quantity: number;
+  /** Sold by measure: « kg ». */
+  readonly measure?: string;
   readonly unit: string;
   readonly amount: string;
 }
@@ -66,8 +70,9 @@ export function CartComptoir({ currency, currencyPosition, options = TICKET_DEFA
         name: line.name,
         detail: line.detail,
         quantity: line.quantity,
-        unit: money(line.unitPriceCents),
-        amount: money(line.unitPriceCents * line.quantity),
+        measure: line.unit,
+        unit: `${money(line.unitPriceCents)}${perUnit(line.unit)}`,
+        amount: money(lineCents(line)),
       }))
     : samples.cart.map((line) => ({
         id: line.id,
@@ -85,7 +90,7 @@ export function CartComptoir({ currency, currencyPosition, options = TICKET_DEFA
         total: money(sales.totals.totalCents),
       }
     : { discount: null, tax: amount(MOCK_CART_TAX), total: amount(MOCK_CART_TOTAL) };
-  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const count = lines.reduce((sum, line) => sum + articlesOf(line.quantity, line.measure), 0);
   const empty = lines.length === 0;
   const disabled = Boolean(sales) && empty;
   const act = (action: () => void) => (sales ? action : undefined);
@@ -229,6 +234,9 @@ export function CartComptoir({ currency, currencyPosition, options = TICKET_DEFA
               className="flex min-w-0 items-center"
               style={{ gap: dense ? 8 : 10, padding: dense ? '4px 0' : '8px 0', borderBottom: rule }}
             >
+              {line.measure ? (
+                <MeasureButton text={quantityText(line.quantity, line.measure)} name={line.name} onClick={act(() => sales!.dispatch({ type: 'cart/inc', productId: line.id }))} />
+              ) : (
               <div className="flex shrink-0 items-center" style={{ border: '1px solid var(--pb-border)', borderRadius: 'var(--pb-radius)' }}>
                 <button
                   type="button"
@@ -252,6 +260,7 @@ export function CartComptoir({ currency, currencyPosition, options = TICKET_DEFA
                   <Plus aria-hidden style={{ width: 18, height: 18 }} />
                 </button>
               </div>
+              )}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span style={{ ...truncateStyle, fontWeight: dense ? 600 : 700, fontSize: dense ? 14 : 15 }}>{line.name}</span>
                 <LineDetail detail={line.detail} />

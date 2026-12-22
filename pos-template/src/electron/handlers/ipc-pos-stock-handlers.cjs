@@ -17,8 +17,10 @@ const { centsFromDb } = require('../money.cjs');
 const { requirePermission, sessionAuthor } = require('../security/session.cjs');
 const { setStockLevel } = require('../stock/stockLevel.cjs');
 const { StockRefusal, receiveDelivery, cancelDelivery, paySupplier, listDeliveries, supplierAccounts } = require('../stock/purchases.cjs');
+const { fitsUnit, measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
 const { SHELF_SQL, saveVariants } = require('../stock/variants.cjs');
 const { importCatalogue } = require('../stock/catalogueImport.cjs');
+const { listFamilies, saveFamilies } = require('../sales/kitchenFamilies.cjs');
 const { startCount, setCounted, currentCount, cancelCount, closeCount, listCounts } = require('../stock/stockCounts.cjs');
 
 /** A restock tops a product up to this multiple of its threshold (the editor's demo rule). */
@@ -27,7 +29,7 @@ const MAX_QUANTITY = 100000;
 
 const refuse = (code, message) => ({ ok: false, code, message });
 
-function registerPosStockHandlers(ipcMain, databaseManager) {
+function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async () => false) {
   const db = databaseManager;
 
   const rowOf = (row) => ({
@@ -40,8 +42,9 @@ function registerPosStockHandlers(ipcMain, databaseManager) {
     costCents: row.cost_price === null || row.cost_price === undefined ? null : centsFromDb(row.cost_price),
     manageStock: !(row.manage_stock === 0 || row.manage_stock === false || row.manage_stock === '0'),
     barcode: row.barcode || null,
+    ...(measureOf(row.unit) ? { unit: measureOf(row.unit).unit } : {}),
   });
-  const COLUMNS = 'id, name, category, family, stock, min_stock, price, cost_price, manage_stock, barcode';
+  const COLUMNS = 'id, name, category, family, stock, min_stock, price, cost_price, manage_stock, barcode, unit';
   const productRow = async (id) => {
     const row = await db.getRow(`SELECT ${COLUMNS} FROM products WHERE id = ?`, [id]);
     return row ? rowOf(row) : null;
@@ -61,10 +64,11 @@ function registerPosStockHandlers(ipcMain, databaseManager) {
     const id = idOf(change?.productId);
     const delta = Number(change?.delta);
     if (!id) return refuse('unknown-product', 'Article introuvable');
-    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > MAX_QUANTITY) return refuse('invalid-quantity', 'Quantité invalide');
+    if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > MAX_QUANTITY) return refuse('invalid-quantity', 'Quantité invalide');
     const product = await productRow(id);
     if (!product) return refuse('unknown-product', 'Article introuvable');
-    if (product.stock + delta < 0) return refuse('below-zero', `Stock insuffisant: ${product.name} (${product.stock})`);
+    if (!fitsUnit(delta, product.unit)) return refuse('invalid-quantity', 'Quantité invalide');
+    if (roundQuantity(product.stock + delta) < 0) return refuse('below-zero', `Stock insuffisant: ${product.name} (${quantityText(product.stock, product.unit)})`);
     await setStockLevel(db, {
       productId: id,
       newStock: product.stock + delta,
@@ -100,9 +104,10 @@ function registerPosStockHandlers(ipcMain, databaseManager) {
     const id = idOf(change?.productId);
     const threshold = Number(change?.threshold);
     if (!id) return refuse('unknown-product', 'Article introuvable');
-    if (!Number.isInteger(threshold) || threshold < 0 || threshold > MAX_QUANTITY) return refuse('invalid-quantity', 'Seuil invalide');
+    if (!(threshold >= 0) || threshold > MAX_QUANTITY) return refuse('invalid-quantity', 'Seuil invalide');
     const product = await productRow(id);
     if (!product) return refuse('unknown-product', 'Article introuvable');
+    if (!fitsUnit(threshold, product.unit)) return refuse('invalid-quantity', 'Seuil invalide');
     if (product.threshold === threshold) return { ok: true, product, noChange: true };
     await db.runQuery('UPDATE products SET min_stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [threshold, id]);
     await db.runQuery(
@@ -139,10 +144,13 @@ function registerPosStockHandlers(ipcMain, databaseManager) {
   answer('pos:count-cancel', () => cancelCount(db));
   answer('pos:count-close', (options, author) => closeCount(db, author, options?.zeroMissing === true));
   answer('pos:variants-save', (item, author) => saveVariants(db, item, author));
-  answer('pos:catalogue-import', (list, author, event) => {
+  answer('pos:catalogue-import', async (list, author, event) => {
     if (list?.updateExisting) requirePermission(event, 'inventory', 'update');
-    return importCatalogue(db, list, author);
+    return importCatalogue(db, list, author, { kitchen: await hasModule('kitchen') });
   });
+  // What goes to the kitchen, family by family (licence module `kitchen`).
+  ipcMain.handle('pos:kitchen-families', () => listFamilies({ get: (...args) => db.getRow(...args), all: (...args) => db.getData(...args) }));
+  ipcMain.handle('pos:kitchen-families-save', (_event, answers) => saveFamilies(db, answers));
 }
 
 module.exports = { registerPosStockHandlers, RESTOCK_MULTIPLIER };

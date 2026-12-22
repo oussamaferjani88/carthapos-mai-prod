@@ -21,6 +21,7 @@ import { toast } from 'sonner';
 import KitchenState from '../components/KitchenState';
 import { ALL_ZONES, FloorPanel, FloorPlan, formatCents } from '../vendor/pos-ui';
 import { resolveLayoutDocument } from '../layout-renderer/LayoutPage';
+import { lineCents, perUnit, quantityText } from '../lib/units';
 
 const VALID_STATUSES = ['available', 'occupied', 'reserved', 'cleaning', 'merged', 'out_of_service'];
 
@@ -673,7 +674,7 @@ export default function Tables({ config: appConfig } = {}) {
         selectedOrder?.createdAt ? `depuis ${clockOf(selectedOrder.createdAt)}` : '',
         selectedTable.waiter,
       ].filter(Boolean).join(' · ')}
-      lines={selectedOrder?.lines.map((line, index) => ({ id: `${line.productId}-${index}`, quantity: line.quantity, name: line.detail ? `${line.name} (${line.detail})` : line.name, amount: money(line.unitPriceCents * line.quantity) }))}
+      lines={selectedOrder?.lines.map((line, index) => ({ id: `${line.productId}-${index}`, quantity: line.unit ? quantityText(line.quantity, line.unit) : line.quantity, name: line.detail ? `${line.name} (${line.detail})` : line.name, amount: money(lineCents(line)) }))}
       emptyText={selectedOrder ? undefined : selectedFloor.status === 'out' ? 'Table hors service' : 'Aucune commande en cours'}
       total={selectedOrder ? money(selectedOrder.totalCents) : undefined}
       actions={selectedFloor.status === 'out' ? [
@@ -775,7 +776,7 @@ export default function Tables({ config: appConfig } = {}) {
 
   const th = 'px-4 py-3 text-left text-sm font-medium text-muted-foreground';
   const splitLines = selectedOrder?.lines ?? [];
-  const splitTotal = splitPart ? splitLines.reduce((sum, line) => sum + (splitPart[line.productId] || 0) * line.unitPriceCents, 0) : 0;
+  const splitTotal = splitPart ? splitLines.reduce((sum, line) => sum + lineCents({ unitPriceCents: line.unitPriceCents, quantity: splitPart[line.productId] || 0 }), 0) : 0;
 
   return (
     <>
@@ -941,10 +942,10 @@ export default function Tables({ config: appConfig } = {}) {
                 const change = (next) => setSplitPart(prev => ({ ...prev, [line.productId]: Math.max(0, Math.min(line.quantity, next)) }));
                 return (
                   <li key={line.productId} className="flex items-center gap-3 border-t py-2 first:border-t-0">
-                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{line.name}</span>{line.detail ? <span className="block text-sm text-muted-foreground">{line.detail}</span> : null}<span className="text-sm text-muted-foreground">{money(line.unitPriceCents)}</span></span>
-                    <Button variant="outline" className="h-11 w-11 p-0" aria-label={`Un ${line.name} de moins`} disabled={count === 0} onClick={() => change(count - 1)}><Minus className="h-4 w-4" /></Button>
-                    <span className="w-12 text-center font-semibold tabular-nums">{count} / {line.quantity}</span>
-                    <Button variant="outline" className="h-11 w-11 p-0" aria-label={`Un ${line.name} de plus`} disabled={count >= line.quantity} onClick={() => change(count + 1)}><Plus className="h-4 w-4" /></Button>
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{line.name}</span>{line.detail ? <span className="block text-sm text-muted-foreground">{line.detail}</span> : null}<span className="text-sm text-muted-foreground">{money(line.unitPriceCents)}{perUnit(line.unit)}</span></span>
+                    <Button variant="outline" className="h-11 w-11 p-0" aria-label={`Un ${line.name} de moins`} disabled={count === 0} onClick={() => change(line.unit ? 0 : count - 1)}><Minus className="h-4 w-4" /></Button>
+                    <span className="min-w-12 text-center font-semibold tabular-nums">{line.unit ? quantityText(count, line.unit) : `${count} / ${line.quantity}`}</span>
+                    <Button variant="outline" className="h-11 w-11 p-0" aria-label={`Un ${line.name} de plus`} disabled={count >= line.quantity} onClick={() => change(line.unit ? line.quantity : count + 1)}><Plus className="h-4 w-4" /></Button>
                   </li>
                 );
               })}

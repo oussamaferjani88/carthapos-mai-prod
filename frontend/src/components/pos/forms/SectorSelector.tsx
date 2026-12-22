@@ -1,4 +1,4 @@
-import { Coffee, Croissant, Pill, Scissors, ShoppingBag, Store, Utensils, type LucideIcon } from 'lucide-react';
+import { Coffee, Croissant, Pill, Sandwich, Scissors, ShoppingBag, Store, Utensils, type LucideIcon } from 'lucide-react';
 import ChoiceCards from './ChoiceCards';
 
 interface SectorSelectorProps {
@@ -10,6 +10,7 @@ interface SectorSelectorProps {
 
 const ICONS: Record<string, LucideIcon> = {
   restaurant: Utensils,
+  'fast-food': Sandwich,
   cafe: Coffee,
   bakery: Croissant,
   retail: ShoppingBag,

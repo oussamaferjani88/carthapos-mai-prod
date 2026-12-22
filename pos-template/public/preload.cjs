@@ -190,6 +190,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   posCountClose: (options) => createIpcHandler('pos:count-close', options),
   posVariantsSave: (item) => createIpcHandler('pos:variants-save', item),
   posCatalogueImport: (list) => createIpcHandler('pos:catalogue-import', list),
+  posKitchenFamilies: () => createIpcHandler('pos:kitchen-families'),
+  posKitchenFamiliesSave: (answers) => createIpcHandler('pos:kitchen-families-save', answers),
 
   // ── Rapports (dedicated handlers — no raw SQL from renderer) ──
   reportDashboard: (opts) => createIpcHandler('report:dashboard', opts),

@@ -104,8 +104,8 @@ describe('module catalogue: its own rules', () => {
     expect(catalog.databaseRows().find((r) => r.name === 'barcode').isCore).toBe(false);
   });
 
-  test('the six sectors exist and their presets hold only sellable catalogue modules, with the mandatory set', () => {
-    expect(catalog.SECTORS.map((s) => s.id)).toEqual(['restaurant', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty']);
+  test('the seven sectors exist and their presets hold only sellable catalogue modules, with the mandatory set', () => {
+    expect(catalog.SECTORS.map((s) => s.id)).toEqual(['restaurant', 'fast-food', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty']);
     for (const sector of catalog.SECTORS) {
       const preset = catalog.sectorPreset(sector.id);
       const bad = preset.filter((id) => !catalog.isSellable(catalog.getModule(id)));

@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from './ui/switch';
 
 const NONE = 'none';
-const SAMPLE = { name: 'T-shirt coton', price: '35,00', family: 'Hauts', stock: '12', barcode: '6191234567890', cost: '18,00', size: 'M', color: 'Noir', minStock: '2', unit: 'pièce', supplier: 'Textile Sahel', description: '' };
+const SAMPLE = { name: 'T-shirt coton', price: '35,00', family: 'Hauts', stock: '12', barcode: '6191234567890', cost: '18,00', size: 'M', color: 'Noir', minStock: '2', unit: 'pièce', supplier: 'Textile Sahel', kitchen: 'non', description: '' };
 
 /** An empty list with the right titles, for an owner who starts from nothing. */
 function downloadModel(fields) {

@@ -9,7 +9,7 @@
 
 const { parseDate, parseInteger, parseNumber, parseTableNumber, knownServiceLocation } = require('./bi-data-utils');
 
-const BI_SCHEMA_VERSION = '2.3.0';
+const BI_SCHEMA_VERSION = '2.4.0';
 
 /**
  * Which exports this server loads. A POS installed months ago keeps exporting its own
@@ -61,7 +61,7 @@ const SCHEMAS = {
       { name: 'category', type: 'text', required: false },
       { name: 'family', type: 'text', required: false },
       { name: 'barcode', type: 'text', required: false },
-      { name: 'stock', type: 'integer', required: false },
+      { name: 'stock', type: 'real', required: false },
       { name: 'manage_stock', type: 'integer', required: false },
       { name: 'description', type: 'text', required: false },
       { name: 'image', type: 'text', required: false },
@@ -83,11 +83,11 @@ const SCHEMAS = {
     columns: [
       { name: 'product_id', type: 'integer', required: true },
       { name: 'product_name', type: 'text', required: true },
-      { name: 'stock', type: 'integer', required: false },
+      { name: 'stock', type: 'real', required: false },
       { name: 'category', type: 'text', required: false },
       { name: 'family', type: 'text', required: false },
       { name: 'price', type: 'real', required: false },
-      { name: 'times_sold', type: 'integer', required: false },
+      { name: 'times_sold', type: 'real', required: false },
       { name: 'manage_stock', type: 'integer', required: false },
     ],
   },
@@ -117,7 +117,7 @@ const SCHEMAS = {
       { name: 'sale_item_id', type: 'integer', required: true },
       { name: 'sale_id', type: 'integer', required: true },
       { name: 'product_id', type: 'integer', required: true },
-      { name: 'quantity', type: 'integer', required: true },
+      { name: 'quantity', type: 'real', required: true },
       { name: 'unit_price', type: 'real', required: true },
       { name: 'line_total', type: 'real', required: false },
       { name: 'vat_rate', type: 'real', required: false },
@@ -139,7 +139,7 @@ const SCHEMAS = {
       { name: 'sale_id', type: 'integer', required: false },
       { name: 'product_id', type: 'integer', required: false },
       { name: 'product_name', type: 'text', required: false },
-      { name: 'quantity', type: 'integer', required: false },
+      { name: 'quantity', type: 'real', required: false },
       { name: 'unit_price', type: 'real', required: false },
       { name: 'line_total', type: 'real', required: false },
       { name: 'department', type: 'text', required: false },
@@ -222,7 +222,7 @@ const SCHEMAS = {
       { name: 'closing_actual', type: 'real', required: false },
       { name: 'difference', type: 'real', required: false },
       { name: 'transaction_count', type: 'integer', required: false },
-      { name: 'items_sold', type: 'integer', required: false },
+      { name: 'items_sold', type: 'real', required: false },
       { name: 'created_at', type: 'datetime', required: false },
     ],
   },
@@ -232,9 +232,9 @@ const SCHEMAS = {
       { name: 'product_id', type: 'integer', required: true },
       { name: 'product_name', type: 'text', required: false },
       { name: 'movement_type', type: 'text', required: true },
-      { name: 'quantity', type: 'integer', required: false },
-      { name: 'stock_before', type: 'integer', required: false },
-      { name: 'stock_after', type: 'integer', required: false },
+      { name: 'quantity', type: 'real', required: false },
+      { name: 'stock_before', type: 'real', required: false },
+      { name: 'stock_after', type: 'real', required: false },
       { name: 'reason', type: 'text', required: false },
       { name: 'reference', type: 'text', required: false },
       { name: 'user_name', type: 'text', required: false },
@@ -260,7 +260,7 @@ const SCHEMAS = {
       { name: 'purchase_id', type: 'integer', required: true },
       { name: 'product_id', type: 'integer', required: false },
       { name: 'product_name', type: 'text', required: false },
-      { name: 'quantity', type: 'integer', required: true },
+      { name: 'quantity', type: 'real', required: true },
       { name: 'unit_cost', type: 'real', required: false },
       { name: 'previous_cost', type: 'real', required: false },
       { name: 'line_total', type: 'real', required: false },
@@ -327,9 +327,9 @@ const KNOWN_POS_DATASETS = [
  * (hidden).
  */
 const DATASET_META = {
-  tables: { module: 'tables', businessTypes: ['restaurant', 'cafe', 'hotel'] },
-  kitchen_orders: { module: 'kitchen', businessTypes: ['restaurant', 'cafe', 'bakery'] },
-  kitchen_order_items: { module: 'kitchen', businessTypes: ['restaurant', 'cafe', 'bakery'] },
+  tables: { module: 'tables', businessTypes: ['restaurant', 'fast-food', 'cafe', 'hotel'] },
+  kitchen_orders: { module: 'kitchen', businessTypes: ['restaurant', 'fast-food', 'cafe', 'bakery'] },
+  kitchen_order_items: { module: 'kitchen', businessTypes: ['restaurant', 'fast-food', 'cafe', 'bakery'] },
   suppliers: { module: 'suppliers', businessTypes: null },
   purchases: { module: 'suppliers', businessTypes: null },
   purchase_items: { module: 'suppliers', businessTypes: null },

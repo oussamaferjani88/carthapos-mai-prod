@@ -12,6 +12,7 @@ import { useMoney } from '../../hooks/useMoney';
 import { dayLabel, fold, localDay, reasonOf } from '../../lib/stockWork';
 import { cn } from '../../lib/utils';
 import DeliveryForm from './DeliveryForm';
+import { lineCents, quantityText } from '../../lib/units';
 
 function DeliveryState({ delivery, moneyCents }) {
   const [label, className] = delivery.cancelled ? ['Annulée', 'bg-muted text-muted-foreground']
@@ -134,8 +135,8 @@ export default function Deliveries({ supplierId = null, startNew = false, onBack
                 {open.lines.map((line) => (
                   <div key={line.productId} className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
                     <span className="min-w-0 flex-1 truncate font-medium">{line.name}</span>
-                    <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{line.quantity} × {moneyCents(line.costCents)}</span>
-                    <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents(line.quantity * line.costCents)}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{quantityText(line.quantity, line.unit)} × {moneyCents(line.costCents)}</span>
+                    <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents(lineCents({ unitPriceCents: line.costCents, quantity: line.quantity }))}</span>
                   </div>
                 ))}
               </div>

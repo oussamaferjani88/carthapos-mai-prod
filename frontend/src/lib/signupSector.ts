@@ -3,6 +3,7 @@ import type { SectorId } from "@/services/sectors";
 /** The activities offered at sign-up, and the generator's business type each one opens. */
 export const SIGNUP_ACTIVITIES = [
   { id: "restaurant", sector: "restaurant" },
+  { id: "fastFood", sector: "fast-food" },
   { id: "cafe", sector: "cafe" },
   { id: "bakery", sector: "bakery" },
   { id: "clothing", sector: "retail" },

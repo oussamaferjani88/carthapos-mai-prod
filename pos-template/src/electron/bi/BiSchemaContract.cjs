@@ -15,9 +15,11 @@
  *
  * v2.3 — sales.order_type; item_name, size and color on sale_items; the suppliers
  *         module's purchases, purchase_items and supplier_payments.
+ *
+ * v2.4 — quantities and stock figures may have three decimals (products sold by weight).
  */
 
-const BI_SCHEMA_VERSION = '2.3.0';
+const BI_SCHEMA_VERSION = '2.4.0';
 const EXPORT_VERSION = '2.0.0';
 const GENERATOR_VERSION = '2.0.0';
 
@@ -58,7 +60,7 @@ const SCHEMAS = {
       { name: 'sale_item_id',   type: 'integer',  required: true,  description: 'Unique sale item identifier' },
       { name: 'sale_id',        type: 'integer',  required: true,  description: 'FK to sales' },
       { name: 'product_id',     type: 'integer',  required: true,  description: 'FK to products' },
-      { name: 'quantity',       type: 'integer',  required: true,  description: 'Quantity sold' },
+      { name: 'quantity',       type: 'real',     required: true,  description: 'Quantity sold' },
       { name: 'unit_price',     type: 'real',     required: true,  description: 'Unit price at time of sale' },
       { name: 'line_total',     type: 'real',     required: false, description: 'quantity * unit_price' },
       { name: 'vat_rate',       type: 'real',     required: false, description: 'VAT rate applied (%)' },
@@ -107,7 +109,7 @@ const SCHEMAS = {
       { name: 'sale_id',               type: 'integer',  required: false, description: 'FK to sales (denormalized from kitchen_orders)' },
       { name: 'product_id',            type: 'integer',  required: false, description: 'FK to products (nullable — items may only have a name)' },
       { name: 'product_name',          type: 'text',     required: false, description: 'Item name (denormalized from items JSON)' },
-      { name: 'quantity',              type: 'integer',  required: false, description: 'Quantity ordered' },
+      { name: 'quantity',              type: 'real',     required: false, description: 'Quantity ordered' },
       { name: 'unit_price',            type: 'real',     required: false, description: 'Unit price at time of order' },
       { name: 'line_total',            type: 'real',     required: false, description: 'quantity * unit_price' },
       { name: 'department',            type: 'text',     required: false, description: 'Kitchen department (denormalized from kitchen_orders)' },
@@ -123,9 +125,9 @@ const SCHEMAS = {
       { name: 'product_id',      type: 'integer',  required: true,  description: 'FK to products' },
       { name: 'product_name',    type: 'text',     required: false, description: 'Product name (denormalized)' },
       { name: 'movement_type',   type: 'text',     required: true,  description: 'Type (in/out/adjustment/purchase/waste/return/sale)' },
-      { name: 'quantity',        type: 'integer',  required: true,  description: 'Quantity moved (positive)' },
-      { name: 'stock_before',    type: 'integer',  required: false, description: 'Stock level before movement' },
-      { name: 'stock_after',     type: 'integer',  required: false, description: 'Stock level after movement' },
+      { name: 'quantity',        type: 'real',     required: true,  description: 'Quantity moved (positive)' },
+      { name: 'stock_before',    type: 'real',     required: false, description: 'Stock level before movement' },
+      { name: 'stock_after',     type: 'real',     required: false, description: 'Stock level after movement' },
       { name: 'reason',          type: 'text',     required: false, description: 'Reason / description' },
       { name: 'reference',       type: 'text',     required: false, description: 'External reference (PO number, etc.)' },
       { name: 'user_name',       type: 'text',     required: false, description: 'User who performed the movement' },
@@ -154,7 +156,7 @@ const SCHEMAS = {
       { name: 'purchase_id',      type: 'integer', required: true,  description: 'FK to purchases' },
       { name: 'product_id',       type: 'integer', required: false, description: 'FK to products' },
       { name: 'product_name',     type: 'text',    required: false, description: 'Product name on the day of the delivery' },
-      { name: 'quantity',         type: 'integer', required: true,  description: 'Units received' },
+      { name: 'quantity',         type: 'real', required: true,  description: 'Units received' },
       { name: 'unit_cost',        type: 'real',    required: false, description: 'Cost price of a unit' },
       { name: 'previous_cost',    type: 'real',    required: false, description: 'Cost price before this delivery' },
       { name: 'line_total',       type: 'real',    required: false, description: 'quantity * unit_cost' },
@@ -234,7 +236,7 @@ const SCHEMAS = {
       { name: 'closing_actual',       type: 'real',     required: false, description: 'Actual closing amount' },
       { name: 'difference',           type: 'real',     required: false, description: 'Cash difference' },
       { name: 'transaction_count',    type: 'integer',  required: false, description: 'Total transactions' },
-      { name: 'items_sold',           type: 'integer',  required: false, description: 'Total items sold' },
+      { name: 'items_sold',           type: 'real',     required: false, description: 'Total items sold' },
       { name: 'notes',                type: 'text',     required: false, description: 'Report notes' },
       { name: 'printed_at',           type: 'datetime', required: false, description: 'Report printed timestamp' },
       { name: 'created_at',           type: 'datetime', required: false, description: 'Record creation timestamp' },
@@ -271,8 +273,8 @@ const SCHEMAS = {
       { name: 'category',                type: 'text',     required: false, description: 'Product category' },
       { name: 'family',                  type: 'text',     required: false, description: 'Product family / group' },
       { name: 'barcode',                 type: 'text',     required: false, description: 'EAN-13 barcode' },
-      { name: 'stock',                   type: 'integer',  required: false, description: 'Current stock quantity' },
-      { name: 'min_stock',               type: 'integer',  required: false, description: 'Minimum stock (reorder point)' },
+      { name: 'stock',                   type: 'real',     required: false, description: 'Current stock quantity' },
+      { name: 'min_stock',               type: 'real',     required: false, description: 'Minimum stock (reorder point)' },
       { name: 'unit',                    type: 'text',     required: false, description: 'Unit of measure' },
       { name: 'supplier',                type: 'text',     required: false, description: 'Supplier name' },
       { name: 'description',             type: 'text',     required: false, description: 'Product description' },
@@ -312,15 +314,15 @@ const SCHEMAS = {
     columns: [
       { name: 'product_id',     type: 'integer',  required: true,  description: 'FK to products' },
       { name: 'product_name',   type: 'text',     required: true,  description: 'Product name (denormalized)' },
-      { name: 'stock',          type: 'integer',  required: false, description: 'Current stock quantity' },
-      { name: 'min_stock',      type: 'integer',  required: false, description: 'Minimum stock level' },
+      { name: 'stock',          type: 'real',     required: false, description: 'Current stock quantity' },
+      { name: 'min_stock',      type: 'real',     required: false, description: 'Minimum stock level' },
       { name: 'category',       type: 'text',     required: false, description: 'Product category' },
       { name: 'family',         type: 'text',     required: false, description: 'Product family' },
       { name: 'price',          type: 'real',     required: false, description: 'Selling price' },
       { name: 'cost_price',     type: 'real',     required: false, description: 'Cost price' },
       { name: 'unit',           type: 'text',     required: false, description: 'Unit of measure' },
       { name: 'supplier',       type: 'text',     required: false, description: 'Supplier name' },
-      { name: 'times_sold',     type: 'integer',  required: false, description: 'Total units sold' },
+      { name: 'times_sold',     type: 'real',     required: false, description: 'Total units sold' },
       { name: 'inventory_value',type: 'real',     required: false, description: 'stock * price (inventory valuation)' },
       { name: 'needs_reorder',  type: 'integer',  required: false, description: 'Stock <= min_stock (0/1)' },
       { name: 'manage_stock',    type: 'integer',  required: false, description: 'Stock managed in inventory (0/1)' },

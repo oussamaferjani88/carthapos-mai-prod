@@ -8,6 +8,7 @@ import { PageHeader } from '../components/PageKit';
 import { Button } from '../components/ui/button';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { useMoney } from '../hooks/useMoney';
+import { quantityText } from '../lib/units';
 
 const REFRESH_MS = 15000;
 const COLUMNS = [
@@ -69,7 +70,7 @@ export default function Takeaway() {
       <ul className="mt-3 space-y-1 border-t pt-3 text-[15px]">
         {order.lines.map((line, index) => (
           <li key={index} className="flex gap-2">
-            <span className="w-7 shrink-0 text-right font-bold tabular-nums">{line.quantity}×</span>
+            <span className="min-w-7 shrink-0 text-right font-bold tabular-nums">{line.unit ? quantityText(line.quantity, line.unit) : `${line.quantity}×`}</span>
             <span className="min-w-0">{line.name}{line.detail ? <span className="block text-sm text-muted-foreground">{line.detail}</span> : null}</span>
           </li>
         ))}

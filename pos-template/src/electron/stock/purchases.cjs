@@ -11,6 +11,7 @@
  * so the drawer still balances when it is closed.
  */
 
+const { fitsUnit, measureOf, quantityText } = require('./units.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { moveStock } = require('./stockLevel.cjs');
 
@@ -107,11 +108,12 @@ async function receiveDelivery(db, author, sent) {
     const productId = idOf(line?.productId);
     const quantity = Number(line?.quantity);
     if (!productId) refuse('unknown-product', 'Article introuvable');
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) refuse('invalid-quantity', 'Quantité invalide');
+    if (!(quantity > 0) || quantity > MAX_QUANTITY) refuse('invalid-quantity', 'Quantité invalide');
+    if (!fitsUnit(quantity, 'kg')) refuse('invalid-quantity', 'Quantité invalide');
     return { productId, quantity, costCents: cents(line?.costCents, "Prix d'achat") };
   });
   if (new Set(wanted.map((line) => line.productId)).size !== wanted.length) refuse('duplicate', 'Un produit est présent deux fois');
-  const totalCents = wanted.reduce((sum, line) => sum + line.quantity * line.costCents, 0);
+  const totalCents = wanted.reduce((sum, line) => sum + Math.round(line.quantity * line.costCents), 0);
   if (totalCents > MAX_CENTS) refuse('invalid-amount', 'Total invalide');
   const paidCents = cents(sent?.paidCents ?? 0, 'Montant payé');
   if (paidCents > totalCents) refuse('too-much', 'Le montant payé dépasse le total de la réception');
@@ -123,8 +125,9 @@ async function receiveDelivery(db, author, sent) {
       'INSERT INTO purchases (supplier_id, supplier_name, reference, purchase_date, total, notes, user_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [supplier.id, supplier.name, text(sent?.reference, 60), await dayOf(tx, sent?.date), totalCents / 100, text(sent?.notes, 300), author.name]);
     for (const line of wanted) {
-      const product = await tx.get('SELECT id, name, cost_price, manage_stock FROM products WHERE id = ?', [line.productId]);
+      const product = await tx.get('SELECT id, name, cost_price, manage_stock, unit FROM products WHERE id = ?', [line.productId]);
       if (!product) refuse('unknown-product', 'Article introuvable');
+      if (!fitsUnit(line.quantity, product.unit)) refuse('invalid-quantity', `« ${product.name} » : quantité entière`);
       await tx.run('INSERT INTO purchase_items (purchase_id, product_id, product_name, quantity, unit_cost, previous_cost) VALUES (?, ?, ?, ?, ?, ?)',
         [id, product.id, product.name, line.quantity, line.costCents / 100, product.cost_price]);
       // A free unit (a gift) does not make the product worth nothing.
@@ -147,11 +150,11 @@ async function cancelDelivery(db, author, sentId) {
     if (!delivery) refuse('not-found', 'Réception introuvable');
     if (delivery.status === 'cancelled') refuse('cancelled', 'Cette réception est déjà annulée');
     for (const item of await tx.all('SELECT * FROM purchase_items WHERE purchase_id = ?', [id])) {
-      const product = await tx.get('SELECT id, name, stock, cost_price, manage_stock FROM products WHERE id = ?', [item.product_id]);
+      const product = await tx.get('SELECT id, name, stock, cost_price, manage_stock, unit FROM products WHERE id = ?', [item.product_id]);
       if (!product) continue;
       if (isManaged(product.manage_stock)) {
         const left = product.stock || 0;
-        if (left < item.quantity) refuse('already-sold', `Des unités de « ${product.name} » sont déjà parties : il en reste ${left} sur ${item.quantity} reçues`);
+        if (left < item.quantity) refuse('already-sold', `Des unités de « ${product.name} » sont déjà parties : il en reste ${quantityText(left, product.unit)} sur ${quantityText(item.quantity, product.unit)} reçues`);
         await moveStock(tx, { productId: product.id, delta: -item.quantity, type: 'correction', reason: `Réception annulée (${delivery.supplier_name})`, reference: `ACHAT-${id}`, userName: author.name });
       }
       const costStands = item.unit_cost > 0 && centsFromDb(product.cost_price) === centsFromDb(item.unit_cost);
@@ -189,12 +192,12 @@ async function listDeliveries(db, supplierId, limit = 200) {
   const all = (sql, params) => db.getData(sql, params);
   const rows = (await withDue(all, idOf(supplierId))).reverse().slice(0, limit);
   const items = rows.length > 0
-    ? await all(`SELECT * FROM purchase_items WHERE purchase_id IN (${rows.map(() => '?').join(',')}) ORDER BY id`, rows.map((row) => row.id)) : [];
+    ? await all(`SELECT i.*, p.unit FROM purchase_items i LEFT JOIN products p ON p.id = i.product_id WHERE i.purchase_id IN (${rows.map(() => '?').join(',')}) ORDER BY i.id`, rows.map((row) => row.id)) : [];
   return rows.map((row) => ({
     id: row.id, supplierId: row.supplier_id, supplierName: row.supplier_name, reference: row.reference || '', date: row.purchase_date,
     notes: row.notes || '', by: row.user_name || '', cancelled: row.status === 'cancelled', totalCents: row.totalCents, dueCents: row.dueCents,
     lines: items.filter((item) => item.purchase_id === row.id).map((item) => ({
-      productId: String(item.product_id), name: item.product_name, quantity: item.quantity, costCents: centsFromDb(item.unit_cost),
+      productId: String(item.product_id), name: item.product_name, ...(measureOf(item.unit) ? { unit: measureOf(item.unit).unit } : {}), quantity: item.quantity, costCents: centsFromDb(item.unit_cost),
     })),
   }));
 }

@@ -25,6 +25,7 @@ import ProductQuickView from '../components/ProductQuickView';
 import ProductTableView from '../components/ProductTableView';
 import ProductBulkToolbar from '../components/ProductBulkToolbar';
 import CatalogueImportDialog from '../components/CatalogueImportDialog';
+import KitchenFamiliesDialog from '../components/KitchenFamiliesDialog';
 import VariantsDialog from '../components/VariantsDialog';
 import { groupRows, newBarcode } from '../lib/productVariants';
 import { reasonOf } from '../lib/stockWork';
@@ -35,6 +36,7 @@ import {
   LayoutGrid, List, ArrowUpDown, ChevronDown, Upload, Download, Copy,
   Box, Truck, Percent, Tag, Eye, X, ShoppingCart, DollarSign, TrendingUp, ChefHat, Shirt
 } from 'lucide-react';
+import { perUnit, quantityText } from '../lib/units';
 
 const FamilyIcon = ({ iconName, className = 'w-4 h-4' }) => {
   const IconComponent = getIconComponent(iconName);
@@ -125,6 +127,9 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const [defaultVatRateId, setDefaultVatRateId] = useState(null);
   const [taxEnabled, setTaxEnabled] = useState(true);
   const [kitchenDepartments, setKitchenDepartments] = useState([]);
+  // What goes to the kitchen, family by family; `cooked: null` = nobody said yet.
+  const [kitchenFamilies, setKitchenFamilies] = useState([]);
+  const [kitchenOpen, setKitchenOpen] = useState(false);
   const [kitchenFilter, setKitchenFilter] = useState('all');
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [quickViewProduct, setQuickViewProduct] = useState(null);
@@ -157,11 +162,12 @@ export default function Products({ enabledModules = NO_MODULES }) {
     if (!window.electronAPI) return;
     try {
       setLoading(true);
-      const [productsData, familiesData, vatData, kitchenDeptData] = await Promise.all([
+      const [productsData, familiesData, vatData, kitchenDeptData, kitchenFamilyData] = await Promise.all([
         isPreviewMode() ? null : window.electronAPI.getProducts(),
         window.electronAPI.getFamilies?.() || [],
         window.electronAPI.getVatRates?.() || [],
-        isKitchenEnabled ? (window.electronAPI.getKitchenDepartments?.() || []) : []
+        isKitchenEnabled ? (window.electronAPI.getKitchenDepartments?.() || []) : [],
+        isKitchenEnabled ? Promise.resolve(window.electronAPI.posKitchenFamilies?.() || []).catch(() => []) : []
       ]);
 
       const prods = isPreviewMode() ? DEMO_PRODUCTS : groupRows(productsData || []);
@@ -180,6 +186,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
       setFamilies(fams);
       setVatRates(vatData || []);
       setKitchenDepartments(kitchenDeptData || []);
+      setKitchenFamilies(kitchenFamilyData || []);
 
       if (window.electronAPI.getAllSettings) {
         try {
@@ -239,6 +246,8 @@ export default function Products({ enabledModules = NO_MODULES }) {
     await window.electronAPI?.addFamily?.(name, null, '');
     setFamilies(prev => (prev.some(f => f.name === name) ? prev : [...prev, { name, icon: '', product_count: 0 }]));
   }, []);
+
+  const kitchenOf = useCallback((name) => kitchenFamilies.find((entry) => entry.name === name), [kitchenFamilies]);
 
   const initiateDeleteFamily = useCallback(async (familyName) => {
     if (!window.electronAPI) return;
@@ -585,10 +594,10 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const handleExportCSV = useCallback((only) => {
     const listed = only ? products.filter(p => only.has(p.id)) : sortedAndFiltered;
     const sized = listed.some(p => p.variants);
-    const headers = ['Nom', ...(sized ? ['Taille', 'Couleur'] : []), 'Famille', 'Prix', 'Coût', 'Stock', 'Stock Min', 'Unité', ...(isSupplierEnabled ? ['Fournisseur'] : []), 'Code-barres', 'Description'];
+    const headers = ['Nom', ...(sized ? ['Taille', 'Couleur'] : []), 'Famille', 'Prix', 'Coût', 'Stock', 'Stock Min', 'Unité', ...(isSupplierEnabled ? ['Fournisseur'] : []), ...(isKitchenEnabled ? ['Cuisine'] : []), 'Code-barres', 'Description'];
     const followed = (p) => !(p.manage_stock === 0 || p.manage_stock === false);
     const rows = listed.flatMap(p => (p.variants ?? [p]).map(row => [
-      p.name, ...(sized ? [row.size || '', row.color || ''] : []), p.family || '', row.price, row.cost_price || 0, followed(row) ? row.stock || 0 : '', row.min_stock || 0, p.unit || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), row.barcode ? `="${row.barcode}"` : '', p.description || ''
+      p.name, ...(sized ? [row.size || '', row.color || ''] : []), p.family || '', row.price, row.cost_price || 0, followed(row) ? row.stock || 0 : '', row.min_stock || 0, p.unit || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), ...(isKitchenEnabled ? [p.requires_kitchen === 1 || p.requires_kitchen === true ? 'oui' : 'non'] : []), row.barcode ? `="${row.barcode}"` : '', p.description || ''
     ]));
     // « ; » and a decimal comma: how Excel reads a list in French. A code written ="619…" keeps all its digits there.
     const cell = (value) => `"${(typeof value === 'number' ? String(value).replace('.', ',') : String(value)).replace(/"/g, '""')}"`;
@@ -598,7 +607,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
     const a = document.createElement('a');
     a.href = url; a.download = `produits_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click(); URL.revokeObjectURL(url);
-  }, [products, sortedAndFiltered, isSupplierEnabled]);
+  }, [products, sortedAndFiltered, isSupplierEnabled, isKitchenEnabled]);
 
   if (loading) {
     return (
@@ -619,6 +628,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
     );
   }
 
+  const unsaidFamilies = kitchenFamilies.filter((entry) => entry.cooked === null);
   const withPictures = sortedAndFiltered.some((product) => product.image);
 
   return (
@@ -640,10 +650,26 @@ export default function Products({ enabledModules = NO_MODULES }) {
             <Button variant="outline" className="h-11" onClick={() => setFamilyDialogOpen(true)} disabled={!canManage}>
               <Settings className="h-4 w-4 mr-1" /> Familles
             </Button>
+            {isKitchenEnabled && kitchenFamilies.length > 0 && (
+              <Button variant="outline" className="h-11" onClick={() => setKitchenOpen(true)} disabled={!canUpdate}>
+                <ChefHat className="h-4 w-4 mr-1" /> Cuisine
+              </Button>
+            )}
             <Button className="h-11" onClick={() => { setEditingProduct(null); setCopyOf(null); setDialogOpen(true); }} disabled={!canCreate}>
               <Plus className="h-4 w-4 mr-1" /> Nouveau produit
             </Button>
         </PageHeader>
+
+        {unsaidFamilies.length > 0 && (
+          <div role="status" data-testid="kitchen-unsaid" className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3">
+            <ChefHat className="h-5 w-5 shrink-0 text-warning" />
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="block font-semibold">Ces produits ne partent pas en cuisine</span>
+              {unsaidFamilies.slice(0, 5).map((entry) => entry.name || 'Sans famille').join(', ')}{unsaidFamilies.length > 5 ? ` et ${unsaidFamilies.length - 5} autres` : ''}. Dites une fois lesquels se préparent.
+            </p>
+            <Button className="h-11" onClick={() => setKitchenOpen(true)} disabled={!canUpdate}>Choisir</Button>
+          </div>
+        )}
 
         <StatStrip
           items={[
@@ -799,7 +825,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
                   {/* Prices */}
                   <div className="mb-2 flex items-end justify-between">
                     <div>
-                      <p className="text-lg font-bold tabular-nums">{formatPrice(product.price)}</p>
+                      <p className="text-lg font-bold tabular-nums">{formatPrice(product.price)}{perUnit(product.unit)}</p>
                       {product.cost_price > 0 && (
                         <p className="text-xs text-muted-foreground">Coût: {formatPrice(product.cost_price)}</p>
                       )}
@@ -828,7 +854,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
                         }}
                       />
                     </div>
-                    <span className={`text-xs font-medium tabular-nums ${negativeStock ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{stock} en stock</span>
+                    <span className={`text-xs font-medium tabular-nums ${negativeStock ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{quantityText(stock, product.unit)} en stock</span>
                   </div>
                   )}
 
@@ -898,10 +924,12 @@ export default function Products({ enabledModules = NO_MODULES }) {
         defaultVatRateId={defaultVatRateId}
         taxEnabled={taxEnabled}
         kitchenDepartments={kitchenDepartments}
+        kitchenOf={kitchenOf}
         copyOf={copyOf}
         onVariants={hasVariants ? setVariantsOf : undefined}
       />
 
+      <KitchenFamiliesDialog open={kitchenOpen} families={kitchenFamilies} departments={kitchenDepartments} onSaved={loadData} onClose={() => setKitchenOpen(false)} />
       <CatalogueImportDialog open={importOpen} modules={enabledModules} onImported={loadData} onClose={() => setImportOpen(false)} />
       <VariantsDialog item={variantsOf} variants={variantsOf?.variants ?? NO_MODULES} showBarcode={isBarcodeEnabled} onSaved={loadData} onClose={() => setVariantsOf(null)} />
 

@@ -25,6 +25,7 @@ import api from "../lib/api";
 
 const BUSINESS_TYPE_LABELS = {
   restaurant: "Restaurant",
+  "fast-food": "Fast-food",
   cafe: "Café",
   bakery: "Boulangerie",
   retail: "Commerce de détail",

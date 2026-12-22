@@ -34,6 +34,7 @@ const { dashcardsForModules } = require('../bi-masters/cardModules');
 // for the admin flow and to give clear errors.
 const BUSINESS_COLLECTIONS = {
   restaurant: 'Restaurant',
+  'fast-food': 'Fast-food',
   cafe: 'Cafe',
   bakery: 'Boulangerie',
   retail: 'Retail',

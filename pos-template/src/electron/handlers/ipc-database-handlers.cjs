@@ -8,6 +8,8 @@ const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
 const { followItem } = require('../stock/variants.cjs');
 
 /** { get, run } promises over a raw sqlite3 handle. */
+const { renameFamily } = require('../sales/kitchenFamilies.cjs');
+
 function promisedDb(db) {
   return {
     get: (sql, params = []) => new Promise((resolve, reject) => db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)))),
@@ -686,6 +688,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
       const db = getDatabase();
       if (!db) throw new Error('Database not initialized');
       return new Promise((resolve, reject) => {
+        renameFamily(promisedDb(db), oldFamily, newFamily).catch((error) => console.warn('Kitchen choice of the family not moved:', error.message));
         db.run('UPDATE products SET family = ? WHERE family = ?', [newFamily, oldFamily], function(err) {
           if (err) reject(err);
           else {

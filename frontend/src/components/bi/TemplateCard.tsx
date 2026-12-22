@@ -6,6 +6,7 @@ import {
   Croissant,
   Hotel,
   Pill,
+  Sandwich,
   Scissors,
   ShoppingBag,
   ShoppingCart,
@@ -18,6 +19,7 @@ import type { BiDashboardTemplate } from "@/lib/bi-client";
 
 const BUSINESS_ICONS: Record<string, typeof Coffee> = {
   restaurant: UtensilsCrossed,
+  "fast-food": Sandwich,
   cafe: Coffee,
   bakery: Croissant,
   retail: ShoppingBag,
@@ -30,6 +32,7 @@ const BUSINESS_ICONS: Record<string, typeof Coffee> = {
 const ICONS_BY_NAME: Record<string, typeof Coffee> = {
   Coffee,
   ChefHat,
+  Sandwich,
   Croissant,
   ShoppingCart,
   Pill,

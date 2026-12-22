@@ -37,6 +37,10 @@ const BUSINESS_TYPE_DATASETS = {
     'kitchen_orders', 'kitchen_order_items', 'kitchen_departments', 'table_reservations',
     'product_families',
   ],
+  'fast-food': [
+    'sales', 'sale_items', 'products', 'customers', 'tables',
+    'kitchen_orders', 'kitchen_order_items', 'kitchen_departments', 'product_families',
+  ],
   cafe: [
     'sales', 'sale_items', 'products', 'customers', 'tables',
     'kitchen_orders', 'kitchen_order_items', 'kitchen_departments', 'product_families',
@@ -173,7 +177,7 @@ const DATASETS = new Map([
                    CASE WHEN p.stock <= p.min_stock THEN 1 ELSE 0 END AS needs_reorder
             FROM products p
             LEFT JOIN (
-              SELECT si.product_id, SUM(si.quantity) AS qty_sold
+              SELECT si.product_id, ROUND(SUM(si.quantity), 3) AS qty_sold
               FROM sale_items si
               GROUP BY si.product_id
             ) sold ON p.id = sold.product_id
@@ -214,7 +218,7 @@ const DATASETS = new Map([
                     strftime('%Y-%m-%d %H:%M:%S', created_at) AS created_at
              FROM restaurant_tables ORDER BY table_number ASC`,
       module: 'tables',
-      businessTypes: ['restaurant', 'cafe', 'hotel'],
+      businessTypes: ['restaurant', 'fast-food', 'cafe', 'hotel'],
       category: 'dimension',
       description: 'Restaurant table layout and status',
       required: false,
@@ -237,7 +241,7 @@ const DATASETS = new Map([
                     strftime('%Y-%m-%d %H:%M:%S', updated_at) AS updated_at
              FROM kitchen_orders ORDER BY created_at DESC`,
       module: 'kitchen',
-      businessTypes: ['restaurant', 'cafe', 'bakery'],
+      businessTypes: ['restaurant', 'fast-food', 'cafe', 'bakery'],
       category: 'fact',
       description: 'Kitchen order lifecycle with full timeline',
       required: false,
@@ -263,7 +267,7 @@ const DATASETS = new Map([
             FROM kitchen_orders ko, json_each(ko.items) je
             ORDER BY ko.id, CAST(je.key AS INTEGER)`,
       module: 'kitchen',
-      businessTypes: ['restaurant', 'cafe', 'bakery'],
+      businessTypes: ['restaurant', 'fast-food', 'cafe', 'bakery'],
       category: 'fact',
       description: 'Normalized line items per kitchen order (extracted from items JSON)',
       required: false,
@@ -279,7 +283,7 @@ const DATASETS = new Map([
                     strftime('%Y-%m-%d %H:%M:%S', created_at) AS created_at
              FROM kitchen_departments ORDER BY sort_order ASC, name ASC`,
       module: 'kitchen',
-      businessTypes: ['restaurant', 'cafe', 'bakery'],
+      businessTypes: ['restaurant', 'fast-food', 'cafe', 'bakery'],
       category: 'dimension',
       description: 'Kitchen department/station configuration',
       required: false,
@@ -299,7 +303,7 @@ const DATASETS = new Map([
              LEFT JOIN restaurant_tables rt ON tr.table_id = rt.id
              ORDER BY tr.reservation_date DESC, tr.reservation_time DESC`,
       module: 'tables',
-      businessTypes: ['restaurant', 'cafe', 'hotel'],
+      businessTypes: ['restaurant', 'fast-food', 'cafe', 'hotel'],
       category: 'fact',
       description: 'Table reservations with guest and table details',
       required: false,

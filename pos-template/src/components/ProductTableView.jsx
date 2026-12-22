@@ -5,6 +5,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
 import { getImageStyle } from '../utils/imageSettings';
+import { perUnit, quantityText } from '../lib/units';
 
 const ProductTableView = memo(function ProductTableView({
   products,
@@ -36,7 +37,7 @@ const ProductTableView = memo(function ProductTableView({
     const minStock = product.min_stock ?? 0;
     if (stock === 0) return <Badge variant="destructive" className="text-xs">Rupture</Badge>;
     if (minStock > 0 && stock <= minStock) return <Badge variant="outline" className="text-xs text-warning border-warning/30 bg-warning-soft">Faible</Badge>;
-    return <Badge variant="default" className="text-xs bg-success-soft text-success border-success/30">{stock}</Badge>;
+    return <Badge variant="default" className="text-xs bg-success-soft text-success border-success/30">{quantityText(stock, product.unit)}</Badge>;
   };
 
   const getMargin = (product) => {
@@ -115,7 +116,7 @@ const ProductTableView = memo(function ProductTableView({
                 <TableCell>
                   <Badge variant="secondary" className="text-xs">{product.family || '—'}</Badge>
                 </TableCell>
-                <TableCell className="text-right font-semibold tabular-nums">{formatPrice(product.price)}</TableCell>
+                <TableCell className="text-right font-semibold tabular-nums">{formatPrice(product.price)}{perUnit(product.unit)}</TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">{formatPrice(product.cost_price || 0)}</TableCell>
                 <TableCell className="text-right">{getMargin(product)}</TableCell>
                 <TableCell className="text-center">{getStockBadge(product)}</TableCell>

@@ -56,6 +56,18 @@ const DASHBOARDS = {
       ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, CASH_SECTION, STOCK_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
     ],
   },
+  'fast-food': {
+    name: 'Fast-food — modèle',
+    description: 'Tableau de bord type d’un fast-food : ventes, cuisine, heures de pointe, sur place et à emporter, caisse et stock.',
+    sections: [
+      SALES_SECTION,
+      section('Cuisine et heures de pointe', [
+        KITCHEN.kitchenOrders, KITCHEN.prepTime, KITCHEN.kitchenByStatus,
+        KITCHEN.peakHours, KITCHEN.itemsByDepartment, KITCHEN.tables,
+      ]),
+      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, CASH_SECTION, STOCK_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
+    ],
+  },
   cafe: {
     name: 'Café / Bar — modèle',
     description: 'Tableau de bord type d’un café ou d’un bar : heures de pointe, produits, tables, caisse et clients fidèles.',

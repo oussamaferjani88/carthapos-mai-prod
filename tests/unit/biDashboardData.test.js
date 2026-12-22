@@ -52,7 +52,7 @@ describe('the data behind the dashboards', () => {
 
   it('the cleaning rules type the new columns', () => {
     expect(DATASET_RULES.sales.text).toEqual(expect.arrayContaining(['cashier_name', 'cashier_full_name']));
-    expect(DATASET_RULES.products.integer).toContain('min_stock');
+    expect(DATASET_RULES.products.numeric).toContain('min_stock');
     expect(DATASET_RULES.appointments.numeric).toContain('service_price');
     expect(DATASET_RULES.appointments.text).toContain('service_name');
   });

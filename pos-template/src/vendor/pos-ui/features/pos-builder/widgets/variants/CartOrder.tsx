@@ -9,11 +9,13 @@ import { useShopFeatures } from '../shopFeatures';
 import { TICKET_DEFAULTS } from '../ticketOptions';
 import { DEMO_TABLE } from '../../demo/demoData';
 import { formatCents, withCurrency } from '../../demo/money';
+import { articlesOf, lineCents, quantityText, roundQuantity } from '../../demo/quantity';
 import { MOCK_CART_SUBTOTAL, MOCK_CART_TAX, MOCK_CART_TOTAL } from '../mockData';
 import { useSampleShop } from '../tradeSamples';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
 import { ReceiptDialog, type CartProps } from '../Cart';
 import { LineDetail } from '../LineDetail';
+import { MeasureButton } from '../MeasureButton';
 import { NoteDialog, TableDialog } from './ServiceDialogs';
 import { clockTime, COURSE_KEYS, COURSES, courseOf, SERVICE_COLORS, type Course } from './service';
 
@@ -23,6 +25,8 @@ interface OrderLine {
   readonly detail?: string;
   readonly course: Course;
   readonly quantity: number;
+  /** Sold by measure: « kg ». */
+  readonly measure?: string;
   /** Units already sent to the kitchen. */
   readonly sent: number;
   readonly note: string;
@@ -64,9 +68,10 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
         detail: line.detail,
         course: courseOf(sales.products.find((product) => product.id === line.productId.split('~')[0])?.category),
         quantity: line.quantity,
+        measure: line.unit,
         sent: line.sent ?? 0,
         note: line.note ?? '',
-        amount: money(line.unitPriceCents * line.quantity),
+        amount: money(lineCents(line)),
       }))
     : samples.cart.map((line, index) => ({
         id: line.id,
@@ -183,7 +188,7 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
                 {lines
                   .filter((line) => line.course === course)
                   .map((line) => {
-                    const pending = Math.max(0, line.quantity - line.sent);
+                    const pending = articlesOf(Math.max(0, roundQuantity(line.quantity - line.sent)), line.measure);
                     return (
                       <li key={line.id} data-testid={`order-line-${line.id}`} className="flex min-w-0 flex-col" style={{ gap: 2 }}>
                         <div className="flex min-w-0 items-center" style={{ gap: 6 }}>
@@ -211,6 +216,9 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
                               </span>
                             </span>
                           </span>
+                          {line.measure ? (
+                            <MeasureButton text={quantityText(line.quantity, line.measure)} name={line.name} onClick={act(() => sales!.dispatch({ type: 'cart/inc', productId: line.id }))} />
+                          ) : (<>
                           <button
                             type="button"
                             aria-label={`${t('widgets.cart.decrease')} — ${line.name}`}
@@ -231,6 +239,7 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
                           >
                             <Plus aria-hidden style={{ width: 16, height: 16 }} />
                           </button>
+                          </>)}
                         </div>
                       </li>
                     );

@@ -15,10 +15,12 @@ import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { useSales, type SalesView } from './salesData';
 import { selectLastReceipt, type DemoPaymentMethod } from '../demo/demoState';
 import { formatCents, withCurrency } from '../demo/money';
+import { lineCents, perUnit, quantityText } from '../demo/quantity';
 import { MOCK_CART_SUBTOTAL, MOCK_CART_TAX, MOCK_CART_TOTAL } from './mockData';
 import { useSampleShop } from './tradeSamples';
 import { Badge } from './primitives';
 import { LineDetail } from './LineDetail';
+import { MeasureButton } from './MeasureButton';
 import { cardStyle, mutedTextStyle, primaryTargetStyle, targetStyle, truncateStyle } from './styles';
 
 /**
@@ -311,6 +313,9 @@ function DemoCart({
                   {line.emoji}
                 </span>
               ) : null}
+              {line.unit ? (
+                <MeasureButton text={quantityText(line.quantity, line.unit)} name={line.name} height={32} onClick={() => dispatch({ type: 'cart/inc', productId: line.productId })} />
+              ) : (
               <span className="inline-flex shrink-0 items-center" style={{ gap: 2 }}>
                 <button
                   type="button"
@@ -330,12 +335,13 @@ function DemoCart({
                   <Plus aria-hidden style={{ width: 12, height: 12 }} />
                 </button>
               </span>
+              )}
               <span className="min-w-0 flex-1" style={truncateStyle}>
                 {line.name}
                 <LineDetail detail={line.detail} />
               </span>
               <span className="shrink-0" style={mutedTextStyle(truncateStyle)}>
-                {money(line.unitPriceCents)}
+                {money(line.unitPriceCents)}{perUnit(line.unit)}
               </span>
               <button
                 type="button"
@@ -548,10 +554,10 @@ export function ReceiptDialog({
           {receipt.lines.map((line, index) => (
             <li key={line.productId} className="flex justify-between">
               <span>
-                {line.quantity} × {line.name}
+                {line.unit ? quantityText(line.quantity, line.unit) : `${line.quantity} ×`} {line.name}
                 <LineDetail detail={line.detail} />
               </span>
-              <span className="tabular-nums">{money(receipt.lineTotalsCents?.[index] ?? line.unitPriceCents * line.quantity)}</span>
+              <span className="tabular-nums">{money(receipt.lineTotalsCents?.[index] ?? lineCents(line))}</span>
             </li>
           ))}
         </ul>

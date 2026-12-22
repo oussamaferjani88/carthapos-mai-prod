@@ -12,6 +12,7 @@
  */
 
 import { getCurrencySymbol } from '../utils/currency';
+import { quantityText } from './units';
 
 const WIDTH = 32;
 
@@ -91,7 +92,7 @@ export function receiptLines(receipt, receiptConfig = {}, { currency, currencyPo
 
   p('Qté  Article', 'left');
   for (const line of receipt.lines || []) {
-    p(`${line.quantity}x  ${line.name}`, 'left');
+    p(line.unit ? `${quantityText(line.quantity, line.unit)}  ${line.name}` : `${line.quantity}x  ${line.name}`, 'left');
     if (line.detail) p(`    ${line.detail}`, 'left');
     priceCol(line.vatRate > 0 ? `  TVA ${line.vatRate}%` : '', line.lineTotalCents);
   }

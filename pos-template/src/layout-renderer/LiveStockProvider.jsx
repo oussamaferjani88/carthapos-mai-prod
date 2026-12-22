@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 
 import { DashboardDataContext, POS_BUILDER_NAMESPACE, StockContext, i18n } from '../vendor/pos-ui';
+import { roundQuantity } from '../lib/units';
 
 const t = (key, options) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE, ...options });
 
@@ -42,7 +43,7 @@ export function inventorySnapshot(products) {
   const managed = products.filter((product) => product.manageStock !== false);
   return {
     totalProducts: products.length,
-    valueCents: managed.reduce((sum, product) => sum + product.stock * product.priceCents, 0),
+    valueCents: managed.reduce((sum, product) => sum + Math.round(product.stock * product.priceCents), 0),
     lowStock: managed.filter((product) => product.stock > 0 && product.stock <= product.threshold).length,
     outOfStock: managed.filter((product) => product.stock <= 0).length,
   };
@@ -77,7 +78,7 @@ export function useLiveStock({ api, canWrite = true, actions }) {
       // A set quantity is an adjustment by the difference (the main process re-checks it).
       'stock/set': () => {
         const current = products?.find((product) => product.id === String(action.productId));
-        return api.posStockAdjust({ productId, delta: action.quantity - (current?.stock ?? 0) });
+        return api.posStockAdjust({ productId, delta: roundQuantity(action.quantity - (current?.stock ?? 0)) });
       },
     };
     const call = calls[action.type];
@@ -105,6 +106,7 @@ export function useLiveStock({ api, canWrite = true, actions }) {
       category: product.category,
       stock: product.stock,
       threshold: product.threshold,
+      ...(product.unit ? { unit: product.unit } : {}),
       priceCents: product.priceCents,
       costCents: product.costCents ?? undefined,
     })),

@@ -161,10 +161,10 @@ model FactInventory {
   dimProductId String?
   dimTimeId    Int?
   productName  String?
-  stock        Int
+  stock        Float
   price        Float?
-  timesSold    Int?
-  minStock     Int?
+  timesSold    Float?
+  minStock     Float?
   costPrice    Float?
   // The day the stock was counted: the export's local day (dimTimeId is that day too).
   // Stock over time comes from FactStockMovement (stockBefore / stockAfter per change).
@@ -232,7 +232,7 @@ model FactSaleItem {
   saleItemId    String?
   saleId        String?
   productId     String?
-  quantity      Int
+  quantity      Float
   unitPrice     Float?
   lineTotal     Float?
   vatRate       Float?
@@ -267,7 +267,7 @@ model FactKitchenOrderItem {
   saleId             String?
   productId          String?
   productName        String?
-  quantity           Int
+  quantity           Float
   unitPrice          Float?
   lineTotal          Float?
   department         String?
@@ -343,7 +343,7 @@ model FactZReport {
   closingActual    Float?
   difference       Float?
   transactionCount Int?
-  itemsSold        Int?
+  itemsSold        Float?
   createdAt        DateTime  @default(now())
 
   dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
@@ -364,10 +364,10 @@ model FactStockMovement {
   productId    String?
   productName  String?
   movementType String?   // sale | in | out | adjustment | initial | correction | purchase | waste | return
-  quantity     Int?
-  stockBefore  Int?
-  stockAfter   Int?
-  stockChange  Int?      // stockAfter - stockBefore (signed)
+  quantity     Float?
+  stockBefore  Float?
+  stockAfter   Float?
+  stockChange  Float?      // stockAfter - stockBefore (signed)
   reason       String?
   userName     String?
   occurredAt   DateTime?
@@ -444,7 +444,7 @@ model FactPurchaseItem {
   productName    String?
   supplierId     String?
   supplierName   String?
-  quantity       Int
+  quantity       Float
   unitCost       Float?
   previousCost   Float?
   lineTotal      Float?

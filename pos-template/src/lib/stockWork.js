@@ -1,4 +1,5 @@
 /** What the delivery, counting and supplier pages share. */
+import { fitsUnit, lineCents, roundQuantity } from './units';
 
 /** An IPC failure in the words of the main process, without Electron's prefix. */
 export const reasonOf = (error) => String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -23,16 +24,21 @@ export const dayLabel = (day) => (day ? day.split('-').reverse().join('/') : '')
 /** Accents and case do not matter in a search. */
 export const fold = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-/** A whole quantity typed by hand; null when it is not one. */
-export const quantityOf = (text) => (/^\d{1,6}$/.test(String(text).trim()) ? Number(text) : null);
+/** A quantity typed by hand: whole, or « 0,350 » for a product kept by the kilo; null when it is not one. */
+export function quantityOf(text, unit) {
+  const clean = String(text ?? '').trim().replace(',', '.');
+  if (!/^(\d{1,6}(\.\d*)?|\.\d+)$/.test(clean)) return null;
+  const quantity = Number(clean);
+  return fitsUnit(quantity, unit) ? quantity : null;
+}
 
 /** A delivery's lines as the main process wants them, or what is wrong with them. */
 export function readDelivery(lines, centsFromText) {
-  const read = lines.map((line) => ({ ...line, units: quantityOf(line.quantity), cents: centsFromText(line.cost) }));
+  const read = lines.map((line) => ({ ...line, units: quantityOf(line.quantity, line.unit), cents: centsFromText(line.cost) }));
   return {
     read,
     valid: read.length > 0 && read.every((line) => line.units > 0 && line.cents !== null),
-    totalCents: read.reduce((sum, line) => sum + (line.units ?? 0) * (line.cents ?? 0), 0),
+    totalCents: read.reduce((sum, line) => sum + lineCents({ unitPriceCents: line.cents ?? 0, quantity: line.units ?? 0 }), 0),
   };
 }
 
@@ -44,8 +50,8 @@ export function countSummary(products) {
     counted: counted.length,
     left: products.length - counted.length,
     gaps: gaps.length,
-    missing: gaps.reduce((sum, product) => sum + Math.max(0, product.expected - product.counted), 0),
-    surplus: gaps.reduce((sum, product) => sum + Math.max(0, product.counted - product.expected), 0),
-    valueCents: gaps.reduce((sum, product) => sum + (product.counted - product.expected) * product.costCents, 0),
+    missing: roundQuantity(gaps.reduce((sum, product) => sum + Math.max(0, product.expected - product.counted), 0)),
+    surplus: roundQuantity(gaps.reduce((sum, product) => sum + Math.max(0, product.counted - product.expected), 0)),
+    valueCents: gaps.reduce((sum, product) => sum + Math.round(roundQuantity(product.counted - product.expected) * product.costCents), 0),
   };
 }

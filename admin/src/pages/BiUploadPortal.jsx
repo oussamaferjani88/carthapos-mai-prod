@@ -1016,6 +1016,7 @@ function AdminQuickApproveButton({ uploadId, onComplete }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="restaurant">Restaurant</SelectItem>
+                    <SelectItem value="fast-food">Fast-food</SelectItem>
                     <SelectItem value="cafe">Café / Bar</SelectItem>
                     <SelectItem value="bakery">Boulangerie</SelectItem>
                     <SelectItem value="retail">Commerce</SelectItem>

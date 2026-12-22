@@ -45,6 +45,8 @@ export interface MockStockRow {
   readonly category: string;
   readonly stock: number;
   readonly threshold: number;
+  /** Kept by measure (« kg »: demo/quantity.ts); absent = by the piece. */
+  readonly unit?: string;
   /** Unit price in integer cents, matching `MOCK_PRODUCTS` where the same id appears. */
   readonly priceCents: number;
   /**

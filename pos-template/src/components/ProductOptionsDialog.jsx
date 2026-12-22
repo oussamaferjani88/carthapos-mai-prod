@@ -3,6 +3,7 @@ import { Check, Minus, Plus } from 'lucide-react';
 
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
+import { measureOf, perUnit } from '../lib/units';
 import { lineWith, missingGroup, offered, ruleOf, startingChoice, toggleChoice } from '../lib/productOptions';
 
 /**
@@ -17,12 +18,14 @@ export default function ProductOptionsDialog({ product, money, onConfirm, onClos
 
   const missing = missingGroup(product, chosen);
   const line = lineWith(product, chosen);
+  // Its weight is asked next, with the price it comes to.
+  const weighed = measureOf(product.unit) !== null;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="flex max-h-[92vh] flex-col gap-4 sm:max-w-2xl" data-testid="options-dialog">
         <DialogHeader>
           <DialogTitle className="text-xl">{product.name}</DialogTitle>
-          <DialogDescription>{money(product.priceCents)}</DialogDescription>
+          <DialogDescription>{money(product.priceCents)}{perUnit(product.unit)}</DialogDescription>
         </DialogHeader>
         <div className="-mx-2 min-h-0 flex-1 space-y-5 overflow-y-auto px-2 pb-1">
           {product.optionGroups.map((group) => (
@@ -58,13 +61,13 @@ export default function ProductOptionsDialog({ product, money, onConfirm, onClos
           ))}
         </div>
         <div className="flex items-center gap-3 border-t pt-4">
-          <div className="flex items-center gap-1">
+          {weighed ? null : <div className="flex items-center gap-1">
             <Button variant="outline" size="icon" className="h-12 w-12" aria-label="Un de moins" disabled={quantity === 1} onClick={() => setQuantity(quantity - 1)}><Minus className="h-4 w-4" /></Button>
             <span className="w-10 text-center text-lg font-bold tabular-nums" data-testid="options-quantity">{quantity}</span>
             <Button variant="outline" size="icon" className="h-12 w-12" aria-label="Un de plus" onClick={() => setQuantity(quantity + 1)}><Plus className="h-4 w-4" /></Button>
-          </div>
+          </div>}
           <Button className="h-12 min-w-0 flex-1 text-base font-semibold" data-testid="options-confirm" disabled={Boolean(missing)} onClick={() => onConfirm(line, quantity)}>
-            <span className="truncate">{missing ? `Choisissez : ${missing.name}` : `Ajouter, ${money(line.unitPriceCents * quantity)}`}</span>
+            <span className="truncate">{missing ? `Choisissez : ${missing.name}` : weighed ? 'Continuer' : `Ajouter, ${money(line.unitPriceCents * quantity)}`}</span>
           </Button>
         </div>
       </DialogContent>
