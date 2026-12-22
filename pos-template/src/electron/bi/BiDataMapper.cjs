@@ -73,7 +73,7 @@ function mapSaleItemRow(row) {
     product_id:     row.product_id ?? null,
     quantity:       qty,
     unit_price:     price,
-    line_total:     Math.round(qty * price * 100) / 100,
+    line_total:     Math.round((qty * price - (row.promo_amount || 0)) * 100) / 100,
     vat_rate:       row.vat_rate ?? null,
     vat_amount:     row.vat_amount ?? null,
     payment_method: row.payment_method ?? null,
@@ -84,6 +84,8 @@ function mapSaleItemRow(row) {
     item_name:      row.item_name ?? row.product_name ?? null,
     size:           row.size || null,
     color:          row.color || null,
+    promo_amount:   row.promo_amount || 0,
+    promo_name:     row.promo_name || null,
   };
 }
 
@@ -194,6 +196,54 @@ function mapPurchaseItemRow(row) {
 
 function mapPurchaseItemRows(rows) {
   return rows.map(mapPurchaseItemRow);
+}
+
+function mapSalePromotionRow(row) {
+  return {
+    sale_promotion_id: row.id ?? null,
+    sale_id: row.sale_id ?? null,
+    promotion_id: row.promotion_id ?? null,
+    promotion_name: row.name ?? null,
+    amount: row.amount ?? null,
+    sale_date: row.sale_date ?? null,
+  };
+}
+
+function mapSalePromotionRows(rows) {
+  return rows.map(mapSalePromotionRow);
+}
+
+function mapProductBatchRow(row) {
+  return {
+    batch_id: row.id ?? null,
+    product_id: row.product_id ?? null,
+    product_name: row.product_name ?? null,
+    batch_number: row.number ?? null,
+    expires_on: row.expires_on ?? null,
+    quantity: row.quantity ?? null,
+    unit_cost: row.unit_cost ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
+function mapProductBatchRows(rows) {
+  return rows.map(mapProductBatchRow);
+}
+
+function mapProductionRow(row) {
+  return {
+    production_id: row.id ?? null,
+    product_id: row.product_id ?? null,
+    product_name: row.product_name ?? null,
+    quantity: row.quantity ?? null,
+    cost: row.cost ?? null,
+    user_name: row.user_name ?? null,
+    created_at: row.created_at ?? null,
+  };
+}
+
+function mapProductionRows(rows) {
+  return rows.map(mapProductionRow);
 }
 
 function mapSupplierPaymentRow(row) {
@@ -560,6 +610,9 @@ const MAPPER_DISPATCH = {
   mapPurchaseRows,
   mapPurchaseItemRows,
   mapSupplierPaymentRows,
+  mapSalePromotionRows,
+  mapProductBatchRows,
+  mapProductionRows,
   mapShiftRows,
   mapCashDrawerEventRows,
   mapZReportRows,
@@ -594,6 +647,9 @@ module.exports = {
   mapPurchaseRow, mapPurchaseRows,
   mapPurchaseItemRow, mapPurchaseItemRows,
   mapSupplierPaymentRow, mapSupplierPaymentRows,
+  mapSalePromotionRow, mapSalePromotionRows,
+  mapProductBatchRow, mapProductBatchRows,
+  mapProductionRow, mapProductionRows,
   mapShiftRow, mapShiftRows,
   mapCashDrawerEventRow, mapCashDrawerEventRows,
   mapZReportRow, mapZReportRows,

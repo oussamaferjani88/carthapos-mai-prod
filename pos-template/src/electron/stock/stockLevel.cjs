@@ -17,12 +17,14 @@ const { measureOf, roundQuantity } = require('./units.cjs');
  * (deliveries and counts move many products at once). Never below zero: units already
  * gone cannot leave twice.
  */
-async function moveStock({ run, get }, { productId, delta, type, reason = '', reference = '', userName = '' }) {
+async function moveStock({ run, get, all }, { productId, delta, type, reason = '', reference = '', userName = '' }) {
   const product = await get('SELECT stock, name FROM products WHERE id = ?', [productId]);
   const before = product.stock || 0;
   const after = Math.max(0, roundQuantity(before + delta));
   if (after === before) return { id: null, noChange: true };
   await run('UPDATE products SET stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [after, productId]);
+  // Required here: batches.cjs moves stock too.
+  await require('./batches.cjs').settleBatches({ run, get, all }, productId);
   const movement = await run(
     `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -32,7 +34,7 @@ async function moveStock({ run, get }, { productId, delta, type, reason = '', re
 }
 
 async function setStockLevel(databaseManager, { productId, newStock, reason = '', reference = '', movementType = 'adjustment', userName = '' }) {
-  return databaseManager.runTransaction(async ({ run, get }) => {
+  return databaseManager.runTransaction(async ({ run, get, all }) => {
     const product = await get('SELECT stock, unit FROM products WHERE id = ?', [productId]);
     if (!product) throw new Error('Product not found');
     const stockBefore = product.stock || 0;
@@ -42,7 +44,7 @@ async function setStockLevel(databaseManager, { productId, newStock, reason = ''
     let type = movementType || 'adjustment';
     if (diff > 0 && type === 'adjustment') type = 'in';
     if (diff < 0 && type === 'adjustment') type = 'out';
-    return moveStock({ run, get }, { productId, delta: diff, type, reason, reference, userName });
+    return moveStock({ run, get, all }, { productId, delta: diff, type, reason, reference, userName });
   });
 }
 

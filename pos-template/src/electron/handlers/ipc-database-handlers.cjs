@@ -6,9 +6,13 @@
 const { runNamedQuery } = require('../security/namedQueries.cjs');
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
 const { followItem } = require('../stock/variants.cjs');
+const { recipesUsing, syncRecipes } = require('../production/recipes.cjs');
+const { settleBatches } = require('../stock/batches.cjs');
+const { checkScaleCode } = require('../scale/scaleLabels.cjs');
 
 /** { get, run } promises over a raw sqlite3 handle. */
 const { renameFamily } = require('../sales/kitchenFamilies.cjs');
+const { renamePromotedFamily } = require('../sales/promotions.cjs');
 
 function promisedDb(db) {
   return {
@@ -57,18 +61,19 @@ function registerDatabaseHandlers(getDatabase, ipcMainOverride) {
        const db = getDatabase();
        if (!db) throw new Error('Database not initialized');
        
-const { name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock } = product;
+const { name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock, scale_code } = product;
         // Default to managed stock unless explicitly disabled (imports/barcode/etc. don't set it).
         const manageStockEnabled = manage_stock === false || manage_stock === 0 ? 0 : 1;
         // No VAT field sent (imports, barcode screen): the shop's default rate; null = no VAT.
         const vatRateId = await vatRateIdForNewProduct(promisedDb(db), vat_rate_id);
+        const scaleCode = await checkScaleCode(promisedDb(db), scale_code);
         
         console.log(`⏱️ [ADD-PRODUCT START] Adding: "${name}" - Family: "${family}"`);
         
          return new Promise((resolve, reject) => {
            db.run(
-             'INSERT INTO products (name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-             [name, price, cost_price || 0, category || family, family, barcode || null, stock || 0, min_stock || 0, unit || 'unit', supplier || '', image || null, description || '', vatRateId, price_type || 'ttc', requires_kitchen ? 1 : 0, preparation_department || null, preparation_time || null, image_settings || null, manageStockEnabled],
+             'INSERT INTO products (name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock, scale_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+             [name, price, cost_price || 0, category || family, family, barcode || null, stock || 0, min_stock || 0, unit || 'unit', supplier || '', image || null, description || '', vatRateId, price_type || 'ttc', requires_kitchen ? 1 : 0, preparation_department || null, preparation_time || null, image_settings || null, manageStockEnabled, scaleCode ?? null],
             function(err) {
               const duration = Date.now() - startTime;
               if (err) {
@@ -96,17 +101,19 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
        const db = getDatabase();
        if (!db) throw new Error('Database not initialized');
        
-const { name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock } = product;
+const { name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock, scale_code } = product;
         // Default to managed stock unless explicitly disabled
         const manageStockEnabled = manage_stock === false || manage_stock === 0 ? 0 : 1;
         
         console.log(`⏱️ [UPDATE-PRODUCT START] ID: ${id} - "${name}"`);
         const before = await promisedDb(db).get('SELECT * FROM products WHERE id = ?', [id]);
+        const checked = await checkScaleCode(promisedDb(db), scale_code, id);
+        const scaleCode = checked === undefined ? before?.scale_code ?? null : checked;
         
          return new Promise((resolve, reject) => {
            db.run(
-             'UPDATE products SET name = ?, price = ?, cost_price = ?, category = ?, family = ?, barcode = ?, stock = ?, min_stock = ?, unit = ?, supplier = ?, image = ?, description = ?, vat_rate_id = ?, price_type = ?, requires_kitchen = ?, preparation_department = ?, preparation_time = ?, image_settings = ?, manage_stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-              [name, price, cost_price || 0, category || family, family, barcode || null, stock || 0, min_stock || 0, unit || 'unit', supplier || '', image || null, description || '', vat_rate_id || null, price_type || 'ttc', requires_kitchen ? 1 : 0, preparation_department || null, preparation_time || null, image_settings || null, manageStockEnabled, id],
+             'UPDATE products SET name = ?, price = ?, cost_price = ?, category = ?, family = ?, barcode = ?, stock = ?, min_stock = ?, unit = ?, supplier = ?, image = ?, description = ?, vat_rate_id = ?, price_type = ?, requires_kitchen = ?, preparation_department = ?, preparation_time = ?, image_settings = ?, manage_stock = ?, scale_code = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+              [name, price, cost_price || 0, category || family, family, barcode || null, stock || 0, min_stock || 0, unit || 'unit', supplier || '', image || null, description || '', vat_rate_id || null, price_type || 'ttc', requires_kitchen ? 1 : 0, preparation_department || null, preparation_time || null, image_settings || null, manageStockEnabled, scaleCode, id],
            function(err) {
              const duration = Date.now() - startTime;
              if (err) {
@@ -116,7 +123,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
              }
              console.log(`✅ [UPDATE-PRODUCT OK] ID: ${id} - ${duration}ms`);
              // Its sizes and colours keep its name, family, VAT and price.
-             Promise.resolve(before && followItem(promisedDb(db), before)).then(() => resolve({ id, ...product }), reject);
+             Promise.resolve(before && followItem(promisedDb(db), before)).then(() => settleBatches(promisedDb(db), id)).then(() => syncRecipes(promisedDb(db))).then(() => resolve({ id, ...product }), reject);
            }
          );
        });
@@ -144,14 +151,14 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
        const [checks] = await all(
          `SELECT
            (SELECT COUNT(*) FROM sale_items WHERE product_id IN (${marks})) as sale_items,
-           (SELECT COUNT(*) FROM stock_movements WHERE product_id IN (${marks})) as stock_movements,
-           (SELECT COUNT(*) FROM kitchen_orders WHERE product_id IN (${marks})) as kitchen_orders`,
-         [...ids, ...ids, ...ids]);
+           (SELECT COUNT(*) FROM stock_movements WHERE product_id IN (${marks})) as stock_movements`,
+         [...ids, ...ids]);
 
        const deps = [];
+       const dishes = await recipesUsing(all, ids);
+       if (dishes.length > 0) deps.push(`recette de ${dishes.map((dish) => dish.name).join(', ')}`);
        if (checks.sale_items > 0) deps.push(`${checks.sale_items} vente(s)`);
        if (checks.stock_movements > 0) deps.push(`${checks.stock_movements} mouvement(s) de stock`);
-       if (checks.kitchen_orders > 0) deps.push(`${checks.kitchen_orders} commande(s) cuisine`);
 
        if (deps.length > 0) {
          throw new Error(`Impossible de supprimer ce produit: ${deps.join(', ')} liée(s). Archiviez-le ou supprimez d'abord les enregistrements dépendants.`);
@@ -689,6 +696,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
       if (!db) throw new Error('Database not initialized');
       return new Promise((resolve, reject) => {
         renameFamily(promisedDb(db), oldFamily, newFamily).catch((error) => console.warn('Kitchen choice of the family not moved:', error.message));
+        renamePromotedFamily(promisedDb(db), oldFamily, newFamily).catch((error) => console.warn('Promotions of the family not moved:', error.message));
         db.run('UPDATE products SET family = ? WHERE family = ?', [newFamily, oldFamily], function(err) {
           if (err) reject(err);
           else {

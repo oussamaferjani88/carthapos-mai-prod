@@ -12,6 +12,8 @@ import {
   Settings,
   ShoppingBag,
   ShoppingCart,
+  Soup,
+  Tag,
   Truck,
   UserCog,
   Users,
@@ -62,6 +64,7 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
   { id: 'caisse', labelKey: 'chrome.nav.caisse', icon: Wallet },
   { id: 'products', labelKey: 'chrome.nav.products', icon: Package },
   { id: 'menu', labelKey: 'chrome.nav.menu', icon: UtensilsCrossed, modules: ['menu-management'] },
+  { id: 'production', labelKey: 'chrome.nav.production', icon: Soup, modules: ['production'] },
   { id: 'inventory', labelKey: 'chrome.nav.inventory', icon: Warehouse, modules: ['inventory'], pageId: 'stock' },
   { id: 'suppliers', labelKey: 'chrome.nav.suppliers', icon: Truck, modules: ['suppliers'] },
   {
@@ -71,6 +74,7 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
     modules: ['customer-management'],
   },
   { id: 'loyalty', labelKey: 'chrome.nav.loyalty', icon: Heart, modules: ['loyalty'] },
+  { id: 'promotions', labelKey: 'chrome.nav.promotions', icon: Tag, modules: ['promotions'] },
   { id: 'reports', labelKey: 'chrome.nav.reports', icon: BarChart3 },
   { id: 'settings', labelKey: 'chrome.nav.settings', icon: Settings },
   // The Users page (`users`, gated by the `user-management` permission).

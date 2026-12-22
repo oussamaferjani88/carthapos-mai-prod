@@ -46,6 +46,10 @@ export function quantityText(quantity: number, unit?: string | null): string {
 }
 
 /** « /kg » after a price per kilo; nothing for a price per piece. */
+/** « 2.40/kg », « 3.00 · −20 % »: a tile's price, with the promotion running on the product. */
+export const tilePrice = (money: string, product: { readonly unit?: string | null; readonly offer?: string }): string =>
+  `${money}${perUnit(product.unit)}${product.offer ? ` · ${product.offer}` : ''}`;
+
 export const perUnit = (unit?: string | null): string => {
   const measure = measureOf(unit);
   return measure ? `/${measure.unit}` : '';

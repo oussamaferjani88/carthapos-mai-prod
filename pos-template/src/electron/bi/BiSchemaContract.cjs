@@ -17,9 +17,12 @@
  *         module's purchases, purchase_items and supplier_payments.
  *
  * v2.4 — quantities and stock figures may have three decimals (products sold by weight).
+ *
+ * v2.5 — sale_items.promo_amount and promo_name (line_total is what is left to pay); the datasets
+ *         sale_promotions, product_batches and productions, each with its module.
  */
 
-const BI_SCHEMA_VERSION = '2.4.0';
+const BI_SCHEMA_VERSION = '2.5.0';
 const EXPORT_VERSION = '2.0.0';
 const GENERATOR_VERSION = '2.0.0';
 
@@ -62,7 +65,7 @@ const SCHEMAS = {
       { name: 'product_id',     type: 'integer',  required: true,  description: 'FK to products' },
       { name: 'quantity',       type: 'real',     required: true,  description: 'Quantity sold' },
       { name: 'unit_price',     type: 'real',     required: true,  description: 'Unit price at time of sale' },
-      { name: 'line_total',     type: 'real',     required: false, description: 'quantity * unit_price' },
+      { name: 'line_total',     type: 'real',     required: false, description: 'quantity * unit_price - promo_amount' },
       { name: 'vat_rate',       type: 'real',     required: false, description: 'VAT rate applied (%)' },
       { name: 'vat_amount',     type: 'real',     required: false, description: 'VAT amount for this line' },
       { name: 'payment_method', type: 'text',     required: false, description: 'Payment method (denormalized from sale)' },
@@ -73,6 +76,8 @@ const SCHEMAS = {
       { name: 'item_name',      type: 'text',     required: false, description: 'The item a size or colour belongs to; else the product name' },
       { name: 'size',           type: 'text',     required: false, description: 'Size sold (variants module)' },
       { name: 'color',          type: 'text',     required: false, description: 'Colour sold (variants module)' },
+      { name: 'promo_amount',   type: 'real',     required: false, description: 'What a promotion took off this line' },
+      { name: 'promo_name',     type: 'text',     required: false, description: 'The promotion of this line' },
     ],
     order: 'sale_item_id',
   },
@@ -195,6 +200,45 @@ const SCHEMAS = {
       { name: 'note',              type: 'text',     required: false, description: 'Shift notes' },
     ],
     order: 'shift_id',
+  },
+
+  sale_promotions: {
+    columns: [
+      { name: 'sale_promotion_id', type: 'integer', required: true, description: 'Unique identifier' },
+      { name: 'sale_id', type: 'integer', required: true, description: 'FK to sales' },
+      { name: 'promotion_id', type: 'integer', required: false, description: 'The offer (may have been deleted since)' },
+      { name: 'promotion_name', type: 'text', required: false, description: 'Name of the offer on the receipt' },
+      { name: 'amount', type: 'real', required: true, description: 'What it took off the ticket' },
+      { name: 'sale_date', type: 'datetime', required: true, description: 'Sale timestamp (denormalized from sale)' },
+    ],
+    order: 'sale_promotion_id',
+  },
+
+  product_batches: {
+    columns: [
+      { name: 'batch_id', type: 'integer', required: true, description: 'Unique batch identifier' },
+      { name: 'product_id', type: 'integer', required: true, description: 'FK to products' },
+      { name: 'product_name', type: 'text', required: false, description: 'Product name (denormalized)' },
+      { name: 'batch_number', type: 'text', required: false, description: 'Number printed on the box' },
+      { name: 'expires_on', type: 'date', required: false, description: 'Last good day (the shop\'s own day)' },
+      { name: 'quantity', type: 'real', required: true, description: 'Units left in stock' },
+      { name: 'unit_cost', type: 'real', required: false, description: 'Cost price of one unit' },
+      { name: 'created_at', type: 'datetime', required: false, description: 'When it was entered (UTC)' },
+    ],
+    order: 'batch_id',
+  },
+
+  productions: {
+    columns: [
+      { name: 'production_id', type: 'integer', required: true, description: 'Unique production identifier' },
+      { name: 'product_id', type: 'integer', required: true, description: 'FK to products' },
+      { name: 'product_name', type: 'text', required: false, description: 'Product name on that day' },
+      { name: 'quantity', type: 'real', required: true, description: 'Units made' },
+      { name: 'cost', type: 'real', required: false, description: 'Cost of the ingredients' },
+      { name: 'user_name', type: 'text', required: false, description: 'User who recorded it' },
+      { name: 'created_at', type: 'datetime', required: true, description: 'When it was recorded (UTC)' },
+    ],
+    order: 'production_id',
   },
 
   cash_drawer_events: {

@@ -117,7 +117,7 @@ function ProductCardItem({
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const status = statusOf(row);
   const margin =
-    row.costCents && row.costCents > 0
+    row.costCents && row.costCents > 0 && row.priceCents > 0
       ? Math.round(((row.priceCents - row.costCents) / row.costCents) * 100)
       : null;
   const ratio = row.threshold > 0 ? row.stock / row.threshold : row.stock > 0 ? 1 : 0;
@@ -184,12 +184,15 @@ function ProductCardItem({
 
         <div className="flex items-end justify-between" style={{ gap: 4 }}>
           <div className="min-w-0">
-            <span className="truncate" style={{ ...truncateStyle, fontWeight: 700, fontSize: 18 }}>
-              {formatCents(row.priceCents, currency, currencyPosition)}{perUnit(row.unit)}
-            </span>
+            {/* An ingredient has a cost and no price: nobody buys it. */}
+            {row.priceCents > 0 || !row.costCents ? (
+              <span className="truncate" style={{ ...truncateStyle, fontWeight: 700, fontSize: 18 }}>
+                {formatCents(row.priceCents, currency, currencyPosition)}{perUnit(row.unit)}
+              </span>
+            ) : null}
             {row.costCents ? (
               <span className="block truncate" style={mutedTextStyle({ fontSize: 13 })}>
-                {t('widgets.productCards.cost')}: {formatCents(row.costCents, currency, currencyPosition)}
+                {t('widgets.productCards.cost')}: {formatCents(row.costCents, currency, currencyPosition)}{row.priceCents > 0 ? '' : perUnit(row.unit)}
               </span>
             ) : null}
           </div>

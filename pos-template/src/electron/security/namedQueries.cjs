@@ -57,7 +57,7 @@ const STATEMENTS = {
                  GROUP BY month_num, period ORDER BY month_num ASC` },
   'dashboard.chartMonths': { module: 'dashboard', params: 0, sql: `SELECT strftime('%Y-%m', created_at) as period, COALESCE(SUM(total), 0) as revenue
                  FROM sales GROUP BY period ORDER BY period DESC LIMIT 12` },
-  'dashboard.bestSellers': { module: 'dashboard', params: 0, sql: `SELECT p.name, ROUND(SUM(si.quantity), 3) as total_sold, SUM(si.quantity * si.price) as total_revenue
+  'dashboard.bestSellers': { module: 'dashboard', params: 0, sql: `SELECT p.name, ROUND(SUM(si.quantity), 3) as total_sold, SUM(si.quantity * si.price - COALESCE(si.promo_amount, 0)) as total_revenue
        FROM sale_items si JOIN products p ON si.product_id = p.id
        GROUP BY si.product_id ORDER BY total_sold DESC LIMIT 5` },
 
@@ -67,7 +67,7 @@ const STATEMENTS = {
   // ── Receipt duplicate (src/lib/hardware/thermalPrinter.js) ─────────────────
   // The legacy SQL read si.name, which sale_items does not have ("no such column":
   // the duplicate print never worked); the item name now comes from products.
-  'receipt.saleForDuplicate': { module: 'sales', params: 1, sql: `SELECT s.*, GROUP_CONCAT(COALESCE(p.name, 'Article') || ' x' || si.quantity) as item_names, SUM(si.quantity * si.price) as computed_total FROM sales s LEFT JOIN sale_items si ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id WHERE s.id = ? GROUP BY s.id` },
+  'receipt.saleForDuplicate': { module: 'sales', params: 1, sql: `SELECT s.*, GROUP_CONCAT(COALESCE(p.name, 'Article') || ' x' || si.quantity) as item_names, SUM(si.quantity * si.price - COALESCE(si.promo_amount, 0)) as computed_total FROM sales s LEFT JOIN sale_items si ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id WHERE s.id = ? GROUP BY s.id` },
 };
 
 /** Tables and columns no renderer read may touch. */

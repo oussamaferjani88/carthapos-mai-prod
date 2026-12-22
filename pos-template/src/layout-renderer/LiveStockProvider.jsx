@@ -43,7 +43,7 @@ export function inventorySnapshot(products) {
   const managed = products.filter((product) => product.manageStock !== false);
   return {
     totalProducts: products.length,
-    valueCents: managed.reduce((sum, product) => sum + Math.round(product.stock * product.priceCents), 0),
+    valueCents: managed.reduce((sum, product) => sum + Math.round(product.stock * (product.priceCents || product.costCents || 0)), 0),
     lowStock: managed.filter((product) => product.stock > 0 && product.stock <= product.threshold).length,
     outOfStock: managed.filter((product) => product.stock <= 0).length,
   };

@@ -12,7 +12,7 @@
 const { centsFromDb } = require('../money.cjs');
 const { fitsUnit, measureOf, roundQuantity } = require('./units.cjs');
 const { moveStock } = require('./stockLevel.cjs');
-const { StockRefusal } = require('./purchases.cjs');
+const { StockRefusal } = require('./stockRefusal.cjs');
 
 const MAX_QUANTITY = 100000;
 // A size taken away (on_sale 0) is no longer on the shelf.
@@ -109,7 +109,7 @@ async function closeCount(db, author, zeroMissing = false) {
       if (delta < 0) missing -= delta; else surplus += delta;
       valueCents += Math.round(delta * centsFromDb(item.unit_cost));
       if (await get('SELECT id FROM products WHERE id = ?', [item.product_id])) {
-        await moveStock({ run, get }, { productId: item.product_id, delta, type: 'correction', reason: 'Inventaire', reference: `INVENTAIRE-${count.id}`, userName: author.name });
+        await moveStock({ run, get, all }, { productId: item.product_id, delta, type: 'correction', reason: 'Inventaire', reference: `INVENTAIRE-${count.id}`, userName: author.name });
       }
     }
     missing = roundQuantity(missing);

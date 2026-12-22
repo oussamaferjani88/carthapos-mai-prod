@@ -55,16 +55,16 @@
       "description": { "fr": "Un article en plusieurs tailles ou couleurs, chacune avec son stock, son prix et son code-barres", "en": "One item in several sizes or colours, each with its own stock, price and barcode" }
     },
     {
-      "id": "serial-batch", "category": "stock", "order": 4, "mandatory": false, "availability": "unavailable",
+      "id": "serial-batch", "category": "stock", "order": 4, "mandatory": false, "availability": "real",
       "route": null, "permission": null, "dependencies": ["inventory"],
-      "name": { "fr": "Numéros de série et lots", "en": "Serial numbers and batches" },
-      "description": { "fr": "Traçabilité par numéro de série ou lot, garanties", "en": "Traceability by serial number or batch, warranties" }
+      "name": { "fr": "Lots et dates de péremption", "en": "Batches and expiry dates" },
+      "description": { "fr": "Le lot qui périme en premier est vendu en premier, alerte avant la date, rappel d'un lot", "en": "First to expire is sold first, warning before the date, batch recall" }
     },
     {
-      "id": "weight-scale", "category": "stock", "order": 5, "mandatory": false, "availability": "unavailable",
+      "id": "weight-scale", "category": "stock", "order": 5, "mandatory": false, "availability": "real",
       "route": null, "permission": null, "dependencies": ["inventory"],
-      "name": { "fr": "Vente au poids (balance)", "en": "Sale by weight (scale)" },
-      "description": { "fr": "Balance connectée pour les produits au poids", "en": "Connected scale for items sold by weight" }
+      "name": { "fr": "Balance et étiquettes de poids", "en": "Scale and weight labels" },
+      "description": { "fr": "Balance reliée à la caisse, étiquettes de poids ou de prix scannées", "en": "Scale plugged into the till, weight or price labels scanned" }
     },
     {
       "id": "multi-store", "category": "stock", "order": 6, "mandatory": false, "availability": "unavailable",
@@ -91,10 +91,10 @@
       "description": { "fr": "Points gagnés à chaque achat, récompenses", "en": "Points on every purchase, rewards" }
     },
     {
-      "id": "promotions", "category": "customers", "order": 3, "mandatory": false, "availability": "unavailable",
-      "route": null, "permission": null, "dependencies": [],
+      "id": "promotions", "category": "customers", "order": 3, "mandatory": false, "availability": "real",
+      "route": "/promotions", "permission": "products", "dependencies": [],
       "name": { "fr": "Promotions et coupons", "en": "Promotions and coupons" },
-      "description": { "fr": "Offres programmées, coupons, lots (la remise manuelle est déjà dans la caisse)", "en": "Scheduled offers, coupons, bundles (manual discounts are already in the till)" }
+      "description": { "fr": "Offres automatiques par jour et par heure, lots (3 pour 2), codes promo", "en": "Automatic offers by day and hour, bundles (3 for 2), coupon codes" }
     },
     {
       "id": "layaway", "category": "customers", "order": 4, "mandatory": false, "availability": "unavailable",
@@ -163,10 +163,10 @@
       "description": { "fr": "Suivi des ordonnances en pharmacie", "en": "Prescription tracking for pharmacies" }
     },
     {
-      "id": "production", "category": "trades", "order": 2, "mandatory": false, "availability": "demo",
+      "id": "production", "category": "trades", "order": 2, "mandatory": false, "availability": "real",
       "route": "/production", "permission": "production", "dependencies": [],
       "name": { "fr": "Production et recettes", "en": "Production and recipes" },
-      "description": { "fr": "Fournées, recettes et coûts de revient", "en": "Batches, recipes and cost prices" }
+      "description": { "fr": "Recettes, ingrédients déduits à chaque vente, fournées, pertes et prix de revient", "en": "Recipes, ingredients taken off with each sale, batches made, losses and cost prices" }
     },
     {
       "id": "rental", "category": "trades", "order": 3, "mandatory": false, "availability": "unavailable",
@@ -231,19 +231,19 @@
       "id": "bakery", "icon": "🥖", "editorTemplate": "grocery",
       "name": { "fr": "Boulangerie / Pâtisserie", "en": "Bakery / Pastry shop" },
       "description": { "fr": "Vente au comptoir de produits frais", "en": "Counter sales of fresh products" },
-      "modules": ["barcode", "customer-management"]
+      "modules": ["barcode", "production", "customer-management"]
     },
     {
       "id": "retail", "icon": "🛍️", "editorTemplate": "retail",
       "name": { "fr": "Commerce de détail", "en": "Retail shop" },
       "description": { "fr": "Boutique avec codes-barres et fournisseurs", "en": "Shop with barcodes and suppliers" },
-      "modules": ["barcode", "variants", "customer-management", "suppliers", "loyalty"]
+      "modules": ["barcode", "variants", "promotions", "customer-management", "suppliers", "loyalty"]
     },
     {
       "id": "pharmacy", "icon": "💊", "editorTemplate": "pharmacy",
       "name": { "fr": "Pharmacie", "en": "Pharmacy" },
       "description": { "fr": "Codes-barres, fournisseurs, clients", "en": "Barcodes, suppliers, customers" },
-      "modules": ["barcode", "customer-management", "suppliers"]
+      "modules": ["barcode", "serial-batch", "customer-management", "suppliers"]
     },
     {
       "id": "beauty", "icon": "💄", "editorTemplate": "services",

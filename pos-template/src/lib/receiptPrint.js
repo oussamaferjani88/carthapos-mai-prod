@@ -95,12 +95,16 @@ export function receiptLines(receipt, receiptConfig = {}, { currency, currencyPo
     p(line.unit ? `${quantityText(line.quantity, line.unit)}  ${line.name}` : `${line.quantity}x  ${line.name}`, 'left');
     if (line.detail) p(`    ${line.detail}`, 'left');
     priceCol(line.vatRate > 0 ? `  TVA ${line.vatRate}%` : '', line.lineTotalCents);
+    if (line.offer) priceCol(`  ${line.offer.name.slice(0, 20)}`, -line.offer.cents);
   }
   sep();
 
   if (footer.showSubtotal !== false) priceCol('Sous-total', receipt.grossCents ?? receipt.totalCents);
   const offered = receipt.reward?.cents || 0;
-  if (receipt.discountCents - offered > 0 && footer.showDiscount !== false) priceCol('Réduction', -(receipt.discountCents - offered));
+  const promotions = receipt.offerCents || 0;
+  const discount = receipt.discountCents - offered - promotions;
+  if (promotions > 0) priceCol(receipt.ticketOffer?.cents === promotions ? receipt.ticketOffer.name.slice(0, 18) : 'Promotions', -promotions);
+  if (discount > 0 && footer.showDiscount !== false) priceCol('Réduction', -discount);
   if (offered > 0) priceCol(receipt.reward.name.slice(0, 18), -offered);
   if (footer.showTax !== false && receipt.taxCents > 0) priceCol('dont TVA', receipt.taxCents);
   sep();

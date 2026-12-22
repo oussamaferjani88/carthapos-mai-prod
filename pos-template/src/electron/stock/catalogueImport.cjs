@@ -13,7 +13,7 @@
 
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
 const { moveStock } = require('./stockLevel.cjs');
-const { StockRefusal } = require('./purchases.cjs');
+const { StockRefusal } = require('./stockRefusal.cjs');
 const { fitsUnit, measureOf, roundQuantity } = require('./units.cjs');
 const { keyOf, variantLabel, writeVariants } = require('./variants.cjs');
 const { listFamilies } = require('../sales/kitchenFamilies.cjs');

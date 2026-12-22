@@ -320,6 +320,46 @@ const FACTS = {
       amount: { role: 'measure', source: { dataset: 'supplier_payments', column: 'amount' } },
     },
   },
+  FactSalePromotion: {
+    sourceDataset: 'sale_promotions',
+    grain: 'Une ligne par promotion utilisée sur une vente',
+    relationships: [{ dimension: 'DimTime', fk: 'dimTimeId', pk: 'id' }],
+    columns: {
+      dimTimeId: { role: 'foreign_key', source: { dataset: 'sale_promotions', column: 'sale_date' }, references: 'DimTime' },
+      salePromotionId: { role: 'business_key', source: { dataset: 'sale_promotions', column: 'sale_promotion_id' } },
+      saleId: { role: 'attribute', source: { dataset: 'sale_promotions', column: 'sale_id' } },
+      promotionName: { role: 'attribute', source: { dataset: 'sale_promotions', column: 'promotion_name' } },
+      amount: { role: 'measure', source: { dataset: 'sale_promotions', column: 'amount' } },
+    },
+  },
+  FactBatch: {
+    sourceDataset: 'product_batches',
+    grain: 'Une ligne par lot encore en stock le jour de l\'export',
+    relationships: [{ dimension: 'DimProduct', fk: 'dimProductId', pk: 'id' }],
+    columns: {
+      dimProductId: { role: 'foreign_key', source: { dataset: 'product_batches', column: 'product_id' }, references: 'DimProduct' },
+      batchId: { role: 'business_key', source: { dataset: 'product_batches', column: 'batch_id' } },
+      productName: { role: 'attribute', source: { dataset: 'product_batches', column: 'product_name' } },
+      batchNumber: { role: 'attribute', source: { dataset: 'product_batches', column: 'batch_number' } },
+      expiresOn: { role: 'attribute', source: { dataset: 'product_batches', column: 'expires_on' } },
+      quantity: { role: 'measure', source: { dataset: 'product_batches', column: 'quantity' } },
+      unitCost: { role: 'measure', source: { dataset: 'product_batches', column: 'unit_cost' } },
+    },
+  },
+  FactProduction: {
+    sourceDataset: 'productions',
+    grain: 'Une ligne par fournée (les fournées annulées ne sont pas chargées)',
+    relationships: [{ dimension: 'DimProduct', fk: 'dimProductId', pk: 'id' }, { dimension: 'DimTime', fk: 'dimTimeId', pk: 'id' }],
+    columns: {
+      dimProductId: { role: 'foreign_key', source: { dataset: 'productions', column: 'product_id' }, references: 'DimProduct' },
+      dimTimeId: { role: 'foreign_key', source: { dataset: 'productions', column: 'created_at' }, references: 'DimTime' },
+      productionId: { role: 'business_key', source: { dataset: 'productions', column: 'production_id' } },
+      productName: { role: 'attribute', source: { dataset: 'productions', column: 'product_name' } },
+      userName: { role: 'attribute', source: { dataset: 'productions', column: 'user_name' } },
+      quantity: { role: 'measure', source: { dataset: 'productions', column: 'quantity' } },
+      cost: { role: 'measure', source: { dataset: 'productions', column: 'cost' } },
+    },
+  },
 };
 
 function columnEntries(meta) {

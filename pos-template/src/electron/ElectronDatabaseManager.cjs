@@ -9,6 +9,10 @@ const { getAppConfigSource } = require('./config/appConfigSource.cjs');
 const { ensureDefaultVatRate } = require('./sales/defaultVat.cjs');
 const { PURCHASE_SCHEMA } = require('./stock/purchases.cjs');
 const { LOYALTY_SCHEMA } = require('./sales/loyalty.cjs');
+const { PROMOTION_SCHEMA } = require('./sales/promotions.cjs');
+const { RECIPE_SCHEMA } = require('./production/recipes.cjs');
+const { SCALE_SCHEMA } = require('./scale/scaleLabels.cjs');
+const { BATCH_SCHEMA } = require('./stock/batches.cjs');
 const { COUNT_SCHEMA } = require('./stock/stockCounts.cjs');
 const { VARIANT_SCHEMA } = require('./stock/variants.cjs');
 const { createBackups } = require('./backup/backups.cjs');
@@ -1566,7 +1570,11 @@ class ElectronDatabaseManager {
       'ALTER TABLE held_orders ADD COLUMN sent TEXT DEFAULT NULL',
       'ALTER TABLE kitchen_orders ADD COLUMN held_order_id INTEGER DEFAULT NULL',
       ...PURCHASE_SCHEMA,
+      ...BATCH_SCHEMA,
       ...LOYALTY_SCHEMA,
+      ...PROMOTION_SCHEMA,
+      ...SCALE_SCHEMA,
+      ...RECIPE_SCHEMA,
       ...COUNT_SCHEMA,
       ...VARIANT_SCHEMA,
       ...['sales', 'held_orders'].flatMap((table) => ['order_type', 'contact_name', 'contact_phone', 'contact_address']

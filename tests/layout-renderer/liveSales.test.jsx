@@ -247,11 +247,13 @@ describe('one ticket arithmetic', () => {
       const lines = Array.from({ length: 1 + Math.floor(random() * 6) }, () => ({
         unitPriceCents: Math.floor(random() * 5000), quantity: 1 + Math.floor(random() * 9),
         vatRate: RATES[Math.floor(random() * RATES.length)], priceType: random() < 0.3 ? 'ht' : 'ttc',
-      }));
+      })).map((line) => (random() < 0.3 ? { ...line, offerCents: Math.floor(random() * line.unitPriceCents * line.quantity) } : line));
+      const gross = lines.reduce((sum, line) => sum + mainTotals([line]).totalCents, 0);
+      const ticketOffer = random() < 0.2 ? Math.floor(random() * gross) : 0;
       const discount = random() < 0.3 ? { type: 'percent', value: Math.floor(random() * 100) } : random() < 0.3 ? { type: 'amount', value: Math.floor(random() * 3000) } : null;
-      const main = mainTotals(lines, discount);
-      const renderer = rendererTotals(lines, discount);
-      expect(renderer).toEqual({ itemCount: main.itemCount, subtotalCents: main.subtotalCents, discountCents: main.discountCents, taxCents: main.taxCents, totalCents: main.totalCents });
+      const main = mainTotals(lines, discount, null, ticketOffer);
+      const renderer = rendererTotals(lines, discount, null, ticketOffer);
+      expect(renderer).toEqual({ itemCount: main.itemCount, subtotalCents: main.subtotalCents, discountCents: main.discountCents, taxCents: main.taxCents, totalCents: main.totalCents, ...(main.offerCents ? { offerCents: main.offerCents } : {}) });
     }
   });
 });

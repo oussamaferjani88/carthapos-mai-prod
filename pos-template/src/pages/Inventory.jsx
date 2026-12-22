@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { ClipboardCheck,
+import { ClipboardCheck, CalendarClock,
   Package, AlertTriangle, TrendingDown, TrendingUp, DollarSign, Tag, Truck,
   Search, Filter, RefreshCw, History, ArrowDown, ArrowUp, ArrowRight,
   Edit, Trash2, Eye, Download, Upload, Copy, Settings, X, Check,
@@ -467,6 +467,7 @@ function Inventory({ actions }) {
         </div>
         <div className="flex items-center gap-2">
           {actions.receive ? <Button variant="outline" size="sm" onClick={actions.receive}><Truck className="h-4 w-4 mr-1" /> Réceptions</Button> : null}
+          {actions.batches ? <Button variant="outline" size="sm" onClick={actions.batches}><CalendarClock className="h-4 w-4 mr-1" /> Lots et dates</Button> : null}
           <Button variant="outline" size="sm" onClick={actions.count}><ClipboardCheck className="h-4 w-4 mr-1" /> Compter le stock</Button>
           <Button variant="outline" size="sm" onClick={() => handleExportCSV(null, 'inventaire')} disabled={!canManage}>
             <Download className="h-4 w-4 mr-1" /> Exporter

@@ -30,7 +30,7 @@ const SCHEMA = [
      manage_stock INTEGER DEFAULT 1, on_sale INTEGER DEFAULT 1, parent_id INTEGER DEFAULT NULL)`,
   `CREATE TABLE sales (id INTEGER PRIMARY KEY, total DECIMAL(10,2), payment_method TEXT DEFAULT 'cash', customer_id INTEGER,
      user_id INTEGER, status TEXT DEFAULT 'paid', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`,
-  `CREATE TABLE sale_items (id INTEGER PRIMARY KEY, sale_id INTEGER, product_id INTEGER, quantity INTEGER, price DECIMAL(10,2))`,
+  `CREATE TABLE sale_items (id INTEGER PRIMARY KEY, sale_id INTEGER, product_id INTEGER, quantity INTEGER, price DECIMAL(10,2), promo_amount DECIMAL(10,2) DEFAULT 0)`,
   `CREATE TABLE restaurant_tables (id INTEGER PRIMARY KEY, status TEXT DEFAULT 'available')`,
   `CREATE TABLE shifts (id INTEGER PRIMARY KEY, user_id INTEGER, opening_float DECIMAL(10,2) DEFAULT 0, status TEXT DEFAULT 'open',
      opened_at DATETIME DEFAULT CURRENT_TIMESTAMP, cash_sales DECIMAL(10,2) DEFAULT 0, card_sales DECIMAL(10,2) DEFAULT 0)`

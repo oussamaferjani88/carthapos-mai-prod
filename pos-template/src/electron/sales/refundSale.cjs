@@ -17,6 +17,7 @@
 const { centsFromDb } = require('../money.cjs');
 const { applyRefund, receiptPoints } = require('./loyalty.cjs');
 const { measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
+const { returnToBatches } = require('../stock/batches.cjs');
 const { METHODS, SaleRefusal } = require('./pricing.cjs');
 const { readOptions } = require('./productOptions.cjs');
 
@@ -57,15 +58,20 @@ function partOf(cents, sold, returned, quantity) {
   return Math.round((cents * (returned + quantity)) / sold) - Math.round((cents * returned) / sold);
 }
 
-/** A line's price paid before the ticket discount: VAT is on top when the price was « HT ». */
+/**
+ * A line's price paid before the ticket discount, its own promotion taken off: VAT is on top
+ * when the price was « HT » (`vat_amount` is the VAT left after the promotion).
+ */
 function lineGross(item) {
   const base = Math.round(centsFromDb(item.price) * item.quantity);
   const vat = centsFromDb(item.vat_amount);
   const rate = Number(item.vat_rate) || 0;
-  if (!rate || !vat) return base;
-  const onTop = Math.abs(vat - (base * rate) / 100);
-  const included = Math.abs(vat - (base * rate) / (100 + rate));
-  return onTop < included ? base + vat : base;
+  const offer = centsFromDb(item.promo_amount);
+  if (!rate || !vat) return base - offer;
+  const withTop = base + Math.round((base * rate) / 100);
+  const onTop = Math.abs(vat - ((withTop - offer) * rate) / (100 + rate));
+  const included = Math.abs(vat - ((base - offer) * rate) / (100 + rate));
+  return (onTop < included ? withTop : base) - offer;
 }
 
 const managesStock = (product) => Boolean(product.product_exists) && !['0', 'false'].includes(String(product.manage_stock));
@@ -86,7 +92,7 @@ async function loadRefundable({ get, all }, rawId) {
   if (sale.status === 'pending' || sale.status === 'cancelled') throw new SaleRefusal('not-refundable', "Ce ticket n'a pas été payé");
 
   const items = await all(
-    `SELECT si.id, si.product_id, si.quantity, si.price, si.vat_rate, si.vat_amount, si.options, si.detail,
+    `SELECT si.id, si.product_id, si.quantity, si.price, si.vat_rate, si.vat_amount, si.options, si.detail, si.promo_amount, si.promo_name,
             p.id IS NOT NULL AS product_exists, COALESCE(p.name, 'Article #' || si.product_id) AS name, p.manage_stock, p.requires_kitchen, p.unit,
             (SELECT ROUND(COALESCE(SUM(-r.quantity), 0), 3) FROM sale_items r WHERE r.refund_of_item = si.id) AS returned
      FROM sale_items si LEFT JOIN products p ON p.id = si.product_id
@@ -121,6 +127,8 @@ async function loadRefundable({ get, all }, rawId) {
     grossCents: gross[index],
     paidCents: paid[index],
     taxCents: tax[index],
+    offerCents: centsFromDb(item.promo_amount),
+    offerName: item.promo_name || null,
     managesStock: parts.get(item.id).some((part) => part.managed),
     // A dish does not go back on the shelf; a book does.
     restockByDefault: parts.get(item.id).some((part) => part.managed) && !parts.get(item.id).some((part) => part.cooked),
@@ -173,7 +181,7 @@ async function recordRefund(databaseManager, author, asked) {
       // By the piece, whole ones; a weight goes back whole (it was cut for this customer).
       if (quantity !== line.remaining && (line.unit || !Number.isInteger(quantity))) throw new SaleRefusal('invalid-line', 'Retour refusé: quantité invalide');
       const part = (cents) => partOf(cents, line.quantity, line.returned, quantity);
-      given.push({ ...line, given: quantity, restock: restock && line.managesStock, totalCents: part(line.paidCents), lineTaxCents: part(line.taxCents), lineGrossCents: part(line.grossCents) });
+      given.push({ ...line, given: quantity, restock: restock && line.managesStock, totalCents: part(line.paidCents), lineTaxCents: part(line.taxCents), lineGrossCents: part(line.grossCents), lineOfferCents: part(line.offerCents) });
     }
     const sum = (key) => given.reduce((total, line) => total + line[key], 0);
     const totalCents = sum('totalCents');
@@ -198,11 +206,12 @@ async function recordRefund(databaseManager, author, asked) {
 
     for (const line of given) {
       await run(
-        'INSERT INTO sale_items (sale_id, product_id, quantity, price, vat_rate, vat_amount, refund_of_item, options, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [refundId, line.productId, -line.given, line.price, line.vatRate, negative(line.lineTaxCents), line.itemId, line.options, line.detail]);
+        'INSERT INTO sale_items (sale_id, product_id, quantity, price, vat_rate, vat_amount, refund_of_item, options, detail, promo_amount, promo_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [refundId, line.productId, -line.given, line.price, line.vatRate, negative(line.lineTaxCents), line.itemId, line.options, line.detail, negative(line.lineOfferCents), line.offerName]);
       for (const part of line.restock ? line.shelf : []) {
         const before = Number((await get('SELECT stock FROM products WHERE id = ?', [part.id]))?.stock) || 0;
         await run('UPDATE products SET stock = ROUND(stock + ?, 3) WHERE id = ?', [line.given, part.id]);
+        await returnToBatches({ run, all }, { saleItemId: line.itemId, productId: part.id, quantity: line.given });
         await run(
           `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
            VALUES (?, ?, 'return', ?, ?, ?, ?, ?, ?)`,

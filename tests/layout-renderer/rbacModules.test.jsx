@@ -26,10 +26,14 @@ describe('licensedPermissionModules', () => {
   });
 
   it('a module whose page is sample data (moduleRoutes.js DEMO_MODULES) offers no permission, even when licensed', () => {
-    const offered = ids({ modules: [{ name: 'gift-cards' }, { name: 'prescription' }, { name: 'production' }] });
+    const offered = ids({ modules: [{ name: 'gift-cards' }, { name: 'prescription' }] });
     expect(offered).not.toContain('gift_cards');
     expect(offered).not.toContain('prescription');
-    expect(offered).not.toContain('production');
+  });
+
+  it('« Production et recettes » is a real page now', () => {
+    expect(ids({ modules: [{ name: 'production' }] })).toContain('production');
+    expect(ids({ modules: [] })).not.toContain('production');
   });
 
   it('exact ids: a module name that only contains another one opens nothing', () => {

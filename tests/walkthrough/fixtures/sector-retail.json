@@ -9,6 +9,7 @@
     "user-management",
     "barcode",
     "variants",
+    "promotions",
     "customer-management",
     "suppliers",
     "loyalty"
@@ -1256,6 +1257,55 @@
         "requiresModule": "loyalty",
         "requiredModules": [
           "loyalty"
+        ]
+      },
+      {
+        "pageId": "promotions",
+        "name": "Promotions",
+        "instances": [
+          {
+            "instanceId": "promotions-list",
+            "type": "entity-table",
+            "props": {
+              "title": "",
+              "dataset": "promotions",
+              "maxRows": 10,
+              "showHeader": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "promotions-list",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 18
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "promotions-list",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 18
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "promotions-list",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 18
+            }
+          ]
+        },
+        "requiresModule": "promotions",
+        "requiredModules": [
+          "promotions"
         ]
       },
       {

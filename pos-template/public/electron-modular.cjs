@@ -3,7 +3,7 @@
  * Entry point for the Electron application with all IPC handlers
  */
 
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -15,6 +15,7 @@ const ElectronWindowManager = require('../src/electron/ElectronWindowManager.cjs
 // Import IPC handlers
 // Every handler registers through the access guard (security/channelRules.cjs).
 const { registerIpcHandlers } = require('../src/electron/registerIpcHandlers.cjs');
+const { watchPorts } = require('../src/electron/scale/scalePorts.cjs');
 
 // Global references
 let mainWindow = null;
@@ -189,6 +190,8 @@ app.whenReady().then(async () => {
     
     // Register IPC handlers
     registerAllHandlers();
+    // The scale's plug (licence module weight-scale)
+    watchPorts(session.defaultSession);
     
     // Create main window
     await createWindow();

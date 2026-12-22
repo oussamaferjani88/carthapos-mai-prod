@@ -13,18 +13,25 @@
  * same units in between).
  * `loyalty`: { program, reward? } in a shop with the module (sales/loyalty.cjs): the points of
  * the customer move with the sale.
+ * `promotions`: what the offers took off, one entry each (sales/promotions.cjs); a line's own
+ * part is its `promo_amount` and `promo_name`.
+ * `batches`: the shop follows its batches (stock/batches.cjs): the first to expire is sold first.
+ * `recipes`: dishes take their ingredients (production/recipes.cjs).
  */
 
 const { roundQuantity } = require('../stock/units.cjs');
 const { managed } = require('./productOptions.cjs');
 const { ORDER_LABELS } = require('./takeaway.cjs');
 const { applySale } = require('./loyalty.cjs');
+const { recordPromotions } = require('./promotions.cjs');
+const { settleBatches, takeForSale } = require('../stock/batches.cjs');
+const { takeSold } = require('../production/recipes.cjs');
 const { createTickets, departmentsOf, newLines } = require('./kitchenTickets.cjs');
 
 async function recordSale(databaseManager, sale) {
   const {
     userId: user_id, items, subtotal, total, tax, discount,
-    payment_method, customer_id, table_id, notes, status, check, order, alreadySent, loyalty,
+    payment_method, customer_id, table_id, notes, status, check, order, alreadySent, loyalty, promotions, batches = false, recipes = false,
   } = sale;
 
   const saleStatus = status || 'paid';
@@ -71,14 +78,18 @@ async function recordSale(databaseManager, sale) {
     const userName = userRow?.full_name || `User #${user_id}`;
 
     /** Takes a product off the shelf and writes the movement. */
-    const takeOut = async (productId, name, quantity) => {
+    const takeOut = async (productId, name, quantity, saleItemId) => {
       // Stock deduction: allow zero/negative stock (warning only, never block sale).
       // Non-stock-managed products (manage_stock = 0) are never decremented,
       // but the sale is still recorded as a movement so sold quantities show up.
-      const prod = await get('SELECT stock, manage_stock FROM products WHERE id = ?', [productId]);
+      const prod = await get('SELECT stock, manage_stock, unit FROM products WHERE id = ?', [productId]);
       const stockBefore = prod?.stock || 0;
       const isStockManaged = !prod || managed(prod.manage_stock);
-      if (isStockManaged) await run('UPDATE products SET stock = ROUND(stock - ?, 3) WHERE id = ?', [quantity, productId]);
+      if (isStockManaged) {
+        if (batches) await takeForSale({ run, get, all }, { productId, name, quantity, stock: stockBefore, unit: prod?.unit, saleItemId });
+        await run('UPDATE products SET stock = ROUND(stock - ?, 3) WHERE id = ?', [quantity, productId]);
+        await settleBatches({ run, get, all }, productId);
+      }
       await run(
         `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
          VALUES (?, ?, 'sale', ?, ?, ?, ?, ?, ?)`,
@@ -90,16 +101,23 @@ async function recordSale(databaseManager, sale) {
     for (const item of items) {
       const itemVatRate = item.vat_rate || 0;
       const itemVatAmount = item.vat_amount || 0;
-      await run(
-        `INSERT INTO sale_items (sale_id, product_id, quantity, price, vat_rate, vat_amount, options, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [saleId, item.id, item.quantity, item.price, itemVatRate, itemVatAmount, item.options?.length ? JSON.stringify(item.options) : null, item.detail || null]
+      const { lastID: saleItemId } = await run(
+        `INSERT INTO sale_items (sale_id, product_id, quantity, price, vat_rate, vat_amount, options, detail, promo_amount, promo_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [saleId, item.id, item.quantity, item.price, itemVatRate, itemVatAmount, item.options?.length ? JSON.stringify(item.options) : null, item.detail || null, item.promo_amount || 0, item.promo_name || null]
       );
 
       if (!isPending) {
-        await takeOut(item.id, item.name, item.quantity);
-        for (const option of item.options || []) if (option.productId) await takeOut(option.productId, option.name, item.quantity);
+        await takeOut(item.id, item.name, item.quantity, saleItemId);
+        for (const option of item.options || []) if (option.productId) await takeOut(option.productId, option.name, item.quantity, saleItemId);
       }
     }
+
+    if (recipes && !isPending) {
+      const sold = items.flatMap((item) => [item.id, ...(item.options || []).map((option) => option.productId).filter(Boolean)].map((id) => ({ id, quantity: item.quantity })));
+      await takeSold({ run, get, all }, sold, { saleId, userName });
+    }
+
+    await recordPromotions(run, saleId, promotions);
 
     // 3. Free the table if one was assigned
     if (table_id) {

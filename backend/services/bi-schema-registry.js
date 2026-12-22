@@ -9,7 +9,7 @@
 
 const { parseDate, parseInteger, parseNumber, parseTableNumber, knownServiceLocation } = require('./bi-data-utils');
 
-const BI_SCHEMA_VERSION = '2.4.0';
+const BI_SCHEMA_VERSION = '2.5.0';
 
 /**
  * Which exports this server loads. A POS installed months ago keeps exporting its own
@@ -130,6 +130,8 @@ const SCHEMAS = {
       { name: 'item_name', type: 'text', required: false },
       { name: 'size', type: 'text', required: false },
       { name: 'color', type: 'text', required: false },
+      { name: 'promo_amount', type: 'real', required: false },
+      { name: 'promo_name', type: 'text', required: false },
     ],
   },
   kitchen_order_items: {
@@ -277,6 +279,40 @@ const SCHEMAS = {
       { name: 'created_at', type: 'datetime', required: false },
     ],
   },
+  // Promotions, batches and production (their modules, since export 2.5).
+  sale_promotions: {
+    columns: [
+      { name: 'sale_promotion_id', type: 'integer', required: true },
+      { name: 'sale_id', type: 'integer', required: true },
+      { name: 'promotion_id', type: 'integer', required: false },
+      { name: 'promotion_name', type: 'text', required: false },
+      { name: 'amount', type: 'real', required: true },
+      { name: 'sale_date', type: 'datetime', required: true },
+    ],
+  },
+  product_batches: {
+    columns: [
+      { name: 'batch_id', type: 'integer', required: true },
+      { name: 'product_id', type: 'integer', required: true },
+      { name: 'product_name', type: 'text', required: false },
+      { name: 'batch_number', type: 'text', required: false },
+      { name: 'expires_on', type: 'datetime', required: false },
+      { name: 'quantity', type: 'real', required: true },
+      { name: 'unit_cost', type: 'real', required: false },
+      { name: 'created_at', type: 'datetime', required: false },
+    ],
+  },
+  productions: {
+    columns: [
+      { name: 'production_id', type: 'integer', required: true },
+      { name: 'product_id', type: 'integer', required: true },
+      { name: 'product_name', type: 'text', required: false },
+      { name: 'quantity', type: 'real', required: true },
+      { name: 'cost', type: 'real', required: false },
+      { name: 'user_name', type: 'text', required: false },
+      { name: 'created_at', type: 'datetime', required: true },
+    ],
+  },
   cash_drawer_events: {
     columns: [
       { name: 'event_id', type: 'integer', required: true },
@@ -298,6 +334,7 @@ const OPTIONAL_DATASETS = [
   'tables', 'kitchen_orders', 'kitchen_order_items', 'suppliers', 'services', 'appointments', 'sale_items',
   'shifts', 'z_reports', 'stock_movements', 'cash_drawer_events',
   'purchases', 'purchase_items', 'supplier_payments',
+  'sale_promotions', 'product_batches', 'productions',
 ];
 const ALL_DATASETS = [...REQUIRED_DATASETS, ...OPTIONAL_DATASETS];
 
@@ -334,6 +371,9 @@ const DATASET_META = {
   purchases: { module: 'suppliers', businessTypes: null },
   purchase_items: { module: 'suppliers', businessTypes: null },
   supplier_payments: { module: 'suppliers', businessTypes: null },
+  sale_promotions: { module: 'promotions', businessTypes: null },
+  product_batches: { module: 'serial-batch', businessTypes: null },
+  productions: { module: 'production', businessTypes: null },
   services: { module: null, businessTypes: ['beauty', 'salon', 'hotel', 'clinic'] },
   appointments: { module: null, businessTypes: ['beauty', 'salon', 'clinic', 'hotel'] },
   sale_items: { module: null, businessTypes: null },

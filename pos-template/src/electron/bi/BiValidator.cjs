@@ -19,6 +19,7 @@ const BiDatasetRegistry = require('./BiDatasetRegistry.cjs');
 const FACT_DATASETS = new Set([
   'sales', 'sale_items', 'kitchen_orders', 'stock_movements',
   'purchases', 'purchase_items', 'supplier_payments',
+  'sale_promotions', 'product_batches', 'productions',
   'shifts', 'cash_drawer_events', 'z_reports', 'appointments', 'inventory',
   'audit_logs',
 ]);
@@ -47,6 +48,9 @@ const LABELS = {
   purchases: 'Receptions fournisseurs',
   purchase_items: 'Lignes de reception',
   supplier_payments: 'Paiements fournisseurs',
+  sale_promotions: 'Promotions accordees',
+  product_batches: 'Lots et peremptions',
+  productions: 'Fournees',
   shifts: 'Caisses / Shifts',
   cash_drawer_events: 'Evenements caisse',
   z_reports: 'Rapports Z',

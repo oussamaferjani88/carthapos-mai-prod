@@ -45,6 +45,8 @@ model DimProduct {
   factInventory FactInventory[]
   factSaleItems FactSaleItem[]
   factStockMovements FactStockMovement[]
+  factBatches FactBatch[]
+  factProductions FactProduction[]
   factPurchaseItems FactPurchaseItem[]
 
   @@map("dim_products")
@@ -110,6 +112,8 @@ model DimTime {
   factPurchases     FactPurchase[]
   factPurchaseItems FactPurchaseItem[]
   factSupplierPayments FactSupplierPayment[]
+  factSalePromotions FactSalePromotion[]
+  factProductions FactProduction[]
 
   @@map("dim_time")
 }
@@ -476,4 +480,69 @@ model FactSupplierPayment {
   @@unique([exportId, paymentId])
   @@index([tenantId])
   @@map("fact_supplier_payments")
+}
+
+/// An offer or a coupon used on a sale (promotions module).
+model FactSalePromotion {
+  id              String   @id @default(cuid())
+  tenantId        String
+  exportId        String
+  salePromotionId String
+  saleId          String?
+  dimTimeId       Int?
+  promotionId     String?
+  promotionName   String?
+  amount          Float
+  createdAt       DateTime @default(now())
+
+  dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, salePromotionId])
+  @@index([tenantId])
+  @@map("fact_sale_promotions")
+}
+
+/// A batch still in stock on the day of the export (serial-batch module).
+model FactBatch {
+  id           String    @id @default(cuid())
+  tenantId     String
+  exportId     String
+  batchId      String
+  dimProductId String?
+  productId    String?
+  productName  String?
+  batchNumber  String?
+  expiresOn    DateTime? @db.Date
+  quantity     Float
+  unitCost     Float?
+  createdAt    DateTime  @default(now())
+
+  dimProduct DimProduct? @relation(fields: [dimProductId], references: [id])
+
+  @@unique([exportId, batchId])
+  @@index([tenantId])
+  @@map("fact_batches")
+}
+
+/// Units made in advance from a recipe (production module).
+model FactProduction {
+  id           String   @id @default(cuid())
+  tenantId     String
+  exportId     String
+  productionId String
+  dimProductId String?
+  dimTimeId    Int?
+  productId    String?
+  productName  String?
+  quantity     Float
+  cost         Float?
+  userName     String?
+  createdAt    DateTime @default(now())
+
+  dimProduct DimProduct? @relation(fields: [dimProductId], references: [id])
+  dimTime    DimTime?    @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, productionId])
+  @@index([tenantId])
+  @@map("fact_productions")
 }

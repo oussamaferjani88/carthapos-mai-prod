@@ -5,10 +5,10 @@
  *
  * A dashboard is a list of sections; a section is a heading and cards laid out left to right
  * on the 24-column grid. Every master holds the sections of the modules any shop may add
- * (order types, sizes, suppliers): a client's copy keeps only the cards of the modules their
+ * (order types, sizes, suppliers, promotions…): a client's copy keeps only the cards of the modules their
  * till has (cardModules.js). Business types are the sectors of config/moduleCatalog.json.
  */
-const { SALES, PRODUCTS, ORDER_TYPES, VARIANTS, SUPPLIERS, MARGIN, CASH, STOCK, LOSSES, CUSTOMERS, KITCHEN, APPOINTMENTS } = require('./cards');
+const { SALES, PRODUCTS, ORDER_TYPES, VARIANTS, SUPPLIERS, MARGIN, CASH, STOCK, PROMOTIONS, BATCHES, PRODUCTION, LOSSES, CUSTOMERS, KITCHEN, APPOINTMENTS } = require('./cards');
 
 const section = (title, cards) => ({ title, cards });
 
@@ -42,6 +42,9 @@ const SUPPLIERS_SECTION = section('Fournisseurs et achats', [
   SUPPLIERS.purchasesTotal, SUPPLIERS.purchasesCount, SUPPLIERS.paidTotal, SUPPLIERS.owedTotal,
   SUPPLIERS.purchasesByMonth, SUPPLIERS.accounts, SUPPLIERS.costIncreases, SUPPLIERS.revenueBySupplier,
 ]);
+const PROMOTIONS_SECTION = section('Promotions', [PROMOTIONS.given, PROMOTIONS.tickets, PROMOTIONS.byMonth, PROMOTIONS.best]);
+const BATCHES_SECTION = section('Lots et péremptions', [BATCHES.expiredValue, BATCHES.soonValue, BATCHES.next]);
+const PRODUCTION_SECTION = section('Production', [PRODUCTION.cost, PRODUCTION.count, PRODUCTION.byProduct, PRODUCTION.byDay]);
 
 const DASHBOARDS = {
   restaurant: {
@@ -53,7 +56,7 @@ const DASHBOARDS = {
         KITCHEN.kitchenOrders, KITCHEN.prepTime, KITCHEN.kitchenByStatus,
         KITCHEN.kitchenByHour, KITCHEN.itemsByDepartment, KITCHEN.tables,
       ]),
-      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, CASH_SECTION, STOCK_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
+      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION, CASH_SECTION, STOCK_SECTION, BATCHES_SECTION, PRODUCTION_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
     ],
   },
   'fast-food': {
@@ -65,7 +68,7 @@ const DASHBOARDS = {
         KITCHEN.kitchenOrders, KITCHEN.prepTime, KITCHEN.kitchenByStatus,
         KITCHEN.peakHours, KITCHEN.itemsByDepartment, KITCHEN.tables,
       ]),
-      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, CASH_SECTION, STOCK_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
+      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION, CASH_SECTION, STOCK_SECTION, BATCHES_SECTION, PRODUCTION_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
     ],
   },
   cafe: {
@@ -74,7 +77,7 @@ const DASHBOARDS = {
     sections: [
       SALES_SECTION,
       section('Heures de pointe et tables', [KITCHEN.peakHours, KITCHEN.tables, CUSTOMERS.loyalCustomers]),
-      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, CASH_SECTION, STOCK_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
+      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION, CASH_SECTION, STOCK_SECTION, BATCHES_SECTION, PRODUCTION_SECTION, SUPPLIERS_SECTION, CUSTOMERS_SECTION,
     ],
   },
   bakery: {
@@ -85,9 +88,9 @@ const DASHBOARDS = {
       section('Le matin et les pertes', [
         LOSSES.lossQuantity, LOSSES.lossValue, KITCHEN.morningSales, LOSSES.lossesByProduct, LOSSES.lossesByDay,
       ]),
-      ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, CASH_SECTION,
+      PRODUCTION_SECTION, ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION, CASH_SECTION,
       section('Stock', [STOCK.stockValue, STOCK.lowStockCount, STOCK.lowStock, STOCK.stockFlow]),
-      SUPPLIERS_SECTION,
+      BATCHES_SECTION, SUPPLIERS_SECTION,
       CUSTOMERS_SECTION,
     ],
   },
@@ -96,12 +99,12 @@ const DASHBOARDS = {
     description: 'Tableau de bord type d’un commerce : ventes, marge, rotation du stock, ruptures et fournisseurs.',
     sections: [
       SALES_SECTION, MARGIN_SECTION,
-      PRODUCTS_SECTION, VARIANTS_SECTION,
+      PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION,
       section('Stock', [
         STOCK.stockValue, STOCK.lowStockCount, LOSSES.lossValue, LOSSES.lossQuantity,
         STOCK.lowStock, STOCK.stockFlow, STOCK.rotation,
       ]),
-      SUPPLIERS_SECTION, ORDER_TYPES_SECTION, CASH_SECTION,
+      BATCHES_SECTION, PRODUCTION_SECTION, SUPPLIERS_SECTION, ORDER_TYPES_SECTION, CASH_SECTION,
       section('Clients', [CUSTOMERS.customerCount, CUSTOMERS.returningCustomers, CUSTOMERS.topCustomers, CUSTOMERS.loyalCustomers]),
     ],
   },
@@ -113,8 +116,8 @@ const DASHBOARDS = {
         STOCK.lowStockCount, STOCK.stockValue, LOSSES.lossValue, LOSSES.lossQuantity,
         STOCK.lowStock, STOCK.stockFlow, STOCK.rotation,
       ]),
-      SALES_SECTION, MARGIN_SECTION,
-      PRODUCTS_SECTION, VARIANTS_SECTION, SUPPLIERS_SECTION, ORDER_TYPES_SECTION, CASH_SECTION, CUSTOMERS_SECTION,
+      BATCHES_SECTION, SALES_SECTION, MARGIN_SECTION,
+      PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION, PRODUCTION_SECTION, SUPPLIERS_SECTION, ORDER_TYPES_SECTION, CASH_SECTION, CUSTOMERS_SECTION,
     ],
   },
   beauty: {
@@ -126,7 +129,7 @@ const DASHBOARDS = {
         APPOINTMENTS.appointmentsByDay, APPOINTMENTS.appointmentsByWeekday,
         APPOINTMENTS.revenueByService, APPOINTMENTS.loyalClients,
       ]),
-      SALES_SECTION, ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, STOCK_SECTION, SUPPLIERS_SECTION, CASH_SECTION, CUSTOMERS_SECTION,
+      SALES_SECTION, ORDER_TYPES_SECTION, PRODUCTS_SECTION, VARIANTS_SECTION, PROMOTIONS_SECTION, STOCK_SECTION, BATCHES_SECTION, PRODUCTION_SECTION, SUPPLIERS_SECTION, CASH_SECTION, CUSTOMERS_SECTION,
     ],
   },
 };

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import { formatCents, withCurrency } from '../../demo/money';
-import { perUnit } from '../../demo/quantity';
+import { tilePrice } from '../../demo/quantity';
 import type { ProductGridProps } from '../ProductGrid';
 import { useSales, type ProductImage, unitsInCart } from '../salesData';
 import { useSampleShop } from '../tradeSamples';
@@ -47,7 +47,7 @@ export function useProductTiles({ showOutOfStock, currency = 'EUR', currencyPosi
           name: product.name,
           category: product.category,
           color: categoryColor(product.category, sales.categories),
-          priceLabel: `${formatCents(product.priceCents, currency, currencyPosition)}${perUnit(product.unit)}`,
+          priceLabel: tilePrice(formatCents(product.priceCents, currency, currencyPosition), product),
           inStock,
           lowStock: inStock && product.stock <= product.lowStockThreshold,
           stock: stockLeft(product.stock),

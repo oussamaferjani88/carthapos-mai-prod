@@ -17,6 +17,7 @@ import { lineCents, quantityText, roundQuantity } from '../../lib/units';
 const EMPTY = { supplierId: '', reference: '', date: '', lines: [], pay: 'later', amount: '', method: 'cash' };
 /** A long delivery survives a visit to another page; it goes once it is recorded or abandoned. */
 let draft = null;
+const nextKey = (lines) => Math.max(0, ...lines.map((line) => line.key)) + 1;
 
 const PAY_CHOICES = [
   { id: 'later', label: 'Plus tard' },
@@ -24,8 +25,11 @@ const PAY_CHOICES = [
   { id: 'all', label: 'Tout payé' },
 ];
 
-/** One form for a delivery: who, what, how much, what is paid now. */
-export default function DeliveryForm({ supplierId, onDone, onCancel }) {
+/**
+ * One form for a delivery: who, what, how much, what is paid now. `batches`: each line may say
+ * its batch and expiry date, and a product may come in several.
+ */
+export default function DeliveryForm({ supplierId, batches = false, onDone, onCancel }) {
   const { canCreate: stockCreate } = usePermissions('inventory');
   const { canCreate: supplierCreate } = usePermissions('suppliers');
   const { moneyCents, currency } = useMoney();
@@ -53,12 +57,13 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
 
   const add = (product) => {
     setForm((now) => {
-      const known = now.lines.some((line) => line.productId === product.id);
+      // Scanned again: one more of the batch being unpacked, the last one.
+      const known = now.lines.findLast((line) => line.productId === product.id)?.key;
       return {
         ...now,
         lines: known
-          ? now.lines.map((line) => (line.productId === product.id ? { ...line, quantity: line.unit ? line.quantity : String((quantityOf(line.quantity) ?? 0) + 1) } : line))
-          : [...now.lines, { productId: product.id, name: product.name, stock: product.stock, unit: product.unit, quantity: product.unit ? '' : '1', cost: textFromCents(product.costCents) }],
+          ? now.lines.map((line) => (line.key === known ? { ...line, quantity: line.unit ? line.quantity : String((quantityOf(line.quantity) ?? 0) + 1) } : line))
+          : [...now.lines, { key: nextKey(now.lines), productId: product.id, name: product.name, stock: product.stock, unit: product.unit, quantity: product.unit ? '' : '1', cost: textFromCents(product.costCents), number: '', expiresOn: '' }],
       };
     });
     setQuery('');
@@ -72,8 +77,9 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
     if (product) add(product);
     else if (code) toast.error(`Aucun produit suivi en stock pour « ${code} »`, { id: 'delivery-search' });
   };
-  const change = (productId, values) => set({ lines: form.lines.map((line) => (line.productId === productId ? { ...line, ...values } : line)) });
-  const step = (line, by) => change(line.productId, { quantity: String(Math.max(1, roundQuantity((quantityOf(line.quantity, line.unit) ?? 0) + by))) });
+  const change = (key, values) => set({ lines: form.lines.map((line) => (line.key === key ? { ...line, ...values } : line)) });
+  const addBatch = (line) => set({ lines: form.lines.flatMap((item) => (item.key === line.key ? [item, { ...item, key: nextKey(form.lines), quantity: line.unit ? '' : '1', number: '', expiresOn: '' }] : [item])) });
+  const step = (line, by) => change(line.key, { quantity: String(Math.max(1, roundQuantity((quantityOf(line.quantity, line.unit) ?? 0) + by))) });
 
   const { read, valid, totalCents } = readDelivery(form.lines, centsFromText);
   const paidCents = form.pay === 'all' ? totalCents : form.pay === 'part' ? centsFromText(form.amount) : 0;
@@ -97,7 +103,7 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
     try {
       const result = await window.electronAPI.posPurchaseReceive({
         supplierId: Number(form.supplierId), reference: form.reference, date: form.date, paidCents, method: form.method,
-        lines: read.map((line) => ({ productId: Number(line.productId), quantity: line.units, costCents: line.cents })),
+        lines: read.map((line) => ({ productId: Number(line.productId), quantity: line.units, costCents: line.cents, ...(batches ? { number: line.number, expiresOn: line.expiresOn } : {}) })),
       });
       if (!result.ok) { toast.error(result.message); return; }
       draft = null;
@@ -146,19 +152,28 @@ export default function DeliveryForm({ supplierId, onDone, onCancel }) {
                   <span className="w-9" />
                 </div>
                 {read.map((line) => (
-                  <div key={line.productId} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0" data-testid="delivery-line">
+                  <div key={line.key} className="border-b px-4 py-2.5 last:border-b-0" data-testid="delivery-line">
+                  <div className="flex items-center gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{line.name}{line.unit ? <span className="font-normal text-muted-foreground"> ({line.unit})</span> : null}</p>
                       <p className="text-[13px] text-muted-foreground">{quantityText(line.stock, line.unit)} en stock{line.units ? `, ${quantityText(line.stock + line.units, line.unit)} après` : ''}</p>
                     </div>
                     <div className="flex w-[152px] shrink-0 items-center gap-1">
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Moins de ${line.name}`} onClick={() => step(line, -1)}><Minus className="h-4 w-4" /></Button>
-                      <Input aria-label={`Quantité de ${line.name}`} aria-invalid={!line.units} inputMode="decimal" placeholder={line.unit} className={cn('h-11 px-1 text-center text-base font-semibold', !line.units && 'border-destructive')} value={line.quantity} onChange={(event) => change(line.productId, { quantity: event.target.value })} onFocus={(event) => event.target.select()} />
+                      <Input aria-label={`Quantité de ${line.name}`} aria-invalid={!line.units} inputMode="decimal" placeholder={line.unit} className={cn('h-11 px-1 text-center text-base font-semibold', !line.units && 'border-destructive')} value={line.quantity} onChange={(event) => change(line.key, { quantity: event.target.value })} onFocus={(event) => event.target.select()} />
                       <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Plus de ${line.name}`} onClick={() => step(line, 1)}><Plus className="h-4 w-4" /></Button>
                     </div>
-                    <Input aria-label={`Prix d'achat de ${line.name}`} aria-invalid={line.cents === null} inputMode="decimal" placeholder="0.00" className={cn('h-11 w-28 shrink-0 text-right text-base', line.cents === null && 'border-destructive')} value={line.cost} onChange={(event) => change(line.productId, { cost: event.target.value })} onFocus={(event) => event.target.select()} />
+                    <Input aria-label={`Prix d'achat de ${line.name}`} aria-invalid={line.cents === null} inputMode="decimal" placeholder="0.00" className={cn('h-11 w-28 shrink-0 text-right text-base', line.cents === null && 'border-destructive')} value={line.cost} onChange={(event) => change(line.key, { cost: event.target.value })} onFocus={(event) => event.target.select()} />
                     <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents(lineCents({ unitPriceCents: line.cents ?? 0, quantity: line.units ?? 0 }))}</span>
-                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Retirer ${line.name}`} onClick={() => set({ lines: form.lines.filter((item) => item.productId !== line.productId) })}><X className="h-4 w-4" /></Button>
+                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Retirer ${line.name}`} onClick={() => set({ lines: form.lines.filter((item) => item.key !== line.key) })}><X className="h-4 w-4" /></Button>
+                  </div>
+                  {batches ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      <Input aria-label={`Lot de ${line.name}`} placeholder="N° de lot" maxLength={60} autoComplete="off" className="h-11 w-40" value={line.number} onChange={(event) => change(line.key, { number: event.target.value })} />
+                      <label className="flex items-center gap-2">Périme le <Input aria-label={`Péremption de ${line.name}`} type="date" className="h-11 w-40" value={line.expiresOn} onChange={(event) => change(line.key, { expiresOn: event.target.value })} /></label>
+                      <Button type="button" variant="ghost" className="h-11" onClick={() => addBatch(line)}><Plus className="mr-1 h-4 w-4" /> Autre lot</Button>
+                    </div>
+                  ) : null}
                   </div>
                 ))}
               </>

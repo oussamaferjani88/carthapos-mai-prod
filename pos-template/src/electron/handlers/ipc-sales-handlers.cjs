@@ -11,6 +11,8 @@
 const { createKitchenOrder } = require('./ipc-kitchen-handlers.cjs');
 const { sessionAuthor } = require('../security/session.cjs');
 const { recordSale } = require('../sales/recordSale.cjs');
+const { takeSold } = require('../production/recipes.cjs');
+const { settleBatches } = require('../stock/batches.cjs');
 const { applySale, readProgram } = require('../sales/loyalty.cjs');
 const { checkLegacySale, stockCheck } = require('../sales/legacySaleCheck.cjs');
 
@@ -52,6 +54,8 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
       userId: user_id, items: lines, subtotal, total, tax, discount,
       payment_method, customer_id, table_id, notes, status, loyalty: await loyaltyOf(customer_id),
       check: isPaid ? stockCheck(lines) : undefined,
+      batches: await hasModule('serial-batch'),
+      recipes: await hasModule('production'),
     });
   });
 
@@ -232,6 +236,7 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
     if (sale.status !== 'pending') throw new Error('Sale is not pending');
 
     const loyalty = await loyaltyOf(sale.customer_id);
+    const withRecipes = await hasModule('production');
     await databaseManager.runTransaction(async ({ run, get, all }) => {
       // 1. Mark sale as paid
       await run("UPDATE sales SET status = 'paid', kitchen_status = 'pending', payment_method = ?, updated_at = datetime('now') WHERE id = ?", [payment_method, sale_id]);
@@ -252,7 +257,8 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
         const stockBefore = prod?.stock || 0;
         const isStockManaged = !(prod && (prod.manage_stock === 0 || prod.manage_stock === false));
         if (isStockManaged) {
-          await run('UPDATE products SET stock = stock - ? WHERE id = ?', [qty, productId]);
+          await run('UPDATE products SET stock = ROUND(stock - ?, 3) WHERE id = ?', [qty, productId]);
+          await settleBatches({ run, get, all }, productId);
         }
         const stockAfter = isStockManaged ? stockBefore - qty : stockBefore;
 
@@ -262,6 +268,8 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
           [productId, productName, qty, stockBefore, stockAfter, `Vente #${sale_id} (complétée)`, `SALE-${sale_id}`, userName]
         );
       }
+
+      if (withRecipes) await takeSold({ run, get, all }, saleItems.map((item) => ({ id: item.product_id, quantity: item.quantity })), { saleId: sale_id, userName });
 
       // 4. Update shift totals
       const activeShift = await get(

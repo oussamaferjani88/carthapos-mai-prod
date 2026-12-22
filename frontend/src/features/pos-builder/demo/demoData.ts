@@ -38,6 +38,8 @@ export interface DemoProduct {
   readonly lowStockThreshold: number;
   /** Sold by measure (« kg »: demo/quantity.ts), the price being for one; absent = by the piece. */
   readonly unit?: string;
+  /** The promotion running on it, in two words (« −20 % »); live only. */
+  readonly offer?: string;
   /** Cooked to order (or a menu with a cooked dish). Absent: not known, taken as yes. */
   readonly kitchen?: boolean;
 }

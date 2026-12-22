@@ -41,6 +41,7 @@ const UserAdmin = lazy(() => import('./pages/UserAdmin'));
 const MenuManagement = lazy(() => import('./pages/MenuManagement'));
 const Takeaway = lazy(() => import('./pages/Takeaway'));
 const Loyalty = lazy(() => import('./pages/Loyalty'));
+const Promotions = lazy(() => import('./pages/Promotions'));
 const PaymentAdvanced = lazy(() => import('./pages/PaymentAdvanced'));
 const GiftCards = lazy(() => import('./pages/GiftCards'));
 const Prescription = lazy(() => import('./pages/Prescription'));
@@ -105,6 +106,7 @@ const ROUTE_TABLE = [
   { path: '/menu-management', Component: MenuManagement, admin: false, module: 'products' },
   { path: '/takeaway', Component: Takeaway, admin: false, module: 'sales' },
   { path: '/loyalty', Component: Loyalty, admin: false, module: 'loyalty' },
+  { path: '/promotions', Component: Promotions, admin: false, module: 'products' },
   { path: '/payment-advanced', Component: PaymentAdvanced, admin: false, module: 'sales' },
   { path: '/gift-cards', Component: GiftCards, admin: false, module: 'gift_cards' },
   { path: '/prescription', Component: Prescription, admin: false, module: 'prescription' },

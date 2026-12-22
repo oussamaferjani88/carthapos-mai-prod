@@ -8,6 +8,7 @@
     "reports",
     "user-management",
     "barcode",
+    "production",
     "customer-management"
   ],
   "layoutDocument": {
@@ -1204,6 +1205,55 @@
         "requiresModule": "customers",
         "requiredModules": [
           "customer-management"
+        ]
+      },
+      {
+        "pageId": "production",
+        "name": "Production et recettes",
+        "instances": [
+          {
+            "instanceId": "production-list",
+            "type": "entity-table",
+            "props": {
+              "title": "",
+              "dataset": "recipes",
+              "maxRows": 10,
+              "showHeader": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "production-list",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 18
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "production-list",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 18
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "production-list",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 18
+            }
+          ]
+        },
+        "requiresModule": "production",
+        "requiredModules": [
+          "production"
         ]
       },
       {

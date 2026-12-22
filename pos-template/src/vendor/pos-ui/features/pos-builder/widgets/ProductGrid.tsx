@@ -8,7 +8,7 @@ import { FamilyIcon, ProductPhoto, StockNote } from './variants/productTiles';
 import { sampleStock, stockLeft } from './variants/useProductTiles';
 import type { DemoProduct } from '../demo/demoData';
 import { formatCents, withCurrency } from '../demo/money';
-import { perUnit } from '../demo/quantity';
+import { tilePrice } from '../demo/quantity';
 import type { MockProduct } from './mockData';
 import { useSampleShop } from './tradeSamples';
 import { EmptyState } from './primitives';
@@ -180,7 +180,7 @@ function demoCards(
       glyph: product.emoji,
       color: categoryColor(product.category, categories),
       image: images?.[product.id] ?? null,
-      priceLabel: `${formatCents(product.priceCents, currency, currencyPosition)}${perUnit(product.unit)}`,
+      priceLabel: tilePrice(formatCents(product.priceCents, currency, currencyPosition), product),
       inStock,
       stock: stockLeft(product.stock),
       lowStock: inStock && product.stock <= product.lowStockThreshold,

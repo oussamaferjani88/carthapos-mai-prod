@@ -28,8 +28,8 @@ export interface StockView {
   /** The session may change stock (Écriture on inventory); false: the controls are inert. */
   readonly canWrite: boolean;
   readonly dispatch: Dispatch<StockAction>;
-  /** The till's other stock jobs (`StockActions.tsx`); no `receive` without the suppliers module. */
-  readonly actions?: { readonly count: () => void; readonly receive?: () => void };
+  /** The till's other stock jobs (`StockActions.tsx`); no `receive` without the suppliers module, no `batches` without serial-batch. */
+  readonly actions?: { readonly count: () => void; readonly receive?: () => void; readonly batches?: () => void };
 }
 
 export const StockContext = createContext<StockView | null>(null);

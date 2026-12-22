@@ -294,13 +294,68 @@ WITH sold AS (
   SELECT GREATEST(COUNT(DISTINCT "dimTimeId"), 1) AS days FROM fact_sales
 )
 SELECT i."productName" AS "Produit", i.stock AS "Stock", COALESCE(sold.qty, 0) AS "Vendus",
-       ROUND(COALESCE(sold.qty, 0)::numeric / span.days, 2) AS "Ventes par jour",
+       ROUND((COALESCE(sold.qty, 0) / span.days)::numeric, 2) AS "Ventes par jour",
        CASE WHEN COALESCE(sold.qty, 0) = 0 THEN NULL
-            ELSE ROUND(i.stock * span.days::numeric / sold.qty, 1) END AS "Jours de stock"
+            ELSE ROUND((i.stock * span.days / sold.qty)::numeric, 1) END AS "Jours de stock"
 FROM fact_inventory i
 LEFT JOIN sold ON sold.pid = i."dimProductId"
 CROSS JOIN span
 ORDER BY "Jours de stock" NULLS LAST, i."productName"`, { width: 24 }),
+};
+
+// ── Promotions (promotions module) ────────────────────────────────────────────
+const PROMOTIONS = {
+  given: scalar('promotions_given', 'Remises des promotions', `SELECT COALESCE(${round2('SUM(amount)')}, 0) AS "Remises" FROM fact_sale_promotions`, { money: ['Remises'] }),
+  tickets: scalar('promotions_tickets', 'Tickets avec une promotion', 'SELECT COUNT(DISTINCT "saleId") AS "Tickets" FROM fact_sale_promotions'),
+  byMonth: chart('bar', 'promotions_by_month', 'Remises des promotions par mois', `
+SELECT date_trunc('month', t.date)::date AS "Mois", ${round2('SUM(p.amount)')} AS "Remises"
+FROM fact_sale_promotions p
+JOIN dim_time t ON t.id = p."dimTimeId"
+GROUP BY 1
+ORDER BY 1`, ['Mois'], ['Remises'], { money: ['Remises'] }),
+  best: table('promotions_best', 'Promotions : utilisation et ventes', `
+SELECT p."promotionName" AS "Promotion", COUNT(DISTINCT p."saleId") AS "Tickets", ${round2('SUM(p.amount)')} AS "Remises", ${round2('SUM(s.total)')} AS "Total de ces tickets"
+FROM fact_sale_promotions p
+JOIN fact_sales s ON s."saleId" = p."saleId"
+GROUP BY 1
+ORDER BY 2 DESC
+LIMIT 30`, { money: ['Remises', 'Total de ces tickets'] }),
+};
+
+// ── Batches and expiry dates (serial-batch module) ────────────────────────────
+const BATCHES = {
+  expiredValue: scalar('batches_expired', 'Périmé en stock (prix d’achat)', `
+SELECT COALESCE(${round2('SUM(quantity * COALESCE("unitCost", 0))')}, 0) AS "Périmé"
+FROM fact_batches
+WHERE "expiresOn" < CURRENT_DATE`, { money: ['Périmé'] }),
+  soonValue: scalar('batches_soon', 'Périme dans les 30 jours (prix d’achat)', `
+SELECT COALESCE(${round2('SUM(quantity * COALESCE("unitCost", 0))')}, 0) AS "Bientôt périmé"
+FROM fact_batches
+WHERE "expiresOn" >= CURRENT_DATE AND "expiresOn" <= CURRENT_DATE + 30`, { money: ['Bientôt périmé'] }),
+  next: table('batches_next', 'Lots à vendre ou à retirer en premier', `
+SELECT "productName" AS "Produit", "batchNumber" AS "Lot", "expiresOn" AS "Périme le", ("expiresOn" - CURRENT_DATE) AS "Jours restants", quantity AS "Quantité"
+FROM fact_batches
+WHERE "expiresOn" <= CURRENT_DATE + 90
+ORDER BY 3
+LIMIT 50`),
+};
+
+// ── Recipes and production (production module) ─────────────────────────────────
+const PRODUCTION = {
+  cost: scalar('production_cost', 'Coût des fournées', `SELECT COALESCE(${round2('SUM(cost)')}, 0) AS "Coût" FROM fact_productions`, { money: ['Coût'] }),
+  count: scalar('production_count', 'Fournées', 'SELECT COUNT(*) AS "Fournées" FROM fact_productions'),
+  byProduct: chart('row', 'production_by_product', 'Quantités produites', `
+SELECT "productName" AS "Produit", ${round2('SUM(quantity)')} AS "Quantité"
+FROM fact_productions
+GROUP BY 1
+ORDER BY 2 DESC
+LIMIT 15`, ['Produit'], ['Quantité']),
+  byDay: chart('bar', 'production_cost_by_day', 'Coût des fournées par jour', `
+SELECT t.date::date AS "Jour", ${round2('SUM(p.cost)')} AS "Coût"
+FROM fact_productions p
+JOIN dim_time t ON t.id = p."dimTimeId"
+GROUP BY 1
+ORDER BY 1`, ['Jour'], ['Coût'], { money: ['Coût'] }),
 };
 
 // ── Losses (waste movements) ───────────────────────────────────────────────────
@@ -455,4 +510,4 @@ ORDER BY 2 DESC, 3 DESC NULLS LAST
 LIMIT 15`),
 };
 
-module.exports = { SALES, PRODUCTS, ORDER_TYPES, VARIANTS, SUPPLIERS, MARGIN, CASH, STOCK, LOSSES, CUSTOMERS, KITCHEN, APPOINTMENTS };
+module.exports = { SALES, PRODUCTS, ORDER_TYPES, VARIANTS, SUPPLIERS, MARGIN, CASH, STOCK, PROMOTIONS, BATCHES, PRODUCTION, LOSSES, CUSTOMERS, KITCHEN, APPOINTMENTS };

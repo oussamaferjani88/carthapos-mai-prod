@@ -27,7 +27,7 @@ import ProductBulkToolbar from '../components/ProductBulkToolbar';
 import CatalogueImportDialog from '../components/CatalogueImportDialog';
 import KitchenFamiliesDialog from '../components/KitchenFamiliesDialog';
 import VariantsDialog from '../components/VariantsDialog';
-import { groupRows, newBarcode } from '../lib/productVariants';
+import { groupRows, newBarcode, soldRows } from '../lib/productVariants';
 import { reasonOf } from '../lib/stockWork';
 import { toast } from 'sonner';
 import CategoryIconPicker, { getIconComponent } from '../components/CategoryIconPicker';
@@ -96,6 +96,8 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const isKitchenEnabled = electronConfig?.modules
     ? electronConfig.modules.some(m => (m.name || m) === 'kitchen' && m.isEnabled !== false)
     : false;
+
+  const isScaleEnabled = Boolean(electronConfig?.modules?.some(m => (m.name || m) === 'weight-scale' && m.isEnabled !== false));
 
   const { canCreate, canUpdate, canDelete, canManage } = usePermissions('products');
   const canEdit = canUpdate; // legacy alias used across this page
@@ -170,7 +172,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
         isKitchenEnabled ? Promise.resolve(window.electronAPI.posKitchenFamilies?.() || []).catch(() => []) : []
       ]);
 
-      const prods = isPreviewMode() ? DEMO_PRODUCTS : groupRows(productsData || []);
+      const prods = isPreviewMode() ? DEMO_PRODUCTS : groupRows(soldRows(productsData || []));
       const fams = (familiesData || []).map(f => ({ name: f.name, icon: f.icon || '', product_count: f.product_count || 0 })).filter(f => f.name);
 
       // Compute product counts per family from products if not provided by DB
@@ -918,6 +920,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
         onAddFamily={addFamilyByName}
         onSubmit={handleFormSubmit}
         showBarcode={isBarcodeEnabled}
+        showScaleCode={isScaleEnabled}
         showSupplier={isSupplierEnabled}
         isKitchenEnabled={isKitchenEnabled}
         vatRates={vatRates}

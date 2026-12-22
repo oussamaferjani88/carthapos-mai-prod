@@ -632,6 +632,9 @@ class EtlPipeline {
     await wtx.factPurchase.deleteMany({ where: { tenantId } });
     await wtx.factPurchaseItem.deleteMany({ where: { tenantId } });
     await wtx.factSupplierPayment.deleteMany({ where: { tenantId } });
+    await wtx.factSalePromotion.deleteMany({ where: { tenantId } });
+    await wtx.factBatch.deleteMany({ where: { tenantId } });
+    await wtx.factProduction.deleteMany({ where: { tenantId } });
     await wtx.dimCustomer.deleteMany({ where: { tenantId } });
     await wtx.dimProduct.deleteMany({ where: { tenantId } });
     await wtx.dimSupplier.deleteMany({ where: { tenantId } });
@@ -966,7 +969,7 @@ class EtlPipeline {
     }
     const csTotal = Object.values(csCounts).reduce((a, n) => a + n, 0);
 
-    log(`  facts: sales=${salesCount} inventory=${invCount} appointments=${aptCount} kitchen=${kitCount} saleItems=${siCount} kitchenOrderItems=${koiCount} shifts=${csCounts.FactShift} zReports=${csCounts.FactZReport} stockMovements=${csCounts.FactStockMovement} cashEvents=${csCounts.FactCashEvent} purchases=${csCounts.FactPurchase} supplierPayments=${csCounts.FactSupplierPayment}`);
+    log(`  facts: sales=${salesCount} inventory=${invCount} appointments=${aptCount} kitchen=${kitCount} saleItems=${siCount} kitchenOrderItems=${koiCount} shifts=${csCounts.FactShift} zReports=${csCounts.FactZReport} stockMovements=${csCounts.FactStockMovement} cashEvents=${csCounts.FactCashEvent} purchases=${csCounts.FactPurchase} supplierPayments=${csCounts.FactSupplierPayment} promotions=${csCounts.FactSalePromotion} batches=${csCounts.FactBatch} productions=${csCounts.FactProduction}`);
     if (nonRevenueSales.size) {
       const msg = `${nonRevenueSales.size} unpaid, cancelled or refunded sale(s) and ${nonRevenueLines} of their line(s) left out of revenue`;
       log(`  ${msg}`);
@@ -1049,7 +1052,7 @@ class EtlPipeline {
     const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
     const int = (v) => (num(v) == null ? null : Math.round(num(v)));
     const minutesBetween = (a, b) => (a && b ? Math.round((b.getTime() - a.getTime()) / 60000) : null);
-    const out = { FactShift: [], FactZReport: [], FactStockMovement: [], FactCashEvent: [], FactPurchase: [], FactPurchaseItem: [], FactSupplierPayment: [] };
+    const out = { FactShift: [], FactZReport: [], FactStockMovement: [], FactCashEvent: [], FactPurchase: [], FactPurchaseItem: [], FactSupplierPayment: [], FactSalePromotion: [], FactBatch: [], FactProduction: [] };
 
     for (const row of rowsOf('shifts', 'FactShift')) {
       const openedAt = this._toDate(row.opened_at);
@@ -1139,6 +1142,31 @@ class EtlPipeline {
         amount: num(row.amount) ?? 0, method: row.method || null,
       });
     }
+    for (const row of rowsOf('sale_promotions', 'FactSalePromotion')) {
+      out.FactSalePromotion.push({
+        tenantId, exportId: uploadId, salePromotionId: id(row.sale_promotion_id), saleId: id(row.sale_id),
+        dimTimeId: this._dayIdAt(row.sale_date, timeZone),
+        promotionId: id(row.promotion_id), promotionName: row.promotion_name || null, amount: num(row.amount) ?? 0,
+      });
+    }
+    const productKey = (row) => (row.product_id != null && productKeys.has(String(row.product_id)) ? `prod_${tenantId}_${row.product_id}` : null);
+    for (const row of rowsOf('product_batches', 'FactBatch')) {
+      out.FactBatch.push({
+        tenantId, exportId: uploadId, batchId: id(row.batch_id), dimProductId: productKey(row),
+        productId: id(row.product_id), productName: row.product_name || null, batchNumber: row.batch_number || null,
+        // A calendar day of the shop, the same whatever the timezone.
+        expiresOn: row.expires_on ? new Date(`${String(row.expires_on instanceof Date ? row.expires_on.toISOString() : row.expires_on).slice(0, 10)}T00:00:00.000Z`) : null,
+        quantity: num(row.quantity) ?? 0, unitCost: num(row.unit_cost),
+      });
+    }
+    for (const row of rowsOf('productions', 'FactProduction')) {
+      out.FactProduction.push({
+        tenantId, exportId: uploadId, productionId: id(row.production_id), dimProductId: productKey(row),
+        dimTimeId: this._dayIdAt(row.created_at, timeZone),
+        productId: id(row.product_id), productName: row.product_name || null,
+        quantity: num(row.quantity) ?? 0, cost: num(row.cost), userName: row.user_name || null,
+      });
+    }
     return out;
   }
 
@@ -1164,6 +1192,9 @@ class EtlPipeline {
       FactPurchase: 'purchases',
       FactPurchaseItem: 'purchase_items',
       FactSupplierPayment: 'supplier_payments',
+      FactSalePromotion: 'sale_promotions',
+      FactBatch: 'product_batches',
+      FactProduction: 'productions',
     }[table] || null;
   }
 

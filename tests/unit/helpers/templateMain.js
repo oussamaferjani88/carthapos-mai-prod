@@ -53,7 +53,7 @@ async function createTemplateMain() {
  * (registerIpcHandlers, through the access guard). A fake licence verifier and app.
  */
 /** Every licence module that owns IPC channels (channelRules.cjs CHANNEL_MODULES). */
-const ALL_LICENCE_MODULES = ['kitchen', 'tables', 'customer-management', 'loyalty', 'appointments', 'services', 'suppliers', 'barcode', 'menu-management', 'takeaway', 'variants'];
+const ALL_LICENCE_MODULES = ['kitchen', 'tables', 'customer-management', 'loyalty', 'appointments', 'services', 'suppliers', 'barcode', 'menu-management', 'takeaway', 'variants', 'promotions', 'weight-scale', 'serial-batch', 'production'];
 
 /**
  * `licensedModules`: the modules the (unsigned, dev-build) licence enables. By default

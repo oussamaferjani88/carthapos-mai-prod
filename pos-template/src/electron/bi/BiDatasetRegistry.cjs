@@ -113,7 +113,7 @@ const DATASETS = new Map([
                     s.payment_method,
                     strftime('%Y-%m-%d %H:%M:%S', s.created_at) AS sale_date,
                     p.name AS product_name, p.category, p.family,
-                    COALESCE(item.name, p.name) AS item_name, p.size, p.color
+                    COALESCE(item.name, p.name) AS item_name, p.size, p.color, si.promo_amount, si.promo_name
              FROM sale_items si
              JOIN sales s ON si.sale_id = s.id
              LEFT JOIN products p ON si.product_id = p.id
@@ -375,6 +375,57 @@ const DATASETS = new Map([
       description: 'Money paid to suppliers; what is owed is deliveries less payments',
       required: false,
       mapper: 'mapSupplierPaymentRows',
+    },
+  ],
+  [
+    'sale_promotions',
+    {
+      key: 'sale_promotions',
+      sql: `SELECT sp.id, sp.sale_id, sp.promotion_id, sp.name, sp.amount,
+                    strftime('%Y-%m-%d %H:%M:%S', s.created_at) AS sale_date
+             FROM sale_promotions sp JOIN sales s ON s.id = sp.sale_id
+             WHERE s.status <> 'refund'
+             ORDER BY sp.id DESC`,
+      module: 'promotions',
+      businessTypes: 'all',
+      category: 'fact',
+      description: 'Offers and coupons used, one row per sale and offer',
+      required: false,
+      mapper: 'mapSalePromotionRows',
+    },
+  ],
+  [
+    'product_batches',
+    {
+      key: 'product_batches',
+      sql: `SELECT b.id, b.product_id, p.name AS product_name, b.number, b.expires_on, b.quantity, p.cost_price AS unit_cost,
+                    strftime('%Y-%m-%d %H:%M:%S', b.created_at) AS created_at
+             FROM product_batches b JOIN products p ON p.id = b.product_id
+             WHERE b.quantity > 0
+             ORDER BY b.id`,
+      module: 'serial-batch',
+      businessTypes: 'all',
+      category: 'fact',
+      description: 'Batches in stock with their expiry date',
+      required: false,
+      mapper: 'mapProductBatchRows',
+    },
+  ],
+  [
+    'productions',
+    {
+      key: 'productions',
+      sql: `SELECT pr.id, pr.product_id, pr.product_name, pr.quantity, pr.cost, pr.user_name,
+                    strftime('%Y-%m-%d %H:%M:%S', pr.created_at) AS created_at
+             FROM productions pr
+             WHERE pr.status <> 'cancelled'
+             ORDER BY pr.id DESC`,
+      module: 'production',
+      businessTypes: 'all',
+      category: 'fact',
+      description: 'What was made in advance from a recipe',
+      required: false,
+      mapper: 'mapProductionRows',
     },
   ],
   [

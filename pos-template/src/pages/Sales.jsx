@@ -1,4 +1,4 @@
-import { shelfRows } from '../lib/productVariants';
+import { shelfRows, soldRows } from '../lib/productVariants';
 import { fromDb } from '../lib/dbTime';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { printLines } from '../lib/receiptPrint';
@@ -391,7 +391,7 @@ const Sales = () => {
     try {
       if (window.electronAPI) {
         const data = await window.electronAPI.getProducts();
-        setProducts(shelfRows(data));
+        setProducts(shelfRows(soldRows(data)));
       }
     } catch (error) {
       console.error('Failed to load products:', error);

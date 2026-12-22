@@ -58,6 +58,13 @@ import TablePickerDialog from '../components/TablePickerDialog';
 import OrderContactDialog from '../components/OrderContactDialog';
 import CustomerPickerDialog from '../components/CustomerPickerDialog';
 import RewardPickerDialog from '../components/RewardPickerDialog';
+import CouponDialog from '../components/CouponDialog';
+import { promotionOffers } from '../lib/promotionRules';
+import { offerTag } from '../lib/promotions';
+
+const NO_OFFERS = Object.freeze([]);
+/** Promotions start and end by the clock: how often the screen looks at it. */
+const OFFER_CLOCK_MS = 15000;
 /** Unmanaged products (manage_stock = 0) never run out. */
 export const UNLIMITED_STOCK = 99999;
 const SEARCH_DEBOUNCE_MS = 150;
@@ -112,6 +119,15 @@ const clock = () => {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 };
+
+const unknownLabel = ({ number }) => `Étiquette de balance : aucun produit au kilo n'a le numéro ${number}`;
+
+/** What each promotion took off a paid ticket, added up. */
+function offersOn(receipt) {
+  const sums = new Map();
+  for (const offer of [...receipt.lines.map((line) => line.offer), receipt.ticketOffer]) if (offer) sums.set(offer.name, (sums.get(offer.name) ?? 0) + offer.cents);
+  return [...sums].map(([name, cents]) => ({ name, cents }));
+}
 
 /** A live catalogue row -> the widgets' product (stock never limits an unmanaged one). */
 function toWidgetProduct(product) {
@@ -328,9 +344,9 @@ function addLines(saved, added) {
 const signature = (cart, discount, table, order, customer) => JSON.stringify([cart.map((line) => [line.productId, line.quantity, line.note ?? '']), discount ?? null, String(table), order ?? null, customer?.id ?? null]);
 
 /** The live view's data and actions; exported for tests. */
-export function useLiveSales({ api, canWrite = true, canRefund = false, currency = 'EUR', currencyPosition = 'before', print = printSaleReceipt, tables = true, printByDefault = false, openTable = null, onTableSaved, takeaway = false, kitchen = false, customers = false, loyalty = false }) {
+export function useLiveSales({ api, canWrite = true, canRefund = false, currency = 'EUR', currencyPosition = 'before', print = printSaleReceipt, tables = true, printByDefault = false, openTable = null, onTableSaved, takeaway = false, kitchen = false, customers = false, loyalty = false, promotions = false, scale = false }) {
   const [state, base] = useReducer(liveReducer, undefined, initialLiveState);
-  const [catalog, setCatalog] = useState({ products: [], categories: [], loaded: false });
+  const [catalog, setCatalog] = useState({ products: [], categories: [], promotions: NO_OFFERS, loaded: false });
   const [held, setHeld] = useState([]);
   const [nextTicketNumber, setNextTicketNumber] = useState(1);
   const [search, setSearch] = useState({ query: '', ids: null });
@@ -359,10 +375,19 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   const [customersOpen, setCustomersOpen] = useState(false);
   const [rewardsOpen, setRewardsOpen] = useState(false);
   const [rewards, setRewards] = useState([]);
+  // The code typed on this ticket (promotions module): its promotion as the shop defines it.
+  const [coupon, setCouponState] = useState(null);
+  const couponRef = useRef(null);
+  const [couponOpen, setCouponOpen] = useState(false);
+  const setCoupon = useCallback((next) => { couponRef.current = next; setCouponState(next); }, []);
+  const [offerClock, setOfferClock] = useState(() => new Date());
   const setReward = useCallback((next) => { rewardRef.current = next; setRewardState(next); }, []);
   const setCustomer = useCallback((next) => { customerRef.current = next; setCustomerState(next); setReward(null); }, [setReward]);
   const [tablesOpen, setTablesOpen] = useState(false);
   const [choosing, setChoosing] = useState(null);
+  // The scale plugged into the till (module weight-scale): how it talks, or null.
+  const [scaleDevice, setScaleDevice] = useState(null);
+  useEffect(() => { if (scale) call(api, 'scaleSetup').then((setup) => setScaleDevice(setup.device ?? null), () => {}); }, [api, scale]);
   const [weighing, setWeighing] = useState(null); // { line, quantity? }: sold by weight
   const [picking, setPicking] = useState(null); // an item whose size or colour is asked
   const setOrder = useCallback((next) => {
@@ -372,7 +397,8 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     typeRef.current = type;
     setTypeState(type);
     setCustomer(who);
-  }, [setCustomer]);
+    setCoupon(null);
+  }, [setCoupon, setCustomer]);
   const stateRef = useRef(state);
   stateRef.current = state;
   // The shop's print and drawer settings, read when the screen opens (Settings → Matériel).
@@ -425,8 +451,8 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     try {
       const result = await call(api, 'posCatalog');
       const { all } = groupCatalogue(result.products);
-      setCatalog({ products: all, categories: result.categories, loaded: true });
-      setCatalog({ products: all, categories: result.categories, loaded: true });
+      setCatalog({ products: all, categories: result.categories, promotions: result.promotions ?? NO_OFFERS, loaded: true });
+      setOfferClock(new Date());
       base({ type: 'live/catalog', products: all.map(toWidgetProduct) });
     } catch (error) {
       setCatalog((previous) => ({ ...previous, loaded: true }));
@@ -511,8 +537,13 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         if (cancelled) return;
         if (result.match === 'barcode' && result.products.length === 1) {
           base({ type: 'catalog/setSearch', query: '' });
-          if (canWrite) addRef.current(result.products[0].id);
+          if (canWrite) takeRef.current(result);
           else toast.error(t('widgets.sales.notices.notAuthorised'), { id: 'pos-sales-notice' });
+          return;
+        }
+        if (result.match === 'label') {
+          base({ type: 'catalog/setSearch', query: '' });
+          toast.error(unknownLabel(result), { id: 'pos-sales-notice' });
           return;
         }
         setSearch({ query, ids: new Set(result.products.map((product) => product.parentId ?? product.id)) });
@@ -523,11 +554,20 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     return () => { cancelled = true; clearTimeout(timer); };
   }, [api, state.searchQuery, canWrite]);
 
+  /** Puts a coupon on the ticket; { ok, message }. */
+  const applyCode = async (code) => {
+    const result = await call(api, 'posCoupon', String(code).trim());
+    if (result.ok) { setCoupon(result.promotion); setCouponOpen(false); setOfferClock(new Date()); }
+    return result;
+  };
+
   useScanner(async (code) => {
     if (!canWrite) { toast.error(t('widgets.sales.notices.notAuthorised'), { id: 'pos-sales-notice' }); return; }
     try {
       const result = await call(api, 'posFindProducts', code);
-      if (result.match === 'barcode' && result.products.length === 1) addRef.current(result.products[0].id);
+      if (result.match === 'barcode' && result.products.length === 1) takeRef.current(result);
+      else if (result.match === 'label') toast.error(unknownLabel(result), { id: 'pos-sales-notice' });
+      else if (promotions && (await applyCode(code).catch(() => null))?.ok) return; // a printed coupon
       else toast.error(`Code-barres inconnu : ${code}`, { id: 'pos-sales-notice' });
     } catch (error) {
       toast.error(error.message, { id: 'pos-sales-notice' });
@@ -538,18 +578,38 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     const byId = new Map(catalog.products.map((product) => [product.id, product]));
     return cart.map((line) => {
       const product = byId.get(baseId(line.productId));
-      return { unitPriceCents: line.unitPriceCents, quantity: line.quantity, unit: line.unit, vatRate: product?.vatRate ?? 0, priceType: product?.priceType ?? 'ttc', productId: product?.id, parentId: product?.parentId, ownPriceCents: product?.priceCents ?? 0 };
+      return { unitPriceCents: line.unitPriceCents, quantity: line.quantity, unit: line.unit, vatRate: product?.vatRate ?? 0, priceType: product?.priceType ?? 'ttc', productId: product?.id, parentId: product?.parentId, family: product?.category ?? '', ownPriceCents: product?.priceCents ?? 0 };
     });
   }, [catalog.products]);
 
-  const totals = useMemo(() => ticketTotals(pricedLines(state.cart), state.discount, reward), [pricedLines, state.cart, state.discount, reward]);
+  // Offers with an hour or a day come and go while the screen stays open.
+  const offers = useMemo(() => (coupon ? [...catalog.promotions, coupon] : catalog.promotions), [catalog.promotions, coupon]);
+  const offersRef = useRef(offers);
+  offersRef.current = offers;
+  const timed = offers.some((offer) => offer.fromTime || offer.toTime || offer.startsOn || offer.endsOn || offer.days.length > 0);
+  useEffect(() => {
+    if (!timed) return undefined;
+    const timer = setInterval(() => setOfferClock(new Date()), OFFER_CLOCK_MS);
+    return () => clearInterval(timer);
+  }, [timed]);
+  /** The ticket's figures, its promotions included, as the main process will price it. */
+  const priceCart = useCallback((cart, discount, used, now) => {
+    const lines = pricedLines(cart);
+    const { lines: perLine, ticket, applied } = promotionOffers(lines, offersRef.current, now);
+    const priced = perLine.some(Boolean) ? lines.map((line, index) => (perLine[index] ? { ...line, offerCents: perLine[index].cents } : line)) : lines;
+    return { ...ticketTotals(priced, discount, used, ticket?.cents ?? 0), applied };
+  }, [pricedLines]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `offers` is read through its ref
+  const totals = useMemo(() => priceCart(state.cart, state.discount, reward, offerClock), [priceCart, offers, state.cart, state.discount, reward, offerClock]);
   // Every reward for this customer: what it takes off this ticket, the points it lacks.
   const choices = useMemo(() => {
     if (!customer) return [];
     const lines = pricedLines(state.cart);
-    const { totalCents } = ticketTotals(lines, state.discount);
+    const { totalCents } = priceCart(state.cart, state.discount, null, offerClock);
     return rewards.map((candidate) => ({ reward: candidate, cents: rewardCents(candidate, lines, totalCents), missing: Math.max(0, candidate.cost - customer.points) }));
-  }, [customer, pricedLines, rewards, state.cart, state.discount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `offers` is read through its ref
+  }, [customer, pricedLines, priceCart, offers, offerClock, rewards, state.cart, state.discount]);
   // The free coffee was taken off the ticket: its reward goes with it.
   useEffect(() => {
     if (!reward || totals.rewardCents > 0) return;
@@ -572,7 +632,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     if (current.cart.length === 0) { toast(t('demo.noticeEmptyCart'), { id: 'pos-sales-notice' }); return; }
     setBusy(true);
     const order = orderRef.current;
-    const expected = ticketTotals(pricedLines(current.cart), current.discount, rewardRef.current).totalCents;
+    const expected = priceCart(current.cart, current.discount, rewardRef.current, new Date()).totalCents;
     const notes = current.cart.filter((line) => line.note).map((line) => `${line.name}: ${line.note}`).join('; ');
     try {
       const result = await call(api, 'posCheckout', {
@@ -589,6 +649,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         order: takeaway ? typeRef.current : undefined,
         customerId: customerRef.current?.id,
         rewardId: rewardRef.current?.id,
+        coupon: couponRef.current?.code,
       });
       if (result?.ok) {
         const receipt = result.receipt;
@@ -605,6 +666,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
             lines: receipt.lines.map((line) => ({ productId: line.productId, name: line.name, detail: line.detail, ...(line.unit ? { unit: line.unit } : {}), emoji: '', unitPriceCents: line.unitPriceCents, quantity: line.quantity })),
             lineTotalsCents: receipt.lines.map((line) => line.lineTotalCents),
             discountCents: receipt.discountCents,
+            ...(receipt.offerCents ? { offers: offersOn(receipt) } : {}),
             taxCents: receipt.taxCents,
             receivedCents: receipt.receivedCents,
             changeCents: receipt.changeCents,
@@ -630,6 +692,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         // The rewards or the points changed since: offer what the shop really gives.
         if (code === 'no-reward' || code === 'not-enough-points') { setReward(null); refreshRewards(); }
         if (code === 'no-customer') setCustomer(null);
+        if (String(code).startsWith('coupon-') || code === 'no-coupon') setCoupon(null);
         setCashOpen(false);
       }
     } catch (error) {
@@ -640,7 +703,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       refreshCatalog();
       refreshRegister();
     }
-  }, [afterSale, api, pricedLines, refreshCatalog, refreshHeld, refreshRegister, refreshRewards, setCustomer, setOrder, setReward, takeaway, warnUnsaid]);
+  }, [afterSale, api, priceCart, refreshCatalog, refreshHeld, refreshRegister, refreshRewards, setCoupon, setCustomer, setOrder, setReward, takeaway, warnUnsaid]);
 
   /** Opens this user's till, then goes on with the payment that was waiting for it. */
   const openRegister = useCallback(async (openingFloat) => {
@@ -825,6 +888,18 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   }, []);
   const addRef = useRef(add);
   addRef.current = add;
+  /** What a product may still take: the stock, less its lines on the ticket (`except`: one of them). */
+  const leftOf = (productId, except) => roundQuantity((stateRef.current.products.find((product) => product.id === productId)?.stock ?? 0)
+    - stateRef.current.cart.reduce((sum, line) => (baseId(line.productId) === productId && line.productId !== except ? sum + line.quantity : sum), 0));
+  /** A scanned code: the product, with its weight when it is a label of the scale. */
+  const take = ({ products: [found], quantity }) => {
+    const product = quantity === undefined ? null : stateRef.current.products.find((candidate) => candidate.id === found.id);
+    if (!product || product.optionGroups?.length) add(found.id);
+    else if (quantity > leftOf(product.id)) toast.error(t('widgets.sales.notices.insufficientStock', { products: `${product.name} (${quantityText(leftOf(product.id), product.unit)})` }), { id: 'pos-sales-refusal' });
+    else base({ type: 'live/addLine', line: lineWith(product, []), quantity });
+  };
+  const takeRef = useRef(take);
+  takeRef.current = take;
   /** An order that leaves the shop carries its customer's name and phone, unless some were typed. */
   const setType = useCallback((next) => {
     const who = customerRef.current;
@@ -890,6 +965,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       }
       case 'cart/clear':
         base(action);
+        setCoupon(null);
         // A new order for another customer; the saved one it was opened from is untouched until held.
         if (!orderRef.current.opened && !orderRef.current.heldId) { setCustomer(null); setType(NO_ORDER); }
         return;
@@ -907,13 +983,18 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       default:
         base(action);
     }
-  }, [add, canWrite, checkout, hold, onTableSaved, openTable, recall, setCustomer, setType]);
+  }, [add, canWrite, checkout, hold, onTableSaved, openTable, recall, setCoupon, setCustomer, setType]);
 
+  // What each product's tile says of its promotion.
+  const money = useCallback((cents) => formatCents(cents, currency, currencyPosition), [currency, currencyPosition]);
+  const products = useMemo(() => (catalog.promotions.length === 0 ? state.products
+    : state.products.map((product) => { const offer = offerTag(product, catalog.promotions, offerClock, money); return offer ? { ...product, offer } : product; })),
+  [catalog.promotions, money, offerClock, state.products]);
   const photos = useMemo(() => withItemPhotos(images, state.products), [images, state.products]);
   const view = useMemo(() => {
     const allLabel = initialLiveState().selectedCategory;
     const categories = [allLabel, ...catalog.categories];
-    const shown = state.products.filter((product) => !product.parentId);
+    const shown = products.filter((product) => !product.parentId);
     const byCategory = state.selectedCategory === allLabel || state.selectedCategory === ''
       ? shown
       : shown.filter((product) => product.category === state.selectedCategory);
@@ -927,7 +1008,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     }
     return {
       source: 'live',
-      products: state.products,
+      products,
       filteredProducts: filtered,
       images: photos,
       categories,
@@ -949,7 +1030,14 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       lastReceipt: state.lastReceipt,
       receiptOpen: state.receiptOpen,
       busy,
-      capabilities: { ...CAPABILITIES, sendToKitchen: kitchen && canWrite, tables, takeaway, customers, loyalty },
+      capabilities: { ...CAPABILITIES, sendToKitchen: kitchen && canWrite, tables, takeaway, customers, loyalty, promotions },
+      offers: promotions ? {
+        names: totals.applied.map((offer) => offer.name),
+        amount: totals.offerCents ? money(totals.offerCents) : '',
+        coupon: coupon ? { code: coupon.code, used: totals.applied.some((offer) => offer.id === coupon.id) } : null,
+      } : undefined,
+      onCoupon: promotions && canWrite ? () => setCouponOpen(true) : undefined,
+      onCouponClear: () => setCoupon(null),
       customer: customers && customer ? {
         name: customer.name,
         points: customer.points,
@@ -968,7 +1056,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       onRefund: canRefund ? openRefund : undefined,
       dispatch,
     };
-  }, [api, state, photos, catalog.categories, search, totals, held, nextTicketNumber, busy, dispatch, table, tables, canRefund, canWrite, orderType, takeaway, kitchen, customers, loyalty, customer, choices, reward, currency, currencyPosition, refreshRewards, setCustomer, setReward]);
+  }, [api, state, photos, catalog.categories, search, totals, held, nextTicketNumber, busy, dispatch, table, tables, canRefund, canWrite, orderType, takeaway, kitchen, customers, loyalty, promotions, products, coupon, money, customer, choices, reward, currency, currencyPosition, refreshRewards, setCoupon, setCustomer, setReward]);
 
   const options = {
     product: choosing,
@@ -982,8 +1070,8 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   const weight = {
     asked: weighing,
     /** What this line may still take: the stock, less the product's other lines. */
-    stock: weighing ? roundQuantity((state.products.find((product) => product.id === baseId(weighing.line.productId))?.stock ?? 0)
-      - state.cart.reduce((sum, line) => (baseId(line.productId) === baseId(weighing.line.productId) && !(weighing.quantity !== undefined && line.productId === weighing.line.productId) ? sum + line.quantity : sum), 0)) : 0,
+    stock: weighing ? leftOf(baseId(weighing.line.productId), weighing.quantity === undefined ? undefined : weighing.line.productId) : 0,
+    scale: scaleDevice,
     close: () => setWeighing(null),
     confirm: (quantity) => { base({ type: weighing.quantity === undefined ? 'live/addLine' : 'live/setQuantity', line: weighing.line, quantity }); setWeighing(null); },
     remove: () => { base({ type: 'cart/remove', productId: weighing.line.productId }); setWeighing(null); },
@@ -1011,11 +1099,12 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     customer, choices, rewardsOpen, closeRewards: () => setRewardsOpen(false), pickReward: (next) => { setReward(next); setRewardsOpen(false); },
   };
   const register = { open: waitingPayment !== null, busy: opening, close: () => setWaitingPayment(null), confirm: openRegister };
-  return { view, options, weight, sizes, contact, register, picker, people, catalogLoaded: catalog.loaded, cash: { open: cashOpen, close: () => setCashOpen(false), confirm: (received) => checkout('cash', received) } };
+  const code = { open: couponOpen, close: () => setCouponOpen(false), use: applyCode };
+  return { view, code, options, weight, sizes, contact, register, picker, people, catalogLoaded: catalog.loaded, cash: { open: cashOpen, close: () => setCashOpen(false), confirm: (received) => checkout('cash', received) } };
 }
 
-export default function LiveSalesProvider({ api, canWrite, canRefund, currency = 'EUR', currencyPosition = 'before', tables = true, printByDefault = false, openTable = null, onTableSaved, takeaway = false, kitchen = false, customers = false, loyalty = false, children }) {
-  const { view, cash, options, weight, sizes, contact, register, picker, people } = useLiveSales({ api, canWrite, canRefund, currency, currencyPosition, tables, printByDefault, openTable, onTableSaved, takeaway, kitchen, customers, loyalty });
+export default function LiveSalesProvider({ api, canWrite, canRefund, currency = 'EUR', currencyPosition = 'before', tables = true, printByDefault = false, openTable = null, onTableSaved, takeaway = false, kitchen = false, customers = false, loyalty = false, promotions = false, scale = false, children }) {
+  const { view, code, cash, options, weight, sizes, contact, register, picker, people } = useLiveSales({ api, canWrite, canRefund, currency, currencyPosition, tables, printByDefault, openTable, onTableSaved, takeaway, kitchen, customers, loyalty, promotions, scale });
   return (
     <SalesContext.Provider value={view}>
       <Toaster position="top-center" richColors closeButton />
@@ -1033,9 +1122,10 @@ export default function LiveSalesProvider({ api, canWrite, canRefund, currency =
       <OpenRegisterDialog open={register.open} busy={register.busy} onConfirm={register.confirm} onCancel={register.close} />
       <VariantPickerDialog item={sizes.item} money={(cents) => formatCents(cents, currency, currencyPosition)} onPick={sizes.pick} onClose={sizes.close} />
       <ProductOptionsDialog product={options.product} money={(cents) => formatCents(cents, currency, currencyPosition)} onConfirm={options.confirm} onClose={options.close} />
-      <WeightDialog asked={weight.asked} stock={weight.stock} money={(cents) => formatCents(cents, currency, currencyPosition)} onConfirm={weight.confirm} onRemove={weight.remove} onClose={weight.close} />
+      <WeightDialog asked={weight.asked} stock={weight.stock} money={(cents) => formatCents(cents, currency, currencyPosition)} scale={weight.scale} onConfirm={weight.confirm} onRemove={weight.remove} onClose={weight.close} />
       <CustomerPickerDialog open={people.open} api={api} loyalty={loyalty} onPick={people.pick} onClose={people.close} />
       <RewardPickerDialog open={people.rewardsOpen} customer={people.customer} choices={people.choices} money={(cents) => formatCents(cents, currency, currencyPosition)} onPick={people.pickReward} onClose={people.closeRewards} />
+      <CouponDialog open={code.open} onCode={code.use} onClose={code.close} />
       <OrderContactDialog open={contact.open} order={contact.order} onSave={contact.save} onClose={contact.close} />
     </SalesContext.Provider>
   );

@@ -526,6 +526,8 @@ export function ReceiptDialog({
 }) {
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   if (!receipt) return null;
+  // What the cashier took off, apart from the promotions named one by one.
+  const plainDiscount = (receipt.discountCents ?? 0) - (receipt.offers ?? []).reduce((sum, offer) => sum + offer.cents, 0);
   const money = (cents: number) => formatCents(cents, currency, currencyPosition);
 
   return (
@@ -560,10 +562,16 @@ export function ReceiptDialog({
             </li>
           ))}
         </ul>
-        {receipt.discountCents ? (
+        {receipt.offers?.map((offer) => (
+          <div key={offer.name} className="flex justify-between text-sm" data-testid="receipt-offer">
+            <span>{offer.name}</span>
+            <span className="tabular-nums">−{money(offer.cents)}</span>
+          </div>
+        ))}
+        {plainDiscount > 0 ? (
           <div className="flex justify-between text-sm" data-testid="receipt-discount">
             <span>{t('widgets.cart.receipt.discount')}</span>
-            <span className="tabular-nums">−{money(receipt.discountCents)}</span>
+            <span className="tabular-nums">−{money(plainDiscount)}</span>
           </div>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-sm font-semibold">

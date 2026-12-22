@@ -137,7 +137,7 @@ describe('module catalogue: its own rules', () => {
 
 describe('module catalogue vs the copies', () => {
   test('moduleRoutes.js navigation gates = the catalogue modules with a gated POS route', () => {
-    expect(navRows.length).toBe(21);
+    expect(navRows.length).toBe(22);
     sameSet('Navigation gates', gatedInCatalogue, gated, 'moduleRoutes.js navigationConfig');
   });
 
@@ -164,10 +164,10 @@ describe('module catalogue vs the copies', () => {
     expect({ ...main.LEGACY_MODULE_NAMES }).toEqual(catalog.LEGACY_NAMES);
   });
 
-  test('channelRules.cjs CHANNEL_MODULES names sellable modules: those with a POS page, and those inside Produits (sizes and colours, barcodes)', () => {
+  test('channelRules.cjs CHANNEL_MODULES names sellable modules: those with a POS page, and those inside another page (sizes and colours, barcodes, batches, weight labels)', () => {
     const { CHANNEL_MODULES } = require('../../pos-template/src/electron/security/channelRules.cjs');
     const used = [...new Set(Object.values(CHANNEL_MODULES).flat())];
-    const known = [...routed.map((m) => m.id), 'variants', 'barcode'];
+    const known = [...routed.map((m) => m.id), 'variants', 'barcode', 'serial-batch', 'weight-scale'];
     expect(used.filter((id) => !known.includes(id) || !catalog.isSellable(catalog.getModule(id)))).toEqual([]);
   });
 

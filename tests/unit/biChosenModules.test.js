@@ -92,6 +92,30 @@ describe('from the till to the warehouse', () => {
     expect([facts.FactPurchase, facts.FactPurchaseItem, facts.FactSupplierPayment]).toEqual([[], [], []]);
   });
 
+  it('promotions, batches and production arrive, each with its module', async () => {
+    const more = async (admin, main) => {
+      await main.db.runQuery("INSERT INTO products (id, name, price, cost_price, stock, unit, manage_stock) VALUES (50, 'Pain', 2, 0, 0, 'pièce', 1)");
+      const flour = await admin('production:ingredient-save', { name: 'Farine', unit: 'kg', costCents: 200, stock: 10 });
+      await admin('production:recipe-save', { productId: 50, mode: 'batch', made: 10, items: [{ productId: flour.id, quantity: 2.5 }] });
+      await admin('production:make', { productId: 50, quantity: 10, number: 'P1', expiresOn: '2099-01-02' });
+      const mistake = await admin('production:make', { productId: 50, quantity: 10 });
+      await admin('production:cancel', mistake.id);
+      await admin('pos:promotion-save', { name: 'Pain à moitié prix', kind: 'percent', value: 50, scope: 'product', targets: [50], active: true });
+      await admin('pos:checkout', { lines: [{ productId: '50', quantity: 4 }], discount: null, method: 'card', expectedTotalCents: 400 });
+    };
+    const { errors, warnings, facts } = await load({ more });
+    expect([errors, warnings.filter((w) => /manquantes|inattendues|type/.test(w))]).toEqual([[], []]);
+    expect(facts.FactSalePromotion).toEqual([expect.objectContaining({ tenantId: TENANT, promotionName: 'Pain à moitié prix', amount: 4 })]);
+    expect(facts.FactSaleItem.find((row) => row.productName === 'Pain')).toMatchObject({ quantity: 4, unitPrice: 2, lineTotal: 4 });
+    expect(sum(facts.FactSaleItem, 'lineTotal')).toBe(sum(facts.FactSale, 'total'));
+    expect(facts.FactBatch).toEqual([expect.objectContaining({ productName: 'Pain', batchNumber: 'P1', quantity: 6, unitCost: 0.5, expiresOn: new Date('2099-01-02T00:00:00.000Z'), dimProductId: `prod_${TENANT}_50` })]);
+    expect(facts.FactProduction).toEqual([expect.objectContaining({ productName: 'Pain', quantity: 10, cost: 5 })]);
+    expect(facts.FactProduction[0].dimTimeId).toBeGreaterThan(20260000);
+
+    const without = await load({ more, modules: ['pos-core', 'inventory'] });
+    expect([without.facts.FactSalePromotion, without.facts.FactBatch, without.facts.FactProduction]).toEqual([[], [], []]);
+  });
+
   it('an export made before 2.3 still loads', () => {
     const old = { sales: { rows: [{ sale_id: 1, total: 5, created_at: '2026-12-09 09:00:00' }] }, products: { rows: [{ product_id: 1, name: 'Café' }] },
       sale_items: { rows: [{ sale_item_id: 1, sale_id: 1, product_id: 1, quantity: 1, line_total: 5, product_name: 'Café', sale_date: '2026-12-09 09:00:00' }] } };
@@ -113,7 +137,7 @@ describe('a client sees the cards of the modules they chose', () => {
   }));
   const titles = (dashcards) => dashcards.map((dc) => dc.title);
 
-  const everything = ['suppliers', 'variants', 'takeaway', 'kitchen', 'tables', 'loyalty', 'customer-management', 'appointments'];
+  const everything = ['suppliers', 'variants', 'takeaway', 'kitchen', 'tables', 'loyalty', 'customer-management', 'appointments', 'promotions', 'serial-batch', 'production'];
 
   it('with every module, nothing moves', () => {
     const cards = master('restaurant');

@@ -18,6 +18,8 @@
       "caisse": "Caisse",
       "suppliers": "Fournisseurs",
       "loyalty": "Fidélité",
+      "promotions": "Promotions",
+      "production": "Production",
       "takeaway": "À emporter",
       "menu": "Menus"
     },
@@ -129,6 +131,7 @@
       "takeaway": "A emporter",
       "customers": "Clients",
       "loyalty": "Fidelite",
+      "promotions": "Promotions",
       "tables": "Tables",
       "kitchen": "Cuisine",
       "menu": "Menu",
@@ -760,7 +763,14 @@
       "columnSpent": "Total dépensé",
       "columnPoints": "Points",
       "columnBarcode": "Code-barres",
-      "columnStock": "Stock"
+      "columnStock": "Stock",
+      "columnPromotion": "Promotion",
+      "columnOffer": "Offre",
+      "columnAppliesTo": "Sur",
+      "columnWhen": "Quand",
+      "columnIngredients": "Ingrédients",
+      "columnCost": "Coût",
+      "columnMargin": "Marge"
     },
     "recordCards": {
       "name": "Fiches détaillées",
@@ -926,6 +936,7 @@
     },
     "stock": {
       "deliveries": "Réceptions",
+      "batches": "Lots et dates",
       "countStock": "Compter le stock",
       "notices": {
         "belowZero": "Le stock ne peut pas descendre sous zéro",
@@ -941,6 +952,12 @@
       "takeaway": "À emporter",
       "delivery": "Livraison",
       "addCustomer": "Nom et téléphone"
+    },
+    "offers": {
+      "code": "Code promo",
+      "remove": "Retirer le code {{code}}",
+      "unused": "{{code}} : rien sur ce ticket",
+      "none": "Aucune promotion"
     },
     "ticketCustomer": {
       "choose": "Choisir un client",
@@ -1043,6 +1060,8 @@
     "datasetCustomers": "Clients",
     "datasetLoyalty": "Fidélité",
     "datasetBarcodes": "Codes-barres",
+    "datasetPromotions": "Promotions",
+    "datasetRecipes": "Recettes",
     "datasetTopProducts": "Meilleures ventes",
     "cardsDatasetPrescriptions": "Ordonnances",
     "cardsDatasetProduction": "Ordres de production",

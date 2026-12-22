@@ -528,7 +528,7 @@ function staticRow(row: MockStockRow): StockRow {
     stock: row.stock,
     threshold: row.threshold,
     unit: row.unit,
-    valueCents: Math.round(row.stock * row.priceCents),
+    valueCents: Math.round(row.stock * (row.priceCents || row.costCents || 0)),
   };
 }
 
@@ -540,7 +540,7 @@ function viewRows(view: StockView): readonly StockRow[] {
     stock: row.stock,
     threshold: row.threshold,
     unit: row.unit,
-    valueCents: Math.round(row.stock * row.priceCents),
+    valueCents: Math.round(row.stock * (row.priceCents || row.costCents || 0)),
   }));
 }
 

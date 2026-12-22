@@ -76,8 +76,8 @@ describe('moduleIds', () => {
     expect(new Set(CANONICAL_PAGE_IDS).size).toBe(CANONICAL_PAGE_IDS.length);
   });
 
-  it('covers all 23 nav entries', () => {
-    expect(CANONICAL_PAGE_IDS).toHaveLength(21);
+  it('covers every page', () => {
+    expect(CANONICAL_PAGE_IDS).toHaveLength(22);
   });
 
   it('gates customers on customer-management, not on the customers permission', () => {

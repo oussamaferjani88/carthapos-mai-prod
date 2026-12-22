@@ -184,7 +184,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
         `SELECT COALESCE(NULLIF(p.family,''), p.category, 'Sans catégorie') as name,
                 COALESCE(SUM(CASE WHEN si.quantity > 0 THEN 1 ELSE 0 END),0) as count,
                 ROUND(COALESCE(SUM(si.quantity),0), 3) as totalQuantity,
-                COALESCE(SUM(si.price * si.quantity),0) as totalRevenue
+                COALESCE(SUM(si.price * si.quantity - COALESCE(si.promo_amount, 0)),0) as totalRevenue
          FROM sale_items si
          JOIN products p ON si.product_id = p.id
          JOIN sales s ON si.sale_id = s.id
@@ -210,7 +210,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
         `SELECT p.id, p.name, p.category, p.family,
                 COALESCE(SUM(CASE WHEN si.quantity > 0 THEN 1 ELSE 0 END),0) as salesCount,
                 ROUND(COALESCE(SUM(si.quantity),0), 3) as totalQuantity,
-                COALESCE(SUM(si.price * si.quantity),0) as totalRevenue
+                COALESCE(SUM(si.price * si.quantity - COALESCE(si.promo_amount, 0)),0) as totalRevenue
          FROM sale_items si
          JOIN products p ON si.product_id = p.id
          JOIN sales s ON si.sale_id = s.id
@@ -572,7 +572,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       );
 
       const topProducts = await all(
-        `SELECT p.name, ROUND(SUM(si.quantity), 3) as qty, SUM(si.price * si.quantity) as revenue
+        `SELECT p.name, ROUND(SUM(si.quantity), 3) as qty, SUM(si.price * si.quantity - COALESCE(si.promo_amount, 0)) as revenue
          FROM sale_items si
          JOIN products p ON p.id = si.product_id
          JOIN sales s ON s.id = si.sale_id
@@ -699,7 +699,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       );
 
       const topProducts = await all(
-        `SELECT p.name, ROUND(SUM(si.quantity), 3) as qty, SUM(si.price * si.quantity) as revenue
+        `SELECT p.name, ROUND(SUM(si.quantity), 3) as qty, SUM(si.price * si.quantity - COALESCE(si.promo_amount, 0)) as revenue
          FROM sale_items si
          JOIN products p ON p.id = si.product_id
          JOIN sales s ON s.id = si.sale_id

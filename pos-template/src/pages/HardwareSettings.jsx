@@ -11,7 +11,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { fromDb } from '../lib/dbTime';
 import { settingOn } from '../lib/receiptPrint';
 import PrinterSettings from '../components/PrinterSettings';
-import { Printer, Wallet, Keyboard, Bell, Monitor, Shield, TestTube, CheckCircle, XCircle, AlertTriangle, Info, RefreshCw, Zap } from 'lucide-react';
+import ScaleSettings from '../components/ScaleSettings';
+import { Printer, Wallet, Keyboard, Bell, Monitor, Shield, TestTube, CheckCircle, XCircle, AlertTriangle, Info, RefreshCw, Scale, Zap } from 'lucide-react';
 
 function SkeletonBlock({ className = '' }) {
   return <div className={`animate-pulse rounded-md bg-muted ${className}`} />;
@@ -72,6 +73,7 @@ export default function HardwareSettings() {
   const { user } = useAuth();
   const { config } = useAppConfig();
   const hasKitchen = Boolean(config?.modules?.some((module) => (module.name || module) === 'kitchen' && module.isEnabled !== false));
+  const hasScale = Boolean(config?.modules?.some((module) => (module.name || module) === 'weight-scale' && module.isEnabled !== false));
   const isAdminOrManager = user?.role === 'admin' || user?.role === 'superadmin' || user?.role === 'manager';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -184,6 +186,13 @@ export default function HardwareSettings() {
       )}
 
       <PrinterSettings onChange={refreshStatus} />
+
+      {hasScale ? (
+        <section className="space-y-4">
+          <SectionHeader icon={Scale} title="Balance" description="Peser à la caisse, scanner les étiquettes du rayon" />
+          <ScaleSettings />
+        </section>
+      ) : null}
 
       {/* ═══════════════ CASH DRAWER ═══════════════ */}
       <section>

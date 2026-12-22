@@ -31,6 +31,8 @@ export const DESTINATIONS = Object.freeze({
   suppliers: { route: '/suppliers', module: 'suppliers', pageId: null },
   customers: { route: '/customers', module: 'customers', pageId: null },
   loyalty: { route: '/loyalty', module: 'loyalty', pageId: null },
+  promotions: { route: '/promotions', module: 'inventory', pageId: null },
+  production: { route: '/production', module: 'production', pageId: null },
   reports: { route: '/reports', module: 'reports', pageId: 'reports' },
   settings: { route: '/settings', module: 'settings', pageId: 'settings' },
   users: { route: '/user-management', module: 'user-management', pageId: 'users' },

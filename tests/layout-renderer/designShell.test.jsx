@@ -49,7 +49,7 @@ describe('navigationFor (page list by role and licence, landing page)', () => {
     const nav = navigationFor({ items: SIDEBAR_NAV_ITEMS, access: accessFor('admin', []), routeEnabled: ALL_ROUTES });
     expect(nav.allowed).toEqual([
       'dashboard', 'sales', 'tables', 'kitchen', 'takeaway', 'appointments', 'services', 'caisse',
-      'products', 'menu', 'inventory', 'suppliers', 'customers', 'loyalty', 'reports', 'settings', 'users',
+      'products', 'menu', 'production', 'inventory', 'suppliers', 'customers', 'loyalty', 'promotions', 'reports', 'settings', 'users',
     ]);
     expect(nav.landing).toBe('dashboard');
   });

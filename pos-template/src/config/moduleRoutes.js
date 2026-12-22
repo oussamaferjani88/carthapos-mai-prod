@@ -22,6 +22,7 @@ export const navigationConfig = [
   { name: 'À emporter', href: '/takeaway', id: 'takeaway', modules: ['takeaway'], perm: 'sales' },
   { name: 'Clients', href: '/customers', id: 'customers', modules: ['customer-management'], perm: 'customers' },
   { name: 'Fidélité', href: '/loyalty', id: 'loyalty', modules: ['loyalty'], perm: 'loyalty' },
+  { name: 'Promotions', href: '/promotions', id: 'promotions', modules: ['promotions'], perm: 'products' },
   { name: 'Tables', href: '/tables', id: 'tables', modules: ['tables'], perm: 'tables' },
   { name: 'Cuisine', href: '/kitchen', id: 'kitchen', modules: ['kitchen'], perm: 'kitchen' },
   { name: 'Menus et suppléments', href: '/menu-management', id: 'menu', modules: ['menu-management'], perm: 'products' },
@@ -58,7 +59,7 @@ export const MANDATORY_MODULES = Object.freeze(['pos-core', 'inventory', 'report
 // `availability: 'demo'`; tests/unit/moduleCatalog.test.js keeps the two equal). They
 // are not sold any more, and a licence that still lists one does not open its page:
 // the POS never shows sample figures as the shop's own.
-export const DEMO_MODULES = Object.freeze(['payment-advanced', 'gift-cards', 'prescription', 'production']);
+export const DEMO_MODULES = Object.freeze(['payment-advanced', 'gift-cards', 'prescription']);
 
 // Old module names found in stored licences -> catalogue id (the catalogue's
 // `legacyModuleNames`; same test). A signed file is never rewritten: names are mapped

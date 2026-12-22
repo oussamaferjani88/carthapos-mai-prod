@@ -25,7 +25,8 @@ import {
   Factory,
   UserCog,
   Car,
-  Cpu
+  Cpu,
+  Tag
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAppConfig } from '../hooks/useAppConfig';
@@ -44,6 +45,7 @@ const ICONS_BY_ID = {
   takeaway: Car,
   customers: Users,
   loyalty: Heart,
+  promotions: Tag,
   tables: TableProperties,
   kitchen: ChefHat,
   menu: MenuSquare,

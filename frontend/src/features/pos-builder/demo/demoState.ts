@@ -106,6 +106,8 @@ export interface DemoReceipt {
   /** The customer and their points after this sale (live only, loyalty module). */
   readonly points?: { readonly name: string; readonly gained: number; readonly balance: number };
   readonly discountCents?: number;
+  /** What each promotion took off, `discountCents` including them (live only). */
+  readonly offers?: readonly { readonly name: string; readonly cents: number }[];
   readonly taxCents?: number;
   readonly receivedCents?: number | null;
   readonly changeCents?: number | null;

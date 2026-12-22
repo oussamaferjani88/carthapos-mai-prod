@@ -21,15 +21,19 @@
 
 const { centsFromDb } = require('../money.cjs');
 const { sessionAuthor } = require('../security/session.cjs');
-const { METHODS, SaleRefusal, priceTicket } = require('../sales/pricing.cjs');
+const { METHODS, SaleRefusal, lineAmounts, priceTicket } = require('../sales/pricing.cjs');
+const { expiredUnits } = require('../stock/batches.cjs');
+const { findByLabel } = require('../scale/scaleLabels.cjs');
 const { recordSale } = require('../sales/recordSale.cjs');
 const { cookedProducts, dropOrders, giveToSale, kitchenStates, mergeInto, placeOf, readSent, unsentOf, updateKitchen, writeSent } = require('../sales/kitchenTickets.cjs');
 const { OptionRefusal, lineId, listSetup, loadGroups, parseLineId, removeGroup, saveGroup, saveMenu, setMenuOnSale, unitsOf } = require('../sales/productOptions.cjs');
 const { handOver, LEAVES, listOrders, normaliseOrder, orderOf } = require('../sales/takeaway.cjs');
 const { measureOf, roundQuantity } = require('../stock/units.cjs');
+const { SOLD_SQL } = require('../production/recipes.cjs');
 const { saleableRows } = require('../stock/variants.cjs');
 const { listFamilies } = require('../sales/kitchenFamilies.cjs');
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
+const promotions = require('../sales/promotions.cjs');
 const { readProgram, readReward, receiptPoints, requirePoints } = require('../sales/loyalty.cjs');
 const { ticketCustomer } = require('./ipc-pos-loyalty-handlers.cjs');
 const { findRefundable, loadRefundable, recordRefund, refundableView } = require('../sales/refundSale.cjs');
@@ -54,16 +58,25 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     return ticketCustomer(row);
   };
 
+  /** The offers a ticket may have: those that need no code, and the one whose code was typed. */
+  const offersOf = async (coupon) => {
+    if (!(await hasModule('promotions'))) return { all: [], coupon: null };
+    const typed = coupon ? await promotions.readCoupon(db, coupon) : null;
+    return { all: [...(await promotions.automaticPromotions(db)), ...(typed ? [typed] : [])], coupon: typed };
+  };
+
   const cookedRow = (row, groups) => Number(row.requires_kitchen) === 1 || (groups.get(row.id) || []).some((group) => group.options.some((option) => option.cooked));
   async function loadProducts() {
     const rows = await db.getData(
       `SELECT p.id, p.name, p.price, p.category, p.family, p.barcode, p.stock, p.min_stock, p.manage_stock, p.requires_kitchen,
               p.parent_id, p.size, p.color, p.variant_position, p.price_type, p.unit, v.rate AS vat_rate, v.is_active AS vat_active
        FROM products p LEFT JOIN vat_rates v ON v.id = p.vat_rate_id
-       WHERE COALESCE(p.on_sale, 1) <> 0
+       WHERE COALESCE(p.on_sale, 1) <> 0 AND ${SOLD_SQL('p')}
        ORDER BY p.name COLLATE NOCASE`
     );
     const groups = await loadGroups(db);
+    // What has expired is still in the stock, but nobody can buy it.
+    const expired = await hasModule('serial-batch') ? await expiredUnits(db) : new Map();
     return saleableRows(rows || []).map((row) => ({
       id: String(row.id),
       name: row.name,
@@ -72,7 +85,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       category: row.family || row.category || '',
       ...(measureOf(row.unit) ? { unit: measureOf(row.unit).unit } : {}),
       priceCents: centsFromDb(row.price),
-      stock: Number(row.stock) || 0,
+      stock: expired.has(String(row.id)) ? Math.max(0, roundQuantity((Number(row.stock) || 0) - expired.get(String(row.id)))) : Number(row.stock) || 0,
       lowStockThreshold: Number(row.min_stock) || 0,
       manageStock: !(row.manage_stock === 0 || row.manage_stock === false || row.manage_stock === '0'),
       barcode: row.barcode || null,
@@ -109,7 +122,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     const ordered = (categoryRows || []).map((row) => row.name).filter((name) => used.has(name));
     const categories = [...ordered, ...[...used].filter((name) => !ordered.includes(name)).sort((a, b) => a.localeCompare(b))];
     const taxEnabled = !taxRow || taxRow.value === 'true' || taxRow.value === '1';
-    return { products: products.map(({ vatRate, ...product }) => ({ ...product, ...(!product.kitchen && unsaid.has(product.category) && !product.optionGroups?.length ? { kitchenUnsaid: true } : {}), vatRate: taxEnabled ? vatRate : 0 })), categories, taxEnabled };
+    return { promotions: (await offersOf()).all, products: products.map(({ vatRate, ...product }) => ({ ...product, ...(!product.kitchen && unsaid.has(product.category) && !product.optionGroups?.length ? { kitchenUnsaid: true } : {}), vatRate: taxEnabled ? vatRate : 0 })), categories, taxEnabled };
   });
 
   ipcMain.handle('pos:find-products', async (_event, query) => {
@@ -118,6 +131,10 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     const products = await loadProducts();
     const byBarcode = products.filter((product) => product.barcode && product.barcode === text);
     if (byBarcode.length > 0) return { match: 'barcode', products: byBarcode };
+    if (await hasModule('weight-scale')) {
+      const weighed = await findByLabel(db, text, products, (product) => lineAmounts(product.priceCents, 1, product.vatRate, product.priceType).totalCents);
+      if (weighed) return weighed;
+    }
     const needle = fold(text);
     return { match: 'name', products: products.filter((product) => fold(product.name).includes(needle)).slice(0, FIND_LIMIT) };
   });
@@ -295,7 +312,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       const chosen = await customerOf(ticket?.customerId);
       const customer = chosen ? [chosen.id, chosen.name] : joins ? [current.customer_id, current.customer_name] : [null, null];
       const lines = joins ? sumLines(heldLines(current), ticket?.lines || []) : ticket?.lines;
-      const priced = await priceTicket(db, lines, ticket?.discount);
+      const priced = await priceTicket(db, lines, ticket?.discount, null, (await offersOf()).all);
       const notes = new Map([...(current && lines !== ticket?.lines ? notesOf(heldLines(current)) : []), ...notesOf(ticket?.lines)]);
       const guests = Math.max(0, Math.min(99, Math.trunc(Number(ticket?.guests)) || 0));
       let id = current?.id ?? null;
@@ -410,6 +427,12 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     return { ok: true, receipt: await recordRefund(db, author, asked) };
   }));
 
+  // ── Promotions and coupons (sales/promotions.cjs; licence module `promotions`) ──
+  ipcMain.handle('pos:promotions', () => promotions.listPromotions(db));
+  ipcMain.handle('pos:promotion-save', (_event, promotion) => refusable(async () => ({ ok: true, ...(await promotions.savePromotion(db, promotion)) })));
+  ipcMain.handle('pos:promotion-delete', async (_event, id) => { await promotions.removePromotion(db, id); return { ok: true }; });
+  ipcMain.handle('pos:coupon', (_event, code) => refusable(async () => ({ ok: true, promotion: await promotions.readCoupon(db, code) })));
+
   // ── Supplements and set menus (sales/productOptions.cjs), takeaway (sales/takeaway.cjs) ──
   ipcMain.handle('pos:options-setup', () => listSetup(db));
   ipcMain.handle('pos:options-save', (_event, group) => refusable(async () => ({ ok: true, ...(await saveGroup(db, group)) })));
@@ -442,7 +465,8 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       const asksReward = payment?.rewardId !== undefined && payment?.rewardId !== null;
       if (asksReward && !withPoints) throw new SaleRefusal('no-customer', "Vente refusée: choisissez d'abord le client de la récompense");
       const reward = asksReward ? await readReward(db, payment.rewardId) : null;
-      const priced = await priceTicket(db, payment?.lines, payment?.discount, reward);
+      const offers = await offersOf(payment?.coupon);
+      const priced = await priceTicket(db, payment?.lines, payment?.discount, reward, offers.all);
       if (reward && priced.rewardCents === 0) {
         throw new SaleRefusal('reward-unused', `Vente refusée: rien sur ce ticket pour « ${reward.name} »`);
       }
@@ -484,6 +508,8 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       const result = await recordSale(db, {
         userId: author.id,
         alreadySent: sent,
+        batches: await hasModule('serial-batch'),
+        recipes: await hasModule('production'),
         items: priced.lines.map((line) => ({
           line: String(line.id),
           note: lineNotes.get(String(line.id)),
@@ -496,7 +522,10 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           detail: line.detail,
           vat_rate: line.vatRate,
           vat_amount: line.vatCents / 100,
+          promo_amount: (line.offerCents || 0) / 100,
+          promo_name: line.offerName,
         })),
+        promotions: priced.applied,
         subtotal: priced.subtotalCents / 100,
         total: priced.totalCents / 100,
         tax: priced.taxCents / 100,
@@ -511,6 +540,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
         // Inside the transaction: no other sale can take the same units in between.
         check: async ({ all, get }) => {
           if (reward) await requirePoints(get, customer.id, reward);
+          if (offers.coupon) await promotions.requireCoupon(get, offers.coupon);
           const units = unitsOf(priced.lines);
           const ids = [...units.keys()];
           const rows = await all(`SELECT id, name, stock, manage_stock FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
@@ -533,7 +563,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           if (order) {
             const rest = payment?.split ? sumLines(heldLines(order), priced.lines.map((line) => ({ productId: line.id, quantity: -line.quantity }))) : [];
             if (rest.length > 0) {
-              const left = await priceTicket(db, rest, Number(order.discount_percentage) > 0 ? discountOf(order) : null);
+              const left = await priceTicket(db, rest, Number(order.discount_percentage) > 0 ? discountOf(order) : null, null, (await offersOf()).all);
               await db.runQuery(
                 'UPDATE held_orders SET items = ?, total = ?, subtotal = ?, tax = ?, discount = ?, discount_percentage = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
                 [...heldValues(left, notesOf(heldLines(order))), order.id]);
@@ -577,7 +607,10 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           lines: priced.lines.map((line) => ({
             productId: String(line.id), name: line.name, ...(line.detail ? { detail: line.detail } : {}), ...(line.unit ? { unit: line.unit } : {}), quantity: line.quantity,
             unitPriceCents: line.unitPriceCents, lineTotalCents: line.lineTotalCents, vatRate: line.vatRate,
+            ...(line.offerCents ? { offer: { name: line.offerName, cents: line.offerCents } } : {}),
           })),
+          ...(priced.ticketOffer ? { ticketOffer: { name: priced.ticketOffer.name, cents: priced.ticketOffer.cents } } : {}),
+          ...(priced.offerCents ? { offerCents: priced.offerCents } : {}),
           itemCount: priced.itemCount,
           grossCents: priced.grossCents,
           discountCents: priced.discountCents,

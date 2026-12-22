@@ -26,7 +26,7 @@ const ETL = path.join(BACKEND, 'services', 'etl-pipeline.js');
 const A = 'cmtenantaaaa0000000000001';
 const B = 'cmtenantbbbb0000000000002';
 
-const MODELS = ['dimTime', 'dimClient', 'dimCustomer', 'dimProduct', 'dimSupplier', 'factSale', 'factInventory', 'factAppointment', 'factKitchenOrder', 'factSaleItem', 'factKitchenOrderItem', 'factShift', 'factZReport', 'factStockMovement', 'factCashEvent', 'factPurchase', 'factPurchaseItem', 'factSupplierPayment'];
+const MODELS = ['dimTime', 'dimClient', 'dimCustomer', 'dimProduct', 'dimSupplier', 'factSale', 'factInventory', 'factAppointment', 'factKitchenOrder', 'factSaleItem', 'factKitchenOrderItem', 'factShift', 'factZReport', 'factStockMovement', 'factCashEvent', 'factPurchase', 'factPurchaseItem', 'factSupplierPayment', 'factSalePromotion', 'factBatch', 'factProduction'];
 const KEY = {
   dimTime: (r) => String(r.id),
   dimClient: (r) => r.tenantId,
@@ -43,6 +43,9 @@ const KEY = {
   factPurchase: (r) => `${r.exportId}|${r.purchaseId}`,
   factPurchaseItem: (r) => `${r.exportId}|${r.purchaseItemId}`,
   factSupplierPayment: (r) => `${r.exportId}|${r.paymentId}`,
+  factSalePromotion: (r) => `${r.exportId}|${r.salePromotionId}`,
+  factBatch: (r) => `${r.exportId}|${r.batchId}`,
+  factProduction: (r) => `${r.exportId}|${r.productionId}`,
 };
 const keyOf = (m, r) => (KEY[m] ? KEY[m](r) : r.id);
 

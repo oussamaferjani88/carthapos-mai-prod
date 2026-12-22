@@ -12,8 +12,11 @@
  *     vat = round(line × rate / 100), line total = line + vat;
  *   - the ticket discount (percent of the gross, or an amount, capped at the gross) is
  *     taken off the VAT-inclusive gross; the VAT shrinks in proportion;
+ *   - a promotion on an article comes off its line first (promotionRules.cjs), its VAT in
+ *     proportion; a promotion on the ticket comes off the lines left, then the discount;
  *   - a loyalty reward comes off what is left (loyalty.cjs `rewardCents`), the same way:
- *     `discountCents` is both together, `rewardCents` the reward's part.
+ *     `discountCents` is all of it together, `rewardCents` the reward's part and
+ *     `offerCents` the promotions'.
  *
  * The renderer shows the same figures with the vendored `ticketTotals`
  * (frontend .../widgets/salesData.ts); tests/layout-renderer pins the two together.
@@ -23,6 +26,7 @@ const { centsFromDb } = require('../money.cjs');
 const { OptionRefusal, chooseOptions, detailOf, lineId, loadGroups, parseLineId } = require('./productOptions.cjs');
 const { isItemSql } = require('../stock/variants.cjs');
 const { rewardCents } = require('./loyalty.cjs');
+const { promotionOffers } = require('./promotionRules.cjs');
 const { SaleRefusal } = require('./saleRefusal.cjs');
 const { articlesOf, fitsUnit, measureOf, roundQuantity } = require('../stock/units.cjs');
 
@@ -78,30 +82,37 @@ function lineAmounts(unitPriceCents, quantity, ratePercent, priceType) {
 /**
  * The ticket's figures from priced lines [{ unitPriceCents, quantity, vatRate, priceType }]
  * and a normalised discount; with a `reward`, the lines also carry { productId, parentId,
- * ownPriceCents }. Pure: the same function the renderer mirrors.
+ * ownPriceCents }; a promotion's part is `offerCents` on its line, or `ticketOfferCents` for
+ * the whole ticket. Pure: the same function the renderer mirrors.
  */
-function ticketTotals(lines, discount, reward = null) {
+function ticketTotals(lines, discount, reward = null, ticketOfferCents = 0) {
   let grossCents = 0;
+  let netCents = 0;
   let vatCents = 0;
   let itemCount = 0;
   const priced = lines.map((line) => {
     const amounts = lineAmounts(line.unitPriceCents, line.quantity, line.vatRate, line.priceType);
+    const net = amounts.totalCents - (line.offerCents || 0);
+    const lineVat = line.offerCents ? Math.round((amounts.vatCents * net) / amounts.totalCents) : amounts.vatCents;
     grossCents += amounts.totalCents;
-    vatCents += amounts.vatCents;
+    netCents += net;
+    vatCents += lineVat;
     itemCount += articlesOf(line.quantity, line.unit);
-    return { ...line, lineTotalCents: amounts.totalCents, vatCents: amounts.vatCents };
+    return { ...line, lineTotalCents: amounts.totalCents, vatCents: lineVat };
   });
-  let discountCents = 0;
-  if (discount?.type === 'percent') discountCents = Math.round((grossCents * discount.value) / 100);
-  if (discount?.type === 'amount') discountCents = Math.min(discount.value, grossCents);
+  const offerCents = grossCents - netCents + ticketOfferCents;
+  const remaining = grossCents - offerCents;
+  let discountCents = offerCents;
+  if (discount?.type === 'percent') discountCents += Math.round((remaining * discount.value) / 100);
+  if (discount?.type === 'amount') discountCents += Math.min(discount.value, remaining);
   let offered = 0;
   if (reward) {
     offered = rewardCents(reward, lines.map((line) => ({ productId: line.productId, parentId: line.parentId, ownCents: lineAmounts(line.ownPriceCents, 1, line.vatRate, line.priceType).totalCents })), grossCents - discountCents);
     discountCents += offered;
   }
   const totalCents = grossCents - discountCents;
-  const taxCents = grossCents > 0 ? Math.round((vatCents * totalCents) / grossCents) : 0;
-  return { lines: priced, itemCount, grossCents, discountCents, taxCents, subtotalCents: totalCents - taxCents, totalCents, ...(reward ? { rewardCents: offered } : {}) };
+  const taxCents = netCents > 0 ? Math.round((vatCents * totalCents) / netCents) : 0;
+  return { lines: priced, itemCount, grossCents, discountCents, taxCents, subtotalCents: totalCents - taxCents, totalCents, ...(reward ? { rewardCents: offered } : {}), ...(offerCents > 0 ? { offerCents } : {}) };
 }
 
 /** Whether VAT applies (the `taxEnabled` setting; absent = on, as Sales.jsx). */
@@ -112,14 +123,15 @@ async function taxEnabled(db) {
 
 /**
  * Prices the cart from the database. Returns the totals plus, per line, the product's
- * name, stock and stock rule, for the checkout to check and record.
+ * name, stock and stock rule, for the checkout to check and record. `promotions`: the
+ * offers that may apply (the running ones do): `applied` says which did, for how much.
  */
-async function priceTicket(db, rawLines, rawDiscount, reward = null) {
+async function priceTicket(db, rawLines, rawDiscount, reward = null, promotions = [], now = new Date()) {
   const lines = normaliseLines(rawLines);
   const discount = normaliseDiscount(rawDiscount);
   const ids = [...new Set(lines.map((line) => line.productId))];
   const rows = await db.getData(
-    `SELECT p.id, p.parent_id, p.name, p.price, p.stock, p.manage_stock, p.price_type, p.unit, v.rate AS vat_rate, v.is_active AS vat_active,
+    `SELECT p.id, p.parent_id, p.name, p.price, p.stock, p.manage_stock, p.price_type, p.unit, p.family, p.category, v.rate AS vat_rate, v.is_active AS vat_active,
             ${isItemSql('p')} AS is_item
      FROM products p LEFT JOIN vat_rates v ON v.id = p.vat_rate_id
      WHERE p.id IN (${ids.map(() => '?').join(',')})`,
@@ -144,6 +156,7 @@ async function priceTicket(db, rawLines, rawDiscount, reward = null) {
       id: lineId(productId, optionIds),
       productId,
       parentId: row.parent_id ?? null,
+      family: row.family || row.category || '',
       name: row.name,
       options,
       detail: detailOf(options),
@@ -157,7 +170,13 @@ async function priceTicket(db, rawLines, rawDiscount, reward = null) {
       manageStock: !(row.manage_stock === 0 || row.manage_stock === false || row.manage_stock === '0'),
     };
   });
-  return { discount, ...ticketTotals(priced, discount, reward) };
+  const offers = promotionOffers(priced, promotions, now);
+  const withOffers = priced.map((line, index) => (offers.lines[index] ? { ...line, offerCents: offers.lines[index].cents, offerName: offers.lines[index].name } : line));
+  const codes = new Map(promotions.map((promotion) => [promotion.id, promotion.code]));
+  return {
+    discount, ...ticketTotals(withOffers, discount, reward, offers.ticket?.cents || 0),
+    applied: offers.applied.map((offer) => ({ ...offer, code: codes.get(offer.id) || null })), ticketOffer: offers.ticket,
+  };
 }
 
 module.exports = { MAX_LINES, MAX_QUANTITY, METHODS, SaleRefusal, normaliseLines, normaliseDiscount, lineAmounts, ticketTotals, taxEnabled, priceTicket };

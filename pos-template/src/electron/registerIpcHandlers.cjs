@@ -24,6 +24,8 @@ const { registerHardwareHandlers } = require('./handlers/ipc-hardware-handlers.c
 const { registerPrintingHandlers } = require('./handlers/ipc-printing-handlers.cjs');
 const { registerPosSalesHandlers } = require('./handlers/ipc-pos-sales-handlers.cjs');
 const { registerPosLoyaltyHandlers } = require('./handlers/ipc-pos-loyalty-handlers.cjs');
+const { registerScaleHandlers } = require('./handlers/ipc-scale-handlers.cjs');
+const { registerProductionHandlers } = require('./handlers/ipc-production-handlers.cjs');
 const { registerBackupHandlers } = require('./handlers/ipc-backup-handlers.cjs');
 const { registerPosStockHandlers } = require('./handlers/ipc-pos-stock-handlers.cjs');
 
@@ -59,6 +61,8 @@ function registerIpcHandlers({ ipcMain, app, loadAppConfig, authManager, databas
   registerPosSalesHandlers(ipcMain, databaseManager, hasModule);
   registerPosLoyaltyHandlers(ipcMain, databaseManager);
   registerPosStockHandlers(ipcMain, databaseManager, hasModule);
+  registerScaleHandlers(ipcMain, databaseManager);
+  registerProductionHandlers(ipcMain, databaseManager, hasModule);
   registerBackupHandlers(ipcMain, databaseManager, { app, authManager, getMainWindow });
 }
 

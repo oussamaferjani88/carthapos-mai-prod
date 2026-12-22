@@ -15,7 +15,7 @@ const EVERYTHING: SalesCapabilities = { splitBill: true, sendToKitchen: true, ta
 /** The till does not take several payments for one ticket yet. */
 export function shopFeatures(enabledModules: readonly string[]): SalesCapabilities {
   return { splitBill: false, sendToKitchen: enabledModules.includes('kitchen'), tables: enabledModules.includes('tables'), takeaway: enabledModules.includes('takeaway'), suppliers: enabledModules.includes('suppliers'),
-    customers: enabledModules.includes('customer-management'), loyalty: enabledModules.includes('customer-management') && enabledModules.includes('loyalty') };
+    customers: enabledModules.includes('customer-management'), loyalty: enabledModules.includes('customer-management') && enabledModules.includes('loyalty'), promotions: enabledModules.includes('promotions'), batches: enabledModules.includes('serial-batch') };
 }
 
 export function useShopFeatures(sales: SalesView | null): SalesCapabilities {

@@ -293,6 +293,8 @@ export default function LayoutPage({ config, pageId, fallback, role, dataApi, en
             kitchen={moduleSetFor(enabledModules).has('kitchen')}
             customers={moduleSetFor(enabledModules).has('customer-management')}
             loyalty={moduleSetFor(enabledModules).has('customer-management') && moduleSetFor(enabledModules).has('loyalty')}
+            scale={moduleSetFor(enabledModules).has('weight-scale')}
+            promotions={moduleSetFor(enabledModules).has('promotions')}
             printByDefault={resolution.document.tokens?.receipt?.printAuto === true}
             openTable={openTable}
             onTableSaved={onTableSaved}

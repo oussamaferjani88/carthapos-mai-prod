@@ -1,455 +1,160 @@
-import React, { useState, useEffect } from 'react';
-import { getCurrencySymbol } from '../utils/currency';
-import { Factory, Plus, Package, Clock, CheckCircle, AlertTriangle, TrendingUp, DollarSign } from 'lucide-react';
-import { PageHeader, PageTabs, StatStrip } from '../components/PageKit';
+import { useCallback, useEffect, useState } from 'react';
+import { BookOpen, ChefHat, Factory, Plus, Trash2, Wheat } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { ListFrame, PageHeader, PageTabs, SearchField, StatStrip } from '../components/PageKit';
+import { IngredientDialog, LossDialog, MakeDialog, RecipeDialog } from '../components/RecipeDialogs';
+import { Button } from '../components/ui/button';
+import { isModuleSetEnabled } from '../config/moduleRoutes';
 import { usePermissions } from '../contexts/PermissionsContext';
+import { useMoney } from '../hooks/useMoney';
+import { fromDb } from '../lib/dbTime';
+import { marginOf, needText } from '../lib/recipes';
+import { fold, reasonOf } from '../lib/stockWork';
+import { quantityText } from '../lib/units';
 
-const Production = () => {
+const when = (value) => fromDb(value).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+
+function Empty({ icon: Icon, children }) {
+  return <div className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground"><Icon className="mx-auto mb-3 h-10 w-10" /><p className="mx-auto max-w-lg">{children}</p></div>;
+}
+
+/** Recipes, what is made in advance, and what is lost (electron/production/recipes.cjs). */
+export default function Production({ enabledModules }) {
   const { canCreate, canUpdate } = usePermissions('production');
-  const formatCurrency = (v) => `${(parseFloat(v) || 0).toFixed(2)} ${getCurrencySymbol('TND')}`;
-  
-  const [productionOrders, setProductionOrders] = useState([
-    {
-      id: 1,
-      orderNumber: 'PROD-2024-001',
-      productName: 'Pain de campagne',
-      quantity: 50,
-      unit: 'unités',
-      status: 'in_progress',
-      priority: 'high',
-      startDate: '2024-08-17',
-      endDate: '2024-08-17',
-      estimatedTime: 240, // minutes
-      actualTime: 180,
-      ingredients: [
-        { name: 'Farine T65', quantity: 5, unit: 'kg', cost: 8.50 },
-        { name: 'Levure', quantity: 50, unit: 'g', cost: 2.30 },
-        { name: 'Sel', quantity: 100, unit: 'g', cost: 0.20 }
-      ],
-      totalCost: 11.00,
-      responsiblePerson: 'Jean Boulanger'
-    },
-    {
-      id: 2,
-      orderNumber: 'PROD-2024-002',
-      productName: 'Croissants',
-      quantity: 100,
-      unit: 'unités',
-      status: 'completed',
-      priority: 'medium',
-      startDate: '2024-08-16',
-      endDate: '2024-08-16',
-      estimatedTime: 360,
-      actualTime: 340,
-      ingredients: [
-        { name: 'Farine T45', quantity: 3, unit: 'kg', cost: 6.90 },
-        { name: 'Beurre', quantity: 1.5, unit: 'kg', cost: 12.00 },
-        { name: 'Œufs', quantity: 20, unit: 'unités', cost: 4.80 }
-      ],
-      totalCost: 23.70,
-      responsiblePerson: 'Marie Pâtissière'
-    },
-    {
-      id: 3,
-      orderNumber: 'PROD-2024-003',
-      productName: 'Sauce tomate maison',
-      quantity: 10,
-      unit: 'litres',
-      status: 'pending',
-      priority: 'low',
-      startDate: '2024-08-18',
-      endDate: '2024-08-18',
-      estimatedTime: 120,
-      actualTime: null,
-      ingredients: [
-        { name: 'Tomates', quantity: 8, unit: 'kg', cost: 16.00 },
-        { name: 'Oignons', quantity: 1, unit: 'kg', cost: 2.50 },
-        { name: 'Herbes', quantity: 100, unit: 'g', cost: 3.20 }
-      ],
-      totalCost: 21.70,
-      responsiblePerson: 'Pierre Cuisinier'
+  const { moneyCents } = useMoney();
+  const [data, setData] = useState(null); // { products, productions, losses }
+  const [tab, setTab] = useState('recipes');
+  const [query, setQuery] = useState('');
+  const [dialog, setDialog] = useState(null); // { kind, product? }
+  const batches = isModuleSetEnabled(['serial-batch'], enabledModules);
+  const load = useCallback(async () => {
+    try {
+      setData(await window.electronAPI.productionList());
+    } catch (error) {
+      toast.error('Les recettes ne se chargent pas', { description: reasonOf(error) });
     }
-  ]);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!data) return null;
 
-  const [recipes, setRecipes] = useState([
-    {
-      id: 1,
-      name: 'Pain de campagne',
-      category: 'Boulangerie',
-      servings: 1,
-      preparationTime: 240,
-      ingredients: [
-        { name: 'Farine T65', quantity: 0.1, unit: 'kg' },
-        { name: 'Levure', quantity: 1, unit: 'g' },
-        { name: 'Sel', quantity: 2, unit: 'g' }
-      ],
-      instructions: 'Mélanger, pétrir, lever, cuire...',
-      costPerUnit: 0.22
-    },
-    {
-      id: 2,
-      name: 'Croissants',
-      category: 'Viennoiserie',
-      servings: 1,
-      preparationTime: 360,
-      ingredients: [
-        { name: 'Farine T45', quantity: 0.03, unit: 'kg' },
-        { name: 'Beurre', quantity: 0.015, unit: 'kg' },
-        { name: 'Œufs', quantity: 0.2, unit: 'unités' }
-      ],
-      instructions: 'Préparer la pâte, incorporer le beurre...',
-      costPerUnit: 0.24
+  const { products, productions, losses } = data;
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const match = (name) => query.trim() === '' || fold(name).includes(fold(query));
+  const recipes = products.filter((product) => product.recipe);
+  const used = new Set(recipes.flatMap((product) => product.recipe.items.map((item) => item.productId)));
+  const ingredients = products.filter((product) => product.ingredient || used.has(product.id));
+  const low = ingredients.filter((product) => product.managed && (product.stock <= 0 || (product.threshold > 0 && product.stock <= product.threshold)));
+  const today = productions.filter((row) => row.today && !row.cancelled);
+  const close = () => setDialog(null);
+  /** Runs a change; closes and says so when it went through. */
+  const act = (work, message) => async (values) => {
+    const result = await work(values);
+    if (result.ok) {
+      close();
+      toast.success(message);
+      await load();
     }
-  ]);
-
-  const [activeTab, setActiveTab] = useState('orders');
-  const [newOrder, setNewOrder] = useState({
-    productName: '',
-    quantity: '',
-    unit: 'unités',
-    priority: 'medium',
-    responsiblePerson: '',
-    estimatedTime: ''
-  });
-  const [showNewOrderForm, setShowNewOrderForm] = useState(false);
-
-  const statusColors = {
-    pending: 'bg-warning-soft text-warning dark:bg-warning dark:text-warning',
-    in_progress: 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text',
-    completed: 'bg-success-soft text-success dark:bg-success dark:text-success',
-    cancelled: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
+    return result;
   };
-
-  const priorityColors = {
-    low: 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground',
-    medium: 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text',
-    high: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
+  const saveIngredient = async (values) => {
+    const result = await window.electronAPI.productionIngredientSave(values);
+    if (result.ok) await load();
+    return result;
   };
-
-  const statusLabels = {
-    pending: 'En attente',
-    in_progress: 'En cours',
-    completed: 'Terminé',
-    cancelled: 'Annulé'
+  const cancel = async (row) => {
+    try {
+      const result = await window.electronAPI.productionCancel(row.id);
+      if (!result.ok) { toast.error(result.message); return; }
+      toast.success('Production annulée, le stock est corrigé');
+      load();
+    } catch (error) {
+      toast.error('Production non annulée', { description: reasonOf(error) });
+    }
   };
-
-  const priorityLabels = {
-    low: 'Basse',
-    medium: 'Moyenne',
-    high: 'Haute'
-  };
-
-  const getStats = () => {
-    const totalOrders = productionOrders.length;
-    const pending = productionOrders.filter(o => o.status === 'pending').length;
-    const inProgress = productionOrders.filter(o => o.status === 'in_progress').length;
-    const completed = productionOrders.filter(o => o.status === 'completed').length;
-    const totalCost = productionOrders.reduce((sum, order) => sum + order.totalCost, 0);
-
-    return {
-      totalOrders,
-      pending,
-      inProgress,
-      completed,
-      totalCost
-    };
-  };
-
-  const handleStatusChange = (orderId, newStatus) => {
-    if (!canUpdate) { alert("Action non autorisée : accès en lecture seule sur la production."); return; }
-    setProductionOrders(orders =>
-      orders.map(order =>
-        order.id === orderId
-          ? { 
-              ...order, 
-              status: newStatus,
-              actualTime: newStatus === 'completed' && !order.actualTime ? order.estimatedTime : order.actualTime
-            }
-          : order
-      )
-    );
-  };
-
-  const handleCreateOrder = () => {
-    if (!canCreate) { alert("Action non autorisée : accès en lecture seule sur la production."); return; }
-    const order = {
-      id: Date.now(),
-      orderNumber: `PROD-2024-${String(productionOrders.length + 1).padStart(3, '0')}`,
-      ...newOrder,
-      quantity: parseInt(newOrder.quantity),
-      estimatedTime: parseInt(newOrder.estimatedTime),
-      status: 'pending',
-      startDate: new Date().toISOString().split('T')[0],
-      endDate: new Date().toISOString().split('T')[0],
-      actualTime: null,
-      ingredients: [],
-      totalCost: 0
-    };
-
-    setProductionOrders([...productionOrders, order]);
-    setNewOrder({
-      productName: '',
-      quantity: '',
-      unit: 'unités',
-      priority: 'medium',
-      responsiblePerson: '',
-      estimatedTime: ''
-    });
-    setShowNewOrderForm(false);
-  };
-
-  const formatTime = (minutes) => {
-    const hours = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    return hours > 0 ? `${hours}h ${mins}min` : `${mins}min`;
-  };
-
-  const stats = getStats();
+  const feed = [...productions.map((row) => ({ ...row, key: `p${row.id}` })), ...losses.map((row) => ({ ...row, loss: true, key: `l${row.id}` }))].filter((row) => match(row.name)).sort((a, b) => (a.at < b.at ? 1 : -1));
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Production" subtitle="Les ordres de production, les recettes et leurs coûts">
-        {canCreate ? <button type="button" onClick={() => setShowNewOrderForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" /> Nouvel ordre</button> : null}
+    <div className="space-y-4" data-testid="production">
+      <PageHeader title="Production et recettes" subtitle="Ce que vous préparez, avec quoi, et ce que cela vous coûte">
+        {canCreate ? <Button variant="outline" className="h-11" data-testid="loss-add" onClick={() => setDialog({ kind: 'loss' })}><Trash2 className="mr-1.5 h-4 w-4" /> Noter une perte</Button> : null}
+        {canUpdate ? <Button className="h-11" data-testid="recipe-add" onClick={() => setDialog({ kind: 'recipe' })}><Plus className="mr-1.5 h-4 w-4" /> Nouvelle recette</Button> : null}
       </PageHeader>
-
       <StatStrip
         items={[
-          { label: 'Ordres', value: stats.totalOrders },
-          { label: 'En attente', value: stats.pending, tone: 'warning' },
-          { label: 'En cours', value: stats.inProgress },
-          { label: 'Terminés', value: stats.completed, tone: 'success' },
-          { label: 'Coût total', value: formatCurrency(stats.totalCost) },
+          { label: 'Recettes', value: recipes.length },
+          { label: 'Ingrédients à racheter', value: low.length, tone: low.length ? 'warning' : undefined, onClick: () => setTab('ingredients'), active: false },
+          { label: "Produit aujourd'hui", value: moneyCents(today.reduce((sum, row) => sum + row.costCents, 0)) },
+          { label: "Perdu aujourd'hui", value: moneyCents(losses.filter((row) => row.today).reduce((sum, row) => sum + row.costCents, 0)) },
         ]}
       />
+      <PageTabs value={tab} onChange={setTab} tabs={[{ id: 'recipes', label: 'Recettes', icon: BookOpen, count: recipes.length }, { id: 'ingredients', label: 'Ingrédients', icon: Wheat, count: ingredients.length }, { id: 'history', label: 'Fournées et pertes', icon: Factory }]}>
+        {tab === 'ingredients' && canUpdate ? <Button variant="outline" className="h-11" data-testid="ingredient-add" onClick={() => setDialog({ kind: 'ingredient' })}><Plus className="mr-1.5 h-4 w-4" /> Ingrédient</Button> : null}
+      </PageTabs>
+      <SearchField value={query} onChange={setQuery} placeholder="Chercher par nom" />
 
-      <PageTabs
-        value={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          { id: 'orders', label: 'Ordres de Production', icon: Factory },
-          { id: 'recipes', label: 'Recettes', icon: Package },
-        ]}
-      />
-
-      {/* New Order Form Modal */}
-      {showNewOrderForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-xl p-5 w-full max-w-md">
-            <h3 className="text-lg font-semibold mb-4">Nouvel Ordre de Production</h3>
-            <div className="space-y-4">
-              <input
-                type="text"
-                placeholder="Nom du produit"
-                value={newOrder.productName}
-                onChange={(e) => setNewOrder({...newOrder, productName: e.target.value})}
-                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  placeholder="Quantité"
-                  value={newOrder.quantity}
-                  onChange={(e) => setNewOrder({...newOrder, quantity: e.target.value})}
-                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
-                />
-                <select
-                  value={newOrder.unit}
-                  onChange={(e) => setNewOrder({...newOrder, unit: e.target.value})}
-                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
-                >
-                  <option value="unités">Unités</option>
-                  <option value="kg">Kilogrammes</option>
-                  <option value="litres">Litres</option>
-                  <option value="portions">Portions</option>
-                </select>
-              </div>
-              <select
-                value={newOrder.priority}
-                onChange={(e) => setNewOrder({...newOrder, priority: e.target.value})}
-                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
-              >
-                <option value="low">Priorité Basse</option>
-                <option value="medium">Priorité Moyenne</option>
-                <option value="high">Priorité Haute</option>
-              </select>
-              <input
-                type="text"
-                placeholder="Responsable"
-                value={newOrder.responsiblePerson}
-                onChange={(e) => setNewOrder({...newOrder, responsiblePerson: e.target.value})}
-                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
-              />
-              <input
-                type="number"
-                placeholder="Temps estimé (minutes)"
-                value={newOrder.estimatedTime}
-                onChange={(e) => setNewOrder({...newOrder, estimatedTime: e.target.value})}
-                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
-              />
-              <div className="flex gap-2 pt-4">
-                <button
-                  onClick={handleCreateOrder}
-                  disabled={!newOrder.productName || !newOrder.quantity}
-                  className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
-                >
-                  Créer l'Ordre
-                </button>
-                <button
-                  onClick={() => setShowNewOrderForm(false)}
-                  className="flex-1 px-4 py-2 bg-muted text-muted-foreground rounded-md hover:bg-muted/80"
-                >
-                  Annuler
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Production Orders Tab */}
-      {activeTab === 'orders' && (
-        <div className="space-y-4">
-          {productionOrders.map((order) => (
-            <div key={order.id} className="bg-card border border-border rounded-xl p-5">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h4 className="font-semibold text-foreground flex items-center gap-2">
-                    <Factory className="w-5 h-5" />
-                    {order.orderNumber}
-                  </h4>
-                  <p className="text-lg font-medium text-foreground">{order.productName}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {order.quantity} {order.unit} • Responsable: {order.responsiblePerson}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <span className={`px-3 py-1 rounded-full text-sm ${statusColors[order.status]}`}>
-                    {statusLabels[order.status]}
-                  </span>
-                  <span className={`px-2 py-1 rounded-full text-xs ${priorityColors[order.priority]}`}>
-                    {priorityLabels[order.priority]}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Dates</p>
-                  <p className="text-sm font-medium text-foreground">
-                    {new Date(order.startDate).toLocaleDateString('fr-FR')}
-                    {order.startDate !== order.endDate && ` - ${new Date(order.endDate).toLocaleDateString('fr-FR')}`}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Temps</p>
-                  <p className="text-sm font-medium text-foreground">
-                    {order.actualTime ? (
-                      <>
-                        {formatTime(order.actualTime)} 
-                        {order.actualTime !== order.estimatedTime && (
-                          <span className="text-muted-foreground">
-                            (prévu: {formatTime(order.estimatedTime)})
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      `Prévu: ${formatTime(order.estimatedTime)}`
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Coût</p>
-                  <p className="text-sm font-medium text-foreground">{formatCurrency(order.totalCost)}</p>
-                </div>
-              </div>
-
-              {order.ingredients.length > 0 && (
-                <div className="border-t border-border pt-4 mb-4">
-                  <h5 className="font-medium mb-2">Ingrédients:</h5>
-                  <div className="space-y-1">
-                    {order.ingredients.map((ingredient, index) => (
-                      <div key={index} className="flex justify-between text-sm">
-                        <span>{ingredient.name}: {ingredient.quantity} {ingredient.unit}</span>
-                        <span className="font-medium">{formatCurrency(ingredient.cost)}</span>
-                      </div>
-                    ))}
+      {tab === 'recipes' ? (recipes.length === 0 ? <Empty icon={ChefHat}>Aucune recette pour l'instant. Choisissez un plat, dites ce qu'il contient : ses ingrédients sortiront du stock à chaque vente, et vous verrez ce qu'il vous rapporte.</Empty> : (
+        <ListFrame>
+          <ul className="divide-y">
+            {recipes.filter((product) => match(product.name)).map((product) => {
+              const { recipe } = product;
+              const margin = marginOf(product.priceCents, product.costCents);
+              return (
+                <li key={product.id} data-testid="recipe-row" className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+                  <div className="min-w-0 flex-1 basis-64">
+                    <p className="truncate font-semibold">{product.name}<span className="ml-2 rounded-md bg-muted px-2 py-0.5 text-[13px] font-medium text-muted-foreground">{recipe.mode === 'sale' ? 'À la commande' : "À l'avance"}</span></p>
+                    <p className="line-clamp-2 text-sm text-muted-foreground">{recipe.made === 1 ? '' : `Pour ${quantityText(recipe.made, product.unit)} : `}{recipe.items.map((item) => `${byId.get(item.productId)?.name} ${needText(item.quantity, byId.get(item.productId)?.unit)}`).join(', ')}</p>
                   </div>
-                </div>
-              )}
-
-              <div className="flex gap-2">
-                {order.status === 'pending' && (
-                  <button
-                    onClick={() => handleStatusChange(order.id, 'in_progress')}
-                    className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm"
-                  >
-                    Démarrer
-                  </button>
-                )}
-                {order.status === 'in_progress' && (
-                  <button
-                    onClick={() => handleStatusChange(order.id, 'completed')}
-                    className="px-4 py-2 bg-success text-success-foreground rounded-md hover:bg-success/90 text-sm"
-                  >
-                    Terminer
-                  </button>
-                )}
-                {order.status !== 'completed' && order.status !== 'cancelled' && (
-                  <button
-                    onClick={() => handleStatusChange(order.id, 'cancelled')}
-                    className="px-4 py-2 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 text-sm"
-                  >
-                    Annuler
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Recipes Tab */}
-      {activeTab === 'recipes' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {recipes.map((recipe) => (
-              <div key={recipe.id} className="bg-card border border-border rounded-xl p-5">
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h4 className="font-semibold text-foreground">{recipe.name}</h4>
-                    <p className="text-sm text-muted-foreground">{recipe.category}</p>
+                  <div className="text-right text-sm tabular-nums"><p>Revient à <strong>{product.costCents ? moneyCents(product.costCents) : '—'}</strong></p>{product.ingredient ? null : <p className="text-muted-foreground">Vendu {moneyCents(product.priceCents)}{margin !== null ? <span className={margin < 0 ? 'font-semibold text-destructive' : ''}>, marge {margin} %</span> : null}</p>}</div>
+                  <div className="w-36 text-right text-sm tabular-nums">
+                    {recipe.mode === 'batch' ? <p><strong>{quantityText(product.stock, product.unit)}</strong> en stock</p> : null}
+                    {recipe.possible !== null ? <p className={recipe.possible === 0 ? 'font-semibold text-destructive' : 'text-muted-foreground'}>De quoi en faire {quantityText(recipe.possible, product.unit)}</p> : null}
                   </div>
-                   <span className="text-lg font-bold text-foreground">{formatCurrency(recipe.costPerUnit)}</span>
-                </div>
+                  <div className="flex gap-2">
+                    {recipe.mode === 'batch' && canCreate ? <Button className="h-11" onClick={() => setDialog({ kind: 'make', product })}>Produire</Button> : null}
+                    {canUpdate ? <Button variant="outline" className="h-11" onClick={() => setDialog({ kind: 'recipe', product })}>Modifier</Button> : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </ListFrame>
+      )) : null}
 
-                <div className="space-y-2 mb-4">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Portions:</span>
-                    <span className="text-foreground">{recipe.servings}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Temps de préparation:</span>
-                    <span className="text-foreground">{formatTime(recipe.preparationTime)}</span>
-                  </div>
-                </div>
-
-                <div className="border-t border-border pt-4">
-                  <h5 className="font-medium mb-2">Ingrédients par unité:</h5>
-                  <div className="space-y-1">
-                    {recipe.ingredients.map((ingredient, index) => (
-                      <div key={index} className="text-sm text-muted-foreground">
-                        {ingredient.name}: {ingredient.quantity} {ingredient.unit}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+      {tab === 'ingredients' ? (ingredients.length === 0 ? <Empty icon={Wheat}>Farine, tomates, emballages : ce que vous achetez pour préparer, et que personne n'achète tel quel. Un produit déjà en vente peut aussi servir d'ingrédient.</Empty> : (
+        <ListFrame>
+          <ul className="divide-y">
+            {ingredients.filter((product) => match(product.name)).map((product) => (
+              <li key={product.id} data-testid="ingredient-row" className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3">
+                <div className="min-w-0 flex-1 basis-56"><p className="truncate font-semibold">{product.name}</p><p className="text-sm text-muted-foreground">{product.costCents ? `${moneyCents(product.costCents)} ${product.unit ? `par ${product.unit}` : 'la pièce'}` : "Sans prix d'achat"}{product.ingredient ? '' : ', aussi en vente'}</p></div>
+                <span className={`font-bold tabular-nums ${low.includes(product) ? 'text-warning' : ''}`}>{product.managed ? quantityText(product.stock, product.unit) : 'Non suivi'}</span>
+                {canUpdate && product.ingredient ? <Button variant="outline" className="h-11" onClick={() => setDialog({ kind: 'ingredient', product })}>Modifier</Button> : null}
+              </li>
             ))}
-          </div>
-        </div>
-      )}
+          </ul>
+        </ListFrame>
+      )) : null}
+
+      {tab === 'history' ? (feed.length === 0 ? <Empty icon={Factory}>Les fournées que vous enregistrez et ce que vous jetez s'affichent ici.</Empty> : (
+        <ListFrame>
+          <ul className="divide-y">
+            {feed.map((row) => (
+              <li key={row.key} data-testid="history-row" className={`flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 ${row.cancelled ? 'opacity-60' : ''}`}>
+                <div className="min-w-0 flex-1 basis-56"><p className="truncate font-semibold">{row.name}</p><p className="text-sm text-muted-foreground">{when(row.at)}{row.by ? `, ${row.by}` : ''}{row.loss ? `, ${row.reason}` : ''}</p></div>
+                <span className={`rounded-md px-2 py-1 text-[13px] font-semibold ${row.loss ? 'bg-destructive-soft text-destructive' : row.cancelled ? 'bg-muted text-muted-foreground' : 'bg-success-soft text-success'}`}>{row.loss ? 'Perte' : row.cancelled ? 'Annulée' : 'Fournée'}</span>
+                <span className="w-24 text-right font-bold tabular-nums">{row.loss ? '−' : '+'}{quantityText(row.quantity, row.unit)}</span>
+                <span className="w-24 text-right text-sm tabular-nums text-muted-foreground">{moneyCents(row.costCents)}</span>
+                {!row.loss && !row.cancelled && canUpdate ? <Button variant="outline" className="h-11" onClick={() => cancel(row)}>Annuler</Button> : null}
+              </li>
+            ))}
+          </ul>
+        </ListFrame>
+      )) : null}
+
+      {dialog?.kind === 'recipe' ? <RecipeDialog product={dialog.product} products={products} money={moneyCents} onSaveIngredient={saveIngredient} onSave={act(window.electronAPI.productionRecipeSave, 'Recette enregistrée')} onRemove={() => act(window.electronAPI.productionRecipeDelete, 'Recette supprimée')(dialog.product.id)} onClose={close} /> : null}
+      {dialog?.kind === 'ingredient' ? <IngredientDialog ingredient={dialog.product} onSave={saveIngredient} onSaved={() => { close(); toast.success('Ingrédient enregistré'); }} onClose={close} /> : null}
+      {dialog?.kind === 'make' ? <MakeDialog product={dialog.product} batches={batches} onSave={act(window.electronAPI.productionMake, 'Production enregistrée')} onClose={close} /> : null}
+      {dialog?.kind === 'loss' ? <LossDialog products={products} onSave={act(window.electronAPI.productionLoss, 'Perte enregistrée')} onClose={close} /> : null}
     </div>
   );
-};
-
-export default Production;
+}

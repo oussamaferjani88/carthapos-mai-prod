@@ -401,69 +401,14 @@ const PRESCRIPTION_SPECS: readonly Spec[] = [
   },
 ];
 
-/**
- * The Production page: the five KPI tiles from
- * `pos-template/src/pages/Production.jsx`'s stats row (Total Ordres/En
- * Attente/En Cours/Terminés/Coût Total), then `record-cards` full width over
- * the `production` dataset. The page's own second tab (Recettes, a card grid
- * with no stats and no status) is not represented — this phase previews the
- * page's primary view, not every tab.
- */
+/** The Promotions page: the shop's offers and when they run. */
+const PROMOTIONS_SPECS: readonly Spec[] = [
+  { id: 'list', type: 'entity-table', x: 0, y: 0, w: 12, h: 18, props: { title: '', dataset: 'promotions', maxRows: 10, showHeader: true } },
+];
+
+/** The Production page: the recipes, what they cost and what they earn. */
 const PRODUCTION_SPECS: readonly Spec[] = [
-  {
-    id: 'kpi-total',
-    type: 'kpi-tile',
-    x: 0,
-    y: 0,
-    w: 3,
-    h: 2,
-    props: { label: 'Total ordres', value: '3', icon: 'list-ordered', tint: 'blue', showDelta: false },
-  },
-  {
-    id: 'kpi-pending',
-    type: 'kpi-tile',
-    x: 3,
-    y: 0,
-    w: 3,
-    h: 2,
-    props: { label: 'En attente', value: '1', icon: 'clock', tint: 'yellow', showDelta: false },
-  },
-  {
-    id: 'kpi-in-progress',
-    type: 'kpi-tile',
-    x: 6,
-    y: 0,
-    w: 2,
-    h: 2,
-    props: { label: 'En cours', value: '1', icon: 'trending-up', tint: 'blue', showDelta: false },
-  },
-  {
-    id: 'kpi-completed',
-    type: 'kpi-tile',
-    x: 8,
-    y: 0,
-    w: 2,
-    h: 2,
-    props: { label: 'Terminés', value: '1', icon: 'trending-up', tint: 'green', showDelta: false },
-  },
-  {
-    id: 'kpi-cost',
-    type: 'kpi-tile',
-    x: 10,
-    y: 0,
-    w: 2,
-    h: 2,
-    props: { label: 'Coût total', value: '56.40', icon: 'wallet', tint: 'purple', isCurrency: true, showDelta: false },
-  },
-  {
-    id: 'cards',
-    type: 'record-cards',
-    x: 0,
-    y: 2,
-    w: 12,
-    h: 20,
-    props: { title: '', dataset: 'production', maxCards: 2 },
-  },
+  { id: 'list', type: 'entity-table', x: 0, y: 0, w: 12, h: 18, props: { title: '', dataset: 'recipes', maxRows: 10, showHeader: true } },
 ];
 
 /**
@@ -545,6 +490,10 @@ export const CUSTOMERS_PAGE_NAME = 'Clients';
 export const LOYALTY_PAGE_ID: PageId = 'loyalty';
 export const LOYALTY_PAGE_NAME = 'Programme de fidélité';
 
+/** The Promotions catalog entry, targeted at the canonical `promotions` nav page. */
+export const PROMOTIONS_PAGE_ID: PageId = 'promotions';
+export const PROMOTIONS_PAGE_NAME = 'Promotions';
+
 /** The Menu catalog entry, targeted at the canonical `menu` nav page. */
 export const MENU_PAGE_ID: PageId = 'menu';
 export const MENU_PAGE_NAME = 'Menu';
@@ -579,7 +528,7 @@ export const PRESCRIPTION_PAGE_NAME = 'Ordonnances';
 
 /** The Production catalog entry, targeted at the canonical `production` nav page. */
 export const PRODUCTION_PAGE_ID: PageId = 'production';
-export const PRODUCTION_PAGE_NAME = 'Production';
+export const PRODUCTION_PAGE_NAME = 'Production et recettes';
 
 /** The Inventory catalog entry, targeted at the canonical `inventory` nav page. */
 export const INVENTORY_PAGE_ID: PageId = 'inventory';
@@ -599,6 +548,7 @@ export const PAGE_CATALOG: readonly PageCatalogEntry[] = [
   catalogPage(TABLES_PAGE_ID, TABLES_PAGE_NAME, 'tables', TABLES_SPECS),
   catalogPage(CUSTOMERS_PAGE_ID, CUSTOMERS_PAGE_NAME, 'customer-management', CUSTOMERS_SPECS),
   catalogPage(LOYALTY_PAGE_ID, LOYALTY_PAGE_NAME, 'loyalty', LOYALTY_SPECS),
+  catalogPage(PROMOTIONS_PAGE_ID, PROMOTIONS_PAGE_NAME, 'promotions', PROMOTIONS_SPECS),
   catalogPage(MENU_PAGE_ID, MENU_PAGE_NAME, 'menu-management', MENU_SPECS),
   catalogPage(APPOINTMENTS_PAGE_ID, APPOINTMENTS_PAGE_NAME, 'appointments', APPOINTMENTS_SPECS),
   catalogPage(SERVICES_PAGE_ID, SERVICES_PAGE_NAME, 'services', SERVICES_SPECS),
@@ -654,6 +604,7 @@ const FORMER_PAGES: Readonly<Record<string, readonly string[]>> = {
   [KITCHEN_PAGE_ID]: ['Nouvelles', 'En préparation', 'Prêtes', 'En retard', 'order-queue'],
   [CUSTOMERS_PAGE_ID]: ['Total clients', 'Niveau Or', 'Visites moyennes', 'Visites totales', 'customer-panel'],
   [LOYALTY_PAGE_ID]: ['Clients fidèles', 'Points totaux', 'Moyenne points', 'Clients VIP'],
+  [PRODUCTION_PAGE_ID]: ['Total ordres', 'En attente', 'En cours', 'Terminés', 'Coût total', 'record-cards'],
   [APPOINTMENTS_PAGE_ID]: ['Programmés', 'Confirmés', 'Terminés', 'Annulés', 'entity-table'],
   [SERVICES_PAGE_ID]: ['Total', 'Actifs', 'Catégories', 'Prix moyen', 'entity-table'],
   [SUPPLIERS_PAGE_ID]: ['Total', 'Actifs', 'Inactifs', 'entity-table'],

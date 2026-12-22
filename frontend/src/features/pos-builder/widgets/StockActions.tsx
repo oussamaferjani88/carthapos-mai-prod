@@ -1,4 +1,4 @@
-import { ClipboardCheck, PackageCheck } from 'lucide-react';
+import { CalendarClock, ClipboardCheck, PackageCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
@@ -7,8 +7,8 @@ import { useStock } from './stockData';
 import { targetStyle } from './styles';
 
 /**
- * « Réceptions » (shops with the suppliers module only) and « Compter le stock », at the top
- * of the stock blocks. On the till they open the two jobs; in the editor they are a picture.
+ * « Réceptions » (shops with the suppliers module only), « Lots et dates » (serial-batch) and « Compter le stock », at the top
+ * of the stock blocks. On the till they open the jobs; in the editor they are a picture.
  */
 export function StockActions() {
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
@@ -19,6 +19,7 @@ export function StockActions() {
   if (live && !actions) return null;
   const buttons = [
     { id: 'receive', Icon: PackageCheck, label: t('widgets.stock.deliveries'), open: actions?.receive, shown: live ? Boolean(actions?.receive) : features.suppliers !== false },
+    { id: 'batches', Icon: CalendarClock, label: t('widgets.stock.batches'), open: actions?.batches, shown: live ? Boolean(actions?.batches) : features.batches === true },
     { id: 'count', Icon: ClipboardCheck, label: t('widgets.stock.countStock'), open: actions?.count, shown: true },
   ].filter((button) => button.shown);
 

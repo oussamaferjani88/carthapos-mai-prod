@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from './ui/textarea';
 import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
-import { Upload, Sparkles, Barcode, Image as ImageIcon, X, Package, DollarSign, Box, ChefHat, Clock, ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
+import { Upload, Scale, Sparkles, Barcode, Image as ImageIcon, X, Package, DollarSign, Box, ChefHat, Clock, ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { getCurrencySymbol } from '../utils/currency';
 import { parseImageSettings } from '../utils/imageSettings';
@@ -42,6 +42,8 @@ const ProductFormDialog = memo(function ProductFormDialog({
   onAddFamily,
   onSubmit,
   showBarcode = true,
+  // Shops with a scale: the product's number on it.
+  showScaleCode = false,
   showSupplier = true,
   isKitchenEnabled = false,
   vatRates = [],
@@ -63,6 +65,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
   const [price, setPrice] = useState('');
   const [costPrice, setCostPrice] = useState('');
   const [barcode, setBarcode] = useState('');
+  const [scaleCode, setScaleCode] = useState('');
   const [description, setDescription] = useState('');
   const [stock, setStock] = useState('0');
   const [minStock, setMinStock] = useState('0');
@@ -83,6 +86,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
   const [manageStock, setManageStock] = useState(true);
   // Sold by weight, by litre...: the price is for one, the till asks how much.
   const measure = measureOf(unit);
+  const weighed = measure?.unit === 'kg' || measure?.unit === 'g';
   const [formError, setFormError] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -91,6 +95,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
     setPrice(product?.price?.toString() || '');
     setCostPrice(product?.cost_price?.toString() || '');
     setBarcode(product?.barcode || '');
+    setScaleCode(product?.id ? product.scale_code || '' : '');
     setDescription(product?.description || '');
     setStock(product?.stock?.toString() || '0');
     setMinStock(product?.min_stock?.toString() || '0');
@@ -114,7 +119,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
   }, [defaultVatRateId, vatRates]);
 
   const resetAll = useCallback(() => {
-    setName(''); setPrice(''); setCostPrice(''); setBarcode('');
+    setName(''); setPrice(''); setCostPrice(''); setBarcode(''); setScaleCode('');
     setDescription(''); setStock('0'); setMinStock('0'); setSupplier('');
     setFamily(''); setNewFamily(null); setUnit('pièce'); setImagePreview(null);
     setImageSettings({ zoom: 1, posX: 50, posY: 50, fit: 'cover' });
@@ -248,6 +253,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
         price: parseFloat(price),
         cost_price: parseFloat(costPrice) || 0,
         barcode: barcode.trim(),
+        ...(showScaleCode ? { scale_code: weighed ? scaleCode.trim() : '' } : {}),
         stock: figure(stock),
         min_stock: figure(minStock),
         unit, supplier: supplier.trim(),
@@ -266,7 +272,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
     } catch (error) {
       setFormError('Erreur lors de la sauvegarde: ' + error.message);
     }
-  }, [name, price, costPrice, family, newFamily, typingFamily, families, onAddFamily, barcode, stock, minStock, unit, supplier, imagePreview, imageSettings, description, vatRateId, priceType, requiresKitchen, preparationDepartment, preparationTime, manageStock, onSubmit, onOpenChange, onVariants]);
+  }, [name, price, costPrice, family, newFamily, typingFamily, families, onAddFamily, barcode, showScaleCode, weighed, scaleCode, stock, minStock, unit, supplier, imagePreview, imageSettings, description, vatRateId, priceType, requiresKitchen, preparationDepartment, preparationTime, manageStock, onSubmit, onOpenChange, onVariants]);
 
   return (
     <Dialog open={open} onOpenChange={handleDialogChange}>
@@ -498,6 +504,18 @@ const ProductFormDialog = memo(function ProductFormDialog({
                   )}
                 </div>
               </div>
+              )}
+
+              {/* THE SCALE */}
+              {showScaleCode && weighed && (
+                <>
+                  <Separator />
+                  <Section icon={Scale} title="Balance">
+                    <Label htmlFor="scale-code">N° sur la balance</Label>
+                    <Input id="scale-code" inputMode="numeric" maxLength={6} value={scaleCode} onChange={(e) => setScaleCode(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} placeholder="12" />
+                    <p className="text-xs text-muted-foreground">Le numéro que la balance imprime sur ses étiquettes pour ce produit.</p>
+                  </Section>
+                </>
               )}
 
               {/* BARCODE */}

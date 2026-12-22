@@ -16,7 +16,10 @@
 const { centsFromDb } = require('../money.cjs');
 const { requirePermission, sessionAuthor } = require('../security/session.cjs');
 const { setStockLevel } = require('../stock/stockLevel.cjs');
-const { StockRefusal, receiveDelivery, cancelDelivery, paySupplier, listDeliveries, supplierAccounts } = require('../stock/purchases.cjs');
+const { StockRefusal } = require('../stock/stockRefusal.cjs');
+const { syncRecipes } = require('../production/recipes.cjs');
+const batches = require('../stock/batches.cjs');
+const { receiveDelivery, cancelDelivery, paySupplier, listDeliveries, supplierAccounts } = require('../stock/purchases.cjs');
 const { fitsUnit, measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
 const { SHELF_SQL, saveVariants } = require('../stock/variants.cjs');
 const { importCatalogue } = require('../stock/catalogueImport.cjs');
@@ -55,7 +58,9 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
   };
 
   ipcMain.handle('pos:stock-list', async () => {
-    const rows = await db.getData(`SELECT ${COLUMNS} FROM products WHERE ${SHELF_SQL('products')} ORDER BY name COLLATE NOCASE`);
+    // A dish made on order has no stock: its ingredients do (production/recipes.cjs).
+    const dishes = await hasModule('production') ? " AND id NOT IN (SELECT product_id FROM recipes WHERE mode = 'sale')" : '';
+    const rows = await db.getData(`SELECT ${COLUMNS} FROM products WHERE ${SHELF_SQL('products')}${dishes} ORDER BY name COLLATE NOCASE`);
     return (rows || []).map(rowOf);
   });
 
@@ -132,9 +137,16 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
   // ── Supplier deliveries (stock/purchases.cjs; licence module `suppliers`) ──
   ipcMain.handle('pos:purchases', (_event, supplierId) => listDeliveries(db, supplierId));
   ipcMain.handle('pos:supplier-accounts', () => supplierAccounts(db));
-  answer('pos:purchase-receive', (delivery, author) => receiveDelivery(db, author, delivery));
+  answer('pos:purchase-receive', async (delivery, author) => receiveDelivery(db, author, delivery, { batches: await hasModule('serial-batch') }));
   answer('pos:purchase-cancel', (id, author) => cancelDelivery(db, author, id));
   answer('pos:supplier-pay', (payment, author) => paySupplier(db, author, payment));
+
+  // ── Batch numbers and expiry dates (stock/batches.cjs; licence module `serial-batch`) ──
+  ipcMain.handle('pos:batches', () => batches.listBatches(db));
+  answer('pos:batch-save', (batch, author) => batches.saveBatch(db, author, batch));
+  answer('pos:batch-remove', (asked, author) => batches.removeUnits(db, author, asked));
+  answer('pos:batch-trace', (number) => batches.traceBatch(db, number));
+  answer('pos:batch-warning', (days) => batches.saveWarningDays(db, days));
 
   // ── Counting the shop (stock/stockCounts.cjs; every licence) ──
   ipcMain.handle('pos:count-current', () => currentCount(db));
@@ -143,7 +155,11 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
   answer('pos:count-set', (line) => setCounted(db, line));
   answer('pos:count-cancel', () => cancelCount(db));
   answer('pos:count-close', (options, author) => closeCount(db, author, options?.zeroMissing === true));
-  answer('pos:variants-save', (item, author) => saveVariants(db, item, author));
+  answer('pos:variants-save', async (item, author) => {
+    const saved = await saveVariants(db, item, author);
+    await db.runTransaction(syncRecipes);
+    return saved;
+  });
   answer('pos:catalogue-import', async (list, author, event) => {
     if (list?.updateExisting) requirePermission(event, 'inventory', 'update');
     return importCatalogue(db, list, author, { kitchen: await hasModule('kitchen') });

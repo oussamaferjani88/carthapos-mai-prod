@@ -29,7 +29,7 @@ const writeRules = (run, rules) => run('INSERT OR REPLACE INTO settings (key, va
 /** Every family with products: how many, how many are cooked, where, and `cooked` (null: nobody said). */
 async function listFamilies({ get, all }) {
   const rules = await readRules(get);
-  const rows = await all(`SELECT ${FAMILY} AS family, requires_kitchen, preparation_department FROM products WHERE parent_id IS NULL AND COALESCE(on_sale, 1) <> 0 AND ${NOT_MENU}`, []);
+  const rows = await all(`SELECT ${FAMILY} AS family, requires_kitchen, preparation_department FROM products WHERE parent_id IS NULL AND COALESCE(is_ingredient, 0) = 0 AND COALESCE(on_sale, 1) <> 0 AND ${NOT_MENU}`, []);
   const families = new Map();
   for (const row of rows || []) {
     const entry = families.get(row.family) ?? { name: row.family, products: 0, inKitchen: 0, department: '' };

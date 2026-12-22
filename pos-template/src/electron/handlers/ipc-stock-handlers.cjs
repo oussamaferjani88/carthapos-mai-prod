@@ -167,7 +167,7 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
            (SELECT COUNT(*) FROM products WHERE barcode = '' OR barcode IS NULL) as no_barcode,
            (SELECT COUNT(*) FROM products WHERE family = '' OR family IS NULL) as no_family,
            (SELECT COUNT(*) FROM products WHERE cost_price = 0 OR cost_price IS NULL) as no_cost,
-           (SELECT COUNT(*) FROM products WHERE price < cost_price AND cost_price > 0) as below_cost`,
+           (SELECT COUNT(*) FROM products WHERE price < cost_price AND cost_price > 0 AND COALESCE(is_ingredient, 0) = 0) as below_cost`,
         [],
         (err, row) => { if (err) { reject(err); } else { resolve(row?.[0] || {}); } }
       );

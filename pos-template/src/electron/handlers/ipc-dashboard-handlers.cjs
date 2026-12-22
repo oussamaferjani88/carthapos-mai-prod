@@ -208,7 +208,7 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
     async bestSellers(limit) {
       const rows = await db.getData(
         `SELECT si.product_id AS id, COALESCE(p.name, 'Produit #' || si.product_id) AS name,
-                ROUND(SUM(si.quantity), 3) AS sold, ROUND(SUM(${centsSql('si.price')} * si.quantity)) AS cents
+                ROUND(SUM(si.quantity), 3) AS sold, ROUND(SUM(${centsSql('si.price')} * si.quantity - COALESCE(${centsSql('si.promo_amount')}, 0))) AS cents
          FROM sale_items si JOIN sales s ON s.id = si.sale_id LEFT JOIN products p ON p.id = si.product_id
          WHERE DATE(s.created_at, 'localtime') = ? AND ${PAID}
          GROUP BY si.product_id HAVING sold > 0 ORDER BY sold DESC, cents DESC LIMIT ?`,

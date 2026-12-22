@@ -98,6 +98,7 @@ const NAV_PERMISSION: Readonly<Record<string, string>> = {
   customers: 'customers',
   'customer-management': 'customers',
   loyalty: 'loyalty',
+  promotions: 'inventory',
   tables: 'tables',
   kitchen: 'kitchen',
   menu: 'inventory',

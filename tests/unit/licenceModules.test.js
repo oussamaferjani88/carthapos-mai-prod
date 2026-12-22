@@ -56,7 +56,7 @@ describe('createLicense and the catalogue', () => {
     expect(names(mockAttached[0].ids)).toEqual([...catalog.mandatoryIds()].sort());
   });
 
-  it.each([['production'], ['gift-cards'], ['rental'], ['row-offline-mode']])(
+  it.each([['rental'], ['gift-cards'], ['layaway'], ['row-offline-mode']])(
     'refuses a module that is not sold yet (%s), naming it, and writes no licence',
     async (module) => {
       await expect(licenseService.createLicense({ ...base, modules: ['kitchen', module] }))
@@ -86,9 +86,9 @@ describe('createLicense and the catalogue', () => {
   });
 
   it('a re-issued licence drops the unsold modules it inherited instead of failing', async () => {
-    await licenseService.createLicense({ ...base, moduleIds: ['row-kitchen', 'row-production'], dropUnsoldModules: true });
+    await licenseService.createLicense({ ...base, moduleIds: ['row-kitchen', 'row-rental'], dropUnsoldModules: true });
     const attached = names(mockAttached[0].ids);
     expect(attached).toContain('kitchen');
-    expect(attached).not.toContain('production');
+    expect(attached).not.toContain('rental');
   });
 });

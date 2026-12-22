@@ -22,7 +22,7 @@ function DeliveryState({ delivery, moneyCents }) {
 }
 
 /** Supplier deliveries: what came, what it cost, what is still owed. */
-export default function Deliveries({ supplierId = null, startNew = false, onBack }) {
+export default function Deliveries({ supplierId = null, startNew = false, batches = false, onBack }) {
   const { canUpdate } = usePermissions('inventory');
   const { canUpdate: canPay } = usePermissions('suppliers');
   const { moneyCents } = useMoney();
@@ -44,7 +44,7 @@ export default function Deliveries({ supplierId = null, startNew = false, onBack
   useEffect(() => { load(); }, [load]);
 
   if (adding) {
-    return <DeliveryForm supplierId={supplierId} onDone={() => { setAdding(false); load(); }} onCancel={() => setAdding(false)} />;
+    return <DeliveryForm supplierId={supplierId} batches={batches} onDone={() => { setAdding(false); load(); }} onCancel={() => setAdding(false)} />;
   }
 
   const all = deliveries ?? [];
@@ -132,9 +132,9 @@ export default function Deliveries({ supplierId = null, startNew = false, onBack
                 </DialogDescription>
               </DialogHeader>
               <div className="max-h-[45vh] overflow-y-auto rounded-lg border">
-                {open.lines.map((line) => (
-                  <div key={line.productId} className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
-                    <span className="min-w-0 flex-1 truncate font-medium">{line.name}</span>
+                {open.lines.map((line, index) => (
+                  <div key={index} className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
+                    <span className="min-w-0 flex-1 truncate font-medium">{line.name}{line.batch ? <span className="block text-[13px] font-normal text-muted-foreground">{[line.batch.number && `Lot ${line.batch.number}`, line.batch.expiresOn && `périme le ${dayLabel(line.batch.expiresOn)}`].filter(Boolean).join(', ')}</span> : null}</span>
                     <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{quantityText(line.quantity, line.unit)} × {moneyCents(line.costCents)}</span>
                     <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents(lineCents({ unitPriceCents: line.costCents, quantity: line.quantity }))}</span>
                   </div>

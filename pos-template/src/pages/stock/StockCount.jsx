@@ -151,7 +151,7 @@ function OpenCount({ count, onBack, onFinished }) {
     && (needle === '' || product.barcode === query.trim() || fold(`${product.name} ${product.family}`).includes(needle))
   )), [products, show, needle, query]);
 
-  const onScan = (event) => {
+  const onScan = async (event) => {
     if (event.key !== 'Enter') return;
     const code = query.trim();
     const product = products.find((item) => item.barcode && item.barcode === code);
@@ -166,6 +166,15 @@ function OpenCount({ count, onBack, onFinished }) {
     } else if (shown.length === 1) {
       document.getElementById(`count-${shown[0].id}`)?.focus();
     } else if (code && shown.length === 0) {
+      // A label of the scale: its weight is added to what was counted.
+      const label = /^2\d{12}$/.test(code) ? await window.electronAPI.posFindProducts(code).catch(() => null) : null;
+      const weighed = label?.quantity !== undefined && products.find((item) => String(item.id) === label.products[0].id);
+      if (weighed) {
+        send({ productId: Number(weighed.id), add: label.quantity });
+        setLast(weighed.id);
+        setQuery('');
+        return;
+      }
       toast.error(`Aucun produit à compter pour « ${code} »`, { id: 'count' });
     }
   };

@@ -15,8 +15,8 @@ const { IPCBiExportHandler } = require(path.join(ELECTRON, 'handlers', 'ipc-bi-e
 
 const quiet = { info: () => {}, warn: () => {}, error: () => {} };
 
-/** Writes the export into `dir`; returns { zip, metadata, warnings }. */
-async function exportShop(dir, { clientId, sector = 'retail', modules = ALL_LICENCE_MODULES } = {}) {
+/** Writes the export into `dir` (`more(admin, main)`: what else the shop did); returns { zip, metadata, warnings }. */
+async function exportShop(dir, { clientId, sector = 'retail', modules = ALL_LICENCE_MODULES, more } = {}) {
   activeSessions.clear();
   activeSessions.now = () => Date.now();
   const main = await createTemplateMain();
@@ -56,6 +56,8 @@ async function exportShop(dir, { clientId, sector = 'retail', modules = ALL_LICE
     });
     const mistake = await admin('pos:purchase-receive', { supplierId: 2, lines: [{ productId: 2, quantity: 4, costCents: 1000 }] });
     await admin('pos:purchase-cancel', mistake.id);
+
+    if (more) await more(admin, main);
 
     const handler = new IPCBiExportHandler(quiet, { getDatabase: () => main.db.db }, main.ipc);
     handler._loadAppConfig = () => ({ clientId, theme: { sector, businessName: 'Boutique', timezone: 'Africa/Tunis' }, modules: modules.map((name) => ({ name, isEnabled: true })) });

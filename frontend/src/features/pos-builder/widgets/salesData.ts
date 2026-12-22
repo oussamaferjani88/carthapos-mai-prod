@@ -78,6 +78,15 @@ export interface TicketCustomerActions {
   readonly clearReward: () => void;
 }
 
+/** The promotions on the ticket, as the line above it shows them. */
+export interface TicketOffersView {
+  readonly names: readonly string[];
+  /** What they take off together, written as money; '' when nothing. */
+  readonly amount: string;
+  /** The code typed on this ticket, and whether something on it takes it. */
+  readonly coupon: { readonly code: string; readonly used: boolean } | null;
+}
+
 /** The units of a product on the ticket, whatever was chosen with it (« 12 », « 12~3.7 », a size of it). */
 export function unitsInCart(cart: readonly DemoCartLine[], productId: string): number {
   return cart.reduce((sum, line) => ((line.itemId ?? line.productId.split('~')[0]) === productId ? sum + articlesOf(line.quantity, line.unit) : sum), 0);
@@ -104,6 +113,10 @@ export interface SalesCapabilities {
   readonly customers?: boolean;
   /** They earn points and use rewards (the licence's module). */
   readonly loyalty?: boolean;
+  /** The shop has promotions and coupon codes (the licence's module). */
+  readonly promotions?: boolean;
+  /** The shop follows its batches and their expiry dates. */
+  readonly batches?: boolean;
   /** The shop follows its suppliers (the licence's module); absent = yes. */
   readonly suppliers?: boolean;
 }
@@ -155,6 +168,10 @@ export interface SalesView {
   /** Live only, with the customers module. */
   readonly customer?: TicketCustomerView | null;
   readonly customerActions?: TicketCustomerActions;
+  /** Live only, with the promotions module. */
+  readonly offers?: TicketOffersView;
+  readonly onCoupon?: () => void;
+  readonly onCouponClear?: () => void;
   /** Opens the till's own table choice (live only); absent: the widgets' small form. */
   readonly onPickTable?: () => void;
   /** Gives a past ticket back, by its number (live only, when the cashier may). */
@@ -216,6 +233,8 @@ export interface PricedLine {
   readonly productId?: string;
   readonly parentId?: string | null;
   readonly ownPriceCents?: number;
+  /** What a promotion takes off this line. */
+  readonly offerCents?: number;
 }
 
 /** A loyalty reward: an amount (cents), a percentage, or one unit of a product for free. */
@@ -243,12 +262,14 @@ export function rewardCents(reward: TicketReward, lines: readonly PricedLine[], 
 /**
  * The ticket's figures, the POS's tax rule (VAT extracted from a 'ttc' price, added to
  * an 'ht' one; the discount off the VAT-inclusive gross, the VAT shrinking in
- * proportion; a loyalty reward off what is left, counted in `discountCents`). The SAME arithmetic as the main process's `ticketTotals`
+ * proportion; a line's promotion before it, a loyalty reward off what is left, all counted
+ * in `discountCents`). The SAME arithmetic as the main process's `ticketTotals`
  * (pos-template/src/electron/sales/pricing.cjs), which re-computes and checks it at
  * checkout; tests/layout-renderer pins the two together.
  */
-export function ticketTotals(lines: readonly PricedLine[], discount: DemoDiscount | null, reward: TicketReward | null = null): DemoCartTotals & { readonly rewardCents?: number } {
+export function ticketTotals(lines: readonly PricedLine[], discount: DemoDiscount | null, reward: TicketReward | null = null, ticketOfferCents = 0): DemoCartTotals & { readonly rewardCents?: number; readonly offerCents?: number } {
   let grossCents = 0;
+  let netCents = 0;
   let vatCents = 0;
   let itemCount = 0;
   for (const line of lines) {
@@ -263,16 +284,20 @@ export function ticketTotals(lines: readonly PricedLine[], discount: DemoDiscoun
         lineVat = Math.round((base * line.vatRate) / (100 + line.vatRate));
       }
     }
+    const net = lineTotal - (line.offerCents ?? 0);
     grossCents += lineTotal;
-    vatCents += lineVat;
+    netCents += net;
+    vatCents += line.offerCents ? Math.round((lineVat * net) / lineTotal) : lineVat;
     itemCount += articlesOf(line.quantity, line.unit);
   }
-  let discountCents = 0;
-  if (discount?.type === 'percent') discountCents = Math.round((grossCents * discount.value) / 100);
-  if (discount?.type === 'amount') discountCents = Math.min(discount.value, grossCents);
+  const offerCents = grossCents - netCents + ticketOfferCents;
+  const remaining = grossCents - offerCents;
+  let discountCents = offerCents;
+  if (discount?.type === 'percent') discountCents += Math.round((remaining * discount.value) / 100);
+  if (discount?.type === 'amount') discountCents += Math.min(discount.value, remaining);
   const offered = reward ? rewardCents(reward, lines, grossCents - discountCents) : 0;
   discountCents += offered;
   const totalCents = grossCents - discountCents;
-  const taxCents = grossCents > 0 ? Math.round((vatCents * totalCents) / grossCents) : 0;
-  return { itemCount, subtotalCents: totalCents - taxCents, discountCents, taxCents, totalCents, ...(reward ? { rewardCents: offered } : {}) };
+  const taxCents = netCents > 0 ? Math.round((vatCents * totalCents) / netCents) : 0;
+  return { itemCount, subtotalCents: totalCents - taxCents, discountCents, taxCents, totalCents, ...(reward ? { rewardCents: offered } : {}), ...(offerCents > 0 ? { offerCents } : {}) };
 }

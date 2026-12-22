@@ -12,7 +12,7 @@
 
 const { centsFromDb } = require('../money.cjs');
 const { moveStock } = require('./stockLevel.cjs');
-const { StockRefusal } = require('./purchases.cjs');
+const { StockRefusal } = require('./stockRefusal.cjs');
 
 const MAX_VARIANTS = 200;
 const MAX_QUANTITY = 100000;

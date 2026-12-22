@@ -8,6 +8,7 @@
     "reports",
     "user-management",
     "barcode",
+    "serial-batch",
     "customer-management",
     "suppliers"
   ],

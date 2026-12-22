@@ -647,6 +647,8 @@ const BASE_DEFINITIONS: readonly WidgetDefinition[] = [
             { value: 'customers', labelKey: 'mock.datasetCustomers' },
             { value: 'loyalty', labelKey: 'mock.datasetLoyalty' },
             { value: 'barcodes', labelKey: 'mock.datasetBarcodes' },
+            { value: 'promotions', labelKey: 'mock.datasetPromotions' },
+            { value: 'recipes', labelKey: 'mock.datasetRecipes' },
           ],
         },
         defaultValue: 'appointments',

@@ -70,7 +70,7 @@ appear in the checklist only when the licence enables them.
 ### Page → permission (`config/moduleRoutes.js` `perm`)
 
 `dashboard`→dashboard, `sales`/`takeaway`/`payment-advanced`→sales,
-`products`/`menu`→inventory, `inventory`→inventory, `customers`→customers,
+`products`/`menu`/`promotions`→inventory, `inventory`→inventory, `customers`→customers,
 `reports`→reports, `settings`→settings, `user-management`→user-management,
 `tables`, `kitchen`, `loyalty`, `gift-cards`→gift_cards,
 `appointments`, `services`, `prescription`, `production`, `suppliers`.

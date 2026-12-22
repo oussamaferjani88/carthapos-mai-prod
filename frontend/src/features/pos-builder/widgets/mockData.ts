@@ -428,6 +428,8 @@ export const ENTITY_TABLE_DATASET_KEYS = [
   'customers',
   'loyalty',
   'barcodes',
+  'promotions',
+  'recipes',
 ] as const;
 
 export type EntityTableDatasetKey = (typeof ENTITY_TABLE_DATASET_KEYS)[number];
@@ -450,6 +452,14 @@ export const MOCK_SECTION_SCREENS: Readonly<Partial<Record<EntityTableDatasetKey
   loyalty: {
     title: 'Programme de fidélité', subtitle: 'Les points de vos clients et les récompenses à offrir', search: 'Rechercher un client…',
     stats: [{ label: 'Clients fidèles', value: '5' }, { label: 'Points en circulation', value: '2 340' }, { label: 'Points par client', value: '468' }, { label: 'Clients VIP', value: '2' }],
+  },
+  promotions: {
+    title: 'Promotions', subtitle: 'La caisse les applique toute seule', action: 'Nouvelle promotion',
+    stats: [{ label: 'En cours', value: '3' }, { label: 'Programmées', value: '1' }, { label: 'Tickets avec promotion', value: '86' }, { label: 'Remises données', value: '312.40' }],
+  },
+  recipes: {
+    title: 'Production et recettes', subtitle: 'Ce que coûte chaque produit, et ce qui sort du stock', action: 'Nouvelle recette', search: 'Rechercher une recette…',
+    stats: [{ label: 'Recettes', value: '5' }, { label: 'Marge moyenne', value: '68 %' }, { label: 'À surveiller', value: '1' }],
   },
   barcodes: {
     title: 'Codes-barres', subtitle: 'Scannez un produit, ou donnez-lui un code', action: 'Générer un code', search: 'Scannez ou tapez un code-barres…',
@@ -507,6 +517,37 @@ export const MOCK_ENTITY_TABLES: Readonly<Record<EntityTableDatasetKey, EntityTa
       { id: 'l3', cells: { client: 'Claire Dubois', level: { text: 'Argent', tone: 'neutral' }, points: '410', spent: 31890, visits: 27 } },
       { id: 'l4', cells: { client: 'Yanis Meziane', level: { text: 'Bronze', tone: 'neutral' }, points: '150', spent: 8760, visits: 9 } },
       { id: 'l5', cells: { client: 'Karim Trabelsi', level: { text: 'Bronze', tone: 'neutral' }, points: '80', spent: 5210, visits: 6 } },
+    ],
+  },
+  promotions: {
+    columns: [
+      { key: 'name', labelKey: 'columnPromotion' },
+      { key: 'offer', labelKey: 'columnOffer' },
+      { key: 'on', labelKey: 'columnAppliesTo' },
+      { key: 'when', labelKey: 'columnWhen' },
+      { key: 'status', labelKey: 'columnStatus', type: 'badge' },
+    ],
+    rows: [
+      { id: 'o1', cells: { name: 'Heure creuse', offer: '20 % de remise', on: 'Boissons', when: 'Lun à ven, 15:00 à 17:00', status: { text: 'En cours', tone: 'ok' } } },
+      { id: 'o2', cells: { name: '3 pour le prix de 2', offer: 'Le moins cher offert', on: 'Pâtisseries', when: 'Tous les jours', status: { text: 'En cours', tone: 'ok' } } },
+      { id: 'o3', cells: { name: 'Bienvenue', offer: 'Code BIENVENUE : 5.00', on: 'Tout le ticket', when: "Jusqu'au 31/12", status: { text: 'En cours', tone: 'ok' } } },
+      { id: 'o4', cells: { name: 'Soldes', offer: '30 % de remise', on: 'Tout le magasin', when: 'Dès le 15/01', status: { text: 'Programmée', tone: 'neutral' } } },
+    ],
+  },
+  recipes: {
+    columns: [
+      { key: 'product', labelKey: 'columnProduct' },
+      { key: 'ingredients', labelKey: 'columnIngredients', align: 'right' },
+      { key: 'cost', labelKey: 'columnCost', align: 'right', type: 'currency' },
+      { key: 'price', labelKey: 'columnPrice', align: 'right', type: 'currency' },
+      { key: 'margin', labelKey: 'columnMargin', type: 'badge' },
+    ],
+    rows: [
+      { id: 'r1', cells: { product: 'Pizza Margherita', ingredients: 5, cost: 380, price: 1200, margin: { text: '68 %', tone: 'ok' } } },
+      { id: 'r2', cells: { product: 'Croissant', ingredients: 6, cost: 45, price: 150, margin: { text: '70 %', tone: 'ok' } } },
+      { id: 'r3', cells: { product: 'Tarte aux fraises', ingredients: 7, cost: 1150, price: 2400, margin: { text: '52 %', tone: 'warn' } } },
+      { id: 'r4', cells: { product: 'Café crème', ingredients: 3, cost: 60, price: 280, margin: { text: '79 %', tone: 'ok' } } },
+      { id: 'r5', cells: { product: 'Sandwich thon', ingredients: 6, cost: 190, price: 600, margin: { text: '68 %', tone: 'ok' } } },
     ],
   },
   barcodes: {

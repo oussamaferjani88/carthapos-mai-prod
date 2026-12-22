@@ -4,7 +4,7 @@ import { useTranslation } from '../../../../shims/react-i18next.js';
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales, unitsInCart } from '../salesData';
 import { formatCents, withCurrency } from '../../demo/money';
-import { perUnit } from '../../demo/quantity';
+import { tilePrice } from '../../demo/quantity';
 import { useSampleShop } from '../tradeSamples';
 import { EmptyState } from '../primitives';
 import { truncateStyle } from '../styles';
@@ -55,7 +55,7 @@ export function ProductGridComptoir({
           id: product.id,
           name: product.name,
           category: product.category,
-          priceLabel: `${formatCents(product.priceCents, currency, currencyPosition)}${perUnit(product.unit)}`,
+          priceLabel: tilePrice(formatCents(product.priceCents, currency, currencyPosition), product),
           inStock,
           stock: stockLeft(product.stock),
           lowStock: inStock && product.stock <= product.lowStockThreshold,
