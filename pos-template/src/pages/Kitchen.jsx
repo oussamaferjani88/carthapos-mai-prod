@@ -1,4 +1,5 @@
 import { fromDb } from '../lib/dbTime';
+import { printHtml, receiptHtml } from '../lib/receiptPrint';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   ChefHat, Clock, Play, Check, AlertTriangle, Printer, Eye, X, Maximize2, Minimize2,
@@ -64,11 +65,6 @@ const KITCHEN_STATUS_MAP = {
 };
 
 const HISTORY_LIMIT = 20;
-
-function escapeHtml(str) {
-  if (!str) return '';
-  return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
 
 /** « Table 4 », or how a counter order leaves: « Comptoir », « À emporter », « Livraison ». */
 function placeOf(order) {
@@ -902,51 +898,15 @@ export default function Kitchen() {
     setSavingDept(false);
   }, [newDeptName, newDeptIcon, newDeptColor, toast]);
 
-  const printOrder = useCallback((order) => {
+  /** The kitchen's printer; without one, Windows' print window. */
+  const printOrder = useCallback(async (order) => {
     try {
-      const items = Array.isArray(order.items) ? order.items : [];
-      const lines = [];
-      const p = (text, align = 'center', bold = false) => lines.push({ text, align, bold });
-      const sep = () => p('─'.repeat(36));
-      const doubleSep = () => p('═'.repeat(36));
-
-      doubleSep();
-      p(`${getDeptIcon(order.department)}  COMMANDE CUISINE  ${getDeptIcon(order.department)}`, 'center', true);
-      doubleSep();
-      p(`Commande: #${order.sale_id || order.id}`, 'center', true);
-      p(escapeHtml(placeOf(order)), 'center', true);
-      sep();
-      if (order.server_name) p(`Serveur:  ${escapeHtml(order.server_name)}`, 'left');
-      if (order.customer_name) p(`Client:   ${escapeHtml(order.customer_name)}`, 'left');
-      if (order.department) p(`Départ.:  ${escapeHtml(order.department)}`, 'left');
-      p(`Heure:    ${fromDb(order.created_at).toLocaleTimeString('fr-FR')}`, 'left');
-      if (order.estimated_minutes) p(`Estimé:   ~${order.estimated_minutes} min`, 'left');
-      const priLabel = PRIORITY_MAP[order.priority]?.label || 'Normal';
-      p(`Priorité: ${priLabel}`, 'left');
-      sep();
-      p('ARTICLES:', 'left', true);
-      sep();
-      items.forEach(item => {
-        p(`${item.quantity}x  ${escapeHtml(item.name || item.product_name || '')}`, 'left', true);
-        if (item.special_instructions) p(`     → ${escapeHtml(item.special_instructions)}`, 'left');
-      });
-      if (order.notes) { sep(); p(`NOTE: ${escapeHtml(order.notes)}`, 'left'); }
-      sep();
-      p(`#${order.sale_id || order.id}`, 'center');
-      doubleSep();
-
-      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-        @page{margin:0;width:80mm}body{font-family:'Courier New',monospace;font-size:11px;width:80mm;margin:0 auto;padding:8px;line-height:1.4}
-        .c{text-align:center}.l{text-align:left}.b{font-weight:bold}.line{white-space:pre-wrap;margin:1px 0}
-      </style></head><body>
-        ${lines.map(l => `<div class="line ${l.align === 'l' ? 'l' : 'c'} ${l.bold ? 'b' : ''}">${l.text}</div>`).join('')}
-      </body></html>`;
-
-      if (window.electronAPI?.sendToPrinter) {
-        window.electronAPI.sendToPrinter({ html, directPrint: true }).catch(() => {});
-      }
-    } catch (e) { console.error('[Kitchen] Print error:', e); }
-  }, []);
+      const result = await window.electronAPI.printKitchenOrder(order.id);
+      if (result.printed) toast({ title: `Commande imprimée sur ${result.printer}` });
+      else if (result.reason === 'no-printer') printHtml(receiptHtml(result.lines.map((line) => (line.sep ? { text: '─'.repeat(32) } : { ...line, text: line.text ?? `${line.label}  ${line.value}` }))));
+      else throw new Error(result.message);
+    } catch (e) { toast({ title: "La commande n'est pas sortie", description: e.message, variant: 'destructive' }); }
+  }, [toast]);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);

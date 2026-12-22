@@ -79,15 +79,17 @@ const newLines = (lines, sent) => lines
 
 /**
  * Takes units off the waiting tickets of a saved order. `gone`: Map(line -> units).
- * Returns the names of the dishes already being prepared.
+ * Returns the names of the dishes already being prepared; `removed` gets what was taken off,
+ * for the kitchen's printer.
  */
-async function takeBack({ run, all }, heldId, gone) {
+async function takeBack({ run, all }, heldId, gone, removed = []) {
   if (gone.size === 0) return [];
-  const tickets = await all("SELECT id, status, items FROM kitchen_orders WHERE held_order_id = ? AND status <> 'cancelled' ORDER BY id DESC", [heldId]);
+  const tickets = await all("SELECT id, status, items, department, table_number FROM kitchen_orders WHERE held_order_id = ? AND status <> 'cancelled' ORDER BY id DESC", [heldId]);
   const left = new Map();
   const names = new Map();
   for (const ticket of (tickets || []).sort((a, b) => (b.status === 'pending') - (a.status === 'pending'))) {
     let touched = false;
+    const off = [];
     const items = safeJsonParse(ticket.items).map((item) => {
       const units = gone.get(String(item.line));
       if (!units) return item;
@@ -97,9 +99,11 @@ async function takeBack({ run, all }, heldId, gone) {
       left.set(key, wanted - taken);
       names.set(key, item.name);
       touched = touched || taken > 0;
+      if (taken > 0) off.push({ ...item, quantity: taken });
       return { ...item, quantity: item.quantity - taken };
     }).filter((item) => item.quantity > 0);
     if (!touched) continue;
+    removed.push({ department: ticket.department, place: ticket.table_number, items: off });
     if (items.length === 0) {
       await run("UPDATE kitchen_orders SET status = 'cancelled', cancel_reason = 'Retiré de la commande', completed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", [ticket.id]);
       broadcastKitchenEvent('kitchen:order-cancelled', { id: ticket.id, status: 'cancelled' });
@@ -123,11 +127,12 @@ const goneFrom = (sent, lines) => {
  * `send`, what is new is sent. Returns { sent: units sent, toSend: units still to send, cooking: names }.
  */
 async function updateKitchen(databaseManager, { heldId, lines, send, place, server, customer }) {
-  return databaseManager.runTransaction(async (tx) => {
+  const removed = [];
+  const result = await databaseManager.runTransaction(async (tx) => {
     const row = await tx.get('SELECT sent FROM held_orders WHERE id = ?', [heldId]);
     const sent = readSent(row?.sent);
     const gone = goneFrom(sent, lines);
-    const cooking = await takeBack(tx, heldId, gone);
+    const cooking = await takeBack(tx, heldId, gone, removed);
     for (const [line, units] of gone) sent.set(line, sent.get(line) - units);
     const departments = await departmentsOf(tx.all, newLines(lines, sent));
     const cooked = new Set(departments.flatMap(({ items }) => items.map((item) => item.line)));
@@ -142,20 +147,24 @@ async function updateKitchen(databaseManager, { heldId, lines, send, place, serv
     if (place) await tx.run("UPDATE kitchen_orders SET table_number = ?, customer_name = ? WHERE held_order_id = ? AND status IN ('pending', 'preparing', 'ready')", [place, customer || '', heldId]);
     return { sent: send ? units : 0, toSend: send ? 0 : units, cooking };
   });
+  databaseManager.printJobs?.kitchenCancelled(removed);
+  return result;
 }
 
 /** The saved orders that are about to go: the kitchen forgets what it has not started. */
 async function dropOrders(databaseManager, heldIds) {
   const cooking = [];
+  const removed = [];
   for (const heldId of heldIds) {
     cooking.push(...await databaseManager.runTransaction(async (tx) => {
       const row = await tx.get('SELECT sent FROM held_orders WHERE id = ?', [heldId]);
-      const names = await takeBack(tx, heldId, readSent(row?.sent));
+      const names = await takeBack(tx, heldId, readSent(row?.sent), removed);
       await tx.run('UPDATE kitchen_orders SET held_order_id = NULL WHERE held_order_id = ?', [heldId]);
       await tx.run('DELETE FROM held_orders WHERE id = ?', [heldId]);
       return names;
     }));
   }
+  databaseManager.printJobs?.kitchenCancelled(removed);
   return [...new Set(cooking)];
 }
 

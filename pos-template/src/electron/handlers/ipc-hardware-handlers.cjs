@@ -8,7 +8,8 @@
 
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
-const { openDrawer } = require('../sales/drawerKick.cjs');
+const { openDrawer, DRAWER_PRINTER_SQL } = require('../sales/drawerKick.cjs');
+const { checkPrinter, scanNetwork, windowsPrinters } = require('../printing/printers.cjs');
 
 const SETTINGS_WRITE_ROLES = ['admin', 'superadmin', 'manager'];
 const CASHIER_OPERABLE_ROLES = ['admin', 'superadmin', 'manager', 'cashier'];
@@ -104,8 +105,8 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
       await runRun('UPDATE printer_configs SET is_default = 0');
     }
     const result = await runRun(
-      `INSERT INTO printer_configs (name, printer_type, connection_type, ip_address, port, paper_width, character_encoding, auto_cut, open_drawer_after_print, is_default, is_enabled)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO printer_configs (name, printer_type, connection_type, ip_address, port, paper_width, character_encoding, auto_cut, open_drawer_after_print, is_default, is_enabled, device_name)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         printer.name.trim(),
         printer.printer_type || 'receipt',
@@ -114,10 +115,11 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
         printer.port || '9100',
         printer.paper_width || 80,
         printer.character_encoding || 'PC437',
-        printer.auto_cut ? 1 : 0,
+        printer.auto_cut === false || printer.auto_cut === 0 ? 0 : 1,
         printer.open_drawer_after_print ? 1 : 0,
         printer.is_default ? 1 : 0,
-        printer.is_enabled !== false ? 1 : 0
+        printer.is_enabled !== false ? 1 : 0,
+        printer.device_name || null
       ]
     );
     return { success: true, id: result.lastID };
@@ -134,7 +136,7 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
     }
     const fields = [];
     const values = [];
-    const allowed = ['name', 'printer_type', 'connection_type', 'ip_address', 'port', 'paper_width', 'character_encoding', 'auto_cut', 'open_drawer_after_print', 'is_default', 'is_enabled', 'status'];
+    const allowed = ['name', 'printer_type', 'connection_type', 'ip_address', 'port', 'paper_width', 'character_encoding', 'auto_cut', 'open_drawer_after_print', 'is_default', 'is_enabled', 'status', 'device_name'];
     for (const key of allowed) {
       if (printer[key] !== undefined) {
         fields.push(`${key} = ?`);
@@ -161,105 +163,65 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
     return { success: true };
   });
 
-  ipcMain.handle('hardware:testPrinterConnection', async (event, id) => {
-    requireWriteRole(event);
+  const noteStatus = (id, status) => runRun('UPDATE printer_configs SET status = ?, last_tested_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [status, new Date().toISOString(), id]);
+  /** Runs `work` on a printer and keeps whether it answered. */
+  const tryPrinter = async (id, work, message) => {
     const printer = await runGet('SELECT * FROM printer_configs WHERE id = ?', [id]);
     if (!printer) throw new Error('Imprimante introuvable');
-    const now = new Date().toISOString();
     try {
-      if (printer.connection_type === 'usb') {
-        await runRun('UPDATE printer_configs SET status = ?, last_tested_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', ['connected', now, id]);
-        return { success: true, status: 'connected', message: 'Imprimante USB détectée' };
-      }
-      if (printer.connection_type === 'ethernet' || printer.connection_type === 'network_ip') {
-        if (!printer.ip_address) throw new Error('Adresse IP non configurée');
-        await runRun('UPDATE printer_configs SET status = ?, last_tested_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', ['connected', now, id]);
-        return { success: true, status: 'connected', message: `Connecté à ${printer.ip_address}:${printer.port}` };
-      }
-      await runRun('UPDATE printer_configs SET status = ?, last_tested_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', ['connected', now, id]);
-      return { success: true, status: 'connected', message: 'Test réussi' };
+      await work(printer);
+      await noteStatus(id, 'connected');
+      return { success: true, status: 'connected', message };
     } catch (err) {
-      await runRun('UPDATE printer_configs SET status = ?, last_tested_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', ['error', now, id]);
+      await noteStatus(id, 'error');
       return { success: false, status: 'error', message: err.message };
     }
+  };
+
+  ipcMain.handle('hardware:testPrinterConnection', async (event, id) => {
+    requireWriteRole(event);
+    return tryPrinter(id, checkPrinter, 'Imprimante trouvée');
   });
 
   ipcMain.handle('hardware:testPrinterPrint', async (event, id) => {
     requireWriteRole(event);
-    const printer = await runGet('SELECT * FROM printer_configs WHERE id = ?', [id]);
-    if (!printer) throw new Error('Imprimante introuvable');
-    const now = new Date().toISOString();
-    try {
-      if (printer.connection_type === 'ethernet' || printer.connection_type === 'network_ip') {
-        if (!printer.ip_address) throw new Error('Adresse IP non configurée');
-      }
-      await runRun('UPDATE printer_configs SET last_tested_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [now, id]);
-      return { success: true, message: 'Page de test imprimée' };
-    } catch (err) {
-      return { success: false, message: err.message };
-    }
+    return tryPrinter(id, (printer) => databaseManager.printJobs.testPage(printer), 'Page de test envoyée : elle doit sortir de l\'imprimante');
   });
 
-  ipcMain.handle('hardware:scanNetworkPrinters', async (event, subnet) => {
+  ipcMain.handle('hardware:scanNetworkPrinters', async (event) => {
     requireWriteRole(event);
-    return { success: true, printers: [] };
+    return { success: true, printers: await scanNetwork() };
   });
 
-  ipcMain.handle('hardware:detectUSBPrinters', async (event) => {
-    requireWriteRole(event);
-    return { success: true, printers: [] };
-  });
-
+  /** USB printers included: Windows lists every printer installed on this PC. */
   ipcMain.handle('hardware:detectWindowsPrinters', async (event) => {
     requireWriteRole(event);
-    return { success: true, printers: [] };
+    return { success: true, printers: await windowsPrinters() };
   });
 
   // ═══════════════════════════════════════════════════════════
-  // DEPARTMENT PRINTER ROUTING
+  // DEPARTMENT PRINTER ROUTING (the kitchen's own departments)
   // ═══════════════════════════════════════════════════════════
 
-  ipcMain.handle('hardware:getDepartmentRoutes', async (event) => {
-    return runQuery(`
-      SELECT dpr.*, pc.name AS printer_name, pc.printer_type, pc.connection_type, pc.status AS printer_status
-      FROM department_printer_routes dpr
-      LEFT JOIN printer_configs pc ON dpr.printer_id = pc.id
-      ORDER BY dpr.department ASC
-    `);
-  });
+  ipcMain.handle('hardware:getDepartmentRoutes', async () => runQuery(`
+    SELECT kd.name AS department, dpr.printer_id, COALESCE(dpr.auto_print, 0) AS auto_print, COALESCE(dpr.copies, 1) AS copies,
+           COALESCE(dpr.print_delay_ms, 0) AS print_delay_ms, COALESCE(dpr.group_orders, 0) AS group_orders, pc.name AS printer_name
+    FROM kitchen_departments kd
+    LEFT JOIN department_printer_routes dpr ON dpr.department = kd.name COLLATE NOCASE
+    LEFT JOIN printer_configs pc ON pc.id = dpr.printer_id
+    WHERE kd.is_active = 1
+    ORDER BY kd.sort_order ASC, kd.name ASC`));
 
   ipcMain.handle('hardware:updateDepartmentRoute', async (event, department, route) => {
     requireWriteRole(event);
-    if (!department || department.trim().length === 0) throw new Error('Nom de département requis');
+    const name = String(department || '').trim();
+    if (!name) throw new Error('Nom de département requis');
+    const within = (value, low, high) => Math.min(high, Math.max(low, Number.parseInt(value, 10) || low));
+    await runRun('DELETE FROM department_printer_routes WHERE department = ? COLLATE NOCASE', [name]);
     await runRun(
-      `UPDATE department_printer_routes
-       SET printer_id = ?, auto_print = ?, copies = ?, print_delay_ms = ?, group_orders = ?
-       WHERE department = ?`,
-      [
-        route.printer_id || null,
-        route.auto_print ? 1 : 0,
-        route.copies || 1,
-        route.print_delay_ms || 0,
-        route.group_orders ? 1 : 0,
-        department
-      ]
+      'INSERT INTO department_printer_routes (department, printer_id, auto_print, copies, print_delay_ms, group_orders) VALUES (?, ?, ?, ?, ?, ?)',
+      [name, route.printer_id || null, route.auto_print ? 1 : 0, within(route.copies, 1, 10), within(route.print_delay_ms, 0, 30000), route.group_orders ? 1 : 0]
     );
-    return { success: true };
-  });
-
-  ipcMain.handle('hardware:addDepartment', async (event, department) => {
-    requireWriteRole(event);
-    if (!department || department.trim().length < 2) throw new Error('Nom de département requis (min 2 car.)');
-    const result = await runRun(
-      'INSERT INTO department_printer_routes (department) VALUES (?)',
-      [department.trim()]
-    );
-    return { success: true, id: result.lastID };
-  });
-
-  ipcMain.handle('hardware:deleteDepartment', async (event, department) => {
-    requireWriteRole(event);
-    await runRun('DELETE FROM department_printer_routes WHERE department = ?', [department]);
     return { success: true };
   });
 
@@ -269,11 +231,8 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
 
   ipcMain.handle('hardware:testCashDrawer', async (event) => {
     requireAuth(event);
-    try {
-      return { success: true, message: 'Test tiroir-caisse réussi' };
-    } catch (err) {
-      return { success: false, message: err.message };
-    }
+    const result = await openDrawer((sql) => runGet(sql));
+    return result.method === 'none' ? { success: false, method: 'none', message: "Ajoutez d'abord l'imprimante de reçus : le tiroir s'ouvre par elle" } : result;
   });
 
   ipcMain.handle('hardware:openCashDrawer', async (event) => {
@@ -303,7 +262,7 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
     const count = await runGet('SELECT COUNT(*) as cnt FROM cash_drawer_events WHERE action = \'drawer_open\'');
     return {
       isOpen: false,
-      isConnected: true,
+      isConnected: Boolean(await runGet(DRAWER_PRINTER_SQL)),
       lastOpened: last?.timestamp || null,
       openCount: count?.cnt || 0
     };

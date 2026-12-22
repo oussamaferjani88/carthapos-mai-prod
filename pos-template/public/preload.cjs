@@ -369,15 +369,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setDefaultPrinter: (id) => createIpcHandler('hardware:setDefaultPrinter', id),
   testPrinterConnection: (id) => createIpcHandler('hardware:testPrinterConnection', id),
   testPrinterPrint: (id) => createIpcHandler('hardware:testPrinterPrint', id),
-  scanNetworkPrinters: (subnet) => createIpcHandler('hardware:scanNetworkPrinters', subnet),
-  detectUSBPrinters: () => createIpcHandler('hardware:detectUSBPrinters'),
+  scanNetworkPrinters: () => createIpcHandler('hardware:scanNetworkPrinters'),
   detectWindowsPrinters: () => createIpcHandler('hardware:detectWindowsPrinters'),
+
+  // Tickets
+  printReceiptLines: (lines) => createIpcHandler('print:receipt', lines),
+  printKitchenOrder: (id) => createIpcHandler('print:kitchen-order', id),
+  onPrintFailed: (callback) => {
+    const listener = (_event, failure) => callback(failure);
+    ipcRenderer.on('print:failed', listener);
+    return () => ipcRenderer.removeListener('print:failed', listener);
+  },
 
   // Department Printer Routing
   getDepartmentRoutes: () => createIpcHandler('hardware:getDepartmentRoutes'),
   updateDepartmentRoute: (department, route) => createIpcHandler('hardware:updateDepartmentRoute', department, route),
-  addDepartment: (department) => createIpcHandler('hardware:addDepartment', department),
-  deleteDepartment: (department) => createIpcHandler('hardware:deleteDepartment', department),
 
   // Cash Drawer
   testCashDrawer: () => createIpcHandler('hardware:testCashDrawer'),

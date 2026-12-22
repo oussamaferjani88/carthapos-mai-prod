@@ -306,6 +306,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
     const updated = await databaseManager.getRow('SELECT * FROM kitchen_orders WHERE id = ?', [id]);
     const payload = updated ? { ...updated, items: safeJsonParse(updated.items), ...computeTimeline(updated) } : { id, status: 'cancelled' };
     broadcastKitchenEvent('kitchen:order-cancelled', payload);
+    databaseManager.printJobs?.kitchenCancelled([cancelledTicket(row)]);
     return { success: true, order: payload };
   });
 
@@ -314,10 +315,11 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
     const user = requireAuth(event);
     if (!saleId) throw new Error('Sale ID is required');
     const rows = await databaseManager.getData(
-      `SELECT id FROM kitchen_orders WHERE sale_id = ? AND status NOT IN ('completed', 'cancelled')`, [saleId]
+      `SELECT id, department, table_number, items FROM kitchen_orders WHERE sale_id = ? AND status NOT IN ('completed', 'cancelled')`, [saleId]
     );
     if (!rows || rows.length === 0) return { success: true, cancelled: 0 };
     let cancelledCount = 0;
+    const onPaper = [];
     for (const r of rows) {
       try {
         const order = await databaseManager.getRow('SELECT status FROM kitchen_orders WHERE id = ?', [r.id]);
@@ -327,9 +329,11 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
           [String(reason || 'Vente annulée').trim(), user.full_name || user.username || '', r.id]
         );
         cancelledCount++;
+        onPaper.push(cancelledTicket(r));
         broadcastKitchenEvent('kitchen:order-cancelled', { id: r.id, status: 'cancelled', sale_id: saleId });
       } catch (e) { console.error(`[Kitchen] Failed to cancel order #${r.id}:`, e.message); }
     }
+    databaseManager.printJobs?.kitchenCancelled(onPaper);
     if (cancelledCount > 0) await syncSaleKitchenStatus(databaseManager, saleId, 'cancelled');
     return { success: true, cancelled: cancelledCount };
   });
@@ -625,6 +629,9 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
 /**
  * Centralized kitchen order creation with broadcast.
  */
+/** A cancelled ticket, as the kitchen's printer is told of it (printing/printJobs.cjs). */
+const cancelledTicket = (row) => ({ department: row.department, place: row.table_number, items: safeJsonParse(row.items) });
+
 async function createKitchenOrder(databaseManager, data, options = {}) {
   const {
     table_number = '', items = [], notes = '', priority = 'normal',
@@ -662,6 +669,7 @@ async function createKitchenOrder(databaseManager, data, options = {}) {
   const payload = order ? { ...order, items: safeJsonParse(order.items) } : { id: result.lastID, status: 'pending' };
 
   if (!options.skipBroadcast) broadcastKitchenEvent('kitchen:order-created', payload);
+  if (result.lastID) databaseManager.printJobs?.kitchenOrder(result.lastID);
   if (sale_id) await syncSaleKitchenStatus(databaseManager, sale_id, 'pending');
 
   return payload;

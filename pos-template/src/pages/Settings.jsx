@@ -25,6 +25,7 @@ import { useSettings } from '../hooks/useSettings';
 import { useToast } from '../hooks/use-toast';
 import BackupPanel from '../components/backup/BackupPanel';
 import ReceiptDesigner from './ReceiptDesigner';
+import HardwareSettings from './HardwareSettings';
 
 const CURRENCIES = [
   { value: 'TND', label: 'Dinar Tunisien (DT)' },
@@ -63,6 +64,7 @@ const MODULES = [
   { id: 'general', title: 'Général', description: 'Informations de l\'entreprise, devise, langue...', icon: Building2, color: 'bg-primary' },
   { id: 'kitchen', title: 'Départements Cuisine', description: 'Gérer les départements de préparation...', icon: ChefHat, color: 'bg-warning' },
   { id: 'receipt', title: 'Tickets', description: 'Conception et personnalisation des reçus...', icon: Receipt, color: 'bg-purple-500' },
+  { id: 'hardware', title: 'Imprimantes et matériel', description: 'Imprimantes, tickets de cuisine, tiroir-caisse...', icon: Printer, color: 'bg-success' },
   { id: 'backup', title: 'Sauvegardes', description: 'Sauvegarde et restauration des données...', icon: HardDrive, color: 'bg-warning' },
   { id: 'appearance', title: 'Apparence', description: 'Thème, sons et personnalisation...', icon: Palette, color: 'bg-pink-500' },
 ];
@@ -71,6 +73,7 @@ const SIDEBAR_ITEMS = [
   { id: 'general', label: 'Général', icon: SettingsIcon },
   { id: 'kitchen', label: 'Départements Cuisine', icon: ChefHat },
   { id: 'receipt', label: 'Tickets', icon: Receipt },
+  { id: 'hardware', label: 'Imprimantes et matériel', icon: Printer },
   { id: 'backup', label: 'Sauvegardes', icon: HardDrive },
   { id: 'appearance', label: 'Apparence', icon: Palette },
   { id: 'system', label: 'Système', icon: Info },
@@ -353,6 +356,8 @@ export default function Settings() {
 
   // ── Sub-pages ──
   if (activeModule === 'receipt') return <SettingsLayout active="receipt" onBack={() => setActiveModule(null)} onNavigate={setActiveModule} isKitchenEnabled={isKitchenEnabled}><ReceiptDesigner /></SettingsLayout>;
+
+  if (activeModule === 'hardware') return <SettingsLayout active="hardware" onBack={() => setActiveModule(null)} onNavigate={setActiveModule} isKitchenEnabled={isKitchenEnabled}><HardwareSettings /></SettingsLayout>;
 
   // ── General / Backup / Appearance / System pages ──
   return (
@@ -745,7 +750,7 @@ function SettingsLayout({ children, active, onBack, onNavigate, isKitchenEnabled
           <nav className="space-y-1">
             {SIDEBAR_ITEMS.filter(item => !(item.id === 'kitchen' && !isKitchenEnabled)).map(item => (
               <button key={item.id} onClick={() => onNavigate(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors ${active === item.id ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors text-left ${active === item.id ? 'bg-primary/10 text-primary font-medium' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
                 <item.icon className="h-4 w-4" />
                 {item.label}
               </button>

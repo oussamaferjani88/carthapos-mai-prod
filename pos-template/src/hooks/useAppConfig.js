@@ -7,7 +7,6 @@ export function useAppConfig() {
 
   const loadConfig = useCallback(async () => {
     try {
-      setLoading(true);
       
       if (window.electronAPI) {
         const appConfig = await window.electronAPI.getAppConfig();
@@ -44,7 +43,8 @@ export function useAppConfig() {
     loadConfig();
   }, [loadConfig]);
 
-  // Listen for settings-changed events to reload config
+  // Listen for settings-changed events to reload config. `loading` is the first load only: the
+  // pages stay open, and the switch just touched under the finger.
   useEffect(() => {
     const handler = () => loadConfig();
     window.addEventListener('pos:settings-changed', handler);

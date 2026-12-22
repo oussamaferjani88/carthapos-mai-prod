@@ -89,7 +89,7 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
   else if (count === 0) missing = 'Choisissez ce que le client rend.';
   else if (!reason) missing = 'Choisissez la raison du retour.';
 
-  const printReceipt = (result) => Promise.resolve(print(api, result, { currency, currencyPosition })).catch((failure) => console.warn('Receipt print error:', failure));
+  const printReceipt = (result) => Promise.resolve(print(api, result, { currency, currencyPosition })).catch((failure) => setError(`Le ticket n'est pas sorti : ${plain(failure)}`));
 
   /** The shop's own print and drawer settings, as after a sale; they never undo the return. */
   const afterRefund = async (result) => {

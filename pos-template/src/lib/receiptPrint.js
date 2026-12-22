@@ -3,13 +3,15 @@
  *
  * The same ticket as the template's Sales page prints (pages/Sales.jsx printReceipt):
  * the shop's receipt settings (`get-receipt-config`: header, which lines show, custom
- * messages, paper width), printed through the system print of a hidden frame, so the
- * Windows printer driver does the rest (cutting, and opening a drawer wired to the
- * printer when the driver is set to). Figures come from the main process's own receipt
- * (`pos:checkout`), never from the screen.
+ * messages, paper width). It goes straight to the shop's receipt printer
+ * (electron/printing/); with none set up in Paramètres, Windows' print window opens on a
+ * hidden frame. Figures come from the main process's own receipt (`pos:checkout`), never
+ * from the screen.
  *
  * Text from the shop (product names, header, messages) is escaped: it is data, not markup.
  */
+
+import { getCurrencySymbol } from '../utils/currency';
 
 const WIDTH = 32;
 
@@ -24,12 +26,13 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-/** cents → "12.50 DT" / "€12.50", as the Sales page's formatPrice. */
+/** cents → "12.50 DT" / "€12.50", as the Sales page's formatPrice; `currency`: code or symbol. */
 export function formatReceiptMoney(cents, currency = 'DT', currencyPosition = 'after') {
   const value = (Number(cents) || 0) / 100;
   const sign = value < 0 ? '-' : '';
   const amount = Math.abs(value).toFixed(2);
-  return currencyPosition === 'before' ? `${sign}${currency}${amount}` : `${sign}${amount} ${currency}`;
+  const symbol = getCurrencySymbol(currency);
+  return currencyPosition === 'before' ? `${sign}${symbol}${amount}` : `${sign}${amount} ${symbol}`;
 }
 
 /** The receipt settings, parsed; {} when absent or unreadable. */
@@ -54,11 +57,11 @@ export function receiptLines(receipt, receiptConfig = {}, { currency, currencyPo
   const lines = [];
   const money = (cents) => formatReceiptMoney(cents, currency, currencyPosition);
   const p = (text, align = 'center') => lines.push({ text: String(text), align });
-  const sep = () => p('─'.repeat(WIDTH));
+  const sep = () => lines.push({ text: '─'.repeat(WIDTH), align: 'center', sep: true });
   const priceCol = (label, cents) => {
     const value = money(cents);
     const pad = Math.max(1, WIDTH - label.length - value.length);
-    p(label + ' '.repeat(pad) + value, 'right');
+    lines.push({ text: label + ' '.repeat(pad) + value, align: 'right', label, value });
   };
   const header = receiptConfig.header || {};
   const content = receiptConfig.content || {};
@@ -101,8 +104,8 @@ export function receiptLines(receipt, receiptConfig = {}, { currency, currencyPo
   if (footer.showTax !== false && receipt.taxCents > 0) priceCol('dont TVA', receipt.taxCents);
   sep();
   if (footer.showTotal !== false) {
-    p(receipt.refundOf ? 'TOTAL REMBOURSÉ' : 'TOTAL', 'left');
-    p(money(receipt.totalCents), 'right');
+    lines.push({ text: receipt.refundOf ? 'TOTAL REMBOURSÉ' : 'TOTAL', align: 'left', bold: true });
+    lines.push({ text: money(receipt.totalCents), align: 'right', big: true });
     p('');
   }
   if (footer.showPaymentMethod !== false) p(`${receipt.refundOf ? 'Remboursé en' : 'Paiement'}: ${METHOD_LABELS[receipt.method] || receipt.method}`);
@@ -161,10 +164,21 @@ export function printHtml(html, doc = typeof document !== 'undefined' ? document
   return true;
 }
 
+/**
+ * Prints a ticket's lines on the receipt printer; throws, with the reason, when it does not
+ * come out. Without a receipt printer: Windows' own print window.
+ */
+export async function printLines(api, lines, paperWidth = 80) {
+  const result = api?.printReceiptLines ? await api.printReceiptLines(lines) : { reason: 'no-printer' };
+  if (result.printed) return true;
+  if (result.reason === 'failed') throw new Error(result.message);
+  return printHtml(receiptHtml(lines, paperWidth));
+}
+
 /** Builds and prints the receipt of a designed-screen sale. */
 export async function printSaleReceipt(api, receipt, options = {}) {
   const receiptConfig = await loadReceiptConfig(api);
-  return printHtml(receiptHtml(receiptLines(receipt, receiptConfig, options), receiptConfig.paperWidth || 80));
+  return printLines(api, receiptLines(receipt, receiptConfig, options), receiptConfig.paperWidth || 80);
 }
 
 /** Whether a stored setting is on; `fallback` when it was never set. */

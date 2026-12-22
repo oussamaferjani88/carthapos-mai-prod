@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { Toaster } from 'sonner';
+import { Toaster, toast } from 'sonner';
 import './App.css';
 import './styles/pos-animations.css';
 
@@ -249,6 +249,11 @@ function AppContent() {
       }
     } catch (err) { /* */ }
   }, []);
+
+  // A kitchen ticket that did not come out is told on whatever page is open.
+  useEffect(() => window.electronAPI?.onPrintFailed?.(({ what, printer, message }) => {
+    toast.error("Un ticket de cuisine n'est pas sorti", { description: `${what}, ${printer} : ${message}`, duration: Infinity });
+  }), []);
 
   const checkFirstTimeSetup = async () => {
     try {

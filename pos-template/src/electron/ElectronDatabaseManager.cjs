@@ -1749,6 +1749,13 @@ class ElectronDatabaseManager {
       if (!e.message?.includes('duplicate column')) console.warn(`⚠️ Migration (products.image_settings): ${e.message}`);
     }
 
+    // The Windows name of a USB / Windows printer (electron/printing/printers.cjs)
+    try {
+      await this.runQuery('ALTER TABLE printer_configs ADD COLUMN device_name TEXT DEFAULT NULL');
+    } catch (e) {
+      if (!e.message?.includes('duplicate column')) console.warn(`⚠️ Migration (printer_configs.device_name): ${e.message}`);
+    }
+
     // ── Cash drawer events CHECK constraint migration ──
     try {
       await this.runQuery(

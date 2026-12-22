@@ -118,15 +118,17 @@ export default function DesignApp({ config, routes, pages, fallback }) {
 
   if (resolved.status !== 'ok') return fallback;
 
+  // Each page with its own props, never a component made here: a new one at every render would
+  // close what the user has open on the page (a setting changed is a render).
   const design = {
     '/': null, // the landing redirect below
-    '/sales': (props) => <SalesPage {...props} pageId="sales" Fallback={pages.Sales} />,
+    '/sales': [SalesPage, { pageId: 'sales', Fallback: pages.Sales }],
     // Produits = the full product management page (create / edit products, families,
     // prices, VAT): the design's stock block has no product creation. The design's stock
     // page (live quantities, restock) is the Stocks page.
-    '/inventory': (props) => <StockPage {...props} pageId="stock" Fallback={pages.Inventory ?? pages.Products} />,
-    '/reports': (props) => <DesignPage {...props} pageId="reports" Fallback={pages.Reports} />,
-    '/settings': (props) => <DesignPage {...props} pageId="settings" Fallback={pages.Settings} />,
+    '/inventory': [StockPage, { pageId: 'stock', Fallback: pages.Inventory ?? pages.Products }],
+    '/reports': [DesignPage, { pageId: 'reports', Fallback: pages.Reports }],
+    '/settings': [DesignPage, { pageId: 'settings', Fallback: pages.Settings }],
   };
   const guarded = (module, element) => (
     <ProtectedRoute>
@@ -148,10 +150,10 @@ export default function DesignApp({ config, routes, pages, fallback }) {
                 />
               ) : null}
               {enabledRoutes.filter(({ path }) => path !== '/').map((route) => {
-                const Design = design[route.path];
+                const [Design, pageProps] = design[route.path] ?? [];
                 const isUsers = route.path === '/user-management' || route.path === '/user-admin';
                 const element = Design
-                  ? <Design config={config} enabledModules={enabledModules} />
+                  ? <Design {...pageProps} config={config} enabledModules={enabledModules} />
                   : <TemplatePage fill={FULL_HEIGHT.has(route.path)}><route.Component config={config} enabledModules={enabledModules} /></TemplatePage>;
                 return (
                   <Route

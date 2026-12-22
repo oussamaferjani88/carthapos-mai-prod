@@ -1,6 +1,7 @@
 import { shelfRows } from '../lib/productVariants';
 import { fromDb } from '../lib/dbTime';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { printLines } from '../lib/receiptPrint';
 import { 
   ShoppingCart, 
   Search, 
@@ -584,11 +585,11 @@ const Sales = () => {
 
       const lines = [];
       const p = (text, align = 'center') => lines.push({ text, align });
-      const sep = () => p('─'.repeat(32));
+      const sep = () => lines.push({ text: '─'.repeat(32), align: 'center', sep: true });
       const priceCol = (label, val) => {
         const v = typeof val === 'number' ? formatPrice(val) : val;
         const pad = Math.max(1, 32 - label.length - v.length);
-        p(label + ' '.repeat(pad) + v, 'right');
+        lines.push({ text: label + ' '.repeat(pad) + v, align: 'right', label, value: v });
       };
 
       if (cfg.showBusinessName && cfg.businessName) p(cfg.businessName.toUpperCase());
@@ -644,39 +645,10 @@ const Sales = () => {
         if (m.text) p(m.text, m.align || 'center');
       });
 
-      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-        @page { margin: 0; width: ${receiptConfig.paperWidth || 80}mm; }
-        body { font-family: 'Courier New', monospace; font-size: 12px; width: ${receiptConfig.paperWidth || 80}mm; margin: 0 auto; padding: 10px; }
-        .l { text-align: left; } .c { text-align: center; } .r { text-align: right; }
-        .line { white-space: pre-wrap; margin: 2px 0; }
-      </style></head><body>
-        ${lines.map(l => `<div class="line ${l.align === 'left' ? 'l' : l.align === 'right' ? 'r' : 'c'}">${l.text}</div>`).join('')}
-      </body></html>`;
-
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '0';
-      iframe.style.height = '0';
-      iframe.style.border = 'none';
-      iframe.style.opacity = '0';
-      document.body.appendChild(iframe);
-
-      const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-      iframeDoc.open();
-      iframeDoc.write(html);
-      iframeDoc.close();
-
-      setTimeout(() => {
-        try {
-          iframe.contentWindow.focus();
-          iframe.contentWindow.print();
-        } catch (e) { console.warn('Print error:', e); }
-        setTimeout(() => { try { document.body.removeChild(iframe); } catch (e) {} }, 1000);
-      }, 200);
+      await printLines(window.electronAPI, lines, receiptConfig.paperWidth || 80);
     } catch (e) {
-      console.error('Receipt print error:', e);
+      setLocalNotification(`Le ticket n'est pas sorti : ${e.message}`);
+      setTimeout(() => setLocalNotification(null), 6000);
     }
   };
 

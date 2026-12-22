@@ -95,6 +95,9 @@ const RULES = Object.freeze({
   // Cash drawer: opened from the till (Sales.jsx, shortcuts.js); tested from the hardware settings
   'hardware:openCashDrawer': perm(['sales', 'update']),
   'log-cash-drawer-event': perm(['sales', 'update']),
+  // Printing (ipc-printing-handlers.cjs)
+  'print:receipt': perm(['sales', 'read']),
+  'print:kitchen-order': perm(['kitchen', 'read']),
   'hardware:testCashDrawer': perm(['settings', 'update']),
   // Stock (ipc-stock-handlers.cjs)
   'stock:adjust': perm(['inventory', 'update']),
@@ -296,9 +299,9 @@ const SESSION_CHANNELS = Object.freeze([
   // Hardware (writes check the admin role inside)
   'hardware:getPrinters', 'hardware:getPrinter', 'hardware:addPrinter', 'hardware:updatePrinter',
   'hardware:deletePrinter', 'hardware:setDefaultPrinter', 'hardware:testPrinterConnection',
-  'hardware:testPrinterPrint', 'hardware:scanNetworkPrinters', 'hardware:detectUSBPrinters',
+  'hardware:testPrinterPrint', 'hardware:scanNetworkPrinters',
   'hardware:detectWindowsPrinters', 'hardware:getDepartmentRoutes', 'hardware:updateDepartmentRoute',
-  'hardware:addDepartment', 'hardware:deleteDepartment', 'hardware:getCashDrawerStatus',
+  'hardware:getCashDrawerStatus',
   'hardware:getCashDrawerHistory',
   'hardware:getNotificationSettings',
   'hardware:sendNotification', 'hardware:getKioskSettings', 'hardware:toggleKioskMode',
@@ -329,6 +332,7 @@ const SESSION_CHANNELS = Object.freeze([
 const CHANNEL_MODULES = Object.freeze({
   // Kitchen (Kitchen.jsx; Settings reads the departments only when the kitchen is on)
   'add-kitchen-order': ['kitchen'],
+  'print:kitchen-order': ['kitchen'],
   'update-kitchen-order-status': ['kitchen'],
   'kitchen:batch-status': ['kitchen'],
   'kitchen:cancel-order': ['kitchen'],

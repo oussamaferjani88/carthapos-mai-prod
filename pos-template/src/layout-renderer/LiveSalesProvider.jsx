@@ -92,8 +92,8 @@ const t = (key, options) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE, ...options 
 
 /** The after-sale messages (not in the editor's dictionaries: the POS's own). */
 const AFTER_SALE_TEXT = {
-  fr: { print: 'Imprimer le reçu', paid: 'Vente enregistrée', drawerFailed: "Le tiroir-caisse ne s'est pas ouvert" },
-  en: { print: 'Print receipt', paid: 'Sale recorded', drawerFailed: 'The cash drawer did not open' },
+  fr: { print: 'Imprimer le reçu', paid: 'Vente enregistrée', drawerFailed: "Le tiroir-caisse ne s'est pas ouvert", printFailed: "Le ticket n'est pas sorti", again: 'Réessayer' },
+  en: { print: 'Print receipt', paid: 'Sale recorded', drawerFailed: 'The cash drawer did not open', printFailed: 'The receipt did not print', again: 'Try again' },
 };
 /** Opening the till from the sale screen (the POS's own words too). */
 const REGISTER_TEXT = {
@@ -386,7 +386,12 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   /** Receipt and drawer once a sale is recorded; never blocks or undoes the sale. */
   const afterSale = useCallback(async (receipt, tableNumber) => {
     const options = { currency, currencyPosition, tableNumber };
-    const printIt = () => Promise.resolve(print(api, receipt, options)).catch((error) => console.warn('Receipt print error:', error));
+    const printIt = () => Promise.resolve(print(api, receipt, options)).catch((error) => {
+      toast.error(afterSaleText('printFailed'), {
+        id: 'pos-sales-print', duration: 15000, description: error?.message,
+        action: { label: afterSaleText('again'), onClick: () => { printIt(); } },
+      });
+    });
     if (receipt.method === 'cash' && hardwareRef.current.drawer && api?.openCashDrawer) {
       try {
         const result = await api.openCashDrawer();
