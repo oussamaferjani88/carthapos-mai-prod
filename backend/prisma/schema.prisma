@@ -8,23 +8,82 @@ datasource db {
 }
 
 model Client {
-  id                     String                    @id @default(cuid())
+  id                     String                  @id @default(cuid())
   name                   String
-  email                  String                    @unique
+  email                  String                  @unique
   phone                  String?
   address                String?
-  userId                 String?                   @unique @map("userid")
-  createdAt              DateTime                  @default(now()) @map("createdat")
-  updatedAt              DateTime                  @updatedAt @map("updatedat")
-  user                   User?                     @relation(fields: [userId], references: [id])
+  userId                 String?                 @unique @map("userid")
+  // Soft delete (routes/clients.js): licences revoked and the account disabled at once;
+  // everything of the client is purged after purgeAfter (services/clientPurge.js).
+  deletedAt              DateTime?               @map("deletedat")
+  deletedById            String?                 @map("deletedbyid")
+  purgeAfter             DateTime?               @map("purgeafter")
+  createdAt              DateTime                @default(now()) @map("createdat")
+  updatedAt              DateTime                @updatedAt @map("updatedat")
+  user                   User?                   @relation(fields: [userId], references: [id])
   licenses               License[]
+  purchases              ClientPurchase[]
   biDashboards           BiDashboard[]
   biNotifications        BiNotification[]
   biAnalysisRequests     BiAnalysisRequest[]
   biRequests             BiRequest[]
   biDashboardAssignments BiDashboardAssignment[]
 
+  @@index([purgeAfter])
   @@map("clients")
+}
+
+// Append-only admin audit log (services/auditLog.js): who, what, target, when, result.
+// A database trigger refuses UPDATE and DELETE on this table (migration 20261102120000).
+model AdminAuditLog {
+  id            String   @id @default(cuid())
+  at            DateTime @default(now())
+  actorId       String?  @map("actorid")
+  actorUsername String?  @map("actorusername")
+  actorRole     String?  @map("actorrole")
+  action        String
+  targetType    String?  @map("targettype")
+  targetId      String?  @map("targetid")
+  result        String // SUCCESS | FAILURE | DENIED
+  status        Int?
+  ip            String?
+  details       Json?
+
+  @@index([at])
+  @@index([actorId])
+  @@index([action])
+  @@map("admin_audit_logs")
+}
+
+// Single-use links sent by e-mail: address verification, invitation, password reset.
+// Only the hash of the token is stored.
+model AuthToken {
+  id          String    @id @default(cuid())
+  type        String
+  tokenHash   String    @unique @map("tokenhash")
+  email       String
+  userId      String?   @map("userid")
+  clientId    String?   @map("clientid")
+  createdById String?   @map("createdbyid")
+  expiresAt   DateTime  @map("expiresat")
+  usedAt      DateTime? @map("usedat")
+  createdAt   DateTime  @default(now()) @map("createdat")
+
+  @@index([email])
+  @@index([clientId])
+  @@map("auth_tokens")
+}
+
+// Sessions ended before their token expired (sign-out). middleware/session.js.
+model RevokedToken {
+  jti       String   @id
+  userId    String   @map("userid")
+  expiresAt DateTime @map("expiresat")
+  revokedAt DateTime @default(now()) @map("revokedat")
+
+  @@index([expiresAt])
+  @@map("revoked_tokens")
 }
 
 model License {
@@ -114,18 +173,18 @@ model LicenseValidationLog {
 }
 
 model LicenseTransferHistory {
-  id                      String   @id @default(cuid())
-  licenseId               String   @map("licenseid")
-  transferType            String   @map("transfertype")
-  fromMachineFingerprint  String?  @map("frommachinefingerprint")
-  toMachineFingerprint    String?  @map("tomachinefingerprint")
-  fromUsbDeviceId         String?  @map("fromusbdeviceid")
-  toUsbDeviceId           String?  @map("tousbdeviceid")
-  authorizedBy            String?  @map("authorizedby")
-  authorizedAt            DateTime @default(now()) @map("authorizedat")
-  details                 Json?
-  createdAt               DateTime @default(now()) @map("createdat")
-  license                 License  @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  id                     String   @id @default(cuid())
+  licenseId              String   @map("licenseid")
+  transferType           String   @map("transfertype")
+  fromMachineFingerprint String?  @map("frommachinefingerprint")
+  toMachineFingerprint   String?  @map("tomachinefingerprint")
+  fromUsbDeviceId        String?  @map("fromusbdeviceid")
+  toUsbDeviceId          String?  @map("tousbdeviceid")
+  authorizedBy           String?  @map("authorizedby")
+  authorizedAt           DateTime @default(now()) @map("authorizedat")
+  details                Json?
+  createdAt              DateTime @default(now()) @map("createdat")
+  license                License  @relation(fields: [licenseId], references: [id], onDelete: Cascade)
 
   @@index([licenseId])
   @@map("license_transfer_histories")
@@ -236,12 +295,24 @@ model User {
   businessInfo         Json?                  @map("businessinfo")
   documents            String[]               @default([])
   pendingCommissions   Float                  @default(0) @map("pendingcommissions")
-  referredBy           String?                @map("referredby")
+  referredBy           String?                @map("referredby") // the affiliate code used at sign-up
+  // This affiliate's own commission rate in percent; null = the general one (app_settings).
+  commissionRate       Float?                 @map("commissionrate")
   rejectionReason      String?                @map("rejectionreason")
   totalCommissions     Float                  @default(0) @map("totalcommissions")
   totalReferrals       Int                    @default(0) @map("totalreferrals")
   verificationStatus   VerificationStatus     @default(PENDING) @map("verificationstatus")
   verifiedAt           DateTime?              @map("verifiedat")
+  // Set when the owner of the address proved it (verification link or invitation).
+  // An account without it cannot sign in (routes/auth.js, middleware/session.js).
+  emailVerifiedAt      DateTime?              @map("emailverifiedat")
+  // Sessions: every JWT carries this version; bumping it (password change, deactivation,
+  // role change) ends every session of the user at once. middleware/session.js.
+  tokenVersion         Int                    @default(0) @map("tokenversion")
+  // Login lockout (routes/auth.js): consecutive failures and the end of the lock.
+  failedLoginCount     Int                    @default(0) @map("failedlogincount")
+  lockedUntil          DateTime?              @map("lockeduntil")
+  passwordChangedAt    DateTime?              @map("passwordchangedat")
   client               Client?
   UserPosConfiguration UserPosConfiguration[]
   orders               Order[]
@@ -257,14 +328,14 @@ model User {
 // ──────────────────────────────────────────────
 
 model Permission {
-  id               String           @id @default(cuid())
-  key              String           @unique
-  module           String
-  name             String
-  description      String?
-  createdAt        DateTime         @default(now()) @map("createdat")
-  updatedAt        DateTime         @updatedAt @map("updatedat")
-  userPermissions  UserPermission[]
+  id              String           @id @default(cuid())
+  key             String           @unique
+  module          String
+  name            String
+  description     String?
+  createdAt       DateTime         @default(now()) @map("createdat")
+  updatedAt       DateTime         @updatedAt @map("updatedat")
+  userPermissions UserPermission[]
 
   // NB: mapped to "app_permissions" (not "permissions") because the shared
   // Postgres database already contains a Metabase-owned "permissions" table.
@@ -284,21 +355,49 @@ model UserPermission {
   @@map("user_permissions")
 }
 
+// A commission (services/affiliate.js): APPROVED = owed, PAID, CANCELLED.
 model Referral {
-  id               String         @id @default(cuid())
-  affiliateUserId  String         @map("affiliateuserid")
-  referredUserId   String         @map("referreduserid")
-  purchaseAmount   Float          @map("purchaseamount")
-  commissionRate   Float          @map("commissionrate")
-  commissionAmount Float          @map("commissionamount")
-  status           ReferralStatus @default(PENDING)
-  paidAt           DateTime?      @map("paidat")
-  createdAt        DateTime       @default(now()) @map("createdat")
-  updatedAt        DateTime       @updatedAt @map("updatedat")
-  affiliateUser    User           @relation("AffiliateOwner", fields: [affiliateUserId], references: [id])
-  referredUser     User           @relation("UserReferrals", fields: [referredUserId], references: [id])
+  id               String          @id @default(cuid())
+  purchaseId       String?         @unique @map("purchaseid")
+  affiliateUserId  String          @map("affiliateuserid")
+  referredUserId   String?         @map("referreduserid")
+  purchaseAmount   Float           @map("purchaseamount")
+  commissionRate   Float           @map("commissionrate")
+  commissionAmount Float           @map("commissionamount")
+  status           ReferralStatus  @default(PENDING)
+  paidAt           DateTime?       @map("paidat")
+  createdAt        DateTime        @default(now()) @map("createdat")
+  updatedAt        DateTime        @updatedAt @map("updatedat")
+  affiliateUser    User            @relation("AffiliateOwner", fields: [affiliateUserId], references: [id])
+  referredUser     User?           @relation("UserReferrals", fields: [referredUserId], references: [id], onDelete: SetNull)
+  purchase         ClientPurchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
 
   @@map("referrals")
+}
+
+// A sale of CarthaPOS, recorded by the admin once the client has paid (outside the app).
+model ClientPurchase {
+  id           String    @id @default(cuid())
+  clientId     String    @map("clientid")
+  amount       Float // DT
+  soldAt       DateTime  @default(now()) @map("soldat")
+  note         String?
+  recordedById String?   @map("recordedbyid")
+  cancelledAt  DateTime? @map("cancelledat")
+  createdAt    DateTime  @default(now()) @map("createdat")
+  client       Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  commission   Referral?
+
+  @@index([clientId])
+  @@map("client_purchases")
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updatedat")
+
+  @@map("app_settings")
 }
 
 model Customer {
@@ -440,31 +539,31 @@ model UserPosConfiguration {
 // ──────────────────────────────────────────────
 
 model BiDashboard {
-  id              String    @id @default(cuid())
-  clientId        String    @map("clientid")
-  licenseId       String?   @map("licenseid")
-  uploadId        String?   @map("uploadid")
-  businessType    String    @map("businesstype")
-  name            String
-  description     String?
-  status          String    @default("DRAFT")
-  dashboardType   String    @default("custom") @map("dashboardtype")
-  dashboardConfig Json?     @map("dashboardconfig")
-  version         Int       @default(1)
-  templateUsed    String?   @map("templateused")
-  metabaseDashboardId Int?  @map("metabasedashboardid")
-  generator       String    @default("wizard")
-  generatedAt     DateTime? @map("generatedat")
-  createdBy       String?   @map("createdby")
-  assignedAt      DateTime? @map("assignedat")
-  createdAt       DateTime  @default(now()) @map("createdat")
-  updatedAt       DateTime  @updatedAt @map("updatedat")
+  id                  String    @id @default(cuid())
+  clientId            String    @map("clientid")
+  licenseId           String?   @map("licenseid")
+  uploadId            String?   @map("uploadid")
+  businessType        String    @map("businesstype")
+  name                String
+  description         String?
+  status              String    @default("DRAFT")
+  dashboardType       String    @default("custom") @map("dashboardtype")
+  dashboardConfig     Json?     @map("dashboardconfig")
+  version             Int       @default(1)
+  templateUsed        String?   @map("templateused")
+  metabaseDashboardId Int?      @map("metabasedashboardid")
+  generator           String    @default("wizard")
+  generatedAt         DateTime? @map("generatedat")
+  createdBy           String?   @map("createdby")
+  assignedAt          DateTime? @map("assignedat")
+  createdAt           DateTime  @default(now()) @map("createdat")
+  updatedAt           DateTime  @updatedAt @map("updatedat")
 
-  client        Client                    @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  license       License?                  @relation(fields: [licenseId], references: [id])
-  upload        BiUpload?                 @relation(fields: [uploadId], references: [id])
-  request       BiRequest?                @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  requestId     String?                   @map("requestid")
+  client        Client                  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  license       License?                @relation(fields: [licenseId], references: [id])
+  upload        BiUpload?               @relation(fields: [uploadId], references: [id])
+  request       BiRequest?              @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  requestId     String?                 @map("requestid")
   notifications BiNotification[]
   assignments   BiDashboardAssignment[]
 
@@ -475,13 +574,13 @@ model BiDashboard {
 }
 
 model BiDashboardAssignment {
-  id          String      @id @default(cuid())
-  clientId    String      @map("clientid")
-  dashboardId String      @map("dashboardid")
-  version     Int         @default(1)
-  status      String      @default("ACTIVE")
-  assignedAt  DateTime    @default(now()) @map("assignedat")
-  createdAt   DateTime    @default(now()) @map("createdat")
+  id          String   @id @default(cuid())
+  clientId    String   @map("clientid")
+  dashboardId String   @map("dashboardid")
+  version     Int      @default(1)
+  status      String   @default("ACTIVE")
+  assignedAt  DateTime @default(now()) @map("assignedat")
+  createdAt   DateTime @default(now()) @map("createdat")
 
   client    Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
   dashboard BiDashboard @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
@@ -504,10 +603,10 @@ model BiDashboardTemplate {
   facts               Json?
   image               String?
   active              Boolean  @default(true)
-  embedType           String   @map("embedtype") @default("none")
+  embedType           String   @default("none") @map("embedtype")
   embedPublicUuid     String?  @map("embedpublicuuid")
-  createdAt           DateTime @map("createdat") @default(now())
-  updatedAt           DateTime @map("updatedat") @updatedAt
+  createdAt           DateTime @default(now()) @map("createdat")
+  updatedAt           DateTime @updatedAt @map("updatedat")
 
   @@map("bi_dashboard_templates")
 }
@@ -593,7 +692,7 @@ model BiRequest {
 
   status String @default("PENDING_REVIEW")
 
-  paymentStatus String @default("NOT_REQUIRED")
+  paymentStatus String  @default("NOT_REQUIRED")
   paymentMethod String? @map("paymentmethod")
   paymentNotes  String? @map("paymentnotes")
 
@@ -605,11 +704,11 @@ model BiRequest {
   createdAt DateTime @default(now()) @map("createdat")
   updatedAt DateTime @updatedAt @map("updatedat")
 
-  client     Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  license    License?         @relation(fields: [licenseId], references: [id], onDelete: SetNull)
-  uploads    BiUpload[]
-  events     BiRequestEvent[]
-  dashboards BiDashboard[]
+  client        Client           @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  license       License?         @relation(fields: [licenseId], references: [id], onDelete: SetNull)
+  uploads       BiUpload[]
+  events        BiRequestEvent[]
+  dashboards    BiDashboard[]
   notifications BiNotification[]
 
   @@index([clientId])
@@ -620,15 +719,15 @@ model BiRequest {
 }
 
 model BiRequestEvent {
-  id              String    @id @default(cuid())
-  requestId       String    @map("requestid")
+  id              String   @id @default(cuid())
+  requestId       String   @map("requestid")
   type            String
   message         String?
   metadata        Json?
-  performedBy     String?   @map("performedby")
-  performedByRole String?   @map("performedbyrole")
-  performedAt     DateTime  @map("performedat")
-  createdAt       DateTime  @default(now()) @map("createdat")
+  performedBy     String?  @map("performedby")
+  performedByRole String?  @map("performedbyrole")
+  performedAt     DateTime @map("performedat")
+  createdAt       DateTime @default(now()) @map("createdat")
 
   request BiRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
@@ -690,9 +789,19 @@ model BiProcessingJob {
   recordsLoaded Int               @default(0) @map("recordsloaded")
   createdAt     DateTime          @default(now()) @map("createdat")
   updatedAt     DateTime?         @map("updatedat")
+  // The background queue (services/etlQueue.js).
+  attempts      Int               @default(0)
+  clientId      String?           @map("clientid")
+  kind          String            @default("RUN")
+  lockedAt      DateTime?         @map("lockedat")
+  lockedBy      String?           @map("lockedby")
+  maxAttempts   Int               @default(3) @map("maxattempts")
+  nextRunAt     DateTime?         @map("nextrunat")
+  result        Json?
   upload        BiUpload?         @relation(fields: [uploadId], references: [id], onDelete: Cascade)
   logs          BiProcessingLog[]
 
+  @@index([status, nextRunAt])
   @@map("bi_processing_jobs")
 }
 

@@ -1,5 +1,9 @@
 const express = require('express');
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
+
+// Every route in this file is BI-admin only.
+router.use(requireBiAdmin);
 const { PrismaClient } = require('@prisma/client');
 const metabase = require('../utils/metabase-client');
 const { resolveBusinessCollection } = require('../services/bi-provisioning');

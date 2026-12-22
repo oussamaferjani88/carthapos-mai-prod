@@ -63,22 +63,22 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-gradient-to-br from-red-50 to-orange-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-2xl max-w-2xl w-full border-l-4 border-red-500 p-6">
+        <div className="min-h-screen bg-gradient-to-br from-destructive-soft to-warning-soft flex items-center justify-center p-4">
+          <div className="bg-card rounded-lg shadow-2xl max-w-2xl w-full border-l-4 border-destructive p-6">
             {/* Header */}
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-3 bg-red-100 rounded-lg">
-                <AlertCircle className="w-6 h-6 text-red-600" />
+              <div className="p-3 bg-destructive-soft rounded-lg">
+                <AlertCircle className="w-6 h-6 text-destructive" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-red-600">Application Error</h1>
-                <p className="text-sm text-gray-600">Something went wrong in the application</p>
+                <h1 className="text-2xl font-bold text-destructive">Application Error</h1>
+                <p className="text-sm text-muted-foreground">Something went wrong in the application</p>
               </div>
             </div>
 
             {/* Error Details */}
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4 max-h-64 overflow-auto">
-              <p className="font-mono text-sm text-red-800 break-words whitespace-pre-wrap">
+            <div className="bg-destructive-soft border border-destructive/30 rounded-lg p-4 mb-4 max-h-64 overflow-auto">
+              <p className="font-mono text-sm text-destructive break-words whitespace-pre-wrap">
                 {this.state.error?.message}
               </p>
             </div>
@@ -86,32 +86,32 @@ export class ErrorBoundary extends React.Component {
             {/* Stack Trace */}
             {this.state.errorInfo && (
               <details className="mb-4 cursor-pointer">
-                <summary className="font-semibold text-gray-700 hover:text-gray-900 py-2">
+                <summary className="font-semibold text-foreground hover:text-foreground py-2">
                   📋 Technical Details (Click to expand)
                 </summary>
-                <div className="mt-2 bg-gray-900 text-gray-100 p-4 rounded text-xs overflow-auto max-h-48 font-mono">
-                  <p className="text-red-400 mb-2">Stack Trace:</p>
+                <div className="mt-2 bg-foreground text-background p-4 rounded text-xs overflow-auto max-h-48 font-mono">
+                  <p className="text-destructive mb-2">Stack Trace:</p>
                   <p className="whitespace-pre-wrap">{this.state.error?.stack}</p>
-                  <p className="text-blue-400 mt-4 mb-2">Component Stack:</p>
+                  <p className="text-primary-text mt-4 mb-2">Component Stack:</p>
                   <p className="whitespace-pre-wrap">{this.state.errorInfo.componentStack}</p>
                 </div>
               </details>
             )}
 
             {/* Error Count */}
-            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
-              <p className="text-sm text-yellow-800">
+            <div className="bg-warning-soft border border-warning/30 rounded-lg p-3 mb-4">
+              <p className="text-sm text-warning">
                 <strong>Errors Caught:</strong> {this.state.errorCount}
                 {this.state.errorCount > 3 && (
-                  <span className="ml-2 text-red-600">⚠️ Multiple errors detected. Please check console.</span>
+                  <span className="ml-2 text-destructive">⚠️ Multiple errors detected. Please check console.</span>
                 )}
               </p>
             </div>
 
             {/* Debug Info */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-              <p className="text-sm text-blue-800">
-                💡 <strong>Debug Tip:</strong> Press <code className="bg-blue-100 px-2 py-1 rounded">Ctrl+Shift+I</code> to open DevTools and check the Console for detailed logs.
+            <div className="bg-primary-soft border border-primary/30 rounded-lg p-3 mb-4">
+              <p className="text-sm text-primary-text">
+                💡 <strong>Debug Tip:</strong> Press <code className="bg-primary-soft px-2 py-1 rounded">Ctrl+Shift+I</code> to open DevTools and check the Console for detailed logs.
               </p>
             </div>
 
@@ -119,21 +119,21 @@ export class ErrorBoundary extends React.Component {
             <div className="flex gap-3 flex-wrap">
               <button
                 onClick={this.handleReset}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+                className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition"
               >
                 <RefreshCw className="w-4 h-4" />
                 Try Again
               </button>
               <button
                 onClick={this.handleHome}
-                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
+                className="flex items-center gap-2 px-4 py-2 bg-success text-success-foreground rounded-lg hover:bg-success/90 transition"
               >
                 <Home className="w-4 h-4" />
                 Go Home
               </button>
               <button
                 onClick={this.handleReload}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition"
+                className="flex items-center gap-2 px-4 py-2 bg-muted-foreground text-white rounded-lg hover:bg-foreground transition"
               >
                 <RefreshCw className="w-4 h-4" />
                 Reload App
@@ -141,7 +141,7 @@ export class ErrorBoundary extends React.Component {
             </div>
 
             {/* Footer */}
-            <p className="text-xs text-gray-500 mt-4 text-center">
+            <p className="text-xs text-muted-foreground mt-4 text-center">
               If the problem persists, please check the console logs (Ctrl+Shift+I) and report the error.
             </p>
           </div>

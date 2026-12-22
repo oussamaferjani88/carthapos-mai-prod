@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getCurrencySymbol } from '../utils/currency';
 import { Factory, Plus, Package, Clock, CheckCircle, AlertTriangle, TrendingUp, DollarSign } from 'lucide-react';
+import { PageHeader, PageTabs, StatStrip } from '../components/PageKit';
 import { usePermissions } from '../contexts/PermissionsContext';
 
 const Production = () => {
@@ -113,16 +114,16 @@ const Production = () => {
   const [showNewOrderForm, setShowNewOrderForm] = useState(false);
 
   const statusColors = {
-    pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
-    in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
-    completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-    cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+    pending: 'bg-warning-soft text-warning dark:bg-warning dark:text-warning',
+    in_progress: 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text',
+    completed: 'bg-success-soft text-success dark:bg-success dark:text-success',
+    cancelled: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
   };
 
   const priorityColors = {
-    low: 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300',
-    medium: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
-    high: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+    low: 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground',
+    medium: 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text',
+    high: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
   };
 
   const statusLabels = {
@@ -206,106 +207,34 @@ const Production = () => {
   const stats = getStats();
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Gestion de la Production</h1>
-          <p className="text-muted-foreground mt-2">
-            Suivez vos ordres de production, recettes et coûts
-          </p>
-        </div>
-        {canCreate && (
-        <button
-          onClick={() => setShowNewOrderForm(true)}
-          className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          Nouvel Ordre
-        </button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Production" subtitle="Les ordres de production, les recettes et leurs coûts">
+        {canCreate ? <button type="button" onClick={() => setShowNewOrderForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" /> Nouvel ordre</button> : null}
+      </PageHeader>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Ordres</p>
-              <p className="text-2xl font-bold text-foreground">{stats.totalOrders}</p>
-            </div>
-            <Factory className="w-8 h-8 text-primary" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">En Attente</p>
-              <p className="text-2xl font-bold text-foreground">{stats.pending}</p>
-            </div>
-            <Clock className="w-8 h-8 text-yellow-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">En Cours</p>
-              <p className="text-2xl font-bold text-foreground">{stats.inProgress}</p>
-            </div>
-            <TrendingUp className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Terminés</p>
-              <p className="text-2xl font-bold text-foreground">{stats.completed}</p>
-            </div>
-            <CheckCircle className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Coût Total</p>
-              <p className="text-2xl font-bold text-foreground">{formatCurrency(stats.totalCost)}</p>
-            </div>
-            <DollarSign className="w-8 h-8 text-purple-500" />
-          </div>
-        </div>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Ordres', value: stats.totalOrders },
+          { label: 'En attente', value: stats.pending, tone: 'warning' },
+          { label: 'En cours', value: stats.inProgress },
+          { label: 'Terminés', value: stats.completed, tone: 'success' },
+          { label: 'Coût total', value: formatCurrency(stats.totalCost) },
+        ]}
+      />
 
-      {/* Tabs */}
-      <div className="border-b border-border">
-        <nav className="flex space-x-8">
-          <button
-            onClick={() => setActiveTab('orders')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'orders'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
-            }`}
-          >
-            <Factory className="w-4 h-4 inline mr-2" />
-            Ordres de Production
-          </button>
-          <button
-            onClick={() => setActiveTab('recipes')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'recipes'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
-            }`}
-          >
-            <Package className="w-4 h-4 inline mr-2" />
-            Recettes
-          </button>
-        </nav>
-      </div>
+      <PageTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'orders', label: 'Ordres de Production', icon: Factory },
+          { id: 'recipes', label: 'Recettes', icon: Package },
+        ]}
+      />
 
       {/* New Order Form Modal */}
       {showNewOrderForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-lg p-6 w-full max-w-md">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-5 w-full max-w-md">
             <h3 className="text-lg font-semibold mb-4">Nouvel Ordre de Production</h3>
             <div className="space-y-4">
               <input
@@ -313,7 +242,7 @@ const Production = () => {
                 placeholder="Nom du produit"
                 value={newOrder.productName}
                 onChange={(e) => setNewOrder({...newOrder, productName: e.target.value})}
-                className="w-full px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -321,12 +250,12 @@ const Production = () => {
                   placeholder="Quantité"
                   value={newOrder.quantity}
                   onChange={(e) => setNewOrder({...newOrder, quantity: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <select
                   value={newOrder.unit}
                   onChange={(e) => setNewOrder({...newOrder, unit: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 >
                   <option value="unités">Unités</option>
                   <option value="kg">Kilogrammes</option>
@@ -337,7 +266,7 @@ const Production = () => {
               <select
                 value={newOrder.priority}
                 onChange={(e) => setNewOrder({...newOrder, priority: e.target.value})}
-                className="w-full px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
               >
                 <option value="low">Priorité Basse</option>
                 <option value="medium">Priorité Moyenne</option>
@@ -348,14 +277,14 @@ const Production = () => {
                 placeholder="Responsable"
                 value={newOrder.responsiblePerson}
                 onChange={(e) => setNewOrder({...newOrder, responsiblePerson: e.target.value})}
-                className="w-full px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
               />
               <input
                 type="number"
                 placeholder="Temps estimé (minutes)"
                 value={newOrder.estimatedTime}
                 onChange={(e) => setNewOrder({...newOrder, estimatedTime: e.target.value})}
-                className="w-full px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
               />
               <div className="flex gap-2 pt-4">
                 <button
@@ -381,7 +310,7 @@ const Production = () => {
       {activeTab === 'orders' && (
         <div className="space-y-4">
           {productionOrders.map((order) => (
-            <div key={order.id} className="bg-card border border-border rounded-lg p-6">
+            <div key={order.id} className="bg-card border border-border rounded-xl p-5">
               <div className="flex justify-between items-start mb-4">
                 <div>
                   <h4 className="font-semibold text-foreground flex items-center gap-2">
@@ -452,7 +381,7 @@ const Production = () => {
                 {order.status === 'pending' && (
                   <button
                     onClick={() => handleStatusChange(order.id, 'in_progress')}
-                    className="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 text-sm"
+                    className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm"
                   >
                     Démarrer
                   </button>
@@ -460,7 +389,7 @@ const Production = () => {
                 {order.status === 'in_progress' && (
                   <button
                     onClick={() => handleStatusChange(order.id, 'completed')}
-                    className="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
+                    className="px-4 py-2 bg-success text-success-foreground rounded-md hover:bg-success/90 text-sm"
                   >
                     Terminer
                   </button>
@@ -468,7 +397,7 @@ const Production = () => {
                 {order.status !== 'completed' && order.status !== 'cancelled' && (
                   <button
                     onClick={() => handleStatusChange(order.id, 'cancelled')}
-                    className="px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm"
+                    className="px-4 py-2 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 text-sm"
                   >
                     Annuler
                   </button>
@@ -484,7 +413,7 @@ const Production = () => {
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {recipes.map((recipe) => (
-              <div key={recipe.id} className="bg-card border border-border rounded-lg p-6">
+              <div key={recipe.id} className="bg-card border border-border rounded-xl p-5">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h4 className="font-semibold text-foreground">{recipe.name}</h4>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Gift, CreditCard, Plus, Check, X, DollarSign, Users, Calendar, BarChart3 } from 'lucide-react';
+import { PageHeader, PageTabs, StatStrip } from '../components/PageKit';
 import { getCurrencySymbol } from '../utils/currency';
 import { usePermissions } from '../contexts/PermissionsContext';
 
@@ -115,9 +116,9 @@ const GiftCards = () => {
   const [searchCode, setSearchCode] = useState('');
 
   const statusColors = {
-    active: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-    used: 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300',
-    expired: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+    active: 'bg-success-soft text-success dark:bg-success dark:text-success',
+    used: 'bg-muted text-foreground dark:bg-foreground dark:text-muted-foreground',
+    expired: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
   };
 
   const statusLabels = {
@@ -232,97 +233,33 @@ const GiftCards = () => {
   const stats = getStats();
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Cartes Cadeaux</h1>
-          <p className="text-muted-foreground mt-2">
-            Gérez l'émission et l'utilisation des cartes cadeaux
-          </p>
-        </div>
-        {canCreate && (
-          <button
-            onClick={() => setShowNewCardForm(true)}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            Nouvelle Carte Cadeau
-          </button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Cartes cadeaux" subtitle="Les cartes vendues et ce qu’il reste dessus">
+        {canCreate ? <button type="button" onClick={() => setShowNewCardForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" /> Nouvelle carte</button> : null}
+      </PageHeader>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Cartes</p>
-              <p className="text-2xl font-bold text-foreground">{stats.totalCards}</p>
-            </div>
-            <Gift className="w-8 h-8 text-primary" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Cartes Actives</p>
-              <p className="text-2xl font-bold text-foreground">{stats.activeCards}</p>
-            </div>
-            <Check className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Valeur Restante</p>
-              <p className="text-2xl font-bold text-foreground">{formatCurrency(stats.remainingValue)}</p>
-            </div>
-            <DollarSign className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Taux Utilisation</p>
-              <p className="text-2xl font-bold text-foreground">{stats.redemptionRate}%</p>
-            </div>
-            <BarChart3 className="w-8 h-8 text-purple-500" />
-          </div>
-        </div>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Cartes', value: stats.totalCards },
+          { label: 'Cartes actives', value: stats.activeCards },
+          { label: 'Valeur restante', value: formatCurrency(stats.remainingValue) },
+          { label: 'Déjà utilisé', value: `${stats.redemptionRate}%` },
+        ]}
+      />
 
-      {/* Tabs */}
-      <div className="border-b border-border">
-        <nav className="flex space-x-8">
-          <button
-            onClick={() => setActiveTab('cards')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'cards'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
-            }`}
-          >
-            <Gift className="w-4 h-4 inline mr-2" />
-            Cartes Cadeaux
-          </button>
-          <button
-            onClick={() => setActiveTab('transactions')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'transactions'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
-            }`}
-          >
-            <CreditCard className="w-4 h-4 inline mr-2" />
-            Transactions
-          </button>
-        </nav>
-      </div>
+      <PageTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'cards', label: 'Cartes Cadeaux', icon: Gift },
+          { id: 'transactions', label: 'Transactions', icon: CreditCard },
+        ]}
+      />
 
       {/* New Gift Card Form Modal */}
       {showNewCardForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-5 w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">Nouvelle Carte Cadeau</h3>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -332,12 +269,12 @@ const GiftCards = () => {
                   placeholder={`Valeur (${getCurrencySymbol('TND')})`}
                   value={newCard.value}
                   onChange={(e) => setNewCard({...newCard, value: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <select
                   value={newCard.expiryMonths}
                   onChange={(e) => setNewCard({...newCard, expiryMonths: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 >
                   <option value={6}>6 mois</option>
                   <option value={12}>12 mois</option>
@@ -350,14 +287,14 @@ const GiftCards = () => {
                   placeholder="Nom acheteur"
                   value={newCard.purchaser}
                   onChange={(e) => setNewCard({...newCard, purchaser: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="email"
                   placeholder="Email acheteur"
                   value={newCard.purchaserEmail}
                   onChange={(e) => setNewCard({...newCard, purchaserEmail: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -366,21 +303,21 @@ const GiftCards = () => {
                   placeholder="Nom bénéficiaire"
                   value={newCard.recipient}
                   onChange={(e) => setNewCard({...newCard, recipient: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="email"
                   placeholder="Email bénéficiaire"
                   value={newCard.recipientEmail}
                   onChange={(e) => setNewCard({...newCard, recipientEmail: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
               </div>
               <textarea
                 placeholder="Message personnalisé"
                 value={newCard.message}
                 onChange={(e) => setNewCard({...newCard, message: e.target.value})}
-                className="w-full px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 rows="3"
               />
               <div className="flex gap-2 pt-4">
@@ -413,14 +350,14 @@ const GiftCards = () => {
               placeholder="Rechercher par code, acheteur ou bénéficiaire..."
               value={searchCode}
               onChange={(e) => setSearchCode(e.target.value)}
-              className="flex-1 px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+              className="flex-1 h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
             />
           </div>
 
           {/* Cards Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {filteredCards.map((card) => (
-              <div key={card.id} className="bg-card border border-border rounded-lg p-6">
+              <div key={card.id} className="bg-card border border-border rounded-xl p-5">
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h4 className="font-semibold text-foreground font-mono">{card.code}</h4>
@@ -468,7 +405,7 @@ const GiftCards = () => {
                       step="0.01"
                       max={card.currentValue}
                       placeholder="Montant à débiter"
-                      className="flex-1 px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background text-sm"
+                      className="flex-1 h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background text-sm"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter') {
                           const amount = parseFloat(e.target.value);
@@ -508,19 +445,19 @@ const GiftCards = () => {
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Date
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Code Carte
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Type
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Montant
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Description
                     </th>
                   </tr>
@@ -539,14 +476,14 @@ const GiftCards = () => {
                         <td className="px-6 py-4">
                           <span className={`px-2 py-1 rounded-full text-xs ${
                             transaction.type === 'purchase' 
-                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
-                              : 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300'
+                              ? 'bg-success-soft text-success dark:bg-success dark:text-success'
+                              : 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text'
                           }`}>
                             {transaction.type === 'purchase' ? 'Achat' : 'Utilisation'}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm font-medium">
-                          <span className={transaction.amount >= 0 ? 'text-green-600' : 'text-red-600'}>
+                          <span className={transaction.amount >= 0 ? 'text-success' : 'text-destructive'}>
                             {transaction.amount >= 0 ? '+' : ''}{formatCurrency(transaction.amount)}
                           </span>
                         </td>

@@ -1,7 +1,7 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import './App.css';
-import { ADMIN_ROUTE_PERMISSIONS } from './utils/permissions';
+import { ADMIN_ROUTE_PERMISSIONS, USER_ADMIN_ROLES } from './utils/permissions';
 
 // Contexts
 import { AccessModeProvider } from './contexts/AccessModeContext';
@@ -14,6 +14,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Clients from './pages/Clients';
 import Licenses from './pages/Licenses';
+import Sales from './pages/Sales';
 import Modules from './pages/Modules';
 
 import POSGenerator from './pages/pos/POSGeneratorPage';
@@ -29,6 +30,8 @@ import AdminDashboardViewer from './pages/AdminDashboardViewer';
 import AdminDashboardAssign from './pages/AdminDashboardAssign';
 import AssignmentManager from './pages/AssignmentManager';
 import AdminNotifications from './pages/AdminNotifications';
+import AuditLog from './pages/AuditLog';
+import ErrorBoundary from './components/common/ErrorBoundary';
 
 // ============================================================================
 // JWT AUTHENTICATION - DISABLED FOR DEVELOPMENT
@@ -95,12 +98,23 @@ function PermissionRoute({ permission, children }) {
   return children;
 }
 
+// Role guard (advisory, like PermissionRoute): user management is for SUPER_ADMIN and ADMIN.
+function RoleRoute({ roles, children }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
+  return children;
+}
+
 function AppShell() {
   const { isUserMode } = useAccessMode();
+  const location = useLocation();
 
   return (
     <div className="h-full bg-background">
       <Layout>
+        {/* One broken page never blanks the whole admin (it used to: /pos-preview). */}
+        <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           {isUserMode ? (
             <>
@@ -112,6 +126,7 @@ function AppShell() {
             <>
               <Route path="/" element={<Dashboard />} />
               <Route path="/clients" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/clients']}><Clients /></PermissionRoute>} />
+              <Route path="/sales" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/sales']}><Sales /></PermissionRoute>} />
               <Route path="/licenses" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/licenses']}><Licenses /></PermissionRoute>} />
               <Route path="/modules" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/modules']}><Modules /></PermissionRoute>} />
               <Route path="/pos-generator" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/pos-generator']}><POSGenerator /></PermissionRoute>} />
@@ -126,10 +141,12 @@ function AppShell() {
               <Route path="/bi-dashboard/:dashboardId" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/bi-requests']}><AdminDashboardViewer /></PermissionRoute>} />
               <Route path="/bi-dashboard/:dashboardId/assign" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/bi-assignments']}><AdminDashboardAssign /></PermissionRoute>} />
               <Route path="/usb-manager" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/usb-manager']}><USBManager /></PermissionRoute>} />
-              <Route path="/user-management" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/user-management']}><UserManagement /></PermissionRoute>} />
+              <Route path="/user-management" element={<RoleRoute roles={USER_ADMIN_ROLES}><UserManagement /></RoleRoute>} />
+              <Route path="/audit-log" element={<PermissionRoute permission={ADMIN_ROUTE_PERMISSIONS['/audit-log']}><AuditLog /></PermissionRoute>} />
             </>
           )}
         </Routes>
+        </ErrorBoundary>
       </Layout>
       <Toaster 
         position="top-right"

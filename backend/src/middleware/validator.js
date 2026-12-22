@@ -2,7 +2,7 @@ const Joi = require('joi');
 
 const validate = (schema) => {
   return (req, res, next) => {
-    const { error } = schema.validate(req.body, {
+    const { error, value } = schema.validate(req.body, {
       abortEarly: false,
       stripUnknown: true
     });
@@ -20,6 +20,9 @@ const validate = (schema) => {
       });
     }
 
+    // Hand on the validated value: unknown keys stripped, defaults and conversions
+    // applied. Without this, `stripUnknown` had no effect on what controllers read.
+    req.body = value;
     next();
   };
 };

@@ -83,6 +83,17 @@ export default function POSGenerator() {
   // catalog is loaded so the seeded selection isn't clobbered by default-loading.
   const [searchParams] = useSearchParams();
   const licenseIdParam = searchParams.get('licenseId');
+
+  // The sector chosen automatically (the first one) applies its preset too, once the
+  // modules are loaded; a restored project (?licenseId=) keeps its own selection.
+  const moduleRowsLoaded = Object.keys(modulesHook.modulesByCategory).length > 0;
+  useEffect(() => {
+    if (licenseIdParam || !formData.sector || !moduleRowsLoaded) return;
+    const sector = sectorsHook.getSectorById(formData.sector);
+    if (sector) modulesHook.setModulesForSector(sector);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.sector, moduleRowsLoaded, sectorsHook.sectors, licenseIdParam]);
+
   const projectRestoredRef = useRef(false);
 
   useEffect(() => {
@@ -109,6 +120,7 @@ export default function POSGenerator() {
         }
         if (project.modules && project.modules.length > 0) {
           modulesHook.setSelectedModules(project.modules);
+          modulesHook.markSectorApplied(project.sector || null);
         }
 
         generatorHook.goToStep(2);
@@ -553,6 +565,8 @@ export default function POSGenerator() {
             selectedModules={modulesHook.selectedModules}
             onModuleToggle={modulesHook.toggleModule}
             isModuleRequired={modulesHook.isModuleRequired}
+            onSelectMany={modulesHook.selectModules}
+            onDeselectMany={modulesHook.deselectModules}
           />
         )}
 

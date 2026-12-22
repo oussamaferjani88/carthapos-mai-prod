@@ -10,6 +10,8 @@ function createIpcHandler(channel, ...args) {
     })
     .catch((error) => {
       console.error(`❌ IPC Error on channel '${channel}':`, error.message, error);
+      // The session ended (a till left on overnight): AuthContext shows the lock screen.
+      if (/Non authentifié/.test(error?.message || '')) window.dispatchEvent(new Event('pos:not-signed-in'));
       throw error;
     });
 }
@@ -22,6 +24,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Validation de licence
   validateLicense: () => createIpcHandler('validate-license'),
   activateLicense: () => createIpcHandler('activate-license'),
+  // Not through createIpcHandler: that logs its arguments, and the key is a secret.
+  activateWithKey: (licenseKey) => ipcRenderer.invoke('license:activate-with-key', licenseKey),
   
   // Gestion USB
   detectUSBDrives: () => createIpcHandler('detect-usb-drives'),
@@ -29,7 +33,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Base de données
   getDatabasePath: () => createIpcHandler('get-db-path'),
   getDatabaseStats: () => createIpcHandler('get-database-stats'),
-  query: (sql, params) => createIpcHandler('database:query', sql, params),
+  // Named read statements only (src/electron/security/namedQueries.cjs): free SQL is refused.
+  query: (name, params) => createIpcHandler('database:query', name, params),
   execute: (sql, params) => createIpcHandler('database:execute', sql, params),
 
   // Paramètres (Settings)
@@ -118,10 +123,74 @@ contextBridge.exposeInMainWorld('electronAPI', {
   authSessionSet: (userId, userData) => createIpcHandler('auth-session-set', userId, userData),
   authSessionClear: () => createIpcHandler('auth-session-clear'),
   authSessionPing: () => createIpcHandler('auth-session-ping'),
+  // Asks without counting as activity; not logged, it runs every 30 seconds.
+  authSessionOpen: () => ipcRenderer.invoke('auth-session-ping', false).then((result) => result?.success === true),
   
   // User management (enhanced)
   getAllUsers: () => createIpcHandler('get-all-users'),
   
+  // ── Modules enabled by the SIGNED licence (read-only; app-config.json cannot widen them) ──
+  getEnabledModules: () => createIpcHandler('license:enabled-modules'),
+  // What the signed-in SESSION may do per module (main process; the design chrome's navigation).
+  sessionAccess: () => createIpcHandler('session:access'),
+
+  // ── Designed Dashboard (read-only, Lecture on « dashboard » — no raw SQL from renderer) ──
+  dashboardKpis: () => createIpcHandler('dashboard:kpis'),
+  dashboardRevenueSeries: (period) => createIpcHandler('dashboard:revenue-series', period),
+  dashboardIntraday: () => createIpcHandler('dashboard:intraday'),
+  dashboardBestSellers: (limit) => createIpcHandler('dashboard:best-sellers', limit),
+  dashboardRecentTransactions: (limit) => createIpcHandler('dashboard:recent-transactions', limit),
+  dashboardInventory: () => createIpcHandler('dashboard:inventory'),
+  dashboardRegister: () => createIpcHandler('dashboard:register'),
+
+  // ── Designed Sales page (Lecture / Écriture on « sales »; prices and totals decided in main) ──
+  posCatalog: () => createIpcHandler('pos:catalog'),
+  posProductImages: () => createIpcHandler('pos:product-images'),
+  posFindProducts: (query) => createIpcHandler('pos:find-products', query),
+  posRegister: () => createIpcHandler('pos:register'),
+  posHeldTickets: () => createIpcHandler('pos:held-tickets'),
+  posHoldTicket: (ticket) => createIpcHandler('pos:hold-ticket', ticket),
+  posRecallTicket: (id) => createIpcHandler('pos:recall-ticket', id),
+  posTableOrder: (change) => createIpcHandler('pos:table-order', change),
+  posCheckout: (payment) => createIpcHandler('pos:checkout', payment),
+  // The ticket's customer, points and rewards (ipc-pos-loyalty-handlers.cjs)
+  posSaleCustomers: (query) => createIpcHandler('pos:sale-customers', query),
+  posLoyalty: () => createIpcHandler('pos:loyalty'),
+  posLoyaltySave: (change) => createIpcHandler('pos:loyalty-save', change),
+  posLoyaltyRewardSave: (reward) => createIpcHandler('pos:loyalty-reward-save', reward),
+  posLoyaltyRewardDelete: (id) => createIpcHandler('pos:loyalty-reward-delete', id),
+  posLoyaltyAdjust: (change) => createIpcHandler('pos:loyalty-adjust', change),
+  posLoyaltyHistory: (customerId) => createIpcHandler('pos:loyalty-history', customerId),
+  posRefundSearch: (query) => createIpcHandler('pos:refund-search', query),
+  posRefundSale: (saleId) => createIpcHandler('pos:refund-sale', saleId),
+  posRefund: (request) => createIpcHandler('pos:refund', request),
+  posOptionsSetup: () => createIpcHandler('pos:options-setup'),
+  posOptionsSave: (group) => createIpcHandler('pos:options-save', group),
+  posOptionsDelete: (id) => createIpcHandler('pos:options-delete', id),
+  posMenuSave: (menu) => createIpcHandler('pos:menu-save', menu),
+  posMenuOnSale: (productId, onSale) => createIpcHandler('pos:menu-on-sale', productId, onSale),
+  posTakeawayOrders: () => createIpcHandler('pos:takeaway-orders'),
+  posTakeawayHandover: (saleId, done) => createIpcHandler('pos:takeaway-handover', saleId, done),
+
+  // ── Designed Stock page (Lecture / Écriture on « inventory »; quantities only, never prices) ──
+  posStockList: () => createIpcHandler('pos:stock-list'),
+  posStockAdjust: (change) => createIpcHandler('pos:stock-adjust', change),
+  posStockRestock: (request) => createIpcHandler('pos:stock-restock', request),
+  posStockSetThreshold: (change) => createIpcHandler('pos:stock-set-threshold', change),
+  posPurchases: (supplierId) => createIpcHandler('pos:purchases', supplierId),
+  posSupplierAccounts: () => createIpcHandler('pos:supplier-accounts'),
+  posPurchaseReceive: (delivery) => createIpcHandler('pos:purchase-receive', delivery),
+  posPurchaseCancel: (id) => createIpcHandler('pos:purchase-cancel', id),
+  posSupplierPay: (payment) => createIpcHandler('pos:supplier-pay', payment),
+  posCountCurrent: () => createIpcHandler('pos:count-current'),
+  posCountHistory: () => createIpcHandler('pos:count-history'),
+  posCountStart: (family) => createIpcHandler('pos:count-start', family),
+  posCountSet: (line) => createIpcHandler('pos:count-set', line),
+  posCountCancel: () => createIpcHandler('pos:count-cancel'),
+  posCountClose: (options) => createIpcHandler('pos:count-close', options),
+  posVariantsSave: (item) => createIpcHandler('pos:variants-save', item),
+  posCatalogueImport: (list) => createIpcHandler('pos:catalogue-import', list),
+
   // ── Rapports (dedicated handlers — no raw SQL from renderer) ──
   reportDashboard: (opts) => createIpcHandler('report:dashboard', opts),
   reportSalesByPeriod: (opts) => createIpcHandler('report:sales-by-period', opts),
@@ -186,10 +255,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getStockMovements: (filters) => createIpcHandler('stock:get-movements', filters),
   addStockMovement: (data) => createIpcHandler('stock:add-movement', data),
   getStockSummary: () => createIpcHandler('stock:get-summary'),
-  
-  // Sauvegarde
-  saveBackup: (backupData) => createIpcHandler('save-backup', backupData),
-  cleanupOldBackups: () => createIpcHandler('cleanup-old-backups'),
   
   // BI Export
   exportBiData: () => createIpcHandler('bi:export'),
@@ -319,11 +384,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openCashDrawer: () => createIpcHandler('hardware:openCashDrawer'),
   getCashDrawerStatusHw: () => createIpcHandler('hardware:getCashDrawerStatus'),
 
-  // Backup
-  createBackup: (options) => createIpcHandler('hardware:createBackup', options),
-  getBackupHistory: () => createIpcHandler('hardware:getBackupHistory'),
-  restoreBackup: (data) => createIpcHandler('hardware:restoreBackup', data),
-  getBackupStatus: () => createIpcHandler('hardware:getBackupStatus'),
+  // Backups
+  backupStatus: () => createIpcHandler('backup:status'),
+  backupSave: (options) => createIpcHandler('backup:save', options),
+  backupChooseFolder: () => createIpcHandler('backup:choose-folder'),
+  backupForgetFolder: () => createIpcHandler('backup:forget-folder'),
+  backupClearNotice: () => createIpcHandler('backup:clear-notice'),
+  backupLookAt: (options) => createIpcHandler('backup:look-at', options),
+  backupRestore: (options) => createIpcHandler('backup:restore', options),
 
   // Notifications
   getNotificationSettingsHw: () => createIpcHandler('hardware:getNotificationSettings'),

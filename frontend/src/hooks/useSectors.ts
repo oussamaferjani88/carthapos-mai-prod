@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { posService } from '../services';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export const useSectors = () => {
   const [sectors, setSectors] = useState<any[]>([]);

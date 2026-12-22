@@ -1,5 +1,6 @@
 const express = require('express');
 const fs = require('fs');
+const { safeRemove } = require('../utils/safeRemove');
 const path = require('path');
 const { exec } = require('child_process');
 const { promisify } = require('util');
@@ -8,6 +9,10 @@ const { generatePOSApplication } = require('../utils/pos-generator');
 const BuildSystemManager = require('../utils/generators/BuildSystemManager');
 const { createLogger } = require('../utils/common/logger');
 const GitHubActionsService = require('../utils/githubActionsService');
+const { resolveInside, posBaseDir, realBase } = require('../utils/safePath');
+const { licenceForRequest, LICENCE_SELECT } = require('../utils/access');
+const { signLink, verifyLink } = require('../services/signedLinks');
+const posDelivery = require('../services/posDelivery');
 const router = express.Router();
 const prisma = new PrismaClient();
 const githubService = new GitHubActionsService();
@@ -20,11 +25,13 @@ router.post('/generate', async (req, res) => {
   const perfTimings = {};
   const routeStart = performance.now();
   try {
-    const { licenseId, outputPath } = req.body;
-
-    if (!licenseId) {
-      return res.status(400).json({ error: 'License ID is required' });
-    }
+    // The caller names a licence it may use (staff with pos.generate, or the client that owns
+    // it). The output folder is never taken from the request: ProjectBuilder writes under
+    // GENERATED_POS_PATH only.
+    const access = await licenceForRequest(req, { licenceId: req.body && req.body.licenseId, permission: 'pos.generate', allowOwner: true });
+    if (access.status) return res.status(access.status).json({ error: access.error });
+    const licenseId = access.licence.id;
+    const outputPath = undefined;
 
     // Récupérer la licence complète
     const tFetchLicense = performance.now();
@@ -48,6 +55,29 @@ router.post('/generate', async (req, res) => {
 
     if (!license.isActive) {
       return res.status(400).json({ error: 'License is not active' });
+    }
+
+    // One installer for every client (services/posDelivery.js): nothing is built here. The
+    // design is already saved on the licence; the POS receives it at activation with the
+    // licence key. The licence is marked ready and its download is the generic installer.
+    if (posDelivery.deliveryMode(license) === 'activation') {
+      await prisma.license.update({
+        where: { id: licenseId },
+        data: { buildStatus: 'completed', buildProjectPath: null, buildProjectName: posDelivery.GENERIC_MARKER, buildRunId: null }
+      });
+      posDelivery.prepareLocalInstaller(); // background, LOCAL_BUILD only; never throws
+      logger.info(`POS ready for activation (licence ${licenseId}) in ${(performance.now() - routeStart).toFixed(0)}ms`);
+      return res.json({
+        message: 'POS ready: download the installer and activate it with the licence key',
+        delivery: 'activation',
+        buildStatus: 'completed',
+        licenseId,
+        licenseKey: license.licenseKey,
+        path: null,
+        executablePath: null,
+        projectName: posDelivery.GENERIC_MARKER,
+        estimatedTime: '0 seconds'
+      });
     }
 
     // Generation mode:
@@ -100,10 +130,7 @@ router.post('/generate', async (req, res) => {
         localExecutablePath = rootExePath;
       }
 
-      const releaseFolder = path.join(result.outputPath, 'release');
-      if (fs.existsSync(releaseFolder)) {
-        fs.rmSync(releaseFolder, { recursive: true, force: true });
-      }
+      safeRemove(path.join(result.outputPath, 'release'), { root: result.outputPath, retries: 5 });
     }
 
     // Save build metadata to database (best-effort, non-blocking)
@@ -208,8 +235,10 @@ router.post('/generate', async (req, res) => {
 // GET /api/pos/build-status/:licenseId - Check GitHub Actions build status
 router.get('/build-status/:licenseId', async (req, res) => {
   try {
-    const { licenseId } = req.params;
-    
+    const access = await licenceForRequest(req, { licenceId: req.params.licenseId, permission: 'pos.view', allowOwner: true });
+    if (access.status) return res.status(access.status).json({ error: access.error });
+    const licenseId = access.licence.id;
+
     const license = await prisma.license.findUnique({
       where: { id: licenseId },
       select: {
@@ -263,8 +292,10 @@ router.get('/build-status/:licenseId', async (req, res) => {
 // DELETE /api/pos/cleanup/:licenseId - Delete build artifacts to free space
 router.delete('/cleanup/:licenseId', async (req, res) => {
   try {
-    const { licenseId } = req.params;
-    
+    const access = await licenceForRequest(req, { licenceId: req.params.licenseId, permission: 'pos.build', allowOwner: false });
+    if (access.status) return res.status(access.status).json({ error: access.error });
+    const licenseId = access.licence.id;
+
     const license = await prisma.license.findUnique({
       where: { id: licenseId },
       select: {
@@ -277,9 +308,11 @@ router.delete('/cleanup/:licenseId', async (req, res) => {
       return res.status(404).json({ error: 'License not found' });
     }
 
-    if (license.buildProjectPath && fs.existsSync(license.buildProjectPath)) {
-      console.log(`🧹 Cleaning up build directory: ${license.buildProjectPath}`);
-      fs.rmSync(license.buildProjectPath, { recursive: true, force: true });
+    // Only ever a folder strictly inside GENERATED_POS_PATH (links resolved).
+    const projectDir = license.buildProjectPath ? resolveInside(posBaseDir(), license.buildProjectPath) : null;
+    if (projectDir) {
+      console.log(`🧹 Cleaning up build directory: ${projectDir}`);
+      safeRemove(projectDir, { root: realBase(posBaseDir()), retries: 5 });
       
       await prisma.license.update({
         where: { id: licenseId },
@@ -303,13 +336,16 @@ router.delete('/cleanup/:licenseId', async (req, res) => {
 // POST /api/pos/build - Builder une application POS existante
 router.post('/build', async (req, res) => {
   try {
-    const { projectPath, platform } = req.body;
-
-    if (!projectPath) {
-      return res.status(400).json({ error: 'Project path is required' });
+    // Staff only (pos.build). The project is the licence's own generated folder, resolved
+    // inside GENERATED_POS_PATH; a body projectPath is only a lookup key, never a path.
+    const access = await licenceForRequest(req, { licenceId: req.body && req.body.licenseId, legacyPath: req.body && req.body.projectPath, permission: 'pos.build', allowOwner: false });
+    if (access.status) return res.status(access.status).json({ error: access.error });
+    const { platform } = req.body;
+    if (platform && !['win', 'mac', 'linux'].includes(platform)) {
+      return res.status(400).json({ error: 'Unknown platform' });
     }
-
-    if (!fs.existsSync(projectPath)) {
+    const projectPath = access.licence.buildProjectPath ? resolveInside(posBaseDir(), access.licence.buildProjectPath) : null;
+    if (!projectPath) {
       return res.status(404).json({ error: 'Project path not found' });
     }
 
@@ -411,10 +447,10 @@ router.get('/templates', async (req, res) => {
       if (fs.existsSync(templateConfigPath)) {
         try {
           const templateConfig = JSON.parse(fs.readFileSync(templateConfigPath, 'utf8'));
+          const { path: _ignored, ...publicConfig } = templateConfig;
           templates.push({
             id: dir,
-            path: templatePath,
-            ...templateConfig
+            ...publicConfig
           });
         } catch (parseError) {
           console.error(`Error parsing template config for ${dir}:`, parseError);
@@ -432,8 +468,83 @@ router.get('/templates', async (req, res) => {
 
 
 router.get('/download', async (req, res) => {
-  const requestedPath = req.query.path;
-  const licenseIdParam = req.query.licenseId; // Optional: can provide license ID directly
+  // The caller names a LICENCE it may use (?licenseId=, or the portal's legacy ?path=, which
+  // is only compared with the licence's stored buildProjectPath). The folder served and
+  // later deleted is that licence's own, resolved strictly inside GENERATED_POS_PATH with
+  // links followed. Anything else: 404. Nothing from the request reaches the filesystem.
+  const access = await licenceForRequest(req, { licenceId: req.query.licenseId, legacyPath: req.query.path, permission: 'pos.view', allowOwner: true });
+  if (access.status) return res.status(access.status).json({ error: access.error });
+  return serveProjectDownload(req, res, access.licence);
+});
+
+// GET /api/pos/download-url?licenseId= — a link a browser can follow without a header
+// (the portal's token is not sent on a navigation). Sign-in and licence ownership are
+// checked here; the link names that licence's installer only and expires in 5 minutes
+// (services/signedLinks.js).
+router.get('/download-url', async (req, res) => {
+  const access = await licenceForRequest(req, { licenceId: req.query.licenseId, permission: 'pos.view', allowOwner: true });
+  if (access.status) return res.status(access.status).json({ error: access.error });
+  // The generic installer, when published, is a public file: the link goes straight there.
+  const published = posDelivery.isGenericDelivery(access.licence) && posDelivery.externalInstallerUrl();
+  if (published) return res.json({ success: true, data: { url: published, expiresAt: null } });
+  // Local generic installer not built yet: say so here, where the portal shows the message
+  // (a navigation to the signed link would only show the browser a JSON error).
+  if (posDelivery.isGenericDelivery(access.licence) && !posDelivery.localInstaller()) {
+    posDelivery.prepareLocalInstaller();
+    return res.status(503).json({
+      error: "L'installateur est en cours de préparation. Réessayez dans quelques minutes.",
+      code: 'INSTALLER_PREPARING'
+    });
+  }
+  const { token, expiresAt } = signLink('pos-installer', access.licence.id);
+  return res.json({ success: true, data: { url: `/api/pos/download/signed?dl=${encodeURIComponent(token)}`, expiresAt } });
+});
+
+// GET /api/pos/download/signed?dl= — public route: the signed link IS the authorisation.
+// Bad, tampered, expired or other-kind links: 401. Streams the file (res.download).
+router.get('/download/signed', async (req, res) => {
+  const licenceId = verifyLink('pos-installer', req.query.dl);
+  if (!licenceId) return res.status(401).json({ error: 'Invalid or expired download link.', code: 'LINK_INVALID' });
+  const licence = await prisma.license.findUnique({ where: { id: licenceId }, select: LICENCE_SELECT });
+  if (!licence) return res.status(404).json({ error: 'License not found' });
+  res.setHeader('Cache-Control', 'no-store');
+  return serveProjectDownload(req, res, licence);
+});
+
+/**
+ * The generic installer (the same file for every client; never deleted after a download).
+ * Published: a redirect. Local: streamed from the build cache; not built yet: 503 while it
+ * is built in the background.
+ */
+function serveGenericInstaller(res) {
+  const published = posDelivery.externalInstallerUrl();
+  if (published) return res.redirect(302, published);
+  const installer = posDelivery.localInstaller();
+  if (!installer) {
+    posDelivery.prepareLocalInstaller();
+    return res.status(503).json({
+      error: "L'installateur est en cours de préparation. Réessayez dans quelques minutes.",
+      code: 'INSTALLER_PREPARING'
+    });
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  return res.download(installer.path, installer.file);
+}
+
+/**
+ * Serve the generated POS of an AUTHORISED licence (the caller checked access): the
+ * installer (streamed), or the source zip on Render. Recovery from GitHub when the local
+ * folder is gone.
+ */
+async function serveProjectDownload(req, res, authorizedLicence) {
+  if (posDelivery.isGenericDelivery(authorizedLicence)) return serveGenericInstaller(res);
+  const requestedPath = authorizedLicence.buildProjectPath
+    ? resolveInside(posBaseDir(), authorizedLicence.buildProjectPath, { mustExist: false })
+    : null;
+  if (!requestedPath) {
+    return res.status(404).json({ error: 'No generated POS for this licence' });
+  }
+  const licenseIdParam = authorizedLicence.id;
   // Set when the recovery branch re-fetches + extracts a fresh artifact; may
   // differ from `requestedPath`, so track it for cleanup after a successful serve.
   let recoveredPath = null;
@@ -448,19 +559,17 @@ router.get('/download', async (req, res) => {
   const cleanupProjectDirs = () => {
     const toDelete = [...new Set([requestedPath, recoveredPath].filter(Boolean))];
     for (const dir of toDelete) {
-      if (!dir || !fs.existsSync(dir)) continue;
+      // Re-check at deletion time: only a folder strictly inside the base, links resolved.
+      const inside = resolveInside(posBaseDir(), dir);
+      if (!inside) continue;
       try {
-        fs.rmSync(dir, { recursive: true, force: true });
+        safeRemove(inside, { root: realBase(posBaseDir()), retries: 5 });
         console.log(`🧹 Cleaned up project directory after download: ${dir}`);
       } catch (cleanupError) {
         console.warn(`⚠️ Cleanup failed for ${dir} (non-fatal): ${cleanupError.message}`);
       }
     }
   };
-
-  if (!requestedPath && !licenseIdParam) {
-    return res.status(400).json({ error: 'Path parameter or licenseId is required' });
-  }
 
   logger.info(`[DOWNLOAD] Requested path: ${requestedPath}, License ID: ${licenseIdParam}`);
 
@@ -469,55 +578,8 @@ router.get('/download', async (req, res) => {
     try {
       logger.info(`🔍 Path missing: ${requestedPath}. Attempting recovery from DB...`);
       
-      let license = null;
-      
-      // Try to find by path first
-      if (requestedPath) {
-        license = await prisma.license.findFirst({
-          where: { buildProjectPath: requestedPath },
-          select: {
-            id: true,
-            buildRunId: true,
-            buildStatus: true,
-            buildProjectName: true,
-            buildProjectPath: true,
-            licenseKey: true
-          }
-        });
-        
-        if (!license) {
-          logger.warn(`❌ No license found for path: ${requestedPath}`);
-        }
-      }
-      
-      // If not found by path, try by licenseId
-      if (!license && licenseIdParam) {
-        logger.info(`Trying to find license by ID: ${licenseIdParam}`);
-        license = await prisma.license.findUnique({
-          where: { id: licenseIdParam },
-          select: {
-            id: true,
-            buildRunId: true,
-            buildStatus: true,
-            buildProjectName: true,
-            buildProjectPath: true,
-            licenseKey: true
-          }
-        });
-        
-        if (license && license.buildProjectPath) {
-          logger.info(`✅ Found license by ID with path: ${license.buildProjectPath}`);
-          // Use the path from database
-          const dbPath = license.buildProjectPath;
-          if (fs.existsSync(dbPath)) {
-            logger.info(`Path from DB exists, using it: ${dbPath}`);
-            // Continue with database path
-          } else {
-            logger.warn(`Path from DB also doesn't exist: ${dbPath}`);
-          }
-        }
-      }
-      
+      const license = authorizedLicence;
+
       if (license && license.buildRunId && license.buildStatus === 'completed') {
         // We have a license pointing to this path. Check GitHub.
         logger.info(`Found license with runId: ${license.buildRunId}, checking GitHub...`);
@@ -529,7 +591,7 @@ router.get('/download', async (req, res) => {
             logger.info('✅ Found valid build on GitHub. Restoring artifacts...');
             
             // Use the actual path from database if available
-            const actualPath = license.buildProjectPath || requestedPath;
+            const actualPath = requestedPath;
             
             // Use stored project name from database
             const projectName = license.buildProjectName || path.basename(actualPath);
@@ -609,41 +671,7 @@ router.get('/download', async (req, res) => {
       } else {
         logger.warn(`No valid license found for path: ${requestedPath}`);
         
-        // Try to fetch any recent builds to diagnose the issue
-        try {
-          const recentBuilds = await prisma.license.findMany({
-            where: {
-              buildStatus: { not: null }
-            },
-            select: {
-              id: true,
-              buildStatus: true,
-              buildProjectPath: true,
-              buildProjectName: true,
-              createdAt: true
-            },
-            orderBy: { updatedAt: 'desc' },
-            take: 3
-          });
-          
-          logger.info('Recent builds in database:', JSON.stringify(recentBuilds, null, 2));
-          
-          return res.status(404).json({ 
-            error: 'Path not found - no valid build record', 
-            path: requestedPath,
-            diagnostics: {
-              recentBuilds: recentBuilds.length > 0 ? recentBuilds : [],
-              suggestion: recentBuilds.length === 0 
-                ? 'No builds found in database. Check if generation completed successfully.'
-                : 'Build record exists but path doesn\'t match. Try regenerating the POS.'
-            }
-          });
-        } catch (diagnosticError) {
-          return res.status(404).json({ 
-            error: 'Path not found - no valid build record', 
-            path: requestedPath 
-          });
-        }
+        return res.status(404).json({ error: 'Path not found - no valid build record' });
       }
     } catch (dbError) {
       logger.error('Error during recovery check:', dbError);
@@ -657,16 +685,7 @@ router.get('/download', async (req, res) => {
 
   // Check if there's a pending build for this path (Normal flow)
   try {
-    const license = await prisma.license.findFirst({
-      where: { buildProjectPath: requestedPath },
-      select: {
-        id: true,
-        buildRunId: true,
-        buildStatus: true,
-        buildProjectName: true,
-        licenseKey: true
-      }
-    });
+    const license = authorizedLicence;
     
     // Check if .exe file already exists in dist/ folder
     const distFolder = path.join(requestedPath, 'dist');
@@ -832,7 +851,7 @@ router.get('/download', async (req, res) => {
               fs.copyFileSync(installerPath, rootExePath);
             }
             if (searchPath.endsWith(path.sep + 'release')) {
-              fs.rmSync(searchPath, { recursive: true, force: true });
+              safeRemove(searchPath, { root: requestedPath, retries: 5 });
             }
             installerPath = rootExePath;
           }
@@ -855,7 +874,7 @@ router.get('/download', async (req, res) => {
                 fs.copyFileSync(installerPath, rootExePath);
               }
               if (searchPath.endsWith(path.sep + 'release')) {
-                fs.rmSync(searchPath, { recursive: true, force: true });
+                safeRemove(searchPath, { root: requestedPath, retries: 5 });
               }
               installerPath = rootExePath;
             }
@@ -960,58 +979,29 @@ router.get('/download', async (req, res) => {
       console.log(`✅ Successfully downloaded: ${fileName}`);
       // Free disk space now that the installer reached the browser. The DB is
       // left untouched so the recovery path can re-serve this on the next
-      // request if needed (buildStatus stays 'completed').
-      cleanupProjectDirs();
+      // request if needed (buildStatus stays 'completed'). A HEAD request (the portal
+      // checks availability with one) sends no body: nothing is cleaned then.
+      if (req.method === 'GET') cleanupProjectDirs();
     }
   });
-});
+}
 
 // GET /api/pos/sectors - Récupérer les secteurs d'activité disponibles
+// From the module catalogue (backend/config/moduleCatalog.json): `defaultModules` is the
+// sector preset as catalogue ids (the mandatory set, the sector's modules and their
+// dependencies); `editorTemplate` is the editor's sector template for that trade.
 router.get('/sectors', (req, res) => {
-  const sectors = [
-    {
-      id: 'restaurant',
-      name: 'Restaurant',
-      description: 'Gestion complète pour restaurants avec tables, commandes cuisine, etc.',
-      defaultModules: ['pos-core', 'tables', 'kitchen', 'inventory', 'reports'],
-      icon: '🍽️'
-    },
-    {
-      id: 'cafe',
-      name: 'Café / Bar',
-      description: 'Solution adaptée aux cafés et bars avec gestion rapide des commandes',
-      defaultModules: ['pos-core', 'quick-service', 'inventory', 'reports'],
-      icon: '☕'
-    },
-    {
-      id: 'retail',
-      name: 'Commerce de détail',
-      description: 'Caisse pour magasins et boutiques avec gestion des stocks',
-      defaultModules: ['pos-core', 'inventory', 'barcode', 'customer-management', 'reports'],
-      icon: '🛍️'
-    },
-    {
-      id: 'bakery',
-      name: 'Boulangerie / Pâtisserie',
-      description: 'Spécialisé pour boulangeries avec gestion des produits frais',
-      defaultModules: ['pos-core', 'inventory', 'production', 'customer-management', 'reports'],
-      icon: '🥖'
-    },
-    {
-      id: 'pharmacy',
-      name: 'Pharmacie',
-      description: 'Solution pour pharmacies avec gestion des médicaments',
-      defaultModules: ['pos-core', 'inventory', 'prescription', 'customer-management', 'reports'],
-      icon: '💊'
-    },
-    {
-      id: 'beauty',
-      name: 'Salon de beauté',
-      description: 'Gestion pour salons avec rendez-vous et services',
-      defaultModules: ['pos-core', 'appointments', 'services', 'customer-management', 'reports'],
-      icon: '💄'
-    }
-  ];
+  const catalog = require('../utils/moduleCatalog');
+  const sectors = catalog.SECTORS.map((sector) => ({
+    id: sector.id,
+    name: sector.name.fr,
+    nameEn: sector.name.en,
+    description: sector.description.fr,
+    descriptionEn: sector.description.en,
+    defaultModules: catalog.sectorPreset(sector.id),
+    editorTemplate: sector.editorTemplate,
+    icon: sector.icon
+  }));
 
   res.json({ sectors });
 });

@@ -4,8 +4,12 @@
  */
 
 const { ipcMain } = require('electron');
+// A return is a negative sale: sums are net by themselves, counts leave it out.
+const { averageSaleSql, saleCountSql } = require('../sales/refundSale.cjs');
 
 function registerReportsHandlers(ipcMainInstance, databaseManager) {
+  // The passed instance (main: the guarded one, security/channelRules.cjs), else Electron's.
+  const ipcMain = ipcMainInstance || require('electron').ipcMain;
   function getDb() { return databaseManager.getDatabase(); }
 
   function all(sql, params = []) {
@@ -94,22 +98,22 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const pr = prevRange(r);
 
       const current = await get(
-        `SELECT COUNT(*) as totalSales, COALESCE(SUM(total),0) as totalRevenue,
-                COALESCE(AVG(total),0) as avgSale, COUNT(DISTINCT customer_id) as uniqueCustomers
+        `SELECT ${saleCountSql()} as totalSales, COALESCE(SUM(total),0) as totalRevenue,
+                ${averageSaleSql()} as avgSale, COUNT(DISTINCT customer_id) as uniqueCustomers
          FROM sales WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?`,
         [r.start, r.end]
       );
 
       const previous = await get(
-        `SELECT COUNT(*) as totalSales, COALESCE(SUM(total),0) as totalRevenue,
-                COALESCE(AVG(total),0) as avgSale, COUNT(DISTINCT customer_id) as uniqueCustomers
+        `SELECT ${saleCountSql()} as totalSales, COALESCE(SUM(total),0) as totalRevenue,
+                ${averageSaleSql()} as avgSale, COUNT(DISTINCT customer_id) as uniqueCustomers
          FROM sales WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?`,
         [pr.start, pr.end]
       );
 
       const repeatRow = await get(
         `SELECT COUNT(*) as repeatCustomers FROM (
-           SELECT customer_id, COUNT(*) as vc FROM sales
+           SELECT customer_id, ${saleCountSql()} as vc FROM sales
            WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
              AND customer_id IS NOT NULL
            GROUP BY customer_id HAVING vc > 1
@@ -118,7 +122,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
 
       const prevRepeatRow = await get(
         `SELECT COUNT(*) as repeatCustomers FROM (
-           SELECT customer_id, COUNT(*) as vc FROM sales
+           SELECT customer_id, ${saleCountSql()} as vc FROM sales
            WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
              AND customer_id IS NOT NULL
            GROUP BY customer_id HAVING vc > 1
@@ -148,7 +152,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       if (isSingleDay) {
         rows = await all(
           `SELECT strftime('%H', created_at,'localtime') as label,
-                  COUNT(*) as sales, COALESCE(SUM(total),0) as revenue
+                  ${saleCountSql()} as sales, COALESCE(SUM(total),0) as revenue
            FROM sales WHERE DATE(created_at,'localtime') = ?
            GROUP BY label ORDER BY label`,
           [r.start]
@@ -156,7 +160,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       } else {
         rows = await all(
           `SELECT DATE(created_at,'localtime') as label,
-                  COUNT(*) as sales, COALESCE(SUM(total),0) as revenue
+                  ${saleCountSql()} as sales, COALESCE(SUM(total),0) as revenue
            FROM sales WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
            GROUP BY label ORDER BY label`,
           [r.start, r.end]
@@ -178,14 +182,14 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const r = dateRange(opts.period, opts.start, opts.end);
       const rows = await all(
         `SELECT COALESCE(NULLIF(p.family,''), p.category, 'Sans catégorie') as name,
-                COUNT(si.id) as count,
+                COALESCE(SUM(CASE WHEN si.quantity > 0 THEN 1 ELSE 0 END),0) as count,
                 COALESCE(SUM(si.quantity),0) as totalQuantity,
                 COALESCE(SUM(si.price * si.quantity),0) as totalRevenue
          FROM sale_items si
          JOIN products p ON si.product_id = p.id
          JOIN sales s ON si.sale_id = s.id
          WHERE DATE(s.created_at,'localtime') >= ? AND DATE(s.created_at,'localtime') <= ?
-         GROUP BY name ORDER BY totalRevenue DESC`,
+         GROUP BY COALESCE(NULLIF(p.family,''), p.category, 'Sans catégorie') ORDER BY totalRevenue DESC`,
         [r.start, r.end]
       );
       return { data: rows, dateRange: r };
@@ -204,7 +208,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const limit = opts.limit || 10;
       const rows = await all(
         `SELECT p.id, p.name, p.category, p.family,
-                COUNT(si.id) as salesCount,
+                COALESCE(SUM(CASE WHEN si.quantity > 0 THEN 1 ELSE 0 END),0) as salesCount,
                 COALESCE(SUM(si.quantity),0) as totalQuantity,
                 COALESCE(SUM(si.price * si.quantity),0) as totalRevenue
          FROM sale_items si
@@ -238,9 +242,9 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const params = [r.start, r.end];
 
       if (search) {
-        where += ` AND (s.id LIKE ? OR u.full_name LIKE ? OR c.name LIKE ? OR s.notes LIKE ?)`;
+        where += ` AND (s.id LIKE ? OR s.receipt_number LIKE ? OR u.full_name LIKE ? OR c.name LIKE ? OR s.notes LIKE ?)`;
         const q = `%${search}%`;
-        params.push(q, q, q, q);
+        params.push(q, q, q, q, q);
       }
       if (paymentMethod) {
         where += ` AND s.payment_method = ?`;
@@ -259,6 +263,9 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const transactions = await all(
         `SELECT s.id, s.total, s.tax, s.discount, s.subtotal, s.payment_method,
                 s.created_at, s.notes, s.table_id, s.customer_id, s.user_id,
+                s.receipt_number, s.status,
+                (SELECT o.receipt_number FROM sales o WHERE o.id = s.refund_of) as refund_of_receipt,
+                (SELECT COALESCE(-SUM(r.total), 0) FROM sales r WHERE r.refund_of = s.id) as refunded_total,
                 u.full_name as cashier_name,
                 c.name as customer_name,
                 rt.table_number
@@ -278,7 +285,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
         const ids = transactions.map(t => t.id);
         const placeholders = ids.map(() => '?').join(',');
         items = await all(
-          `SELECT si.sale_id, si.quantity, si.price, si.vat_rate, si.vat_amount,
+          `SELECT si.sale_id, si.quantity, si.price, si.vat_rate, si.vat_amount, si.detail,
                   p.name as product_name, p.category, p.family
            FROM sale_items si
            LEFT JOIN products p ON p.id = si.product_id
@@ -295,7 +302,8 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       }
 
       const result = transactions.map(t => {
-        const dt = t.created_at ? new Date(t.created_at) : null;
+        // SQLite's CURRENT_TIMESTAMP is UTC: read it as such, show the shop's time.
+        const dt = t.created_at ? new Date(`${String(t.created_at).replace(' ', 'T').replace(/Z$/, '')}Z`) : null;
         return {
           ...t,
           date: dt ? dt.toLocaleDateString('fr-FR') : '',
@@ -322,7 +330,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
     try {
       const r = dateRange(opts.period, opts.start, opts.end);
       const rows = await all(
-        `SELECT payment_method as method, COUNT(*) as count,
+        `SELECT payment_method as method, ${saleCountSql()} as count,
                 COALESCE(SUM(total),0) as revenue
          FROM sales WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
          GROUP BY payment_method ORDER BY revenue DESC`,
@@ -366,7 +374,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
         `SELECT sh.id, sh.user_id, sh.user_name, sh.opening_float, sh.closing_expected,
                 sh.closing_actual, sh.difference, sh.cash_sales, sh.card_sales, sh.other_sales,
                 sh.opened_at, sh.closed_at, sh.status, sh.note,
-                (SELECT COUNT(*) FROM sales s WHERE s.shift_id = sh.id) as sales_count,
+                (SELECT ${saleCountSql('s.')} FROM sales s WHERE s.shift_id = sh.id) as sales_count,
                 (SELECT COALESCE(SUM(s.total),0) FROM sales s WHERE s.shift_id = sh.id) as total_sales
          FROM shifts sh ${where}
          ORDER BY sh.${sortBy} ${sortDir}
@@ -395,7 +403,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       );
       const topSpenders = await all(
         `SELECT c.id, c.name, c.email, c.visit_count, c.total_spent, c.loyalty_points,
-                COUNT(s.id) as periodVisits, COALESCE(SUM(s.total),0) as periodSpent
+                ${saleCountSql('s.')} as periodVisits, COALESCE(SUM(s.total),0) as periodSpent
          FROM customers c
          JOIN sales s ON s.customer_id = c.id
          WHERE DATE(s.created_at,'localtime') >= ? AND DATE(s.created_at,'localtime') <= ?
@@ -408,7 +416,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
            COUNT(DISTINCT customer_id) as totalBuying,
            SUM(CASE WHEN vc > 1 THEN 1 ELSE 0 END) as repeatCount
          FROM (
-           SELECT customer_id, COUNT(*) as vc FROM sales
+           SELECT customer_id, ${saleCountSql()} as vc FROM sales
            WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
              AND customer_id IS NOT NULL
            GROUP BY customer_id
@@ -438,8 +446,8 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const r = dateRange(opts.period, opts.start, opts.end);
       const rows = await all(
         `SELECT u.id, u.full_name, u.username,
-                COUNT(s.id) as salesCount, COALESCE(SUM(s.total),0) as totalRevenue,
-                COALESCE(AVG(s.total),0) as avgSale
+                ${saleCountSql('s.')} as salesCount, COALESCE(SUM(s.total),0) as totalRevenue,
+                ${averageSaleSql('s.')} as avgSale
          FROM sales s
          JOIN users u ON u.id = s.user_id
          WHERE DATE(s.created_at,'localtime') >= ? AND DATE(s.created_at,'localtime') <= ?
@@ -461,8 +469,8 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const r = dateRange(opts.period, opts.start, opts.end);
       const rows = await all(
         `SELECT DATE(created_at,'localtime') as date,
-                COUNT(*) as sales, COALESCE(SUM(total),0) as revenue,
-                COALESCE(AVG(total),0) as avgTicket
+                ${saleCountSql()} as sales, COALESCE(SUM(total),0) as revenue,
+                ${averageSaleSql()} as avgTicket
          FROM sales WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
          GROUP BY date ORDER BY date`,
         [r.start, r.end]
@@ -482,7 +490,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const r = dateRange(opts.period, opts.start, opts.end);
       const rows = await all(
         `SELECT strftime('%H', created_at,'localtime') as hour,
-                COUNT(*) as sales, COALESCE(SUM(total),0) as revenue
+                ${saleCountSql()} as sales, COALESCE(SUM(total),0) as revenue
          FROM sales WHERE DATE(created_at,'localtime') >= ? AND DATE(created_at,'localtime') <= ?
          GROUP BY hour ORDER BY hour`,
         [r.start, r.end]
@@ -534,7 +542,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const startDate = shiftInfo.opened_at ? shiftInfo.opened_at.split(' ')[0] : null;
 
       const totals = await get(
-        `SELECT COUNT(*) as totalSales,
+        `SELECT ${saleCountSql()} as totalSales,
                 COALESCE(SUM(total),0) as totalRevenue,
                 COALESCE(SUM(tax),0) as totalTax,
                 COALESCE(SUM(discount),0) as totalDiscounts,
@@ -544,15 +552,15 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       );
 
       const paymentMethods = await all(
-        `SELECT payment_method, COUNT(*) as count, COALESCE(SUM(total),0) as total
+        `SELECT payment_method, ${saleCountSql()} as count, COALESCE(SUM(total),0) as total
          FROM sales WHERE shift_id = ? AND status != 'pending'
          GROUP BY payment_method ORDER BY total DESC`,
         [sid]
       );
 
       const refunds = await get(
-        `SELECT COUNT(*) as count, COALESCE(SUM(total),0) as total
-         FROM sales WHERE shift_id = ? AND status = 'refunded'`,
+        `SELECT COUNT(*) as count, COALESCE(-SUM(total),0) as total
+         FROM sales WHERE shift_id = ? AND status = 'refund'`,
         [sid]
       );
 
@@ -574,7 +582,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       );
 
       const cashierRows = await all(
-        `SELECT u.full_name AS name, COUNT(s.id) AS salesCount, COALESCE(SUM(s.total),0) AS totalRevenue
+        `SELECT u.full_name AS name, ${saleCountSql('s.')} AS salesCount, COALESCE(SUM(s.total),0) AS totalRevenue
          FROM sales s
          JOIN users u ON u.id = s.user_id
          WHERE s.shift_id = ? AND s.status != 'pending'
@@ -621,7 +629,8 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
           refundCount: refunds?.count || 0,
           refundTotal: refunds?.total || 0,
           openingFloat: shiftInfo.opening_float || 0,
-          closingExpected: (shiftInfo.opening_float || 0) + totalRevenue - xCardSales - xOtherSales,
+          paidOut: shiftInfo.paid_out || 0,
+          closingExpected: (shiftInfo.opening_float || 0) + totalRevenue - xCardSales - xOtherSales - (shiftInfo.paid_out || 0),
           byPaymentMethod: paymentMethods || [],
           byCashier: cashierRows || [],
           topProducts: topProducts || [],
@@ -660,7 +669,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       const sid = shift.id;
 
       const totals = await get(
-        `SELECT COUNT(*) as totalSales,
+        `SELECT ${saleCountSql()} as totalSales,
                 COALESCE(SUM(total),0) as totalRevenue,
                 COALESCE(SUM(tax),0) as totalTax,
                 COALESCE(SUM(discount),0) as totalDiscounts,
@@ -670,15 +679,15 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       );
 
       const paymentMethods = await all(
-        `SELECT payment_method, COUNT(*) as count, COALESCE(SUM(total),0) as revenue
+        `SELECT payment_method, ${saleCountSql()} as count, COALESCE(SUM(total),0) as revenue
          FROM sales WHERE shift_id = ? AND status != 'pending'
          GROUP BY payment_method ORDER BY revenue DESC`,
         [sid]
       );
 
       const refunds = await get(
-        `SELECT COUNT(*) as count, COALESCE(SUM(total),0) as total
-         FROM sales WHERE shift_id = ? AND status = 'refunded'`,
+        `SELECT COUNT(*) as count, COALESCE(-SUM(total),0) as total
+         FROM sales WHERE shift_id = ? AND status = 'refund'`,
         [sid]
       );
 
@@ -719,7 +728,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
       }
 
       const closingActual = opts.closing_actual != null ? opts.closing_actual : (opts.closing_amount != null ? opts.closing_amount : (shift.closing_actual || 0));
-      const closingExpected = (shift.opening_float || 0) + (totals?.totalRevenue || 0) - computedCardSales - computedOtherSales;
+      const closingExpected = (shift.opening_float || 0) + (totals?.totalRevenue || 0) - computedCardSales - computedOtherSales - (shift.paid_out || 0);
 
       const zReport = {
         shift_id: sid,

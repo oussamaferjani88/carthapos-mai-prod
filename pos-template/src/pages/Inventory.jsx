@@ -1,4 +1,6 @@
+import { shelfRows } from '../lib/productVariants';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { getCurrencySymbol } from '../utils/currency';
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAuth } from '../contexts/AuthContext';
@@ -17,64 +19,68 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
-import {
+import { ClipboardCheck,
   Package, AlertTriangle, TrendingDown, TrendingUp, DollarSign, Tag, Truck,
   Search, Filter, RefreshCw, History, ArrowDown, ArrowUp, ArrowRight,
-  Plus, Edit, Trash2, Eye, Download, Upload, Copy, Settings, X, Check,
+  Edit, Trash2, Eye, Download, Upload, Copy, Settings, X, Check,
   FileText, ClipboardList, Scan, ChevronLeft, ChevronRight,
   ShoppingCart, RotateCcw, Minus, Box, Warehouse, Activity,
   ArrowUpDown, Calendar, User, Layers, CircleDot
 } from 'lucide-react';
+import { useStockWork } from './stock/StockWork';
 
 const ITEMS_PER_PAGE = 25;
 
 const MOVEMENT_TYPES = [
-  { value: 'in', label: 'Entrée', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { value: 'out', label: 'Sortie', color: 'text-red-600', bg: 'bg-red-50' },
-  { value: 'sale', label: 'Vente', color: 'text-red-600', bg: 'bg-red-50' },
-  { value: 'purchase', label: 'Achat', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { value: 'return', label: 'Retour', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { value: 'initial', label: 'Initial', color: 'text-emerald-600', bg: 'bg-emerald-50' },
-  { value: 'adjustment', label: 'Ajustement', color: 'text-orange-600', bg: 'bg-orange-50' },
-  { value: 'correction', label: 'Correction', color: 'text-orange-600', bg: 'bg-orange-50' },
-  { value: 'waste', label: 'Déchet/Perte', color: 'text-red-600', bg: 'bg-red-50' },
+  { value: 'in', label: 'Entrée', color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'out', label: 'Sortie', color: 'text-destructive', bg: 'bg-destructive-soft' },
+  { value: 'sale', label: 'Vente', color: 'text-destructive', bg: 'bg-destructive-soft' },
+  { value: 'purchase', label: 'Achat', color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'return', label: 'Retour', color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'initial', label: 'Initial', color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'adjustment', label: 'Ajustement', color: 'text-warning', bg: 'bg-warning-soft' },
+  { value: 'correction', label: 'Correction', color: 'text-warning', bg: 'bg-warning-soft' },
+  { value: 'waste', label: 'Déchet/Perte', color: 'text-destructive', bg: 'bg-destructive-soft' },
 ];
 
 function getMovementStyle(type) {
   const found = MOVEMENT_TYPES.find(m => m.value === type);
-  return found || { value: type, label: type, color: 'text-gray-600', bg: 'bg-gray-50' };
+  return found || { value: type, label: type, color: 'text-muted-foreground', bg: 'bg-muted' };
 }
 
 function getStockStatus(stock, minStock) {
-  if (stock < 0) return { text: `Dette (${stock})`, variant: 'destructive', color: 'text-red-700', bg: 'bg-red-100' };
-  if (stock === 0) return { text: 'Rupture', variant: 'destructive', color: 'text-red-600', bg: 'bg-red-50' };
-  if (minStock > 0 && stock <= minStock) return { text: 'Stock faible', variant: 'outline', color: 'text-amber-600', bg: 'bg-amber-50' };
-  return { text: 'En stock', variant: 'default', color: 'text-emerald-600', bg: 'bg-emerald-50' };
+  if (stock < 0) return { text: `Dette (${stock})`, variant: 'destructive', color: 'text-destructive', bg: 'bg-destructive-soft' };
+  if (stock === 0) return { text: 'Rupture', variant: 'destructive', color: 'text-destructive', bg: 'bg-destructive-soft' };
+  if (minStock > 0 && stock <= minStock) return { text: 'Stock faible', variant: 'outline', color: 'text-warning', bg: 'bg-warning-soft' };
+  return { text: 'En stock', variant: 'default', color: 'text-success', bg: 'bg-success-soft' };
 }
 
 function Skeleton({ className }) {
   return <div className={`animate-pulse bg-muted rounded ${className}`} />;
 }
 
-export default function Inventory() {
+/** The stock, or one of its two jobs (deliveries, counting) when the address says so. */
+export default function InventoryPage({ enabledModules }) {
+  const { page, actions } = useStockWork(enabledModules);
+  return page ?? <Inventory actions={actions} />;
+}
+
+function Inventory({ actions }) {
   const { config: electronConfig } = useAppConfig();
   const { user } = useAuth();
   const { canCreate, canUpdate, canDelete, canManage } = usePermissions('inventory');
-  const supPerms = usePermissions('suppliers');
   const canEdit = canUpdate; // legacy alias (stock adjustments)
-  const permsRef = useRef({ canCreate, canUpdate, canDelete, sup: supPerms });
-  permsRef.current = { canCreate, canUpdate, canDelete, sup: supPerms };
-  const permGuard = useCallback((action, scope = 'inventory') => {
-    const p = permsRef.current;
-    const src = scope === 'suppliers' ? p.sup : p;
+  const permsRef = useRef({ canCreate, canUpdate, canDelete });
+  permsRef.current = { canCreate, canUpdate, canDelete };
+  const permGuard = useCallback((action) => {
+    const src = permsRef.current;
     const ok = action === 'create' ? src.canCreate : action === 'delete' ? src.canDelete : src.canUpdate;
     if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur ce module.");
     return ok;
   }, []);
 
-  const isSupplierEnabled = electronConfig?.modules
-    ? electronConfig.modules.some(m => (m.name || m) === 'suppliers' && m.isEnabled !== false)
-    : false;
+  // The signed licence decides (StockWork): no supplier anywhere without its module.
+  const isSupplierEnabled = Boolean(actions.receive);
 
   const getConfig = useCallback(() => {
     if (electronConfig?.theme) return POSConfiguration.createConfig(electronConfig.theme);
@@ -86,8 +92,8 @@ export default function Inventory() {
   const formatPrice = useCallback((v) => {
     const val = parseFloat(v) || 0;
     return config.currencyPosition === 'before'
-      ? `${config.currency}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${config.currency}`;
+      ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
   }, [config]);
 
   const formatDateTime = useCallback((d) => {
@@ -103,7 +109,6 @@ export default function Inventory() {
   const [activeTab, setActiveTab] = useState('inventory');
   const [products, setProducts] = useState([]);
   const [families, setFamilies] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
   const [vatRates, setVatRates] = useState([]);
   const [movements, setMovements] = useState([]);
   const [movementSummary, setMovementSummary] = useState(null);
@@ -139,11 +144,6 @@ export default function Inventory() {
   const [movEndDate, setMovEndDate] = useState('');
   const [movPage, setMovPage] = useState(1);
 
-  const [supplierDialogOpen, setSupplierDialogOpen] = useState(false);
-  const [editingSupplier, setEditingSupplier] = useState(null);
-  const [supplierForm, setSupplierForm] = useState({ name: '', contact: '', phone: '', email: '', address: '', notes: '' });
-  const [supplierSearch, setSupplierSearch] = useState('');
-
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [toast, setToast] = useState(null);
@@ -159,15 +159,13 @@ export default function Inventory() {
     if (!window.electronAPI) return;
     try {
       setLoading(true);
-      const [prods, fams, sups, vats] = await Promise.all([
+      const [prods, fams, vats] = await Promise.all([
         window.electronAPI.getProducts(),
         window.electronAPI.getFamilies?.() || [],
-        window.electronAPI.getSuppliers?.() || [],
         window.electronAPI.getVatRates?.() || [],
       ]);
-      setProducts(prods || []);
+      setProducts(shelfRows(prods || []));
       setFamilies((fams || []).map(f => f.name).filter(Boolean));
-      setSuppliers(sups || []);
       setVatRates(vats || []);
     } catch (e) { console.error('[Inventory] Load error:', e); }
     finally { setLoading(false); }
@@ -375,11 +373,11 @@ export default function Inventory() {
   }, [selectedIds, products, user, loadData, showToast]);
 
   const handleExportCSV = useCallback((data, filename) => {
-    const headers = ['Nom', 'Famille', 'Fournisseur', 'Stock', 'Stock Min', 'Prix Achat', 'Prix Vente', 'Valeur', 'Code-barres', 'Unité'];
+    const headers = ['Nom', 'Famille', ...(isSupplierEnabled ? ['Fournisseur'] : []), 'Stock', 'Stock Min', 'Prix Achat', 'Prix Vente', 'Valeur', 'Code-barres', 'Unité'];
     const rows = (data || filteredProducts).map(p => {
       const isNonManaged = p.manage_stock === 0 || p.manage_stock === false;
       return [
-        p.name, p.family || p.category || '', p.supplier || '', isNonManaged ? 'Non géré' : (p.stock || 0), isNonManaged ? '' : (p.min_stock || 0),
+        p.name, p.family || p.category || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), isNonManaged ? 'Non géré' : (p.stock || 0), isNonManaged ? '' : (p.min_stock || 0),
         p.cost_price || 0, p.price || 0, isNonManaged ? '0.00' : ((p.cost_price || p.price) * (p.stock || 0)).toFixed(2),
         p.barcode || '', p.unit || ''
       ];
@@ -391,7 +389,7 @@ export default function Inventory() {
     a.href = url; a.download = `${filename}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click(); URL.revokeObjectURL(url);
     showToast('Export téléchargé');
-  }, [filteredProducts, showToast]);
+  }, [filteredProducts, showToast, isSupplierEnabled]);
 
   const handleDeleteProduct = useCallback(async (product) => {
     if (!permGuard('delete')) return;
@@ -402,33 +400,6 @@ export default function Inventory() {
     } catch (e) { showToast('Erreur: ' + e.message, 'error'); }
     setConfirmDelete(null);
   }, [user, loadData, showToast]);
-
-  const handleSupplierSave = useCallback(async () => {
-    if (!supplierForm.name.trim()) return;
-    if (!permGuard(editingSupplier ? 'update' : 'create', 'suppliers')) return;
-    try {
-      if (editingSupplier) {
-        await window.electronAPI.updateSupplier(editingSupplier.id, supplierForm);
-        showToast('Fournisseur mis à jour');
-      } else {
-        await window.electronAPI.addSupplier(supplierForm);
-        showToast('Fournisseur ajouté');
-      }
-      setSupplierDialogOpen(false);
-      setEditingSupplier(null);
-      setSupplierForm({ name: '', contact: '', phone: '', email: '', address: '', notes: '' });
-      await loadData();
-    } catch (e) { showToast('Erreur: ' + e.message, 'error'); }
-  }, [supplierForm, editingSupplier, loadData, showToast]);
-
-  const handleDeleteSupplier = useCallback(async (id) => {
-    if (!permGuard('delete', 'suppliers')) return;
-    try {
-      await window.electronAPI.deleteSupplier(id);
-      showToast('Fournisseur supprimé');
-      await loadData();
-    } catch (e) { showToast('Erreur: ' + e.message, 'error'); }
-  }, [loadData, showToast]);
 
   const handleOpenDetails = useCallback(async (product) => {
     setDetailsProduct(product);
@@ -477,7 +448,7 @@ export default function Inventory() {
       {/* TOAST */}
       {toast && (
         <div className={`fixed top-4 right-4 z-[100] px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 animate-in slide-in-from-top-4 fade-in-0 duration-300 ${
-          toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'
+          toast.type === 'error' ? 'bg-destructive text-destructive-foreground' : 'bg-success text-success-foreground'
         }`}>
           {toast.type === 'error' ? <AlertTriangle className="h-4 w-4" /> : <Check className="h-4 w-4" />}
           {toast.msg}
@@ -495,6 +466,8 @@ export default function Inventory() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {actions.receive ? <Button variant="outline" size="sm" onClick={actions.receive}><Truck className="h-4 w-4 mr-1" /> Réceptions</Button> : null}
+          <Button variant="outline" size="sm" onClick={actions.count}><ClipboardCheck className="h-4 w-4 mr-1" /> Compter le stock</Button>
           <Button variant="outline" size="sm" onClick={() => handleExportCSV(null, 'inventaire')} disabled={!canManage}>
             <Download className="h-4 w-4 mr-1" /> Exporter
           </Button>
@@ -507,14 +480,14 @@ export default function Inventory() {
       {/* STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Total produits', value: stats.total, icon: Package, color: '#3b82f6', bg: '#eff6ff' },
-          { label: 'Stock faible', value: stats.lowStock, icon: TrendingDown, color: '#f59e0b', bg: '#fffbeb' },
-          { label: 'Ruptures', value: stats.outOfStock, icon: AlertTriangle, color: '#ef4444', bg: '#fef2f2' },
-          { label: 'Valeur stock (coût)', value: formatPrice(stats.invValue), icon: DollarSign, color: '#8b5cf6', bg: '#f5f3ff' },
-          { label: 'Prix moyen achat', value: formatPrice(stats.avgCost), icon: ShoppingCart, color: '#06b6d4', bg: '#ecfeff' },
-          { label: 'Unités totales', value: stats.totalStock.toLocaleString(), icon: Box, color: '#22c55e', bg: '#f0fdf4' },
-          { label: 'Familles', value: stats.familiesCount, icon: Tag, color: '#ec4899', bg: '#fdf2f8' },
-          ...(isSupplierEnabled ? [{ label: 'Fournisseurs', value: stats.suppliersCount, icon: Truck, color: '#f97316', bg: '#fff7ed' }] : []),
+          { label: 'Total produits', value: stats.total, icon: Package, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
+          { label: 'Stock faible', value: stats.lowStock, icon: TrendingDown, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' },
+          { label: 'Ruptures', value: stats.outOfStock, icon: AlertTriangle, color: '#ef4444', bg: 'color-mix(in srgb, #ef4444 15%, transparent)' },
+          { label: 'Valeur stock (coût)', value: formatPrice(stats.invValue), icon: DollarSign, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
+          { label: 'Prix moyen achat', value: formatPrice(stats.avgCost), icon: ShoppingCart, color: '#06b6d4', bg: 'color-mix(in srgb, #06b6d4 15%, transparent)' },
+          { label: 'Unités totales', value: stats.totalStock.toLocaleString(), icon: Box, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
+          { label: 'Familles', value: stats.familiesCount, icon: Tag, color: '#ec4899', bg: 'color-mix(in srgb, #ec4899 15%, transparent)' },
+          ...(isSupplierEnabled ? [{ label: 'Fournisseurs', value: stats.suppliersCount, icon: Truck, color: '#f97316', bg: 'color-mix(in srgb, #f97316 15%, transparent)' }] : []),
         ].map((stat, i) => (
           <Card key={i} className="transition-all hover:shadow-md hover:scale-[1.02]">
             <CardContent className="p-3">
@@ -537,9 +510,6 @@ export default function Inventory() {
         <TabsList className="h-10">
           <TabsTrigger value="inventory" className="text-xs"><Package className="h-3.5 w-3.5 mr-1" />Inventaire</TabsTrigger>
           <TabsTrigger value="movements" className="text-xs"><History className="h-3.5 w-3.5 mr-1" />Mouvements</TabsTrigger>
-          {isSupplierEnabled && (
-            <TabsTrigger value="suppliers" className="text-xs"><Truck className="h-3.5 w-3.5 mr-1" />Fournisseurs</TabsTrigger>
-          )}
         </TabsList>
       </Tabs>
 
@@ -550,7 +520,7 @@ export default function Inventory() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px] max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Nom, famille, fournisseur, code-barres..." value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="pl-9 h-9" />
+              <Input placeholder={isSupplierEnabled ? 'Nom, famille, fournisseur, code-barres...' : 'Nom, famille, code-barres...'} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="pl-9 h-9" />
               {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>}
             </div>
             <Select value={filterFamily} onValueChange={v => { setFilterFamily(v); setPage(1); }}>
@@ -658,7 +628,7 @@ export default function Inventory() {
                       </TableRow>
                     ) : paginatedProducts.map(product => {
                       const isNonManaged = product.manage_stock === 0 || product.manage_stock === false;
-                      const status = isNonManaged ? { text: 'Stock non géré', variant: 'outline', color: 'text-gray-500', bg: 'bg-gray-50' } : getStockStatus(product.stock, product.min_stock);
+                      const status = isNonManaged ? { text: 'Stock non géré', variant: 'outline', color: 'text-muted-foreground', bg: 'bg-muted' } : getStockStatus(product.stock, product.min_stock);
                       const value = (product.cost_price || product.price || 0) * (product.stock || 0);
                       const isSelected = selectedIds.has(product.id);
                       return (
@@ -738,9 +708,9 @@ export default function Inventory() {
           {movementSummary && (
             <div className="flex gap-4 text-xs text-muted-foreground">
               <span>Total: <span className="font-medium">{movementSummary.total_movements || 0}</span></span>
-              <span>Entrées: <span className="font-medium text-emerald-600">{movementSummary.total_in || 0}</span></span>
-              <span>Sorties: <span className="font-medium text-red-600">{movementSummary.total_out || 0}</span></span>
-              <span>Ajustements: <span className="font-medium text-orange-600">{movementSummary.total_adjustments || 0}</span></span>
+              <span>Entrées: <span className="font-medium text-success">{movementSummary.total_in || 0}</span></span>
+              <span>Sorties: <span className="font-medium text-destructive">{movementSummary.total_out || 0}</span></span>
+              <span>Ajustements: <span className="font-medium text-warning">{movementSummary.total_adjustments || 0}</span></span>
             </div>
           )}
           <Card>
@@ -778,7 +748,7 @@ export default function Inventory() {
                             <TableCell className="text-xs whitespace-nowrap">{formatDateTime(m.created_at)}</TableCell>
                             <TableCell className="font-medium text-sm">{m.product_name || '-'}</TableCell>
                             <TableCell><Badge variant="outline" className={`text-[10px] ${style.color}`}>{style.label}</Badge></TableCell>
-                            <TableCell className={`text-right font-mono text-sm font-bold ${isIn ? 'text-emerald-600' : isOut ? 'text-red-600' : 'text-orange-600'}`}>
+                            <TableCell className={`text-right font-mono text-sm font-bold ${isIn ? 'text-success' : isOut ? 'text-destructive' : 'text-warning'}`}>
                               {isIn ? '+' : isOut ? '-' : ''}{m.quantity}
                             </TableCell>
                             <TableCell className="text-right font-mono text-sm">{m.stock_before}</TableCell>
@@ -807,69 +777,6 @@ export default function Inventory() {
         </>
       )}
 
-      {/* ═══════════════════════ TAB: SUPPLIERS ═══════════════════════ */}
-      {isSupplierEnabled && activeTab === 'suppliers' && (
-        <>
-          <div className="flex items-center justify-between">
-            <div className="relative w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Rechercher un fournisseur..." value={supplierSearch} onChange={e => setSupplierSearch(e.target.value)} className="pl-9 h-9" />
-            </div>
-            {supPerms.canCreate && (
-              <Button size="sm" onClick={() => { setEditingSupplier(null); setSupplierForm({ name: '', contact: '', phone: '', email: '', address: '', notes: '' }); setSupplierDialogOpen(true); }}>
-                <Plus className="h-4 w-4 mr-1" /> Nouveau fournisseur
-              </Button>
-            )}
-          </div>
-          <Card>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead>Nom</TableHead>
-                    <TableHead>Contact</TableHead>
-                    <TableHead>Téléphone</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Adresse</TableHead>
-                    <TableHead className="text-right">Produits</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {suppliers.filter(s => !supplierSearch || s.name?.toLowerCase().includes(supplierSearch.toLowerCase())).map(s => {
-                    const prodCount = products.filter(p => p.supplier === s.name).length;
-                    return (
-                      <TableRow key={s.id}>
-                        <TableCell className="font-medium">{s.name}</TableCell>
-                        <TableCell className="text-sm">{s.contact || '-'}</TableCell>
-                        <TableCell className="text-sm">{s.phone || '-'}</TableCell>
-                        <TableCell className="text-sm">{s.email || '-'}</TableCell>
-                        <TableCell className="text-sm max-w-[150px] truncate">{s.address || '-'}</TableCell>
-                        <TableCell className="text-right text-sm">{prodCount}</TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center gap-0.5 justify-end">
-                            {supPerms.canUpdate && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingSupplier(s); setSupplierForm({ name: s.name, contact: s.contact || '', phone: s.phone || '', email: s.email || '', address: s.address || '', notes: s.notes || '' }); setSupplierDialogOpen(true); }}><Edit className="h-3.5 w-3.5" /></Button>}
-                            {supPerms.canDelete && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDeleteSupplier(s.id)}><Trash2 className="h-3.5 w-3.5" /></Button>}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                  {suppliers.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                        <Truck className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                        <p>Aucun fournisseur enregistré</p>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </>
-      )}
-
       {/* ═══════════════════════ DIALOGS ═══════════════════════ */}
 
       {/* STOCK ADJUSTMENT DIALOG */}
@@ -888,19 +795,19 @@ export default function Inventory() {
               <ArrowRight className="h-5 w-5 text-muted-foreground flex-shrink-0" />
               <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: adjustPreview.after > adjustPreview.before ? '#f0fdf4' : adjustPreview.after < adjustPreview.before ? '#fef2f2' : '#f9fafb' }}>
                 <p className="text-xs text-muted-foreground mb-1">Nouveau stock</p>
-                <p className={`text-2xl font-bold tabular-nums ${adjustPreview.after > adjustPreview.before ? 'text-emerald-600' : adjustPreview.after < adjustPreview.before ? 'text-red-600' : ''}`}>
+                <p className={`text-2xl font-bold tabular-nums ${adjustPreview.after > adjustPreview.before ? 'text-success' : adjustPreview.after < adjustPreview.before ? 'text-destructive' : ''}`}>
                   {adjustPreview.after}
                 </p>
               </div>
             </div>
             {adjustPreview.diff !== 0 && (
-              <div className={`text-center text-sm font-medium ${adjustPreview.diff > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+              <div className={`text-center text-sm font-medium ${adjustPreview.diff > 0 ? 'text-success' : 'text-destructive'}`}>
                 {adjustPreview.diff > 0 ? '+' : ''}{adjustPreview.diff} unité{Math.abs(adjustPreview.diff) > 1 ? 's' : ''}
               </div>
             )}
             <div className="flex gap-1 bg-muted p-1 rounded-lg">
-              <button type="button" onClick={() => setAdjustMode('adjust')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'adjust' ? 'bg-white shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>Ajuster (+/-)</button>
-              <button type="button" onClick={() => setAdjustMode('set')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'set' ? 'bg-white shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>Définir</button>
+              <button type="button" onClick={() => setAdjustMode('adjust')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'adjust' ? 'bg-card shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>Ajuster (+/-)</button>
+              <button type="button" onClick={() => setAdjustMode('set')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'set' ? 'bg-card shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>Définir</button>
             </div>
             <div>
               <Label>{adjustMode === 'adjust' ? 'Ajustement (+/-)' : 'Nouveau stock'}</Label>
@@ -987,7 +894,7 @@ export default function Inventory() {
                           <div key={m.id} className="flex items-center justify-between text-xs py-1 border-b last:border-0">
                             <span className="text-muted-foreground">{formatDateTime(m.created_at)}</span>
                             <Badge variant="outline" className={`text-[9px] ${style.color}`}>{style.label}</Badge>
-                            <span className={`font-mono font-medium ${['in', 'purchase', 'return', 'initial'].includes(m.movement_type) ? 'text-emerald-600' : 'text-red-600'}`}>
+                            <span className={`font-mono font-medium ${['in', 'purchase', 'return', 'initial'].includes(m.movement_type) ? 'text-success' : 'text-destructive'}`}>
                               {['in', 'purchase', 'return', 'initial'].includes(m.movement_type) ? '+' : '-'}{m.quantity}
                             </span>
                             <span className="text-muted-foreground">{m.reason || '-'}</span>
@@ -1003,29 +910,6 @@ export default function Inventory() {
           <DialogFooter className="flex-shrink-0">
             <Button variant="outline" onClick={() => setDetailsOpen(false)}>Fermer</Button>
             {canUpdate && <Button onClick={() => { setDetailsOpen(false); handleAdjustOpen(detailsProduct); }}>Ajuster stock</Button>}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* SUPPLIER DIALOG */}
-      <Dialog open={supplierDialogOpen} onOpenChange={setSupplierDialogOpen}>
-        <DialogContent className="sm:max-w-[450px]">
-          <DialogHeader>
-            <DialogTitle>{editingSupplier ? 'Modifier le fournisseur' : 'Nouveau fournisseur'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div><Label>Nom *</Label><Input value={supplierForm.name} onChange={e => setSupplierForm(p => ({ ...p, name: e.target.value }))} placeholder="Nom du fournisseur" autoFocus /></div>
-            <div><Label>Contact</Label><Input value={supplierForm.contact} onChange={e => setSupplierForm(p => ({ ...p, contact: e.target.value }))} placeholder="Personne de contact" /></div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Téléphone</Label><Input value={supplierForm.phone} onChange={e => setSupplierForm(p => ({ ...p, phone: e.target.value }))} placeholder="+216 XX XXX XXX" /></div>
-              <div><Label>Email</Label><Input value={supplierForm.email} onChange={e => setSupplierForm(p => ({ ...p, email: e.target.value }))} placeholder="email@exemple.com" /></div>
-            </div>
-            <div><Label>Adresse</Label><Input value={supplierForm.address} onChange={e => setSupplierForm(p => ({ ...p, address: e.target.value }))} placeholder="Adresse" /></div>
-            <div><Label>Notes</Label><Input value={supplierForm.notes} onChange={e => setSupplierForm(p => ({ ...p, notes: e.target.value }))} placeholder="Notes..." /></div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSupplierDialogOpen(false)}>Annuler</Button>
-            <Button onClick={handleSupplierSave} disabled={!supplierForm.name.trim()}>{editingSupplier ? 'Mettre à jour' : 'Ajouter'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

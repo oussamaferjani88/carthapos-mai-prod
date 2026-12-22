@@ -1,5 +1,6 @@
+import { fromDb } from '../lib/dbTime';
 import React, { memo } from 'react';
-import { Package, Edit, Trash2, Copy, Barcode, Calendar, Truck, Tag, Percent, DollarSign, Box, FileText } from 'lucide-react';
+import { Package, Edit, Trash2, Copy, Barcode, Calendar, Truck, Tag, Percent, DollarSign, Box, FileText, Shirt } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from './ui/sheet';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -14,8 +15,9 @@ const ProductQuickView = memo(function ProductQuickView({
   onEdit,
   onDelete,
   onDuplicate,
-  onPrintBarcode,
+  onVariants,
   formatPrice,
+  showSupplier = false,
   config,
   canCreate = true,
   canUpdate = true,
@@ -110,6 +112,20 @@ const ProductQuickView = memo(function ProductQuickView({
               </div>
             </div>
 
+            {product.variants && (
+              <div data-testid="quick-variants">
+                <h4 className="mb-2 text-sm font-semibold">Tailles et couleurs</h4>
+                <ul className="divide-y rounded-lg border text-sm">
+                  {product.variants.map((variant) => (
+                    <li key={variant.id} className="flex items-center justify-between gap-3 px-3 py-2">
+                      <span className="font-medium">{[variant.size, variant.color].filter(Boolean).join(' / ')}</span>
+                      <span className="flex gap-4 tabular-nums"><span className={variant.stock > 0 ? 'text-muted-foreground' : 'text-destructive'}>{variant.stock > 0 ? `${variant.stock} en stock` : 'Épuisé'}</span><span className="font-medium">{formatPrice(variant.price)}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <Separator />
 
             {/* Details Grid */}
@@ -132,7 +148,7 @@ const ProductQuickView = memo(function ProductQuickView({
                   </div>
                 </div>
               )}
-              {product.supplier && (
+              {showSupplier && product.supplier && (
                 <div className="flex items-center gap-2">
                   <Truck className="h-4 w-4 text-muted-foreground" />
                   <div>
@@ -158,7 +174,7 @@ const ProductQuickView = memo(function ProductQuickView({
                   <div>
                     <p className="text-xs text-muted-foreground">Créé le</p>
                     <p className="font-medium">
-                      {new Date(product.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      {fromDb(product.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
                     </p>
                   </div>
                 </div>
@@ -179,9 +195,9 @@ const ProductQuickView = memo(function ProductQuickView({
               <Copy className="h-4 w-4" />
             </Button>
           )}
-          {product.barcode && (
-            <Button variant="outline" size="sm" onClick={() => onPrintBarcode(product)}>
-              <Barcode className="h-4 w-4" />
+          {canUpdate && onVariants && (
+            <Button variant="outline" size="sm" onClick={() => { onVariants(product); onOpenChange(false); }}>
+              <Shirt className="h-4 w-4 mr-1" /> Tailles et couleurs
             </Button>
           )}
           {canDelete && (

@@ -382,6 +382,12 @@ export const ADMIN_PERMISSIONS = {
 
 export const ADMIN_PERMISSION_GROUPS = [
   {
+    key: 'sales',
+    label: 'Ventes et parrainage',
+    description: 'Ventes de CarthaPOS, taux et commissions',
+    permissions: ['sales.view', 'sales.manage'],
+  },
+  {
     key: 'clients',
     label: 'Clients',
     description: 'Gestion de la base clients',
@@ -458,6 +464,8 @@ const ADMIN_NAV_PERMISSION_MAP = {
   '/bi-notifications': ADMIN_PERMISSIONS.BI_NOTIFICATIONS,
   '/bi-wizard': ADMIN_PERMISSIONS.BI_IMPORT,
   '/bi-upload-portal': ADMIN_PERMISSIONS.BI_HISTORY,
+  '/audit-log': 'audit.view',
+  '/sales': 'sales.view',
 };
 
 // Required permission to open a route (used by route guards)
@@ -474,20 +482,24 @@ export const ADMIN_ROUTE_PERMISSIONS = {
   '/bi-notifications': ADMIN_PERMISSIONS.BI_NOTIFICATIONS,
   '/bi-wizard': ADMIN_PERMISSIONS.BI_IMPORT,
   '/bi-upload-portal': ADMIN_PERMISSIONS.BI_HISTORY,
+  '/audit-log': 'audit.view',
+  '/sales': 'sales.view',
 };
+
+/** Roles that manage staff accounts (server: routeRules userAdmin; an ADMIN never touches a SUPER_ADMIN). */
+export const USER_ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN'];
 
 /**
  * Filter the admin sidebar navigation groups by the current user's permissions.
  * @param {Array} groups - navigationGroups from Layout.jsx
  * @param {PermissionManager} pm
- * @param {{isSuperAdmin?: boolean}} options
+ * @param {{role?: string}} options
  */
 export function filterAdminNavigation(groups, pm, options = {}) {
-  const { isSuperAdmin = false } = options;
+  const { role } = options;
   const visible = (href) => {
     if (href === '/') return true;
-    // User management is SUPER_ADMIN-only server-side — mirror that in the UI.
-    if (href === '/user-management') return isSuperAdmin;
+    if (href === '/user-management') return USER_ADMIN_ROLES.includes(role);
     const required = ADMIN_NAV_PERMISSION_MAP[href];
     if (!required) return true;
     return pm.hasPermission(required);

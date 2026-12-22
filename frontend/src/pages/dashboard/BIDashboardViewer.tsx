@@ -6,11 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
-import { biFetch, resolveClientId, DASHBOARD_STATUS_LABELS, type BiDashboard } from "@/lib/bi-client";
+import { biFetch, resolveClientId, businessTypeLabel, DASHBOARD_STATUS_LABELS, type BiDashboard } from "@/lib/bi-client";
 import { StatusBadge } from "@/components/bi/StatusBadge";
 import EmbeddedDashboardContainer from "@/components/dashboard/EmbeddedDashboardContainer";
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 
 function formatDate(iso?: string): string {
   if (!iso) return "\u2014";
@@ -42,8 +40,9 @@ export default function BIDashboardViewer() {
 
     if (!dashboardId || dashboardId === "list") {
       try {
-        const clientId = await resolveClientId();
-        const res = await fetch(`${API_BASE_URL}/bi/dashboards?clientId=${clientId || ""}&status=PUBLISHED&pageSize=50`);
+        // The backend scopes the list to the signed-in client. Only the version currently
+        // assigned to it (ACTIVE): older versions stay in the page's version history.
+        const res = await biFetch(`/bi/dashboards?assignedOnly=true&pageSize=50`);
         if (res.ok) {
           const json = await res.json();
           setDashboards(json.data?.items || []);
@@ -57,7 +56,7 @@ export default function BIDashboardViewer() {
     }
 
     try {
-      const dashRes = await fetch(`${API_BASE_URL}/bi/dashboards/${dashboardId}`);
+      const dashRes = await biFetch(`/bi/dashboards/${dashboardId}`);
       if (!dashRes.ok) throw new Error("Dashboard not found");
       const dashJson = await dashRes.json();
       setDashboard(dashJson.data || dashJson);
@@ -99,7 +98,7 @@ export default function BIDashboardViewer() {
 
   const handleMarkRead = async (id: string) => {
     try {
-      await fetch(`${API_BASE_URL}/bi/notifications/${id}/read`, { method: "PATCH" });
+      await biFetch(`/bi/notifications/${id}/read`, { method: "PATCH" });
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
       setUnreadCount(prev => Math.max(0, prev - 1));
     } catch { }
@@ -181,14 +180,14 @@ export default function BIDashboardViewer() {
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-base">{d.name}</CardTitle>
-                    <Badge variant="outline">{d.businessType}</Badge>
+                    <Badge variant="outline">{businessTypeLabel(d.businessType)}</Badge>
                   </div>
                   {d.description && <CardDescription className="text-xs">{d.description}</CardDescription>}
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-muted-foreground">
-                      {d.metabaseDashboardId ? "Metabase dashboard linked" : "No visualization configured"}
+                      {d.metabaseDashboardId ? "Tableau de bord prêt" : "Tableau de bord en préparation"}
                     </span>
                     <Button variant="ghost" size="sm" aria-label={`Ouvrir ${d.name}`}>
                       <ArrowRight className="h-4 w-4" />
@@ -206,7 +205,7 @@ export default function BIDashboardViewer() {
   if (!dashboard) return null;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">{dashboard.name}</h1>
@@ -214,7 +213,7 @@ export default function BIDashboardViewer() {
             <p className="text-muted-foreground text-sm mt-1">{dashboard.description}</p>
           )}
           <div className="flex gap-2 mt-2 flex-wrap">
-            <Badge variant="outline">{dashboard.businessType}</Badge>
+            <Badge variant="outline">{businessTypeLabel(dashboard.businessType)}</Badge>
             <Badge variant="outline">v{dashboard.version}</Badge>
             {dashboard.assignment?.status === "ACTIVE" ? (
               <Badge className="bg-green-100 text-green-700">Actif</Badge>
@@ -223,18 +222,13 @@ export default function BIDashboardViewer() {
             ) : dashboard.status === "PUBLISHED" ? (
               <Badge className="bg-green-100 text-green-700">Publié</Badge>
             ) : null}
-            {dashboard.metabaseDashboardId && (
-              <Badge variant="outline" className="text-[10px]">
-                MB #{dashboard.metabaseDashboardId}
-              </Badge>
-            )}
           </div>
           <div className="text-xs text-muted-foreground mt-1.5">
             {dashboard.generatedAt && `Généré le ${formatDate(dashboard.generatedAt)}`}
             {dashboard.upload?.fileName ? ` · Données : ${dashboard.upload.fileName}` : ""}
           </div>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
           <Button variant="outline" size="sm" onClick={loadData}>
             <RefreshCw className="mr-2 h-4 w-4" /> Actualiser
           </Button>

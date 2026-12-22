@@ -39,3 +39,16 @@
 
   --radius: 0.5rem;
 }
+
+/*
+ * The tokens above are light (dark text), but the portal around this page is dark:
+ * without a surface of its own, the step titles were dark text on a dark background.
+ * The wizard steps get a light sheet; the full-height editor wrapper (.h-full) paints
+ * its own background.
+ */
+.pos-gen-admin-theme:not(.h-full) {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  border-radius: 0.75rem;
+  min-height: 100%;
+}

@@ -10,6 +10,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -19,19 +20,15 @@ const { PrismaClient } = require('@prisma/client');
 const etlPipeline = require('../services/etl-pipeline');
 const warehouseService = require('../services/warehouse-service');
 const { buildDimensionalModel } = require('../services/bi-model-registry');
-const { resolveClientId } = require('../utils/identity');
 
 const prisma = new PrismaClient();
 
-const {
-  REQUEST_STATUS,
-  EVENT_TYPES,
-} = require('../utils/bi-status');
-const { recordEvent, guardTransition } = require('../utils/bi-workflow');
+const { REQUEST_STATUS } = require('../utils/bi-status');
+const { guardTransition } = require('../utils/bi-workflow');
 
 // ─── Multer config ──────────────────────────────────────────────
 
-const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'bi-zips');
+const UPLOAD_DIR = require('../utils/bi-storage').biStorageDir('bi-zips');
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
@@ -74,7 +71,10 @@ router.post('/', (req, res, next) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    const { clientId, businessType, businessName, requestId } = req.body;
+    const { businessType, businessName, requestId } = req.body;
+    // The owner of the upload comes from the sign-in token for a client; only an admin
+    // uploads on behalf of a client it names (and that client must exist, below).
+    const clientId = req.bi.isAdmin ? req.body.clientId : req.bi.clientId;
     console.log(`[UPLOAD] Request received  filename=${req.file.originalname} size=${req.file.size} clientId=${clientId} businessName=${businessName || '(none)'} requestId=${requestId || '(none)'}`);
 
     if (!clientId) {
@@ -83,10 +83,11 @@ router.post('/', (req, res, next) => {
     }
 
     if (requestId) {
-      const linkedRequest = await prisma.biRequest.findUnique({ where: { id: requestId }, select: { id: true, status: true } });
-      if (!linkedRequest) {
+      const linkedRequest = await prisma.biRequest.findUnique({ where: { id: requestId }, select: { id: true, status: true, clientId: true } });
+      // A request of another client is reported exactly like a missing one.
+      if (!linkedRequest || String(linkedRequest.clientId) !== String(clientId) || !ownsClient(req, linkedRequest.clientId)) {
         fs.unlinkSync(req.file.path);
-        return res.status(400).json({ error: `BiRequest "${requestId}" not found` });
+        return res.status(404).json({ error: `BiRequest "${requestId}" not found` });
       }
       if (linkedRequest.status !== 'APPROVED') {
         fs.unlinkSync(req.file.path);
@@ -190,7 +191,7 @@ router.post('/', (req, res, next) => {
 // the temp file is deleted. Used by the wizard to auto-fill client + business
 // instead of manual selection. Always declared before /:id routes.
 
-router.post('/peek-metadata', (req, res, next) => {
+router.post('/peek-metadata', requireBiAdmin, (req, res, next) => {
   upload.single('file')(req, res, (err) => {
     if (err) return res.status(400).json({ error: `Invalid file: ${err.message}` });
     next();
@@ -260,9 +261,10 @@ router.get('/', async (req, res) => {
     const where = {};
     // Identity-forced tenant scoping: an authenticated client is always
     // scoped to their own uploads, regardless of any clientId parameter.
-    const identityClientId = await resolveClientId(req);
-    const scopedClientId = identityClientId || clientId;
-    if (scopedClientId) where.clientId = scopedClientId;
+    // A client is always scoped to itself (its clientId parameter is ignored);
+    // an admin may filter by clientId or list everything.
+    const scopedId = scopedClientId(req, clientId);
+    if (scopedId) where.clientId = scopedId;
     if (status) where.status = status;
 
     const parsedPage = Math.max(parseInt(String(page || '1'), 10) || 1, 1);
@@ -339,11 +341,8 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Upload not found' });
     }
 
-    // Ownership guard: a client may only view their own uploads.
-    const identityClientId = await resolveClientId(req);
-    if (identityClientId && upload.clientId !== identityClientId) {
-      return res.status(404).json({ error: 'Upload not found' });
-    }
+    // Ownership: another client's upload is indistinguishable from a missing one.
+    if (!ownsClient(req, upload.clientId)) return notFound(res, 'Upload not found');
 
     res.json({ success: true, data: upload });
   } catch (error) {
@@ -362,6 +361,8 @@ router.get('/:id/logs', async (req, res) => {
     if (!upload) {
       return res.status(404).json({ error: 'Upload not found' });
     }
+    // Ownership: another client's upload is indistinguishable from a missing one.
+    if (!ownsClient(req, upload.clientId)) return notFound(res, 'Upload not found');
 
     const job = await prisma.biProcessingJob.findFirst({
       where: { uploadId: req.params.id },
@@ -384,7 +385,7 @@ router.get('/:id/logs', async (req, res) => {
 
 // ─── GET /api/bi-uploads/:id/summary — Dashboard summary ───────
 
-router.get('/:id/summary', async (req, res) => {
+router.get('/:id/summary', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({
       where: { id: req.params.id },
@@ -409,7 +410,7 @@ router.get('/:id/summary', async (req, res) => {
 
 // ─── DELETE /api/bi-uploads/:id — Delete an upload ──────────────
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({
       where: { id: req.params.id },
@@ -459,6 +460,8 @@ router.post('/:id/cancel', async (req, res) => {
     if (!upload) {
       return res.status(404).json({ error: 'Upload not found' });
     }
+    // Ownership: another client's upload is indistinguishable from a missing one.
+    if (!ownsClient(req, upload.clientId)) return notFound(res, 'Upload not found');
 
     if (!['UPLOADED', 'PENDING_PAYMENT_VERIFICATION', 'VALIDATING', 'PROCESSING'].includes(upload.status)) {
       return res.status(400).json({ error: `Cannot cancel upload with status "${upload.status}"` });
@@ -510,7 +513,7 @@ router.post('/:id/cancel', async (req, res) => {
 
 // ─── GET /api/bi-uploads/clients — List unique clients ─────────
 
-router.get('/clients/list', async (req, res) => {
+router.get('/clients/list', requireBiAdmin, async (req, res) => {
   try {
     const clients = await prisma.client.findMany({
       select: {
@@ -556,7 +559,7 @@ router.get('/clients/list', async (req, res) => {
 // Wrapper: syncs request status + timeline around the unchanged etlPipeline.run()
 // call and protects against duplicate execution (plan refinements #10/#14).
 
-router.post('/:id/start-etl', async (req, res) => {
+router.post('/:id/start-etl', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({
       where: { id: req.params.id },
@@ -596,87 +599,22 @@ router.post('/:id/start-etl', async (req, res) => {
       return res.status(400).json({ error: 'ETL has already been completed for this upload.' });
     }
 
-    // Atomic guard: APPROVED → PROCESSING_ETL. A concurrent admin / double
-    // click loses this transition and receives STATE_CONFLICT.
-    const won = await guardTransition({
-      model: 'biRequest',
-      id: upload.requestId,
-      allowedStatuses: [REQUEST_STATUS.APPROVED],
-      nextStatus: REQUEST_STATUS.PROCESSING_ETL,
-    });
-    if (!won) {
+    // Atomic guard APPROVED → PROCESSING_ETL, then the queued job (services/biAutoLoad.js,
+    // shared with the automatic start). A concurrent admin / double click, or the automatic
+    // start, wins first: this caller receives STATE_CONFLICT.
+    const job = await require('../services/biAutoLoad').beginLoad(upload, { performedByRole: 'ADMIN' });
+    if (!job) {
       return res.status(409).json({
         error: 'STATE_CONFLICT',
         message: `Request is no longer in a state that allows ETL (current: "${linkedRequest.status}").`,
       });
     }
 
-    await recordEvent({
-      requestId: upload.requestId,
-      type: EVENT_TYPES.ETL_STARTED,
-      metadata: { uploadId: upload.id },
-      performedByRole: 'ADMIN',
-    });
-
-    // Update upload status to VALIDATING
-    await prisma.biUpload.update({
-      where: { id: upload.id },
-      data: { status: 'VALIDATING', errorMessage: null },
-    });
-
-    // Create or update processing job
-    const existingJob = await prisma.biProcessingJob.findFirst({ where: { uploadId: upload.id } });
-    if (existingJob) {
-      await prisma.biProcessingJob.update({
-        where: { id: existingJob.id },
-        data: { status: 'QUEUED', startedAt: new Date(), errorMessage: null, completedAt: null, recordsLoaded: 0 },
-      });
-    } else {
-      await prisma.biProcessingJob.create({
-        data: { uploadId: upload.id, status: 'QUEUED', startedAt: new Date() },
-      });
-    }
-
-    // Fire ETL in background (don't await)
-    etlPipeline.run(upload.id, upload.filePath)
-      .then(async (result) => {
-        console.log(`[UPLOAD] ETL completed for uploadId=${upload.id}: ${result.recordsLoaded} records in ${result.elapsed}s`);
-        // Sync request: PROCESSING_ETL → DATA_REVIEW (only if still processing)
-        await guardTransition({
-          model: 'biRequest',
-          id: upload.requestId,
-          allowedStatuses: [REQUEST_STATUS.PROCESSING_ETL],
-          nextStatus: REQUEST_STATUS.DATA_REVIEW,
-        });
-        await recordEvent({
-          requestId: upload.requestId,
-          type: EVENT_TYPES.ETL_COMPLETED,
-          metadata: { uploadId: upload.id, recordsLoaded: result.recordsLoaded, elapsed: result.elapsed },
-          performedByRole: 'system',
-        });
-      })
-      .catch(async (err) => {
-        console.error(`[UPLOAD] ETL failed for uploadId=${upload.id}:`, err.message);
-        // Revert request to APPROVED so the admin can retry after fixing data.
-        await guardTransition({
-          model: 'biRequest',
-          id: upload.requestId,
-          allowedStatuses: [REQUEST_STATUS.PROCESSING_ETL],
-          nextStatus: REQUEST_STATUS.APPROVED,
-        });
-        await recordEvent({
-          requestId: upload.requestId,
-          type: EVENT_TYPES.ETL_FAILED,
-          message: err.message,
-          metadata: { uploadId: upload.id },
-          performedByRole: 'system',
-        });
-      });
-
     res.status(202).json({
       success: true,
-      message: 'ETL pipeline started. Check upload details for progress.',
+      message: 'ETL job queued. Its status is on the upload (processingJob).',
       uploadId: upload.id,
+      jobId: job.id,
     });
   } catch (error) {
     console.error('[UPLOAD] Start ETL failed:', error);
@@ -686,13 +624,27 @@ router.post('/:id/start-etl', async (req, res) => {
 
 // ─── GET /api/bi-uploads/:id/download — Admin ZIP download ────────
 
+// ─── GET /api/bi-uploads/:id/download-url — Short-lived download link ──
+// After sign-in and ownership, a link a browser can follow without a header: it names
+// this upload only and expires after a few minutes (services/bi-download.js).
+router.get('/:id/download-url', async (req, res) => {
+  try {
+    const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id }, select: { id: true, clientId: true } });
+    if (!upload || !ownsClient(req, upload.clientId)) return notFound(res, 'Upload not found');
+    const { token, expiresAt } = require('../services/bi-download').signDownload(upload.id);
+    res.json({ success: true, data: { url: `/api/bi-uploads/${upload.id}/download?dl=${encodeURIComponent(token)}`, expiresAt } });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to create a download link' });
+  }
+});
+
 router.get('/:id/download', async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({
       where: { id: req.params.id },
-      select: { filePath: true, fileName: true },
+      select: { filePath: true, fileName: true, clientId: true },
     });
-    if (!upload) return res.status(404).json({ error: 'Upload not found' });
+    if (!upload || !ownsClient(req, upload.clientId)) return notFound(res, 'Upload not found');
     if (!upload.filePath || !fs.existsSync(upload.filePath)) {
       return res.status(404).json({ error: 'Uploaded file no longer exists on disk' });
     }
@@ -709,7 +661,7 @@ const { loadPreview, savePreview, previewPath } = require('../utils/bi-preview-s
 
 // ─── POST /api/bi-uploads/:id/validate — Extract & Validate ─────
 
-router.post('/:id/validate', async (req, res) => {
+router.post('/:id/validate', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id } });
     if (!upload) return res.status(404).json({ error: 'Upload not found' });
@@ -757,7 +709,7 @@ router.post('/:id/validate', async (req, res) => {
 
 // ─── GET /api/bi-uploads/:id/validation-report — Get validation ──
 
-router.get('/:id/validation-report', async (req, res) => {
+router.get('/:id/validation-report', requireBiAdmin, async (req, res) => {
   try {
     const preview = loadPreview(req.params.id);
     if (!preview || !preview.validation) {
@@ -771,7 +723,7 @@ router.get('/:id/validation-report', async (req, res) => {
 
 // ─── GET /api/bi-uploads/:id/raw-preview — Preview raw CSV data ──
 
-router.get('/:id/raw-preview', async (req, res) => {
+router.get('/:id/raw-preview', requireBiAdmin, async (req, res) => {
   try {
     const preview = loadPreview(req.params.id);
     if (!preview || !preview.rawDatasets) {
@@ -813,7 +765,7 @@ router.get('/:id/raw-preview', async (req, res) => {
 
 // ─── POST /api/bi-uploads/:id/prepare — Prepare warehouse (memory) ──
 
-router.post('/:id/prepare', async (req, res) => {
+router.post('/:id/prepare', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id } });
     if (!upload) return res.status(404).json({ error: 'Upload not found' });
@@ -869,7 +821,7 @@ router.post('/:id/prepare', async (req, res) => {
 
 // ─── GET /api/bi-uploads/:id/transformation-preview — Before/After ──
 
-router.get('/:id/transformation-preview', async (req, res) => {
+router.get('/:id/transformation-preview', requireBiAdmin, async (req, res) => {
   try {
     const preview = loadPreview(req.params.id);
     if (!preview || !preview.warehouse) {
@@ -943,7 +895,7 @@ router.get('/:id/transformation-preview', async (req, res) => {
 
 // ─── GET /api/bi-uploads/:id/dimensional-model — Read-only model ──
 
-router.get('/:id/dimensional-model', async (req, res) => {
+router.get('/:id/dimensional-model', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id } });
     if (!upload) return res.status(404).json({ error: 'Upload not found' });
@@ -961,8 +913,15 @@ router.get('/:id/dimensional-model', async (req, res) => {
 });
 
 // ─── POST /api/bi-uploads/:id/correct — Apply corrections ────────
-router.post('/:id/correct', async (req, res) => {
+router.post('/:id/correct', requireBiAdmin, async (req, res) => {
   try {
+    // The tenant and the row keys are not correctable: the warehouse tenant is always the
+    // upload's owner (etl-pipeline _tenantOfUpload), and a key change could move rows.
+    const KEY_COLUMNS = ['tenantid', 'tenant_id', 'clientid', 'client_id', 'exportid', 'export_id', 'id', 'dimclientid'];
+    const keyChanged = Object.keys((req.body && req.body.changes) || {}).filter((k) => KEY_COLUMNS.includes(String(k).toLowerCase()));
+    if (keyChanged.length || (req.body && req.body.changes && (typeof req.body.changes !== 'object' || Array.isArray(req.body.changes)))) {
+      return res.status(400).json({ error: `These columns cannot be corrected: ${keyChanged.join(', ') || 'invalid changes'} (tenant and key columns are read-only).` });
+    }
     const preview = loadPreview(req.params.id);
     if (!preview || !preview.warehouse) {
       return res.status(400).json({ error: 'No prepared data. Run prepare first.' });
@@ -1027,7 +986,7 @@ router.post('/:id/correct', async (req, res) => {
 
 // ─── POST /api/bi-uploads/:id/confirm-load — Load into warehouse ──
 
-router.post('/:id/confirm-load', async (req, res) => {
+router.post('/:id/confirm-load', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id } });
     if (!upload) return res.status(404).json({ error: 'Upload not found' });
@@ -1037,55 +996,59 @@ router.post('/:id/confirm-load', async (req, res) => {
       return res.status(400).json({ error: 'No prepared data. Run prepare first.' });
     }
 
-    // Run the warehouse load with corrected data
-    const result = await etlPipeline.loadIntoWarehouse(upload.id, preview);
-
-    // Interactive ETL is the processing path for client BI requests: when the
-    // linked request is APPROVED, move it to DATA_REVIEW (same transition the
-    // background pipeline performs after a successful run) so the admin can
-    // generate the dashboard.
-    if (upload.requestId) {
-      const won = await guardTransition({
-        model: 'biRequest',
-        id: upload.requestId,
-        allowedStatuses: [REQUEST_STATUS.APPROVED],
-        nextStatus: REQUEST_STATUS.DATA_REVIEW,
-      });
-      if (won) {
-        await recordEvent({
-          requestId: upload.requestId,
-          type: EVENT_TYPES.ETL_COMPLETED,
-          metadata: { uploadId: upload.id, recordsLoaded: result.recordsLoaded, elapsed: result.elapsed },
-          performedByRole: 'system',
-        });
-      }
-    }
-
-    // Clean up preview file
-    try { fs.unlinkSync(previewPath(req.params.id)); } catch {}
-
-    res.json({
-      success: true,
-      data: {
-        recordsLoaded: result.recordsLoaded,
-        elapsed: result.elapsed,
-        report: {
-          skippedRows: result.skippedRows,
-          orphanWarnings: result.orphanWarnings,
-          appliedCorrections: result.appliedCorrections,
-          unresolvedIssues: result.unresolvedIssues,
-        },
-      },
-    });
+    // The load runs as a background job (services/etlQueue.js); the wizard polls
+    // GET /api/bi-uploads/:id/job and shows its report (or the reason and a retry).
+    const job = await require('../services/etlQueue').enqueue(upload.id, { kind: 'PREVIEW' });
+    return res.status(202).json({ success: true, data: { jobId: job.id, status: job.status } });
   } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
     console.error('[CONFIRM-LOAD] Failed:', error);
     res.status(500).json({ error: error.message });
   }
 });
 
+// ─── GET /api/bi-uploads/:id/job — the upload's ETL job ─────────────
+// Status (QUEUED, RUNNING, COMPLETED, FAILED), attempts, next attempt, the reason of the
+// last failure and the load report. The owner or a BI admin.
+router.get('/:id/job', async (req, res) => {
+  try {
+    const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id }, select: { id: true, clientId: true, status: true } });
+    if (!upload || !ownsClient(req, upload.clientId)) return notFound(res, 'Upload not found');
+    const job = await prisma.biProcessingJob.findFirst({
+      where: { uploadId: upload.id },
+      select: { id: true, kind: true, status: true, attempts: true, maxAttempts: true, nextRunAt: true, startedAt: true, completedAt: true, recordsLoaded: true, errorMessage: true, result: true },
+    });
+    if (!job) return notFound(res, 'No ETL job for this upload');
+    // A client sees its status, never the internal error details or report.
+    const out = req.bi && req.bi.isAdmin ? job : { id: job.id, status: job.status, startedAt: job.startedAt, completedAt: job.completedAt, recordsLoaded: job.recordsLoaded };
+    return res.json({ success: true, data: { uploadStatus: upload.status, ...out } });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+// ─── POST /api/bi-uploads/:id/retry-etl — run a failed load again ─────────
+router.post('/:id/retry-etl', requireBiAdmin, async (req, res) => {
+  try {
+    const job = await prisma.biProcessingJob.findFirst({ where: { uploadId: req.params.id } });
+    if (!job) return notFound(res, 'No ETL job for this upload');
+    if (!['FAILED', 'COMPLETED'].includes(job.status)) return res.status(409).json({ error: `The job is ${job.status}: nothing to retry.`, code: 'NOT_RETRYABLE' });
+    const upload = await prisma.biUpload.findUnique({ where: { id: req.params.id }, select: { id: true, requestId: true } });
+    if (upload.requestId && job.kind === 'RUN') {
+      await guardTransition({ model: 'biRequest', id: upload.requestId, allowedStatuses: [REQUEST_STATUS.APPROVED], nextStatus: REQUEST_STATUS.PROCESSING_ETL });
+    }
+    await prisma.biUpload.update({ where: { id: upload.id }, data: { status: 'PROCESSING', errorMessage: null } });
+    const queued = await require('../services/etlQueue').enqueue(upload.id, { kind: job.kind });
+    return res.status(202).json({ success: true, data: { jobId: queued.id, status: queued.status } });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 // ─── GET /api/bi-uploads/:id/report — Success report ─────────────
 
-router.get('/:id/report', async (req, res) => {
+router.get('/:id/report', requireBiAdmin, async (req, res) => {
   try {
     const upload = await prisma.biUpload.findUnique({
       where: { id: req.params.id },
@@ -1123,7 +1086,7 @@ router.get('/:id/report', async (req, res) => {
 
 // ─── POST /api/bi-uploads/:id/admin-approve — Quick admin approval for in-person requests ──
 
-router.post('/:id/admin-approve', async (req, res) => {
+router.post('/:id/admin-approve', requireBiAdmin, async (req, res) => {
   try {
     const { businessType, businessName, licenseId } = req.body;
 

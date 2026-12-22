@@ -16,9 +16,9 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { getCurrencySymbol } from '../utils/currency';
 
 // Components
+import { ListFrame, PageHeader, SearchField, StatStrip } from '../components/PageKit';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
@@ -70,11 +70,14 @@ export default function Services() {
     });
   };
   const config = getConfig();
+  // Any price the page holds (a number from SQLite, a string from a form or the average)
+  // is formatted the same way; a non-number shows 0.00 rather than crashing the page.
   const formatPrice = (price) => {
+    const amount = Number.isFinite(Number(price)) ? Number(price).toFixed(2) : '0.00';
     if (config.currencyPosition === 'before') {
-      return `${config.currency}${price.toFixed(2)}`;
+      return `${getCurrencySymbol(config.currency)}${amount}`;
     }
-    return `${price.toFixed(2)} ${config.currency}`;
+    return `${amount} ${getCurrencySymbol(config.currency)}`;
   };
 
   const [services, setServices] = useState([]);
@@ -253,7 +256,7 @@ export default function Services() {
     total: services.length,
     active: services.filter(s => s.is_active).length,
     categories: new Set(services.map(s => s.category)).size,
-    avgPrice: services.length > 0 ? (services.reduce((sum, s) => sum + s.price, 0) / services.length).toFixed(2) : 0
+    avgPrice: services.length > 0 ? services.reduce((sum, s) => sum + Number(s.price || 0), 0) / services.length : 0
   };
 
   if (loading) {
@@ -265,91 +268,24 @@ export default function Services() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center">
-            <Briefcase className="mr-3 h-8 w-8" />
-            Services
-          </h1>
-          <p className="text-muted-foreground">
-            Gestion du catalogue de services et prestations
-          </p>
-        </div>
-        {canCreate && (
-          <Button onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nouveau service
-          </Button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Services" subtitle="Vos prestations, leur durée et leur prix">
+        {canCreate ? <Button className="h-11" onClick={openCreateDialog}><Plus className="mr-1.5 h-4 w-4" /> Nouveau service</Button> : null}
+      </PageHeader>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Briefcase className="h-4 w-4 text-blue-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Total services</p>
-                <p className="text-2xl font-bold">{stats.total}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Tag className="h-4 w-4 text-green-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Actifs</p>
-                <p className="text-2xl font-bold">{stats.active}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Tag className="h-4 w-4 text-purple-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Catégories</p>
-                <p className="text-2xl font-bold">{stats.categories}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <DollarSign className="h-4 w-4 text-orange-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Prix moyen</p>
-                <p className="text-2xl font-bold">{formatPrice(stats.avgPrice)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Services', value: stats.total },
+          { label: 'Actifs', value: stats.active },
+          { label: 'Catégories', value: stats.categories },
+          { label: 'Prix moyen', value: formatPrice(stats.avgPrice) },
+        ]}
+      />
 
-      {/* Filters */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Rechercher un service..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-8"
-                />
-              </div>
-            </div>
+      <div className="flex flex-wrap gap-2">
+        <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Rechercher un service…" />
             <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-              <SelectTrigger className="w-full md:w-48">
+              <SelectTrigger className="h-11 w-[210px] bg-card">
                 <SelectValue placeholder="Toutes les catégories" />
               </SelectTrigger>
               <SelectContent>
@@ -361,19 +297,10 @@ export default function Services() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-        </CardContent>
-      </Card>
+      </div>
 
       {/* Services Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Services ({filteredServices.length})</CardTitle>
-          <CardDescription>
-            Liste des services et prestations proposés
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <ListFrame>
           {filteredServices.length > 0 ? (
             <Table>
               <TableHeader>
@@ -412,7 +339,7 @@ export default function Services() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <span className="font-medium text-lg">
+                      <span className="font-semibold tabular-nums">
                         {formatPrice(service.price)}
                       </span>
                     </TableCell>
@@ -438,7 +365,7 @@ export default function Services() {
                           {canDelete && (
                             <DropdownMenuItem
                               onClick={() => deleteService(service.id)}
-                              className="text-red-600"
+                              className="text-destructive"
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
                               Supprimer
@@ -472,8 +399,7 @@ export default function Services() {
               )}
             </div>
           )}
-        </CardContent>
-      </Card>
+      </ListFrame>
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

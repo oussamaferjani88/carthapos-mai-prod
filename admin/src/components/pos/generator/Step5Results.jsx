@@ -100,6 +100,9 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
   const binding = BINDING_INFO[resolvedBinding] || BINDING_INFO.MACHINE;
   const BindingIcon = binding.icon;
   const showKeyDownload = binding.needsKeyFile && Boolean(generationResult?.licenseFile?.content);
+  // One installer for every client: the design and licence arrive at activation with the
+  // key (backend services/posDelivery.js). Nothing was built for this client.
+  const isActivationDelivery = generationResult?.posApplication?.delivery === 'activation';
 
   // Initialize download URL if executable path exists and build is completed
   useEffect(() => {
@@ -112,7 +115,12 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
 
     const licenseId = generationResult?.licenseId || generationResult?.license?.id;
 
-    if (generationResult?.posApplication?.executablePath) {
+    if (generationResult?.posApplication?.delivery === 'activation') {
+      // The generic installer: /pos/download resolves it from the licence.
+      setDownloadUrl(posService.getDownloadUrl('', licenseId));
+      setBuildStatus('completed');
+      setProgress(100);
+    } else if (generationResult?.posApplication?.executablePath) {
       const projectDir = getProjectDirectoryFromExecutablePath(generationResult.posApplication.executablePath);
       setDownloadUrl(posService.getDownloadUrl(projectDir, licenseId));
       setBuildStatus('completed');
@@ -231,7 +239,9 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
             </div>
 
             <div className="mt-3 space-y-1.5">
-              <p className="text-xs text-muted-foreground">Clé de licence</p>
+              <p className="text-xs text-muted-foreground">
+                {isActivationDelivery ? "Clé d'activation" : 'Clé de licence'}
+              </p>
               <div className="flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs text-foreground">
                   {generationResult.license.licenseKey}
@@ -247,7 +257,13 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
               </div>
             </div>
 
-            {showKeyDownload ? (
+            {isActivationDelivery ? (
+              <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
+                <li>Installez CarthaPOS (le même installateur pour tous les clients) sur le poste de caisse.</li>
+                <li>Au premier lancement, saisissez cette clé : la caisse se lie à ce poste et charge le design du client.</li>
+                <li>Internet n&apos;est nécessaire que pour cette activation. La clé ne fonctionne que sur un seul poste.</li>
+              </ol>
+            ) : showKeyDownload ? (
               <div className="mt-3 space-y-2">
                 <a
                   href={`data:text/plain;charset=utf-8,${encodeURIComponent(generationResult.licenseFile.content)}`}
@@ -318,7 +334,9 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
               {buildStatus === 'completed' && downloadUrl && (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    Build terminé. Le téléchargement démarre automatiquement.
+                    {isActivationDelivery
+                      ? 'POS prêt. Le téléchargement démarre automatiquement.'
+                      : 'Build terminé. Le téléchargement démarre automatiquement.'}
                   </p>
 
                   {/* Hidden link used for the automatic download trigger */}

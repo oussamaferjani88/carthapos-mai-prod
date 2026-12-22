@@ -260,56 +260,6 @@ export default defineConfig({
   }
 
   /**
-   * Ensure all required UI components are present
-   */
-  async ensureUIComponents() {
-    logger.info('Ensuring all required UI components are present');
-    
-    const templateUIPath = path.join(__dirname, '..', '..', '..', 'pos-template', 'src', 'components', 'ui');
-    const projectUIPath = path.join(this.projectPath, 'src', 'components', 'ui');
-    
-    // List of critical UI components that must exist
-    const criticalComponents = [
-      'dialog.jsx',
-      'alert-dialog.jsx',
-      'button.jsx',
-      'card.jsx',
-      'input.jsx',
-      'label.jsx',
-      'select.jsx',
-      'badge.jsx',
-      'textarea.jsx',
-      'table.jsx',
-      'dropdown-menu.jsx'
-    ];
-    
-    // Ensure UI directory exists
-    if (!fs.existsSync(projectUIPath)) {
-      fs.mkdirSync(projectUIPath, { recursive: true });
-      logger.info('Created UI components directory');
-    }
-    
-    // Check and copy missing components
-    let copiedCount = 0;
-    for (const component of criticalComponents) {
-      const sourcePath = path.join(templateUIPath, component);
-      const destPath = path.join(projectUIPath, component);
-      
-      if (fs.existsSync(sourcePath) && !fs.existsSync(destPath)) {
-        fs.copyFileSync(sourcePath, destPath);
-        logger.debug(`Copied missing component: ${component}`);
-        copiedCount++;
-      }
-    }
-    
-    if (copiedCount > 0) {
-      logger.info(`Copied ${copiedCount} missing UI components`);
-    } else {
-      logger.info('All required UI components are present');
-    }
-  }
-
-  /**
    * Patch package.json to set productName and artifactName based on business name
    * This ensures the EXE is named like: carthapos-oasis.exe
    */
@@ -397,7 +347,6 @@ export default defineConfig({
       await this.ensureTailwindConfig();       // ✅ Verify Tailwind config
       await this.fixViteConfig();              // Fix Vite config (now includes PostCSS)
       await this.ensurePreloadFile();
-      await this.ensureUIComponents();
       await this.patchPackageJSON(businessName);  // ✅ Patch EXE filename
       
       logger.info('All file patches applied successfully');

@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Minus, Plus, ScanLine, X } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { PageHeader } from '../../components/PageKit';
+import { PaymentMethod } from '../../components/PaySupplierDialog';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { usePermissions } from '../../contexts/PermissionsContext';
+import { centsFromText, textFromCents, useMoney } from '../../hooks/useMoney';
+import { fold, localDay, quantityOf, readDelivery, reasonOf } from '../../lib/stockWork';
+import { cn } from '../../lib/utils';
+
+const EMPTY = { supplierId: '', reference: '', date: '', lines: [], pay: 'later', amount: '', method: 'cash' };
+/** A long delivery survives a visit to another page; it goes once it is recorded or abandoned. */
+let draft = null;
+
+const PAY_CHOICES = [
+  { id: 'later', label: 'Plus tard' },
+  { id: 'part', label: 'Une partie' },
+  { id: 'all', label: 'Tout payé' },
+];
+
+/** One form for a delivery: who, what, how much, what is paid now. */
+export default function DeliveryForm({ supplierId, onDone, onCancel }) {
+  const { canCreate: stockCreate } = usePermissions('inventory');
+  const { canCreate: supplierCreate } = usePermissions('suppliers');
+  const { moneyCents, currency } = useMoney();
+  const [form, setForm] = useState(() => draft ?? { ...EMPTY, date: localDay() });
+  const [products, setProducts] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [query, setQuery] = useState('');
+  const [newSupplier, setNewSupplier] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const search = useRef(null);
+  const set = (change) => setForm((now) => ({ ...now, ...change }));
+  useEffect(() => { draft = form.lines.length > 0 ? form : null; }, [form]);
+  useEffect(() => { if (supplierId) set({ supplierId: String(supplierId) }); }, [supplierId]);
+  useEffect(() => {
+    Promise.all([window.electronAPI.posStockList(), window.electronAPI.getSuppliers()])
+      .then(([list, known]) => {
+        setProducts(list.filter((product) => product.manageStock));
+        setSuppliers(known.filter((supplier) => supplier.is_active));
+      })
+      .catch((error) => toast.error('Les produits ne se chargent pas', { description: reasonOf(error) }));
+  }, []);
+
+  const needle = fold(query);
+  const found = needle === '' ? [] : products.filter((product) => product.barcode === query.trim() || fold(`${product.name} ${product.category}`).includes(needle)).slice(0, 8);
+
+  const add = (product) => {
+    setForm((now) => {
+      const known = now.lines.some((line) => line.productId === product.id);
+      return {
+        ...now,
+        lines: known
+          ? now.lines.map((line) => (line.productId === product.id ? { ...line, quantity: String((quantityOf(line.quantity) ?? 0) + 1) } : line))
+          : [...now.lines, { productId: product.id, name: product.name, stock: product.stock, quantity: '1', cost: textFromCents(product.costCents) }],
+      };
+    });
+    setQuery('');
+    search.current?.focus();
+  };
+  const onSearchKey = (event) => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const code = query.trim();
+    const product = products.find((item) => item.barcode && item.barcode === code) ?? found[0];
+    if (product) add(product);
+    else if (code) toast.error(`Aucun produit suivi en stock pour « ${code} »`, { id: 'delivery-search' });
+  };
+  const change = (productId, values) => set({ lines: form.lines.map((line) => (line.productId === productId ? { ...line, ...values } : line)) });
+  const step = (line, by) => change(line.productId, { quantity: String(Math.max(1, (quantityOf(line.quantity) ?? 0) + by)) });
+
+  const { read, valid, totalCents } = readDelivery(form.lines, centsFromText);
+  const paidCents = form.pay === 'all' ? totalCents : form.pay === 'part' ? centsFromText(form.amount) : 0;
+  const paidOk = paidCents !== null && paidCents <= totalCents && (form.pay !== 'part' || paidCents > 0);
+  const missing = form.lines.length === 0 ? 'Ajoutez les produits livrés.' : !valid ? 'Vérifiez les quantités et les prix.' : !form.supplierId ? 'Choisissez le fournisseur.' : !paidOk ? 'Vérifiez le montant payé.' : null;
+
+  const addSupplier = async () => {
+    const name = newSupplier.trim();
+    if (!name) return;
+    try {
+      const { id } = await window.electronAPI.addSupplier({ name });
+      setSuppliers((now) => [...now, { id, name, is_active: 1 }]);
+      set({ supplierId: String(id) });
+      setNewSupplier(null);
+    } catch (error) {
+      toast.error('Fournisseur non ajouté', { description: reasonOf(error) });
+    }
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const result = await window.electronAPI.posPurchaseReceive({
+        supplierId: Number(form.supplierId), reference: form.reference, date: form.date, paidCents, method: form.method,
+        lines: read.map((line) => ({ productId: Number(line.productId), quantity: line.units, costCents: line.cents })),
+      });
+      if (!result.ok) { toast.error(result.message); return; }
+      draft = null;
+      toast.success('Réception enregistrée, le stock est à jour');
+      onDone();
+    } catch (error) {
+      toast.error('Réception non enregistrée', { description: reasonOf(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const abandon = () => { draft = null; setForm({ ...EMPTY }); onCancel(); };
+
+  return (
+    <div className="space-y-4" data-testid="delivery-form">
+      <PageHeader title="Nouvelle réception" subtitle="Scannez ou cherchez chaque produit livré">
+        <Button variant="outline" className="h-11" onClick={abandon}><ArrowLeft className="mr-1.5 h-4 w-4" /> Abandonner</Button>
+      </PageHeader>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-3">
+          <div className="relative">
+            <ScanLine className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+            <Input ref={search} autoFocus aria-label="Ajouter un produit" className="h-12 bg-card pl-11 text-base" placeholder="Scanner un code-barres ou taper un nom" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onSearchKey} />
+            {needle ? (
+              <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-xl border bg-card shadow-lg" data-testid="delivery-results">
+                {found.map((product) => (
+                  <button key={product.id} type="button" className="flex h-12 w-full items-center gap-3 border-b px-4 text-left last:border-b-0 hover:bg-muted" onClick={() => add(product)}>
+                    <span className="min-w-0 flex-1 truncate font-medium">{product.name}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground">{product.stock} en stock</span>
+                  </button>
+                ))}
+                {found.length === 0 ? <p className="px-4 py-3 text-sm text-muted-foreground">Aucun produit suivi en stock à ce nom. Un nouveau produit se crée d'abord dans Produits.</p> : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="overflow-hidden rounded-xl border bg-card">
+            {form.lines.length === 0 ? <p className="px-6 py-14 text-center text-muted-foreground">Les produits livrés s'affichent ici.</p> : (
+              <>
+                <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-2 text-[13px] font-medium text-muted-foreground">
+                  <span className="min-w-0 flex-1">Produit</span>
+                  <span className="w-[152px] text-center">Quantité</span>
+                  <span className="w-28 text-right">Prix d'achat</span>
+                  <span className="w-28 text-right">Total</span>
+                  <span className="w-9" />
+                </div>
+                {read.map((line) => (
+                  <div key={line.productId} className="flex items-center gap-3 border-b px-4 py-2.5 last:border-b-0" data-testid="delivery-line">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{line.name}</p>
+                      <p className="text-[13px] text-muted-foreground">{line.stock} en stock{line.units ? `, ${line.stock + line.units} après` : ''}</p>
+                    </div>
+                    <div className="flex w-[152px] shrink-0 items-center gap-1">
+                      <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Moins de ${line.name}`} onClick={() => step(line, -1)}><Minus className="h-4 w-4" /></Button>
+                      <Input aria-label={`Quantité de ${line.name}`} aria-invalid={!line.units} inputMode="numeric" className={cn('h-11 px-1 text-center text-base font-semibold', !line.units && 'border-destructive')} value={line.quantity} onChange={(event) => change(line.productId, { quantity: event.target.value })} onFocus={(event) => event.target.select()} />
+                      <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Plus de ${line.name}`} onClick={() => step(line, 1)}><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    <Input aria-label={`Prix d'achat de ${line.name}`} aria-invalid={line.cents === null} inputMode="decimal" placeholder="0.00" className={cn('h-11 w-28 shrink-0 text-right text-base', line.cents === null && 'border-destructive')} value={line.cost} onChange={(event) => change(line.productId, { cost: event.target.value })} onFocus={(event) => event.target.select()} />
+                    <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{moneyCents((line.units ?? 0) * (line.cents ?? 0))}</span>
+                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" aria-label={`Retirer ${line.name}`} onClick={() => set({ lines: form.lines.filter((item) => item.productId !== line.productId) })}><X className="h-4 w-4" /></Button>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
+
+        <aside className="space-y-4 rounded-xl border bg-card p-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="delivery-supplier">Fournisseur</Label>
+              {newSupplier === null && (stockCreate || supplierCreate) ? <button type="button" className="text-sm font-medium text-primary-text hover:underline" onClick={() => setNewSupplier('')}>Nouveau</button> : null}
+            </div>
+            {newSupplier === null ? (
+              <Select value={form.supplierId} onValueChange={(id) => set({ supplierId: id })}>
+                <SelectTrigger id="delivery-supplier" className="w-full data-[size=default]:h-11"><SelectValue placeholder="Choisir" /></SelectTrigger>
+                <SelectContent>{suppliers.map((supplier) => <SelectItem key={supplier.id} value={String(supplier.id)}>{supplier.name}</SelectItem>)}</SelectContent>
+              </Select>
+            ) : (
+              <div className="flex gap-2">
+                <Input id="delivery-supplier" autoFocus className="h-11" placeholder="Nom du fournisseur" maxLength={80} value={newSupplier} onChange={(event) => setNewSupplier(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') addSupplier(); if (event.key === 'Escape') setNewSupplier(null); }} />
+                <Button type="button" className="h-11" disabled={!newSupplier.trim()} onClick={addSupplier}>Ajouter</Button>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="delivery-reference">N° de facture</Label>
+              <Input id="delivery-reference" className="h-11" maxLength={60} placeholder="Facultatif" value={form.reference} onChange={(event) => set({ reference: event.target.value })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="delivery-date">Reçu le</Label>
+              <Input id="delivery-date" type="date" className="h-11" max={localDay()} value={form.date} onChange={(event) => set({ date: event.target.value })} />
+            </div>
+          </div>
+          <div className="border-t pt-3">
+            <p className="text-sm text-muted-foreground">Total de la facture</p>
+            <p className="text-3xl font-bold tabular-nums" data-testid="delivery-total">{moneyCents(totalCents)}</p>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Payé au livreur</p>
+            <div className="grid grid-cols-3 gap-1 rounded-lg border p-1" role="radiogroup" aria-label="Payé au livreur">
+              {PAY_CHOICES.map(({ id, label }) => (
+                <button key={id} type="button" role="radio" aria-checked={form.pay === id} onClick={() => set({ pay: id })} className={cn('h-10 rounded-md text-sm font-medium', form.pay === id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>{label}</button>
+              ))}
+            </div>
+            {form.pay === 'part' ? <Input aria-label={`Montant payé (${currency})`} inputMode="decimal" className="h-11 text-base" placeholder={`Montant payé (${currency})`} value={form.amount} onChange={(event) => set({ amount: event.target.value })} /> : null}
+            {form.pay !== 'later' ? <PaymentMethod value={form.method} onChange={(method) => set({ method })} /> : null}
+            {paidOk && totalCents > paidCents ? <p className="text-sm text-muted-foreground">Reste à payer : <strong className="text-foreground">{moneyCents(totalCents - paidCents)}</strong></p> : null}
+          </div>
+          <Button className="h-12 w-full text-base" disabled={busy || Boolean(missing)} onClick={save}>Enregistrer la réception</Button>
+          {missing ? <p className="text-center text-sm text-muted-foreground">{missing}</p> : null}
+        </aside>
+      </div>
+    </div>
+  );
+}

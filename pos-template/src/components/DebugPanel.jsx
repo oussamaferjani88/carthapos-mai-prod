@@ -63,33 +63,26 @@ export function DebugPanel() {
   };
 
   if (!isOpen) {
-    return (
-      <button
-        onClick={() => setIsOpen(true)}
-        className="fixed bottom-4 right-4 p-2 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 transition z-40"
-        title="Debug Panel (Ctrl+D)"
-      >
-        <RefreshCw className="w-5 h-5" />
-      </button>
-    );
+    // No button on the cashier's screen: support opens the panel with Ctrl+D.
+    return null;
   }
 
   return (
-    <div className="fixed bottom-0 right-0 w-96 bg-gray-900 text-white rounded-t-lg shadow-2xl border-t-2 border-blue-500 z-50 max-h-96 overflow-hidden flex flex-col">
+    <div className="fixed bottom-0 right-0 w-96 bg-foreground text-white rounded-t-lg shadow-2xl border-t-2 border-primary z-50 max-h-96 overflow-hidden flex flex-col">
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-800 px-4 py-3 flex items-center justify-between border-b border-blue-700">
+      <div className="bg-gradient-to-r from-primary to-primary px-4 py-3 flex items-center justify-between border-b border-primary">
         <h3 className="font-bold text-lg">🔧 Debug Panel</h3>
         <div className="flex items-center gap-2">
           <button
             onClick={refreshDebugInfo}
-            className="p-1 hover:bg-blue-700 rounded transition"
+            className="p-1 hover:bg-primary/90 rounded transition"
             title="Refresh"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
           <button
             onClick={() => setIsOpen(false)}
-            className="p-1 hover:bg-blue-700 rounded transition"
+            className="p-1 hover:bg-primary/90 rounded transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -131,11 +124,11 @@ export function DebugPanel() {
         />
 
         {/* Tips */}
-        <div className="border-t border-gray-700 p-3 text-xs text-gray-300">
+        <div className="border-t border-border p-3 text-xs text-muted-foreground">
           <p className="font-bold mb-2">💡 Tips:</p>
-          <p>• Press <code className="bg-gray-700 px-1 rounded">Ctrl+D</code> to toggle this panel</p>
-          <p>• Type <code className="bg-gray-700 px-1 rounded">window.POSDebug.status()</code> for full check</p>
-          <p>• Type <code className="bg-gray-700 px-1 rounded">window.POSDebug.toggle()</code> for debug logs</p>
+          <p>• Press <code className="bg-foreground px-1 rounded">Ctrl+D</code> to toggle this panel</p>
+          <p>• Type <code className="bg-foreground px-1 rounded">window.POSDebug.status()</code> for full check</p>
+          <p>• Type <code className="bg-foreground px-1 rounded">window.POSDebug.toggle()</code> for debug logs</p>
           <p>• Open Console (Ctrl+Shift+I) for detailed logs</p>
         </div>
       </div>
@@ -145,32 +138,32 @@ export function DebugPanel() {
 
 function DebugSection({ title, isExpanded, onToggle, data }) {
   return (
-    <div className="border-b border-gray-700">
+    <div className="border-b border-border">
       <button
         onClick={onToggle}
-        className="w-full px-4 py-2 bg-gray-800 hover:bg-gray-700 transition flex items-center justify-between"
+        className="w-full px-4 py-2 bg-foreground hover:bg-foreground transition flex items-center justify-between"
       >
         <span className="font-semibold text-sm">{title}</span>
         {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
       </button>
       
       {isExpanded && (
-        <div className="p-3 bg-gray-800/50 text-xs space-y-2 max-h-48 overflow-y-auto">
+        <div className="p-3 bg-foreground/50 text-xs space-y-2 max-h-48 overflow-y-auto">
           {data ? (
             <>
-              <pre className="bg-gray-900 p-2 rounded overflow-auto text-gray-300 whitespace-pre-wrap break-words">
+              <pre className="bg-foreground p-2 rounded overflow-auto text-muted-foreground whitespace-pre-wrap break-words">
                 {typeof data === 'string' ? data : JSON.stringify(data, null, 2)}
               </pre>
               <button
                 onClick={() => navigator.clipboard.writeText(JSON.stringify(data, null, 2))}
-                className="w-full mt-2 px-2 py-1 bg-blue-600 hover:bg-blue-700 rounded text-white flex items-center justify-center gap-2 transition"
+                className="w-full mt-2 px-2 py-1 bg-primary hover:bg-primary/90 rounded text-primary-foreground flex items-center justify-center gap-2 transition"
               >
                 <Copy className="w-3 h-3" />
                 Copy
               </button>
             </>
           ) : (
-            <p className="text-gray-400">Loading...</p>
+            <p className="text-muted-foreground">Loading...</p>
           )}
         </div>
       )}

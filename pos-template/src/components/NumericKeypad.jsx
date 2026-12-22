@@ -26,7 +26,7 @@ export default function NumericKeypad({
     <div className="select-none touch-manipulation" style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
       {displayValue != null && (
         <div
-          className={`${BTN} mb-1.5 px-3 text-right font-mono text-sm tracking-wide text-gray-700 bg-gray-50 border border-gray-200 overflow-hidden`}
+          className={`${BTN} mb-1.5 px-3 text-right font-mono text-sm tracking-wide text-foreground bg-muted border border-border overflow-hidden`}
           style={{ ...displayBarH, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
           {displayValue || '\u00A0'}
@@ -42,7 +42,7 @@ export default function NumericKeypad({
               e.preventDefault();
               onOperator?.(op);
             }}
-            className={`${BTN} text-lg bg-blue-500 hover:bg-blue-600 active:bg-blue-700 text-white border border-blue-600`}
+            className={`${BTN} text-lg bg-primary hover:bg-primary/90 active:bg-primary/90 text-primary-foreground border border-primary`}
             style={btnH}
           >
             {op}
@@ -59,7 +59,7 @@ export default function NumericKeypad({
               e.preventDefault();
               onKey?.(key);
             }}
-            className={`${BTN} text-xl bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-200`}
+            className={`${BTN} text-xl bg-muted hover:bg-muted text-foreground border border-border`}
             style={btnH}
           >
             {key}
@@ -71,7 +71,7 @@ export default function NumericKeypad({
             e.preventDefault();
             onKey?.('0');
           }}
-          className={`${BTN} text-xl bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-200`}
+          className={`${BTN} text-xl bg-muted hover:bg-muted text-foreground border border-border`}
           style={btnH}
         >
           0
@@ -82,7 +82,7 @@ export default function NumericKeypad({
             e.preventDefault();
             onKey?.('.');
           }}
-          className={`${BTN} text-xl bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-200`}
+          className={`${BTN} text-xl bg-muted hover:bg-muted text-foreground border border-border`}
           style={btnH}
         >
           .
@@ -93,7 +93,7 @@ export default function NumericKeypad({
             e.preventDefault();
             onKey?.('⌫');
           }}
-          className={`${BTN} text-xl bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-200`}
+          className={`${BTN} text-xl bg-muted hover:bg-muted text-foreground border border-border`}
           style={btnH}
         >
           ⌫
@@ -107,7 +107,7 @@ export default function NumericKeypad({
             e.preventDefault();
             onClear?.();
           }}
-          className={`${BTN} text-sm bg-red-500 hover:bg-red-600 active:bg-red-700 text-white border border-red-600`}
+          className={`${BTN} text-sm bg-destructive hover:bg-destructive/90 active:bg-destructive/90 text-destructive-foreground border border-destructive`}
           style={btnH}
         >
           C
@@ -118,7 +118,7 @@ export default function NumericKeypad({
             e.preventDefault();
             onKey?.('DEL');
           }}
-          className={`${BTN} text-sm bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white border border-amber-600`}
+          className={`${BTN} text-sm bg-warning hover:bg-warning/90 active:bg-warning/90 text-warning-foreground border border-warning`}
           style={btnH}
         >
           DEL

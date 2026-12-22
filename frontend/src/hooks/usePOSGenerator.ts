@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { posService, licenseService, usbService } from '../services';
 import { useAccessMode } from '../contexts/AccessModeContext';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export const usePOSGenerator = () => {
   const [step, setStep] = useState<number>(1);
@@ -179,7 +179,7 @@ export const usePOSGenerator = () => {
         setProgressStepId('build');
         setProgressPercentage(70);
         setCurrentAction(
-          'Construction lancée sur GitHub Actions — suivi du progrès sur l\'écran suivant...'
+          'Fabrication de votre installateur en cours, suite à l\'écran suivant...'
         );
 
         setGenerationResult({ license, licenseFile, posApplication });
@@ -200,7 +200,6 @@ export const usePOSGenerator = () => {
 
         setTimeout(() => {
           setShowProgress(false);
-          toast.success('POS généré avec succès !');
           setStep(5);
         }, 1000);
       }

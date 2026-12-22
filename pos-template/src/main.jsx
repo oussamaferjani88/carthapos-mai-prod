@@ -10,7 +10,6 @@ import './lib/keyboard/shortcuts.js'
 // import './lib/notifications/notificationManager.js' // DISABLED to stop error alerts
 import './lib/system/kioskMode.js'
 // import './lib/system/errorRecovery.js' // DISABLED to stop error alerts
-import './lib/system/autoBackup.js'
 
 // Disable all notifications globally and clear existing ones
 if (typeof window !== 'undefined') {

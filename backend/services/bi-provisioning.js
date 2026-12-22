@@ -5,25 +5,28 @@
  * dashboard bound to one tenant, organized under the business-type collection:
  *   1. Resolves the business-type collection (admin-selected, or the collection
  *      that contains the master dashboard, or the registry name mapping).
- *   2. Ensures the fixed "client's dashboard" collection INSIDE the
- *      business-type collection (no global "CarthaPOS Clients" parent), then a
- *      per-client sub-collection named after the client/business where that
- *      client's copy — dashboard plus its charts/cards — all live together.
- *   3. Deep-copies the master dashboard into the per-client collection
- *      (independent cards), naming each copy "{clientName}_{businessType}_{businessName}"
- *      and versioning it (_v2/_v3/...) so the same client can hold several
- *      dashboards for the same business.
- *   4. Bakes the tenant filter `["=", [field tenantId], <tenantId>]` into every
- *      copied card so each client only ever sees their own warehouse rows.
+ *   2. Ensures the fixed "client's dashboard" collection INSIDE the business-type
+ *      collection, then a per-client sub-collection "{client}_{type}_{business} (<clientId>)".
+ *   3. Deep-copies the master into it (independent cards), versioned _v2/_v3/... per row.
+ *      Cards of modules the client's licence does not have are taken off the copy
+ *      (bi-masters/cardModules.js): no supplier purchases without the suppliers module.
+ *   4. Bakes the tenant filter into every card, fail-closed (metabase-client
+ *      bakeTenantFilter: MBQL clause; native SQL parsed, every tenant table wrapped).
+ *   5. Adds the dashboard parameter `tenant`, maps it to every card and LOCKS it for signed
+ *      embedding (its value comes only from the backend-signed token).
+ *   6. Re-reads the copy from Metabase and VERIFIES every card, mapping and setting. Any
+ *      problem: the copy made by this run is deleted, the error says why.
  *
- * Re-provisioning the same BiDashboard row reuses its existing dashboard
- * (idempotent, keeps its version). A NEW dashboard for the same client + business
- * is always versioned: _v2, _v3, ... instead of colliding.
- *
- * The master template is NEVER modified — it stays reusable for all clients.
+ * The tenant is always the BiDashboard row's clientId. Re-provisioning the same row reuses
+ * its copy (saved id, or the row marker in the copy's description) and re-verifies it.
+ * The master's queries are never modified; its public link is revoked and its embedding
+ * disabled, because it shows every tenant's rows (TENANT_ISOLATION_REPORT.md §5).
  */
 
 const metabaseClient = require('../utils/metabase-client');
+const { assertTenant } = require('../utils/sql-tenant-filter');
+const moduleCatalog = require('../utils/moduleCatalog');
+const { dashcardsForModules } = require('../bi-masters/cardModules');
 
 // Fallback name mapping businessType → Metabase business-type collection name.
 // Only used when the master dashboard does not exist in Metabase yet (so its
@@ -35,6 +38,7 @@ const BUSINESS_COLLECTIONS = {
   bakery: 'Boulangerie',
   retail: 'Retail',
   pharmacy: 'Pharmacy',
+  beauty: 'Beauty',
   salon: 'Salon',
   hotel: 'Hotel',
 };
@@ -170,28 +174,85 @@ function resolveVersionedDashboardName(existingDashboards, baseName, excludedIds
 }
 
 /**
- * Provision a client-specific Metabase dashboard from the registered template.
- *
- * @param {object} opts
- * @param {object} opts.prisma             Prisma client
- * @param {object} opts.dashboard          BiDashboard (with .clientId, .businessType)
- * @param {object} opts.template           BiDashboardTemplate (with .businessType, .name, .metabaseDashboardId)
- * @param {number} [opts.masterDashboardId] admin-selected master Metabase dashboard id (defaults to template's)
- * @param {number} [opts.businessCollectionId] admin-selected business-type collection id
- * @param {string} [opts.tenantId]         warehouse tenantId (defaults to dashboard.clientId)
- * @param {string} [opts.businessName]     canonical business name (resolved if omitted)
- * @returns {Promise<{metabaseDashboardId:number, collectionId:number,
- *                    collectionName:string, businessCollectionId:number,
- *                    businessCollectionName:string, cardCount:number,
- *                    reused:boolean, businessName:string}>}
+ * The modules of the client's till: those of the dashboard's licence (or its request's), else
+ * of the client's valid licences together. Without any licence, the business type's usual ones.
  */
-async function provisionClientDashboard({
+async function clientModules(prisma, dashboard) {
+  const licenseId = dashboard.licenseId || (dashboard.request && dashboard.request.licenseId) || null;
+  const licenses = await prisma.license.findMany({
+    where: licenseId ? { id: licenseId } : { clientId: dashboard.clientId, status: { notIn: ['REVOKED', 'REPLACED'] } },
+    select: { modules: { where: { isEnabled: true }, select: { module: { select: { name: true } } } } },
+  });
+  const names = licenses.flatMap((l) => l.modules.map((m) => moduleCatalog.normalizeModuleId(m.module.name))).filter(Boolean);
+  return names.length ? [...new Set(names)] : moduleCatalog.sectorPreset(dashboard.businessType);
+}
+
+/** A dashcard as Metabase's update wants it back. */
+const dashcardBody = (dc, parameterMappings = dc.parameter_mappings || []) => ({
+  id: dc.id,
+  card_id: dc.card_id,
+  dashboard_tab_id: dc.dashboard_tab_id,
+  row: dc.row,
+  col: dc.col,
+  size_x: dc.size_x,
+  size_y: dc.size_y,
+  series: (dc.series || []).map((s) => ({ id: s.id })),
+  visualization_settings: dc.visualization_settings || {},
+  parameter_mappings: parameterMappings,
+});
+
+// The dashboard parameter that carries the tenant into every card, LOCKED in signed
+// embedding (services/bi-embed.js signs its value).
+const TENANT_PARAMETER = { id: 'cpos_tenant', name: 'Tenant', slug: 'tenant', type: 'string/=', sectionId: 'string' };
+
+// One provisioning at a time per BiDashboard row (double click, concurrent publish).
+const inFlight = new Map();
+
+class ProvisioningVerificationError extends Error {
+  constructor(problems) {
+    super(`Tenant restriction could not be verified on the client copy: ${problems.slice(0, 8).join('; ')}${problems.length > 8 ? ` (+${problems.length - 8} more)` : ''}`);
+    this.name = 'ProvisioningVerificationError';
+    this.problems = problems;
+    this.status = 422;
+    this.provisioningFailed = true;
+  }
+}
+
+const markerFor = (dashboardRowId) => `[cpos:biDashboard=${dashboardRowId}]`;
+
+/**
+ * Provision a client-specific Metabase dashboard from the registered template, and VERIFY
+ * it before returning. Fail closed: if any card or the tenant parameter cannot be proven
+ * restricted to this client, a copy made by this run is deleted (dashboard, its cards,
+ * nested copies, the empty per-client collection) and a reused copy is un-embedded; the
+ * error has `provisioningFailed = true`.
+ *
+ * The tenant is ALWAYS the BiDashboard row's own clientId (never a request field).
+ * Idempotent per row: the copy saved on the row, or one carrying the row's marker in its
+ * description (a crash between copy and save), is reused and re-verified.
+ */
+async function provisionClientDashboard(opts) {
+  const key = opts && opts.dashboard && opts.dashboard.id;
+  if (key && inFlight.has(key)) {
+    const err = new Error('Provisioning is already running for this dashboard.');
+    err.status = 409;
+    throw err;
+  }
+  const run = provisionClientDashboardUnlocked(opts);
+  if (key) inFlight.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (key) inFlight.delete(key);
+  }
+}
+
+async function provisionClientDashboardUnlocked({
   prisma,
   dashboard,
   template,
   masterDashboardId,
   businessCollectionId,
-  tenantId,
   businessName,
 }) {
   if (!metabaseClient.isConfigured()) {
@@ -200,23 +261,16 @@ async function provisionClientDashboard({
   if (!template || template.metabaseDashboardId == null) {
     throw new Error(`No Metabase master template registered for businessType "${dashboard.businessType}".`);
   }
+  const tenant = dashboard.clientId;
+  assertTenant(tenant);
 
   const masterId = Number(masterDashboardId != null ? masterDashboardId : template.metabaseDashboardId);
-  const tenant = tenantId || dashboard.clientId;
-
-  // Resolve the client identity (clientName, businessName, businessType) and
-  // build the base display name "{clientName}_{businessType}_{businessName}",
-  // used for the per-client Metabase collection. The dashboard inside is named
-  // the same, but is versioned (_v2/_v3/...) so the same client can hold
-  // multiple dashboards for the same business.
   const identity = await resolveClientDashboardIdentity(prisma, dashboard);
-  if (businessName) {
-    identity.businessName = businessName;
-  }
+  if (businessName) identity.businessName = businessName;
   const baseName = buildClientDashboardName(identity);
-  const targetName = baseName;
+  const marker = markerFor(dashboard.id);
 
-  // 1. Master template must actually exist in Metabase.
+  // 1. Master template must exist; it is never embeddable or publicly shared.
   let master;
   try {
     master = await metabaseClient.getDashboard(masterId);
@@ -226,8 +280,12 @@ async function provisionClientDashboard({
         `Master Metabase dashboard ${masterId} not found for "${template.businessType}".`
     );
   }
+  await metabaseClient.ensureEmbeddingSettings();
+  await metabaseClient.revokePublicLink(master.id);
+  if (master.enable_embedding) await metabaseClient.disableEmbedding(master.id);
 
-  // 2. Resolve the business-type collection (idempotent, never creates).
+  // 2. Collections: business type → "client's dashboard" → this client's own collection.
+  //    The client id is part of the name, so two clients with the same names never share.
   const businessCollection = await resolveBusinessCollection({
     businessCollectionId,
     masterId: master.id,
@@ -239,152 +297,201 @@ async function provisionClientDashboard({
         `Could not resolve the business-type Metabase collection for "${template.businessType}".`
     );
   }
-
-  // 3. Ensure the fixed "client's dashboard" collection INSIDE the business-type
-  //    collection, then a per-client sub-collection named after the client/business.
-  //    Each client's copy and its cards/charts live together in their own
-  //    sub-collection, so the "client's dashboard" collection stays clean and no
-  //    client's items are ever mixed with another's.
   const CLIENT_COLLECTION_NAME = "client's dashboard";
   const clientCollection = await metabaseClient.ensureCollection(CLIENT_COLLECTION_NAME, businessCollection.collectionId);
-  const perClientCollection = await metabaseClient.ensureCollection(targetName, clientCollection.id);
-
-  // 4. Reuse existing instance (idempotency).
-  //    a) Already persisted on the BiDashboard row and still present in Metabase.
-  let provisioned = null;
-  let reused = false;
+  const perClientCollection = await metabaseClient.ensureCollection(`${baseName} (${tenant})`, clientCollection.id);
   const containerCollectionId = perClientCollection.id;
 
-  // Dashboards already inside this client's collection — used both to reuse an
-  // exact-named copy and to compute the next version for a fresh copy.
+  // 3. Reuse this row's copy (saved id, or the row's marker), else deep-copy the master.
   const dashboardsInCollection = await metabaseClient.listDashboards(containerCollectionId, 0, true);
-
-  // a) Reuse the dashboard already persisted on this BiDashboard row and still
-  //    present in the client collection (idempotent re-provisioning of the same
-  //    row — it keeps its versioned name instead of creating a duplicate).
+  let provisioned = null;
+  let reused = false;
   if (dashboard.metabaseDashboardId != null) {
     try {
       const existing = await metabaseClient.getDashboard(Number(dashboard.metabaseDashboardId));
-      if (existing && String(existing.collection_id) === String(containerCollectionId)) {
-        provisioned = existing;
-        reused = true;
-      }
+      if (existing && String(existing.collection_id) === String(containerCollectionId)) { provisioned = existing; reused = true; }
     } catch (err) {
-      // Stale reference (e.g. archived dashboard) — fall through and re-provision.
+      // Stale reference (archived/deleted) — fall through.
     }
   }
-
-  // Name for a fresh copy: "{baseName}" first, then "{baseName}_v2/_v3/_4..."
-  // so the same client can hold several dashboards for the same business. The
-  // row's own persisted dashboard is excluded so reapplying keeps its version.
-  const dashboardName = resolveVersionedDashboardName(
-    dashboardsInCollection,
-    baseName,
-    dashboard.metabaseDashboardId != null ? [dashboard.metabaseDashboardId] : [],
-  );
-
-  // b) Identical-named dashboard already in the client collection (handles the
-  //    case where Metabase succeeded but CarthaPOS persistence failed).
   if (!provisioned) {
-    const existingByName = dashboardsInCollection.find((d) => d && d.name === dashboardName);
-    if (existingByName) {
-      provisioned = await metabaseClient.getDashboard(existingByName.id);
-      reused = true;
-    }
+    const byMarker = dashboardsInCollection.find((d) => d && d.description && d.description.includes(marker));
+    if (byMarker) { provisioned = await metabaseClient.getDashboard(byMarker.id); reused = true; }
   }
-
+  const createdCardIds = [];
   if (!provisioned) {
-    // 5. Deep copy the master into the per-client collection.
-    const created = await metabaseClient.duplicateDashboard(master.id, {
-      name: dashboardName,
-      collectionId: containerCollectionId,
-    });
-    // The copy POST response omits dashcards; fetch the dashboard for card queries.
+    const dashboardName = resolveVersionedDashboardName(dashboardsInCollection, baseName, []);
+    const created = await metabaseClient.duplicateDashboard(master.id, { name: dashboardName, collectionId: containerCollectionId });
+    await metabaseClient.updateDashboard(created.id, { description: `${master.description ? `${master.description}\n\n` : ''}${marker}` });
     provisioned = await metabaseClient.getDashboard(created.id);
+    for (const dc of provisioned.dashcards || []) {
+      if (dc.card && dc.card.id != null) createdCardIds.push(dc.card.id);
+      for (const s of dc.series || []) if (s && s.id != null) createdCardIds.push(s.id);
+    }
   }
 
-  // 6. Bake the tenant filter into every copied card (idempotent: cards that
-  //    are already tenant-bound are left untouched) and keep every chart inside
-  //    the client's own collection.
-  const databaseId = firstCardDatabase(provisioned) || firstCardDatabase(master) || Number(process.env.METABASE_DATABASE_ID);
-  const tableFieldMap = await metabaseClient.tenantFieldIdByTable(databaseId);
-
-  // Per-run memo: shared nested source question id → this client's duplicated
-  // card id. Two wrapper cards referencing the SAME shared card__NN must reuse
-  // one per-client copy instead of duplicating it twice. Reset per provision
-  // (per tenant), never shared across clients.
   const nestedCardMemo = new Map();
-
-  let cardCount = 0;
-  for (const dashcard of (provisioned.dashcards || [])) {
-    const card = dashcard.card || dashcard;
-    if (!card || card.id == null) continue;
-    const datasetQuery = card.dataset_query || (await metabaseClient.getCard(card.id)).dataset_query;
-    if (!datasetQuery) continue;
-
-    // Keep the card in the client's own collection (not scattered in the shared
-    // "client's dashboard" collection or root).
-    try {
-      const cardDetail = await metabaseClient.getCard(card.id);
-      if (String(cardDetail.collection_id) !== String(containerCollectionId)) {
-        await metabaseClient.moveCardToCollection(card.id, containerCollectionId);
-      }
-    } catch (err) {
-      // non-fatal — the card still works, just may live outside the collection.
+  try {
+    // The cards of modules this client does not have leave the copy before anything else.
+    const modules = await clientModules(prisma, dashboard);
+    const { dashcards: shown, dropped } = dashcardsForModules(provisioned.dashcards || [], modules);
+    if (dropped.length) {
+      await metabaseClient.updateDashboard(provisioned.id, { dashcards: shown.map((dc) => dashcardBody(dc)) });
+      for (const dc of dropped) await metabaseClient.deleteCard(dc.card.id);
+      provisioned = await metabaseClient.getDashboard(provisioned.id);
     }
 
-    const sourceTable = datasetQuery.type === 'query' && datasetQuery.query
-      ? datasetQuery.query['source-table']
-      : null;
-
-    // Nested question reference: source-table is the STRING "card__NN" (a saved
-    // question based on another saved question), not a numeric table id. These
-    // nested questions are SHARED across every client and were never tenant
-    // filtered — duplicate the referenced question per client, bake the tenant
-    // filter into the copy (recursively if it chains further), then repoint this
-    // wrapper card at the per-client copy.
-    const nestedRef = typeof sourceTable === 'string' && sourceTable.match(/^card__(\d+)$/);
-    if (nestedRef) {
-      const perClientCardId = await ensureNestedCard({
-        originalCardId: Number(nestedRef[1]),
-        tenant,
-        databaseId,
-        tableFieldMap,
-        containerCollectionId,
-        memo: nestedCardMemo,
-        depth: 0,
-      });
-      const rebaked = JSON.parse(JSON.stringify(datasetQuery));
-      rebaked.query['source-table'] = `card__${perClientCardId}`;
-      if (JSON.stringify(rebaked) !== JSON.stringify(datasetQuery)) {
-        await metabaseClient.updateCardDatasetQuery(card.id, rebaked);
+    // 4. Bake every card (dashcard cards and multi-series cards).
+    const databaseId = firstCardDatabase(provisioned) || firstCardDatabase(master) || Number(process.env.METABASE_DATABASE_ID);
+    const ctx = await metabaseClient.warehouseContext(databaseId);
+    let cardCount = 0;
+    const cardsToBake = [];
+    for (const dc of provisioned.dashcards || []) {
+      if (dc.card && dc.card.id != null) cardsToBake.push(dc.card.id);
+      for (const s of dc.series || []) if (s && s.id != null) cardsToBake.push(s.id);
+    }
+    for (const cardId of cardsToBake) {
+      const card = await metabaseClient.getCard(cardId);
+      if (String(card.collection_id) !== String(containerCollectionId)) {
+        await metabaseClient.moveCardToCollection(cardId, containerCollectionId);
+      }
+      const dq = card.dataset_query;
+      const nestedId = nestedSourceCardId(dq);
+      let baked;
+      if (nestedId != null) {
+        const perClientCardId = await ensureNestedCard({ originalCardId: nestedId, tenant, ctx, containerCollectionId, memo: nestedCardMemo, depth: 0 });
+        baked = JSON.parse(JSON.stringify(dq));
+        baked.query['source-table'] = `card__${perClientCardId}`;
+      } else {
+        baked = metabaseClient.bakeTenantFilter(dq, null, tenant, ctx);
+      }
+      if (JSON.stringify(baked) !== JSON.stringify(dq)) {
+        await metabaseClient.updateCardDatasetQuery(cardId, baked);
         cardCount += 1;
       }
-      continue;
     }
 
-    const tenantFieldId = sourceTable != null ? tableFieldMap[sourceTable] : null;
+    // 5. The tenant dashboard parameter, mapped to every card, locked for signed embedding.
+    const fresh = await metabaseClient.getDashboard(provisioned.id);
+    const parameters = (fresh.parameters || []).filter((p) => p.slug !== TENANT_PARAMETER.slug && p.id !== TENANT_PARAMETER.id);
+    parameters.push({ ...TENANT_PARAMETER });
+    const dashcards = [];
+    for (const dc of fresh.dashcards || []) {
+      const mappings = (dc.parameter_mappings || []).filter((m) => m.parameter_id !== TENANT_PARAMETER.id);
+      const cardIds = [];
+      if (dc.card && dc.card.id != null) cardIds.push(dc.card.id);
+      for (const s of dc.series || []) if (s && s.id != null) cardIds.push(s.id);
+      for (const cid of cardIds) {
+        const card = await metabaseClient.getCard(cid);
+        const target = tenantTarget(card.dataset_query, ctx);
+        if (target) mappings.push({ parameter_id: TENANT_PARAMETER.id, card_id: cid, target });
+      }
+      dashcards.push(dashcardBody(dc, mappings));
+    }
+    await metabaseClient.updateDashboard(provisioned.id, { parameters, dashcards });
+    await metabaseClient.enableSignedEmbedding(provisioned.id, [TENANT_PARAMETER.slug]);
+    await metabaseClient.revokePublicLink(provisioned.id);
 
-    const baked = metabaseClient.bakeTenantFilter(datasetQuery, tenantFieldId, tenant);
-    if (baked !== datasetQuery) {
-      await metabaseClient.updateCardDatasetQuery(card.id, baked);
-      cardCount += 1;
+    // 6. Re-read everything from Metabase and verify. Nothing unverified is ever returned.
+    const problems = await verifyClientDashboard(provisioned.id, tenant, ctx);
+    if (problems.length) throw new ProvisioningVerificationError(problems);
+
+    const final = await metabaseClient.getDashboard(provisioned.id);
+    return {
+      metabaseDashboardId: final.id,
+      collectionId: containerCollectionId,
+      collectionName: perClientCollection.name,
+      businessCollectionId: businessCollection.collectionId,
+      businessCollectionName: businessCollection.collectionName,
+      cardCount,
+      reused,
+      verified: true,
+      businessName: baseName,
+      dashboardName: final.name,
+      clientName: identity.clientName,
+      businessType: identity.businessType,
+    };
+  } catch (err) {
+    // Fail closed: never leave an unverified copy reachable.
+    if (!reused) {
+      await cleanupCopy(provisioned.id, [...createdCardIds, ...nestedCardMemo.values()], containerCollectionId);
+    } else {
+      try { await metabaseClient.disableEmbedding(provisioned.id); } catch (e) { /* best effort */ }
+      for (const id of nestedCardMemo.values()) { try { await metabaseClient.deleteCard(id); } catch (e) { /* best effort */ } }
+    }
+    err.provisioningFailed = true;
+    throw err;
+  }
+}
+
+async function cleanupCopy(dashboardId, cardIds, collectionId) {
+  try { await metabaseClient.deleteDashboard(dashboardId); } catch (e) { console.error(`[PROVISION] cleanup: dashboard ${dashboardId}: ${e.message}`); }
+  for (const id of new Set(cardIds)) {
+    try { await metabaseClient.deleteCard(id); } catch (e) { console.error(`[PROVISION] cleanup: card ${id}: ${e.message}`); }
+  }
+  try { await metabaseClient.archiveCollectionIfEmpty(collectionId); } catch (e) { /* best effort */ }
+}
+
+/** The parameter-mapping target that carries the tenant into one card, or null if the card reads no tenant table. */
+function tenantTarget(dq, ctx) {
+  if (!dq) return null;
+  if (dq.type === 'native') return ['variable', ['template-tag', metabaseClient.TENANT_TAG]];
+  if (dq.type !== 'query' || !dq.query) return null;
+  let q = dq.query;
+  while (q['source-query']) q = q['source-query'];
+  const st = q['source-table'];
+  if (typeof st === 'string') return ['dimension', ['field', 'tenantId', { 'base-type': 'type/Text' }]];
+  const fid = ctx.tableTenantField[st];
+  return fid != null ? ['dimension', ['field', fid, { 'base-type': 'type/Text' }]] : null;
+}
+
+/**
+ * Re-read a client copy from Metabase and list every reason it is not provably restricted
+ * to `tenant`: a card query (MBQL or native, including nested source questions) without
+ * the tenant filter, a card not mapped to the locked tenant parameter, the parameter
+ * missing or not locked, embedding off, or a public link. [] = verified.
+ */
+async function verifyClientDashboard(dashboardId, tenant, ctx) {
+  const problems = [];
+  const d = await metabaseClient.getDashboard(dashboardId);
+  const param = (d.parameters || []).find((p) => p.slug === TENANT_PARAMETER.slug);
+  if (!param) problems.push('no tenant dashboard parameter');
+  if (!d.enable_embedding) problems.push('signed embedding is not enabled on the copy');
+  if (!d.embedding_params || d.embedding_params[TENANT_PARAMETER.slug] !== 'locked') problems.push('the tenant parameter is not locked');
+  if (d.public_uuid) problems.push('the copy has a public link');
+  let cards = 0;
+  for (const dc of d.dashcards || []) {
+    const ids = [];
+    if (dc.card && dc.card.id != null) ids.push(dc.card.id);
+    for (const s of dc.series || []) if (s && s.id != null) ids.push(s.id);
+    for (const cid of ids) {
+      cards += 1;
+      const card = await metabaseClient.getCard(cid);
+      const label = `card ${cid} "${card.name}"`;
+      if (String(card.collection_id) !== String(d.collection_id)) problems.push(`${label} is outside the client collection`);
+      await verifyCardChain(card, tenant, ctx, problems, label, 0);
+      const target = tenantTarget(card.dataset_query, ctx);
+      if (target) {
+        const mapped = (dc.parameter_mappings || []).some((m) => param && m.parameter_id === param.id && m.card_id === cid && JSON.stringify(m.target) === JSON.stringify(target));
+        if (!mapped) problems.push(`${label} is not mapped to the locked tenant parameter`);
+      }
     }
   }
+  if (cards === 0) problems.push('the copy has no cards');
+  return problems;
+}
 
-  return {
-    metabaseDashboardId: provisioned.id,
-    collectionId: containerCollectionId,
-    collectionName: perClientCollection.name,
-    businessCollectionId: businessCollection.collectionId,
-    businessCollectionName: businessCollection.collectionName,
-    cardCount,
-    reused,
-    businessName: baseName,
-    dashboardName: provisioned.name,
-    clientName: identity.clientName,
-    businessType: identity.businessType,
-  };
+async function verifyCardChain(card, tenant, ctx, problems, label, depth) {
+  if (depth > 10) { problems.push(`${label}: nesting too deep`); return; }
+  const dq = card.dataset_query;
+  const nestedId = nestedSourceCardId(dq);
+  if (nestedId != null) {
+    const inner = await metabaseClient.getCard(nestedId);
+    if (!inner.name || !String(inner.name).includes(`(${tenant})`)) problems.push(`${label}: nested question ${nestedId} is not this client's copy`);
+    await verifyCardChain(inner, tenant, ctx, problems, `${label} → card ${nestedId}`, depth + 1);
+    return;
+  }
+  for (const p of metabaseClient.verifyTenantFilter(dq, tenant, ctx)) problems.push(`${label}: ${p}`);
 }
 
 /**
@@ -425,15 +532,7 @@ function nestedSourceCardId(datasetQuery) {
  * @param {object} opts.originalCardId  shared nested question id to duplicate
  * @returns {Promise<number>} the per-client (tenant-filtered) copy's card id
  */
-async function ensureNestedCard({
-  originalCardId,
-  tenant,
-  databaseId,
-  tableFieldMap,
-  containerCollectionId,
-  memo,
-  depth,
-}) {
+async function ensureNestedCard({ originalCardId, tenant, ctx, containerCollectionId, memo, depth }) {
   if (depth > 10) {
     throw new Error(`Nested card nesting too deep while provisioning card ${originalCardId}`);
   }
@@ -445,46 +544,32 @@ async function ensureNestedCard({
 
   let bakedQuery;
   if (innerRef != null) {
-    // This shared question is itself a wrapper chaining to another card — recurse
-    // to get that card's per-client copy, then repoint this one at it.
-    const innerCopyId = await ensureNestedCard({
-      originalCardId: innerRef,
-      tenant,
-      databaseId,
-      tableFieldMap,
-      containerCollectionId,
-      memo,
-      depth: depth + 1,
-    });
+    const innerCopyId = await ensureNestedCard({ originalCardId: innerRef, tenant, ctx, containerCollectionId, memo, depth: depth + 1 });
     bakedQuery = JSON.parse(JSON.stringify(srcQuery));
     bakedQuery.query['source-table'] = `card__${innerCopyId}`;
   } else {
-    // Real data card: resolve its actual table's tenant field id (if any) and
-    // bake the filter with the (alias-aware) native SQL handling in
-    // bakeTenantFilter.
-    const innerTable = srcQuery && srcQuery.type === 'query' && srcQuery.query
-      ? srcQuery.query['source-table']
-      : null;
-    const innerTenantFieldId = innerTable != null ? tableFieldMap[innerTable] : null;
-    bakedQuery = metabaseClient.bakeTenantFilter(srcQuery, innerTenantFieldId, tenant);
+    // Real data card: fail-closed bake (throws when it cannot be filtered).
+    bakedQuery = metabaseClient.bakeTenantFilter(srcQuery, null, tenant, ctx);
   }
 
-  // Copy the shared question into this client's collection (independent card),
-  // then persist the (recursively) tenant-baked query onto the copy.
+  // Copy the shared question into this client's collection (independent card), then
+  // persist the (recursively) tenant-baked query onto the copy.
   const copy = await metabaseClient.duplicateCard(originalCardId, {
     collectionId: containerCollectionId,
     name: `${src.name || `question_${originalCardId}`} (${tenant})`,
   });
+  memo.set(originalCardId, copy.id);
   if (JSON.stringify(bakedQuery) !== JSON.stringify(srcQuery)) {
     await metabaseClient.updateCardDatasetQuery(copy.id, bakedQuery);
   }
-
-  memo.set(originalCardId, copy.id);
   return copy.id;
 }
 
 module.exports = {
   provisionClientDashboard,
+  verifyClientDashboard,
+  ProvisioningVerificationError,
+  TENANT_PARAMETER,
   resolveBusinessName,
   resolveBusinessCollection,
   resolveClientDashboardIdentity,

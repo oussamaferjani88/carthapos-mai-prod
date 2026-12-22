@@ -161,3 +161,10 @@ backend/generation-performance.log
 
 # Generated Prisma warehouse client (built at deploy time by Dockerfile)
 backend/prisma-warehouse-generated/
+
+# Installer build cache (backend/utils/buildCache)
+.build-cache/
+
+# Test screenshots and timing logs
+frontend/e2e-artifacts/
+generation-performance.log

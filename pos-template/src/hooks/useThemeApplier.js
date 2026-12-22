@@ -1,76 +1,15 @@
 import { useEffect } from 'react';
 
-// Helper function to convert hex to RGB
-function hexToRgb(hex) {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result ? 
-    `${parseInt(result[1], 16)}, ${parseInt(result[2], 16)}, ${parseInt(result[3], 16)}` : 
-    '0, 0, 0';
-}
-
-// Helper function to determine text color based on background
-function getContrastColor(hex) {
-  const rgb = hexToRgb(hex);
-  const [r, g, b] = rgb.split(', ').map(Number);
-  const brightness = (r * 299 + g * 587 + b * 114) / 1000;
-  return brightness > 128 ? '#000000' : '#ffffff';
-}
-
 export const useThemeApplier = (theme = {}) => {
   useEffect(() => {
     const root = document.documentElement;
     console.log('[POS DEBUG] [ThemeApplier] Applying theme:', JSON.stringify(theme, null, 2));
 
     // Apply colors from new theme structure
-    if (theme.colors) {
-      const { colors } = theme;
-      
-      // Primary colors
-      if (colors.primary) {
-        root.style.setProperty('--primary', colors.primary);
-        root.style.setProperty('--primary-foreground', getContrastColor(colors.primary));
-        root.style.setProperty('--ring', colors.primary);
-      }
-      
-      // Secondary colors
-      if (colors.secondary) {
-        root.style.setProperty('--secondary', colors.secondary);
-        root.style.setProperty('--secondary-foreground', getContrastColor(colors.secondary));
-      }
-      
-      // Accent colors
-      if (colors.accent) {
-        root.style.setProperty('--accent', colors.accent);
-        root.style.setProperty('--accent-foreground', getContrastColor(colors.accent));
-      }
-      
-      // Background colors
-      if (colors.background) {
-        root.style.setProperty('--background', colors.background);
-        document.body.style.backgroundColor = colors.background;
-      }
-      
-      // Card background
-      if (colors.cardBackground) {
-        root.style.setProperty('--card', colors.cardBackground);
-        root.style.setProperty('--card-foreground', getContrastColor(colors.cardBackground));
-        root.style.setProperty('--popover', colors.cardBackground);
-        root.style.setProperty('--popover-foreground', getContrastColor(colors.cardBackground));
-      }
-      
-      // Text colors
-      if (colors.text) {
-        root.style.setProperty('--foreground', colors.text);
-      }
-      
-      // Border colors
-      if (colors.border) {
-        root.style.setProperty('--border', colors.border);
-        root.style.setProperty('--input', colors.border);
-      }
-    }
+    // Colours are NOT set here: src/theme/posTheme.js is the POS's only colour writer
+    // (App.jsx applies it from the design). This hook used to repaint the flat legacy
+    // colours over it, which left a dark design with white cards.
 
-    // Apply typography
     if (theme.typography) {
       const { typography } = theme;
       
@@ -119,7 +58,8 @@ export const useThemeApplier = (theme = {}) => {
           'small': '4px',
           'medium': '8px',
           'large': '12px',
-          'xl': '16px'
+          'xl': '16px',
+          'full': '9999px'
         };
 
         const radiusValue = radiusValues[effects.borderRadius] || '8px';
@@ -204,12 +144,5 @@ export const useThemeApplier = (theme = {}) => {
       // This can be used by components that need to display the business name
       root.style.setProperty('--business-name', `"${theme.businessName}"`);
     }
-
-    // Set muted colors if not specified
-    if (!theme.colors?.muted) {
-      root.style.setProperty('--muted', '#f1f5f9');
-      root.style.setProperty('--muted-foreground', '#64748b');
-    }
-
   }, [theme]);
 };

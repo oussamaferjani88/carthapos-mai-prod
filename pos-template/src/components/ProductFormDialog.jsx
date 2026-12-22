@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, memo, useEffect } from 'react';
+﻿import { useState, useRef, useCallback, memo, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Textarea } from './ui/textarea';
 import { Separator } from './ui/separator';
 import { ScrollArea } from './ui/scroll-area';
-import { Upload, Scan, Sparkles, Barcode, Image as ImageIcon, X, Package, DollarSign, Box, ChefHat, Clock, ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
+import { Upload, Sparkles, Barcode, Image as ImageIcon, X, Package, DollarSign, Box, ChefHat, Clock, ZoomIn, ZoomOut, RotateCcw, Move } from 'lucide-react';
 import { Switch } from './ui/switch';
 import { getCurrencySymbol } from '../utils/currency';
 import { parseImageSettings } from '../utils/imageSettings';
@@ -37,13 +37,21 @@ const ProductFormDialog = memo(function ProductFormDialog({
   onOpenChange,
   editingProduct,
   families,
+  // Creates a family from its name, so that a new shop need not leave the form.
+  onAddFamily,
   onSubmit,
   showBarcode = true,
   showSupplier = true,
   isKitchenEnabled = false,
   vatRates = [],
   taxEnabled = false,
-  kitchenDepartments = []
+  kitchenDepartments = [],
+  // The shop's default VAT rate (settings.defaultVatRateId): a new product starts with it.
+  defaultVatRateId = null,
+  // A new product starts as this one (« Dupliquer »).
+  copyOf = null,
+  // Opens the sizes and colours of the product just created (shops with that module).
+  onVariants
 }) {
   const fileInputRef = useRef(null);
   const imageFileRef = useRef(null);
@@ -57,6 +65,8 @@ const ProductFormDialog = memo(function ProductFormDialog({
   const [minStock, setMinStock] = useState('0');
   const [supplier, setSupplier] = useState('');
   const [family, setFamily] = useState('');
+  // The name being typed for a new family; null when choosing from the list.
+  const [newFamily, setNewFamily] = useState(null);
   const [unit, setUnit] = useState('pièce');
   const [imagePreview, setImagePreview] = useState(null);
   const [imageSettings, setImageSettings] = useState({ zoom: 1, posX: 50, posY: 50, fit: 'cover' });
@@ -66,7 +76,6 @@ const ProductFormDialog = memo(function ProductFormDialog({
   const [preparationDepartment, setPreparationDepartment] = useState('');
   const [preparationTime, setPreparationTime] = useState('');
   const [manageStock, setManageStock] = useState(true);
-  const [isScanning, setIsScanning] = useState(false);
   const [formError, setFormError] = useState('');
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -80,10 +89,13 @@ const ProductFormDialog = memo(function ProductFormDialog({
     setMinStock(product?.min_stock?.toString() || '0');
     setSupplier(product?.supplier || '');
     setFamily(product?.family || product?.category || '');
+    setNewFamily(null);
     setUnit(product?.unit || 'pièce');
     setImagePreview(product?.image || null);
     setImageSettings(parseImageSettings(product?.image_settings) || { zoom: 1, posX: 50, posY: 50, fit: 'cover' });
-    setVatRateId(product?.vat_rate_id?.toString() || 'none');
+    setVatRateId(product
+      ? product.vat_rate_id?.toString() || 'none'
+      : defaultVatRateId && vatRates.some((v) => v.is_active && String(v.id) === String(defaultVatRateId)) ? String(defaultVatRateId) : 'none');
     setPriceType(product?.price_type || 'ttc');
     setRequiresKitchen(product?.requires_kitchen === 1 || product?.requires_kitchen === true);
     setPreparationDepartment(product?.preparation_department || '');
@@ -91,28 +103,28 @@ const ProductFormDialog = memo(function ProductFormDialog({
     setManageStock(product?.manage_stock === 0 || product?.manage_stock === false ? false : true);
     setFormError('');
     imageFileRef.current = null;
-  }, []);
+  }, [defaultVatRateId, vatRates]);
 
   const resetAll = useCallback(() => {
     setName(''); setPrice(''); setCostPrice(''); setBarcode('');
     setDescription(''); setStock('0'); setMinStock('0'); setSupplier('');
-    setFamily(''); setUnit('pièce'); setImagePreview(null);
+    setFamily(''); setNewFamily(null); setUnit('pièce'); setImagePreview(null);
     setImageSettings({ zoom: 1, posX: 50, posY: 50, fit: 'cover' });
     setVatRateId('none'); setPriceType('ttc');
     setRequiresKitchen(false); setPreparationDepartment('');
-    setPreparationTime(''); setManageStock(true); setFormError(''); setIsScanning(false);
+    setPreparationTime(''); setManageStock(true); setFormError('');
     setIsDragOver(false);
     imageFileRef.current = null;
   }, []);
 
   const handleDialogChange = useCallback((newOpen) => {
     if (newOpen) {
-      syncFromProduct(editingProduct);
+      syncFromProduct(editingProduct ?? copyOf);
     } else {
       resetAll();
     }
     onOpenChange(newOpen);
-  }, [editingProduct, onOpenChange, syncFromProduct, resetAll]);
+  }, [editingProduct, copyOf, onOpenChange, syncFromProduct, resetAll]);
 
   const processImageFile = useCallback((file) => {
     if (!file) return;
@@ -164,9 +176,9 @@ const ProductFormDialog = memo(function ProductFormDialog({
 
   useEffect(() => {
     if (open) {
-      syncFromProduct(editingProduct);
+      syncFromProduct(editingProduct ?? copyOf);
     }
-  }, [open, editingProduct, syncFromProduct]);
+  }, [open, editingProduct, copyOf, syncFromProduct]);
 
   useEffect(() => {
     if (open) {
@@ -174,15 +186,6 @@ const ProductFormDialog = memo(function ProductFormDialog({
       return () => document.removeEventListener('paste', handlePaste);
     }
   }, [open, handlePaste]);
-
-  const startBarcodeScanner = useCallback(() => {
-    setIsScanning(true);
-    setTimeout(() => {
-      const scannedCode = '1234567890123';
-      setBarcode(scannedCode);
-      setIsScanning(false);
-    }, 2000);
-  }, []);
 
   const generateBarcode = useCallback(() => {
     const randomDigits = Math.floor(Math.random() * 1000000000000).toString().padStart(12, '0');
@@ -195,13 +198,23 @@ const ProductFormDialog = memo(function ProductFormDialog({
     setBarcode(randomDigits + checkDigit);
   }, []);
 
+  // A shop without any family types its first one.
+  const typingFamily = Boolean(onAddFamily) && (newFamily !== null || families.length === 0);
+
   const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
-    if (!name.trim() || !price || !family) {
+    const typedFamily = typingFamily ? (newFamily || '').trim() : '';
+    const chosenFamily = typingFamily ? typedFamily : family;
+    if (!name.trim() || !price || !chosenFamily) {
       setFormError('Le nom, prix et famille sont obligatoires');
       return;
     }
     try {
+      if (typedFamily && !families.includes(typedFamily)) {
+        await onAddFamily(typedFamily);
+        setFamily(typedFamily);
+        setNewFamily(null);
+      }
       let imageData = imagePreview;
       if (imageFileRef.current) {
         imageData = await new Promise((resolve, reject) => {
@@ -212,7 +225,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
         });
       }
       const productData = {
-        name: name.trim(), family,
+        name: name.trim(), family: chosenFamily,
         price: parseFloat(price),
         cost_price: parseFloat(costPrice) || 0,
         barcode: barcode.trim(),
@@ -228,12 +241,13 @@ const ProductFormDialog = memo(function ProductFormDialog({
         preparation_time: requiresKitchen && preparationTime ? parseInt(preparationTime) : null,
         manage_stock: manageStock
       };
-      await onSubmit(productData);
+      const saved = await onSubmit(productData);
       onOpenChange(false);
+      if (e.nativeEvent?.submitter?.value === 'variants' && saved?.id) onVariants?.({ ...productData, id: saved.id });
     } catch (error) {
       setFormError('Erreur lors de la sauvegarde: ' + error.message);
     }
-  }, [name, price, costPrice, family, barcode, stock, minStock, unit, supplier, imagePreview, imageSettings, description, vatRateId, priceType, requiresKitchen, preparationDepartment, preparationTime, manageStock, onSubmit, onOpenChange]);
+  }, [name, price, costPrice, family, newFamily, typingFamily, families, onAddFamily, barcode, stock, minStock, unit, supplier, imagePreview, imageSettings, description, vatRateId, priceType, requiresKitchen, preparationDepartment, preparationTime, manageStock, onSubmit, onOpenChange, onVariants]);
 
   return (
     <Dialog open={open} onOpenChange={handleDialogChange}>
@@ -271,13 +285,27 @@ const ProductFormDialog = memo(function ProductFormDialog({
                   <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Café Expresso, Croissant..." required />
                 </div>
                 <div className="grid gap-2">
-                  <Label>Famille *</Label>
-                  <Select value={family} onValueChange={setFamily}>
-                    <SelectTrigger><SelectValue placeholder="Sélectionnez une famille" /></SelectTrigger>
-                    <SelectContent>
-                      {families.map((f) => (<SelectItem key={f} value={f}>{f}</SelectItem>))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="family">Famille *</Label>
+                  <div className="flex gap-2">
+                    {typingFamily ? (
+                      <Input id="family" value={newFamily || ''} onChange={(e) => setNewFamily(e.target.value)} placeholder="Ex: Boissons, Hauts, Papeterie..." autoFocus={newFamily === ''} />
+                    ) : (
+                      <Select value={family} onValueChange={setFamily}>
+                        <SelectTrigger id="family"><SelectValue placeholder="Sélectionnez une famille" /></SelectTrigger>
+                        <SelectContent>
+                          {families.map((f) => (<SelectItem key={f} value={f}>{f}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    {onAddFamily && families.length > 0 && (
+                      <Button type="button" variant="outline" onClick={() => setNewFamily(typingFamily ? null : '')}>
+                        {typingFamily ? 'Choisir' : 'Nouvelle famille'}
+                      </Button>
+                    )}
+                  </div>
+                  {typingFamily && families.length === 0 && (
+                    <p className="text-xs text-muted-foreground">Votre première famille : elle range vos produits sur la caisse.</p>
+                  )}
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="description">Description</Label>
@@ -339,6 +367,9 @@ const ProductFormDialog = memo(function ProductFormDialog({
 
               {/* INVENTORY */}
               <Section icon={Box} title="Inventaire">
+                {editingProduct?.variants ? (
+                  <p className="rounded-lg border p-3 text-sm text-muted-foreground">Stock suivi par taille et couleur : {editingProduct.stock} au total. Il se modifie dans « Tailles et couleurs ».</p>
+                ) : (
                 <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                   <div className="space-y-0.5 min-w-0">
                     <Label className="text-sm font-medium cursor-pointer">Gérer en stock</Label>
@@ -350,8 +381,9 @@ const ProductFormDialog = memo(function ProductFormDialog({
                   </div>
                   <Switch checked={manageStock} onCheckedChange={setManageStock} />
                 </div>
+                )}
 
-                {manageStock && (
+                {manageStock && !editingProduct?.variants && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-2">
                     <Label htmlFor="stock">Stock initial</Label>
@@ -394,12 +426,12 @@ const ProductFormDialog = memo(function ProductFormDialog({
 
               {/* KITCHEN CONFIGURATION */}
               {isKitchenEnabled && (
-              <div className={`rounded-xl border transition-all duration-300 ${requiresKitchen ? 'border-amber-300 bg-amber-50/50 shadow-sm shadow-amber-100' : 'border-muted-foreground/10 bg-muted/20'}`}>
+              <div className={`rounded-xl border transition-all duration-300 ${requiresKitchen ? 'border-warning/30 bg-warning-soft shadow-sm shadow-amber-100' : 'border-muted-foreground/10 bg-muted/20'}`}>
                 <div className="space-y-3 p-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <div className={`w-6 h-6 rounded flex items-center justify-center ${requiresKitchen ? 'bg-amber-100' : 'bg-muted'}`}>
-                        <ChefHat className={`h-3.5 w-3.5 ${requiresKitchen ? 'text-amber-600' : 'text-muted-foreground'}`} />
+                      <div className={`w-6 h-6 rounded flex items-center justify-center ${requiresKitchen ? 'bg-warning-soft' : 'bg-muted'}`}>
+                        <ChefHat className={`h-3.5 w-3.5 ${requiresKitchen ? 'text-warning' : 'text-muted-foreground'}`} />
                       </div>
                       <h4 className="text-sm font-semibold">Configuration Cuisine</h4>
                     </div>
@@ -455,10 +487,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                   <Separator />
                   <Section icon={Barcode} title="Code-barres">
                     <div className="flex gap-2">
-                      <Input id="barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} placeholder="Code-barres du produit" className="flex-1 font-mono" />
-                      <Button type="button" variant="outline" size="icon" onClick={startBarcodeScanner} title="Scanner" disabled={isScanning}>
-                        {isScanning ? <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-r-transparent" /> : <Scan className="h-4 w-4" />}
-                      </Button>
+                      <Input id="barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} placeholder="Scannez ou tapez le code" className="flex-1 font-mono" />
                       <Button type="button" variant="outline" size="icon" onClick={generateBarcode} title="Générer">
                         <Sparkles className="h-4 w-4" />
                       </Button>
@@ -591,7 +620,9 @@ const ProductFormDialog = memo(function ProductFormDialog({
             {formError && <p className="text-sm text-destructive text-center mb-3">{formError}</p>}
             <div className="flex gap-2 justify-end">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
-              <Button type="submit">{editingProduct ? 'Mettre à jour' : 'Créer'}</Button>
+              {/* First in the page: it is the one the Enter key presses. */}
+              <Button type="submit" className="order-last">{editingProduct ? 'Mettre à jour' : 'Créer'}</Button>
+              {!editingProduct && onVariants ? <Button type="submit" variant="outline" value="variants">Créer et ajouter des tailles</Button> : null}
             </div>
           </div>
         </form>

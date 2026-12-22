@@ -23,6 +23,21 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  /* The POS's own additions (src/theme/posTheme.js): states with their soft fills, and
+     the primary as readable text and as a soft fill. */
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-soft: var(--info-soft);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -41,39 +56,73 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* The floor plan is shared with the portal's editor and reads its `--pb-*` colours. A till
+   without a saved design has no DesignShell to set them: they fall back to the POS's own. */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --pb-bg: var(--background);
+  --pb-surface: var(--card);
+  --pb-text: var(--foreground);
+  --pb-muted: var(--muted-foreground);
+  --pb-border: var(--border);
+  --pb-primary: var(--primary);
+  --pb-on-primary: var(--primary-foreground);
+  --pb-success: var(--success);
+  --pb-warning: var(--warning);
+  --pb-danger: var(--destructive);
+  --pb-on-danger: #ffffff;
+  --pb-info: #1d4ed8;
+  --pb-radius: var(--radius);
+  --pb-shadow: none;
+  --pb-font: inherit;
+}
+
+:root {
+  --radius: 0.75rem;
+  /* Defaults until src/theme/posTheme.js applies the client's design (Comptoir). */
+  --background: #F6F5F2;
+  --foreground: #1A1D1F;
+  --card: #FFFFFF;
+  --card-foreground: #1A1D1F;
+  --popover: #FFFFFF;
+  --popover-foreground: #1A1D1F;
+  --primary: #0F766E;
+  --primary-foreground: #FFFFFF;
+  --primary-text: #0F766E;
+  --primary-soft: #E3F1EF;
+  --secondary: #F2F1EE;
+  --secondary-foreground: #1A1D1F;
+  --muted: #F2F1EE;
+  --muted-foreground: #5A6267;
+  --accent: #EEF5F4;
+  --accent-foreground: #1A1D1F;
+  --destructive: #B91C1C;
+  --destructive-foreground: #FFFFFF;
+  --destructive-soft: #F8E8E8;
+  --success: #15803D;
+  --success-foreground: #FFFFFF;
+  --success-soft: #E8F2EC;
+  --warning: #B45309;
+  --warning-foreground: #FFFFFF;
+  --warning-soft: #F8EEE6;
+  --info: #1D4ED8;
+  --info-foreground: #FFFFFF;
+  --info-soft: #E8EDFB;
+  --border: #E3E1DC;
+  --input: #E3E1DC;
+  --ring: #0F766E;
+  --chart-1: #0F766E;
+  --chart-2: #B45309;
+  --chart-3: #1D4ED8;
+  --chart-4: #7E22CE;
+  --chart-5: #4D7C0F;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #1A1D1F;
+  --sidebar-primary: #0F766E;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #E3F1EF;
+  --sidebar-accent-foreground: #0F766E;
+  --sidebar-border: #E3E1DC;
+  --sidebar-ring: #0F766E;
 }
 
 .dark {

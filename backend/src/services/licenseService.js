@@ -20,6 +20,7 @@ const crypto = require('crypto');
 const licenseRepository = require('../repositories/licenseRepository');
 const clientRepository = require('../repositories/clientRepository');
 const moduleRepository = require('../repositories/moduleRepository');
+const moduleCatalog = require('../../utils/moduleCatalog');
 const { NotFoundError, ValidationError } = require('../utils/errors');
 const licenseCrypto = require('./license/crypto');
 const { getPrivateKey, getPublicKey } = require('./license/keys');
@@ -135,13 +136,17 @@ class LicenseService {
       throw new ValidationError('Expiration date is required for subscription licenses');
     }
 
+    // Modules first: a refused module (not sold yet, unknown) must not leave a licence behind.
+    const resolvedModuleIds = await this._resolveModuleIds(moduleIds, { dropUnsold: Boolean(data.dropUnsoldModules) });
+
     const licenseKey = this.generateLicenseKey();
     const now = new Date();
 
     const license = await licenseRepository.create({
       clientId,
       licenseKey,
-      sector,
+      // Canonical sector id (catalogue `sectors`); an older id is mapped, an unknown one kept.
+      sector: moduleCatalog.normalizeSectorId(sector) || sector,
       licenseType,
       expirationDate: licenseType === 'SUBSCRIPTION' ? new Date(expirationDate) : null,
       bindingType,
@@ -153,8 +158,7 @@ class LicenseService {
       licenseVersion: 1
     });
 
-    // Attach modules (accept ids or names)
-    const resolvedModuleIds = await this._resolveModuleIds(moduleIds);
+    // Attach modules (ids or names, resolved above through the catalogue)
     await moduleRepository.attachToLicense(license.id, resolvedModuleIds);
 
     // Attach configuration
@@ -185,21 +189,36 @@ class LicenseService {
     return await this.getLicenseById(license.id);
   }
 
-  async _resolveModuleIds(moduleIds) {
-    const unique = [...new Set(moduleIds || [])];
-    if (unique.length === 0) {
-      const coreModules = await moduleRepository.findCoreModules();
-      return coreModules.map((m) => m.id);
+  /**
+   * The module rows a licence will carry, from what the client or an admin sent (row ids,
+   * catalogue ids or old names): the catalogue's mandatory set and every dependency are
+   * added (backend/config/moduleCatalog.json). A module that is unknown, or not sold yet
+   * (a demo page or nothing behind it), is refused with its id, unless `dropUnsold` (a
+   * licence re-issued from an older one keeps working without it).
+   */
+  async _resolveModuleIds(moduleIds, { dropUnsold = false } = {}) {
+    const unique = [...new Set((moduleIds || []).filter((x) => typeof x === 'string' && x.trim()))];
+    // Row ids (cuids) -> their names; anything else is already a name.
+    const byId = unique.length ? await moduleRepository.findAll({ where: { id: { in: unique } } }) : [];
+    const nameOfId = new Map(byId.map((m) => [m.id, m.name]));
+    const names = unique.map((key) => nameOfId.get(key) || key);
+
+    const resolved = moduleCatalog.resolveLicenceModules(names);
+    if (!dropUnsold && resolved.unavailable.length > 0) {
+      throw new ValidationError(`Module non disponible à la vente : ${resolved.unavailable.join(', ')}`);
     }
-    const byId = await moduleRepository.findAll({ where: { id: { in: unique } } });
-    const foundIds = new Set(byId.map((m) => m.id));
-    const remainingNames = unique.filter((id) => !foundIds.has(id));
-    let byName = [];
-    if (remainingNames.length > 0) {
-      byName = await moduleRepository.findAll({ where: { name: { in: remainingNames } } });
+    if (!dropUnsold && resolved.unknown.length > 0) {
+      throw new ValidationError(`Module inconnu : ${resolved.unknown.join(', ')}`);
     }
-    return [...new Set([...byId.map((m) => m.id), ...byName.map((m) => m.id)])];
+
+    const rows = await moduleRepository.findAll({ where: { name: { in: resolved.ids } } });
+    const missing = resolved.ids.filter((id) => !rows.some((row) => row.name === id));
+    if (missing.length > 0) {
+      throw new ValidationError(`Module absent de la base (catalogue non synchronisé) : ${missing.join(', ')}`);
+    }
+    return rows.map((row) => row.id);
   }
+
 
   // ──────────────────────────────────────────────────────────────
   // Generic updates (restricted)
@@ -232,7 +251,8 @@ class LicenseService {
 
   async updateConfiguration(licenseId, configData) {
     await this.getLicenseById(licenseId, { withDetails: false });
-    return await licenseRepository.updateConfiguration(licenseId, configData);
+    // A partial edit: merged into the stored configuration (see mergeConfiguration).
+    return await licenseRepository.mergeConfiguration(licenseId, configData);
   }
 
   async toggleLicenseStatus(id) {
@@ -293,6 +313,7 @@ class LicenseService {
       clientId: license.clientId,
       clientName: license.client ? license.client.name : null,
       sector: license.sector,
+      licenseVersion: license.licenseVersion || 1,
       licenseType: license.licenseType,
       bindingType: license.bindingType || 'MACHINE',
       machineFingerprint: license.machineFingerprint || null,
@@ -671,6 +692,8 @@ class LicenseService {
       licenseType: licenseType || license.licenseType,
       expirationDate: expirationDate || license.expirationDate,
       moduleIds: moduleIds || (license.modules || []).map((m) => m.moduleId || m.id),
+      // Modules inherited from the old licence that are no longer sold are dropped, not refused.
+      dropUnsoldModules: !moduleIds,
       configuration: configuration || (license.configuration ? { ...license.configuration } : undefined),
       bindingType: license.bindingType,
       createdBy: performedBy
@@ -770,26 +793,74 @@ class LicenseService {
   // Modules
   // ──────────────────────────────────────────────────────────────
 
+  /**
+   * Changing a delivered licence's modules (MODULES_AUDIT.md item 6). The new set goes
+   * through the catalogue like a new licence (mandatory set and dependencies added, a
+   * module not sold yet refused with its id), the licence version goes up by one, and a
+   * NEW signed licence file is produced. The file the client already has is never
+   * edited: it stays valid with its old modules until the POS fetches the new one
+   * (online activation: POST /:id/activate then /:id/generate-file, which the POS's
+   * LicenseVerifier.activate() does) or a new USB key is written from `licenseFile`.
+   */
+  async changeModules(licenseId, modules, { performedBy = 'admin' } = {}) {
+    const license = await this.getLicenseById(licenseId);
+    if (['REVOKED', 'REPLACED'].includes(license.status)) {
+      throw new ValidationError(`Licence ${license.status} : ses modules ne peuvent plus changer`);
+    }
+    const before = (license.modules || []).filter((lm) => lm.isEnabled !== false).map((lm) => lm.module?.name || lm.name).filter(Boolean).sort();
+    const ids = await this._resolveModuleIds(modules);
+    await moduleRepository.replaceForLicense(licenseId, ids);
+    const licenseVersion = (license.licenseVersion || 1) + 1;
+    await licenseRepository.update(licenseId, { licenseVersion });
+    const licenseFile = await this.generateLicenseFile(licenseId);
+    const after = (licenseFile.payload.modules || []).filter((m) => m.isEnabled !== false).map((m) => m.name).sort();
+    await licenseRepository.createActivationHistory({
+      licenseId,
+      action: 'MODULES_CHANGED',
+      fromStatus: license.status,
+      toStatus: license.status,
+      performedBy,
+      details: { licenseVersion, before, after, added: after.filter((m) => !before.includes(m)), removed: before.filter((m) => !after.includes(m)) }
+    });
+    return { license: await this.getLicenseById(licenseId), licenseFile };
+  }
+
+  /** The module names the licence carries now (enabled ones). */
+  async _currentModuleNames(licenseId) {
+    const license = await this.getLicenseById(licenseId);
+    return (license.modules || []).filter((lm) => lm.isEnabled !== false).map((lm) => lm.module?.name || lm.name).filter(Boolean);
+  }
+
+  // The single-module routes go through changeModules, so they are checked against the
+  // catalogue and re-sign too.
   async attachModule(licenseId, moduleId) {
-    await this.getLicenseById(licenseId, { withDetails: false });
     const module = await moduleRepository.findById(moduleId);
     if (!module) {
       throw new NotFoundError('Module');
     }
-    await moduleRepository.attachToLicense(licenseId, [moduleId]);
-    return await this.getLicenseById(licenseId);
+    const current = await this._currentModuleNames(licenseId);
+    return (await this.changeModules(licenseId, [...current, module.name])).license;
   }
 
   async detachModule(licenseId, moduleId) {
-    await this.getLicenseById(licenseId, { withDetails: false });
-    await moduleRepository.detachFromLicense(licenseId, moduleId);
-    return await this.getLicenseById(licenseId);
+    const module = await moduleRepository.findById(moduleId);
+    if (!module) {
+      throw new NotFoundError('Module');
+    }
+    if (moduleCatalog.mandatoryIds().includes(module.name)) {
+      throw new ValidationError(`Module obligatoire : ${module.name} ne peut pas être retiré`);
+    }
+    const dependents = moduleCatalog.dependentsOf(module.name);
+    const current = await this._currentModuleNames(licenseId);
+    const needed = current.filter((name) => dependents.includes(name));
+    if (needed.length > 0) {
+      throw new ValidationError(`Module ${module.name} nécessaire pour : ${needed.join(', ')}`);
+    }
+    return (await this.changeModules(licenseId, current.filter((name) => name !== module.name))).license;
   }
 
   async toggleModule(licenseId, moduleId, isEnabled) {
-    await this.getLicenseById(licenseId, { withDetails: false });
-    await moduleRepository.toggleModule(licenseId, moduleId, isEnabled);
-    return await this.getLicenseById(licenseId);
+    return isEnabled ? await this.attachModule(licenseId, moduleId) : await this.detachModule(licenseId, moduleId);
   }
 }
 

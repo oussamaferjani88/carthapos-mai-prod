@@ -18,6 +18,19 @@
 
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
+const sessions = require('../security/session.cjs');
+const { checkUserAction } = require('../security/userRules.cjs');
+const { can } = require('../security/permissions.cjs');
+
+/** The modules `session:access` reports (the template's pages and the RBAC_SPEC modules). */
+const ACCESS_MODULES = Object.freeze([
+  'dashboard', 'sales', 'inventory', 'customers', 'reports', 'settings', 'user-management',
+  'tables', 'kitchen', 'suppliers', 'services', 'appointments', 'loyalty', 'gift_cards',
+  'barcode', 'production', 'prescription',
+]);
+
+/** get-users without the user-management permission: no e-mail, phone, badge or PIN flag. */
+const USER_LIST_PUBLIC_COLUMNS = 'id, username, full_name, role, is_active, is_server, avatar_url';
 
 function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalDatabaseManager) {
   const { LoggerService } = require('../services/LoggerService.cjs');
@@ -36,6 +49,30 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
     if (!authManager) {
       authManager = new ElectronAuthManager(dbManager);
     }
+  }
+
+  // Opens (or resumes) the caller's session with the idle timeout of the security settings.
+  async function applyIdleTimeout() {
+    try {
+      activeSessions.setIdleTimeoutMinutes((await authManager.getSecuritySettings())?.session_timeout_minutes);
+    } catch { /* keep the current timeout */ }
+  }
+  async function openSession(event, userId) {
+    await applyIdleTimeout();
+    return sessions.startSession(dbManager, event, userId);
+  }
+
+  // Who may manage whom (security/userRules.cjs): the actor is the main-process session,
+  // the target is read from the database. Runs before each user-management handler.
+  async function enforceUserRules(event, action, targetId, changes) {
+    const actor = sessions.requireSession(event);
+    let target = null;
+    if (targetId !== undefined && targetId !== null) {
+      target = await dbManager.getRow('SELECT id, role, is_active FROM users WHERE id = ?', [targetId]);
+      if (!target) throw new Error('Utilisateur non trouvé');
+    }
+    const refusal = checkUserAction({ actor, target, action, changes });
+    if (refusal) throw new Error(`Accès refusé: ${refusal}`);
   }
 
   function getCurrentUserId(event) {
@@ -103,20 +140,52 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   // ══════════════════════════════════════════════════════════════
   // Session tracking
   // ══════════════════════════════════════════════════════════════
+  // The renderer restores its signed-in user after a restart with this channel. It is
+  // a RESUME, not a login: it needs the token issued at login (userData.sessionToken,
+  // kept by the renderer with its user); the user id must match the token's, and the
+  // role and permissions come from the database. A role or user id sent without a valid
+  // token is refused (src/electron/security/session.cjs).
   ipcMainInstance.handle('auth-session-set', async (event, userId, userData) => {
-    activeSessions.set(event.sender.id, { userId, userData, loginAt: Date.now(), lastActivity: Date.now() });
-    return { success: true };
+    await ensureManagers();
+    // Already this user's session (the renderer re-sends it right after a login): keep it.
+    const current = sessions.getSession(event);
+    if (current && Number(current.userId) === Number(userId) && current.token === userData?.sessionToken) {
+      return { success: true, user: current.userData };
+    }
+    await applyIdleTimeout();
+    const identity = await sessions.resumeSession(dbManager, event, userId, userData?.sessionToken);
+    return { success: true, user: identity.userData };
   });
 
   ipcMainInstance.handle('auth-session-clear', async (event) => {
-    activeSessions.delete(event.sender.id);
+    await ensureManagers();
+    await sessions.endSession(dbManager, event);
     return { success: true };
   });
 
-  ipcMainInstance.handle('auth-session-ping', async (event) => {
-    const session = activeSessions.get(event.sender.id);
+  // What the caller's SESSION may do, module by module, as the main process decides it
+  // (security/permissions.cjs `can`). The design chrome builds its page list and landing
+  // page from it, so the navigation can never offer more than the handlers allow.
+  ipcMainInstance.handle('session:access', async (event) => {
+    const session = sessions.requireSession(event);
+    const modules = {};
+    for (const module of ACCESS_MODULES) {
+      modules[module] = {
+        read: can(session, module, 'read'),
+        create: can(session, module, 'create'),
+        update: can(session, module, 'update'),
+        delete: can(session, module, 'delete'),
+      };
+    }
+    return { userId: session.userId, role: session.role, isAdmin: isAdminRole(session.role), modules };
+  });
+
+  // `touch` false: the screen only asks whether the session is still open (it locks itself
+  // when it is not); that must not keep an abandoned till signed in.
+  ipcMainInstance.handle('auth-session-ping', async (event, touch = true) => {
+    if (touch === false) return { success: activeSessions.isOpen(event.sender.id) };
+    const session = sessions.getSession(event);
     if (session) {
-      session.lastActivity = Date.now();
       return { success: true, sessionTimeout: (await authManager?.getSecuritySettings())?.session_timeout_minutes || 480 };
     }
     return { success: false };
@@ -148,11 +217,15 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('update-admin-password', async (event, newPassword) => {
     try {
       await ensureManagers();
-      // Only allow during first-time setup (no session) or if admin is logged in
+      // Signed in: admins only. Not signed in: only while the first-run setup or the
+      // forced admin password reset is pending (otherwise anyone could reset it).
       const userId = getCurrentUserId(event);
       const role = getCurrentUserRole(event);
       if (userId && !isAdminRole(role)) {
         throw new Error('Accès refusé: seuls les administrateurs peuvent modifier le mot de passe admin');
+      }
+      if (!userId && !(await authManager.needsFirstTimeSetup()) && !(await authManager.needsAdminPasswordReset())) {
+        throw new Error(sessions.NOT_SIGNED_IN);
       }
       return await authManager.updateAdminPassword(newPassword);
     } catch (error) {
@@ -164,9 +237,15 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('create-admin-user', async (event, userData) => {
     try {
       await ensureManagers();
+      // First-run only (or the forced admin reset, where the SetupWizard expects
+      // 'already exists' and falls back to update-admin-password): otherwise admins are
+      // created through add-user, which checks the caller.
+      if (!(await authManager.needsFirstTimeSetup()) && !(await authManager.needsAdminPasswordReset())) {
+        throw new Error('Accès refusé: la configuration initiale est déjà faite');
+      }
       const user = await authManager.createAdminUser(userData);
-      activeSessions.set(event.sender.id, { userId: user.id, userData: user, loginAt: Date.now(), lastActivity: Date.now() });
-      return user;
+      const sessionToken = await openSession(event, user.id);
+      return { ...user, sessionToken };
     } catch (error) {
       logger.error('❌ Error creating admin user:', error);
       throw error;
@@ -203,8 +282,8 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
     try {
       await ensureManagers();
       const user = await authManager.authenticateUser(username, password);
-      activeSessions.set(event.sender.id, { userId: user.id, userData: user, loginAt: Date.now(), lastActivity: Date.now() });
-      return user;
+      const sessionToken = await openSession(event, user.id);
+      return { ...user, sessionToken };
     } catch (error) {
       logger.error('❌ Error authenticating user:', error);
       throw error;
@@ -215,8 +294,8 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
     try {
       await ensureManagers();
       const user = await authManager.authenticateByPin(userId, pin);
-      activeSessions.set(event.sender.id, { userId: user.id, userData: user, loginAt: Date.now(), lastActivity: Date.now() });
-      return user;
+      const sessionToken = await openSession(event, user.id);
+      return { ...user, sessionToken };
     } catch (error) {
       logger.error('❌ Error authenticating by PIN:', error);
       throw error;
@@ -226,8 +305,8 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('logout', async (event, userId) => {
     try {
       await ensureManagers();
-      await authManager.logout(userId);
-      activeSessions.delete(event.sender.id);
+      await authManager.logout(sessions.getSession(event)?.userId ?? userId);
+      await sessions.endSession(dbManager, event);
       return { success: true };
     } catch (error) {
       logger.error('❌ Error logging out user:', error);
@@ -239,13 +318,16 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   // ══════════════════════════════════════════════════════════════
   // User CRUD (protected — admin/manager required)
   // ══════════════════════════════════════════════════════════════
+  // Contact details (e-mail, phone, badge) only for user management; the other screens
+  // (Tables.jsx server pickers) get what they show: id, name, role, server flag, avatar.
   ipcMainInstance.handle('get-users', async (event) => {
     try {
       await ensureManagers();
-      return await dbManager.getData(
-        `SELECT id, username, full_name, email, phone, role, badge_id, is_active, is_server, avatar_url, use_pin, last_login, created_at, updated_at
-         FROM users WHERE is_active = 1 ORDER BY created_at DESC`
-      );
+      const session = sessions.requireSession(event);
+      const columns = can(session, 'user-management', 'read')
+        ? 'id, username, full_name, email, phone, role, badge_id, is_active, is_server, avatar_url, use_pin, last_login, created_at, updated_at'
+        : USER_LIST_PUBLIC_COLUMNS;
+      return await dbManager.getData(`SELECT ${columns} FROM users WHERE is_active = 1 ORDER BY created_at DESC`);
     } catch (error) {
       logger.error('❌ Error getting users:', error);
       throw error;
@@ -269,6 +351,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('add-user', async (event, userData) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'create', null, userData);
       await requireUserManagement(event, 'create');
       // Only the admin role may create further admin accounts; only the super
       // admin may create further superadmin accounts.
@@ -293,6 +376,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('update-user', async (event, userId, userData) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'update', userId, userData);
       const currentUserId = getCurrentUserId(event);
       // Users can update their own profile; managing someone else requires the
       // "gestion des utilisateurs" update permission.
@@ -307,6 +391,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
       if (targetIsAdmin) requireAdminRole(event);
       const updatedBy = currentUserId || 1;
       await authManager.updateUser(userId, userData, updatedBy);
+      await sessions.refreshUserSessions(dbManager, userId);
       return { success: true };
     } catch (error) {
       logger.error('❌ IPC update-user error:', error);
@@ -317,11 +402,13 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('delete-user', async (event, userId) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'delete', userId);
       await requireUserManagement(event, 'delete');
       if ((await targetRole(userId)) === 'superadmin') requireSuperAdmin(event);
       if (isAdminRole(await targetRole(userId))) requireAdminRole(event);
       const deletedBy = getCurrentUserId(event) || 1;
       await authManager.deleteUser(userId, deletedBy);
+      await sessions.refreshUserSessions(dbManager, userId);
       return { success: true };
     } catch (error) {
       logger.error('❌ IPC delete-user error:', error);
@@ -344,6 +431,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('change-password', async (event, userId, oldPassword, newPassword) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'password', userId);
       const currentUserId = getCurrentUserId(event);
       // Users can change their own password; changing someone else's password
       // requires the "gestion des utilisateurs" update permission.
@@ -358,6 +446,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('admin-reset-password', async (event, userId, newPassword) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'password', userId);
       await requireUserManagement(event, 'update');
       if ((await targetRole(userId)) === 'superadmin') requireSuperAdmin(event);
       if (isAdminRole(await targetRole(userId))) requireAdminRole(event);
@@ -392,6 +481,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('set-user-pin', async (event, userId, pin, usePin) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'pin', userId);
       const currentUserId = getCurrentUserId(event);
       // Users can set their own PIN; setting someone else's requires the
       // "gestion des utilisateurs" update permission.
@@ -409,6 +499,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('update-user-avatar', async (event, userId, avatarUrl) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'avatar', userId);
       const currentUserId = getCurrentUserId(event);
       if (currentUserId !== userId) await requireUserManagement(event, 'update');
       return await authManager.updateUserAvatar(userId, avatarUrl);
@@ -421,7 +512,17 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   // ══════════════════════════════════════════════════════════════
   // Module permissions (protected)
   // ══════════════════════════════════════════════════════════════
+  // Another user's permissions are answered only to an admin or a session with
+  // user-management Lecture (the users page); anyone else may ask about themselves only.
+  function requireSelfOrUserManagement(event, userId, channel) {
+    const session = sessions.requireSession(event);
+    if (Number(userId) === Number(session.userId) || isAdminRole(session.role) || can(session, 'user-management', 'read')) return;
+    console.warn(`[SECURITY] ${channel}: user ${session.userId} asked about user ${userId}`);
+    throw new Error('Accès refusé: vous ne pouvez consulter que vos propres permissions');
+  }
+
   ipcMainInstance.handle('get-user-modules', async (event, userId) => {
+    requireSelfOrUserManagement(event, userId, 'get-user-modules');
     try {
       await ensureManagers();
       return await authManager.getUserModules(userId);
@@ -434,6 +535,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   ipcMainInstance.handle('set-user-modules', async (event, userId, modules) => {
     try {
       await ensureManagers();
+      await enforceUserRules(event, 'permissions', userId);
       // Permission assignment is admin-only, and nobody may change their own.
       // - super admin (id 1): every other user.
       // - admin (created by the super admin): managers & cashiers only.
@@ -469,6 +571,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
         modules = clean;
       }
       await authManager.setUserModules(userId, modules, grantedBy);
+      await sessions.refreshUserSessions(dbManager, userId);
       return { success: true };
     } catch (error) {
       logger.error('❌ IPC set-user-modules error:', error);
@@ -477,6 +580,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   });
 
   ipcMainInstance.handle('check-user-permission', async (event, userId, moduleName, action) => {
+    requireSelfOrUserManagement(event, userId, 'check-user-permission');
     try {
       await ensureManagers();
       return await authManager.checkUserPermission(userId, moduleName, action);
@@ -549,12 +653,12 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   // ══════════════════════════════════════════════════════════════
   ipcMainInstance.handle('log-audit-event', async (event, auditEvent) => {
     try {
-      const userId = getCurrentUserId(event);
-      if (!userId) throw new Error('Non authentifié');
+      // The entry is the session user's, whatever user_id / user_name the screen sent.
+      const author = sessions.sessionAuthor(event, 'log-audit-event', auditEvent?.user_id);
       await ensureManagers();
       await authManager.logAuditEvent({
-        user_id: auditEvent.user_id || userId,
-        user_name: auditEvent.user_name || 'Unknown',
+        user_id: author.id,
+        user_name: author.name || 'Unknown',
         action_type: auditEvent.action_type,
         entity_type: auditEvent.entity_type || null,
         entity_id: auditEvent.entity_id || null,
@@ -574,8 +678,9 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   // ══════════════════════════════════════════════════════════════
   ipcMainInstance.handle('log-cash-drawer-event', async (event, drawerEvent) => {
     try {
+      const author = sessions.sessionAuthor(event, 'log-cash-drawer-event', drawerEvent?.user_id);
       await ensureManagers();
-      await authManager.logCashDrawerEvent(drawerEvent);
+      await authManager.logCashDrawerEvent({ ...drawerEvent, user_id: author.id, user_name: author.name });
       return { success: true };
     } catch (error) {
       logger.error('❌ IPC log-cash-drawer-event error:', error);
@@ -611,4 +716,4 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   logger.info('✅ Auth IPC handlers registered (unified, hardened)');
 }
 
-module.exports = { registerAuthHandlers };
+module.exports = { registerAuthHandlers, USER_LIST_PUBLIC_COLUMNS };

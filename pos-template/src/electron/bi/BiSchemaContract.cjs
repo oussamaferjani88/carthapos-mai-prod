@@ -12,9 +12,12 @@
  *
  * v2.2 — Added kitchen_order_items dataset; removed items JSON column
  *         from kitchen_orders; optimized audit_logs JSON payloads.
+ *
+ * v2.3 — sales.order_type; item_name, size and color on sale_items; the suppliers
+ *         module's purchases, purchase_items and supplier_payments.
  */
 
-const BI_SCHEMA_VERSION = '2.2.0';
+const BI_SCHEMA_VERSION = '2.3.0';
 const EXPORT_VERSION = '2.0.0';
 const GENERATOR_VERSION = '2.0.0';
 
@@ -36,9 +39,10 @@ const SCHEMAS = {
       { name: 'table_id',         type: 'integer',  required: false, description: 'FK to restaurant_tables' },
       { name: 'user_id',          type: 'integer',  required: false, description: 'FK to users (cashier)' },
       { name: 'shift_id',         type: 'integer',  required: false, description: 'FK to shifts' },
-      { name: 'status',           type: 'text',     required: false, description: 'Sale status (paid/refunded/voided)' },
+      { name: 'status',           type: 'text',     required: false, description: 'Sale status (paid/pending/cancelled; refund = a return, negative amounts)' },
       { name: 'receipt_number',   type: 'text',     required: false, description: 'Receipt reference number' },
       { name: 'kitchen_status',   type: 'text',     required: false, description: 'Kitchen status for restaurant orders' },
+      { name: 'order_type',       type: 'text',     required: false, description: 'dine_in / takeaway / delivery; empty when the shop does not ask' },
       { name: 'notes',            type: 'text',     required: false, description: 'Sale notes' },
       { name: 'customer_name',    type: 'text',     required: false, description: 'Customer display name (denormalized)' },
       { name: 'customer_email',   type: 'text',     required: false, description: 'Customer email (denormalized)' },
@@ -64,6 +68,9 @@ const SCHEMAS = {
       { name: 'category',       type: 'text',     required: false, description: 'Product category (denormalized)' },
       { name: 'family',         type: 'text',     required: false, description: 'Product family (denormalized)' },
       { name: 'sale_date',      type: 'datetime', required: true,  description: 'Sale timestamp (denormalized from sale)' },
+      { name: 'item_name',      type: 'text',     required: false, description: 'The item a size or colour belongs to; else the product name' },
+      { name: 'size',           type: 'text',     required: false, description: 'Size sold (variants module)' },
+      { name: 'color',          type: 'text',     required: false, description: 'Colour sold (variants module)' },
     ],
     order: 'sale_item_id',
   },
@@ -125,6 +132,47 @@ const SCHEMAS = {
       { name: 'created_at',      type: 'datetime', required: false, description: 'Movement timestamp' },
     ],
     order: 'movement_id',
+  },
+
+  purchases: {
+    columns: [
+      { name: 'purchase_id',     type: 'integer',  required: true,  description: 'Unique delivery identifier' },
+      { name: 'supplier_id',     type: 'integer',  required: false, description: 'FK to suppliers' },
+      { name: 'supplier_name',   type: 'text',     required: false, description: 'Supplier name on the day of the delivery' },
+      { name: 'reference',       type: 'text',     required: false, description: 'Delivery note or invoice number' },
+      { name: 'purchase_date',   type: 'date',     required: true,  description: 'Delivery day (the shop\'s own day)' },
+      { name: 'total',           type: 'real',     required: true,  description: 'Delivery total' },
+      { name: 'status',          type: 'text',     required: false, description: 'received / cancelled' },
+      { name: 'created_at',      type: 'datetime', required: false, description: 'When it was recorded (UTC)' },
+    ],
+    order: 'purchase_id',
+  },
+
+  purchase_items: {
+    columns: [
+      { name: 'purchase_item_id', type: 'integer', required: true,  description: 'Unique delivery line identifier' },
+      { name: 'purchase_id',      type: 'integer', required: true,  description: 'FK to purchases' },
+      { name: 'product_id',       type: 'integer', required: false, description: 'FK to products' },
+      { name: 'product_name',     type: 'text',    required: false, description: 'Product name on the day of the delivery' },
+      { name: 'quantity',         type: 'integer', required: true,  description: 'Units received' },
+      { name: 'unit_cost',        type: 'real',    required: false, description: 'Cost price of a unit' },
+      { name: 'previous_cost',    type: 'real',    required: false, description: 'Cost price before this delivery' },
+      { name: 'line_total',       type: 'real',    required: false, description: 'quantity * unit_cost' },
+    ],
+    order: 'purchase_item_id',
+  },
+
+  supplier_payments: {
+    columns: [
+      { name: 'payment_id',      type: 'integer',  required: true,  description: 'Unique payment identifier' },
+      { name: 'supplier_id',     type: 'integer',  required: false, description: 'FK to suppliers' },
+      { name: 'supplier_name',   type: 'text',     required: false, description: 'Supplier name (denormalized)' },
+      { name: 'purchase_id',     type: 'integer',  required: false, description: 'FK to purchases (empty: credit of a cancelled delivery)' },
+      { name: 'amount',          type: 'real',     required: true,  description: 'Amount paid' },
+      { name: 'method',          type: 'text',     required: false, description: 'till / cash / card / transfer / cheque' },
+      { name: 'created_at',      type: 'datetime', required: false, description: 'Payment timestamp (UTC)' },
+    ],
+    order: 'payment_id',
   },
 
   shifts: {

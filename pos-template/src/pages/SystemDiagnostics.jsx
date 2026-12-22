@@ -40,14 +40,14 @@ export default function SystemDiagnostics() {
     switch (status) {
       case 'normal':
       case 'connected':
-        return 'text-green-500';
+        return 'text-success';
       case 'warning':
-        return 'text-yellow-500';
+        return 'text-warning';
       case 'error':
       case 'disconnected':
-        return 'text-red-500';
+        return 'text-destructive';
       default:
-        return 'text-gray-500';
+        return 'text-muted-foreground';
     }
   };
 
@@ -101,9 +101,9 @@ export default function SystemDiagnostics() {
                   {diagnostics.cpu.usage}%
                 </Badge>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="w-full bg-muted rounded-full h-2">
                 <div 
-                  className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                  className="bg-primary h-2 rounded-full transition-all duration-300"
                   style={{ width: `${diagnostics.cpu.usage}%` }}
                 ></div>
               </div>
@@ -119,9 +119,9 @@ export default function SystemDiagnostics() {
                   {diagnostics.memory.usage}%
                 </Badge>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="w-full bg-muted rounded-full h-2">
                 <div 
-                  className="bg-green-600 h-2 rounded-full transition-all duration-300"
+                  className="bg-success h-2 rounded-full transition-all duration-300"
                   style={{ width: `${diagnostics.memory.usage}%` }}
                 ></div>
               </div>
@@ -140,9 +140,9 @@ export default function SystemDiagnostics() {
                   {diagnostics.disk.usage}%
                 </Badge>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="w-full bg-muted rounded-full h-2">
                 <div 
-                  className="bg-orange-600 h-2 rounded-full transition-all duration-300"
+                  className="bg-warning h-2 rounded-full transition-all duration-300"
                   style={{ width: `${diagnostics.disk.usage}%` }}
                 ></div>
               </div>

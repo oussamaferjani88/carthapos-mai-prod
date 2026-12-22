@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
 const { PrismaClient } = require('@prisma/client');
-const { resolveClientId } = require('../utils/identity');
 const metabaseClient = require('../utils/metabase-client');
 const { provisionClientDashboard } = require('../services/bi-provisioning');
 
@@ -14,8 +14,13 @@ const {
 const { recordEvent, guardTransition } = require('../utils/bi-workflow');
 
 const METABASE_BASE_URL = process.env.METABASE_BASE_URL || 'http://localhost:3000';
-const METABASE_PUBLIC_URL = process.env.METABASE_PUBLIC_URL || METABASE_BASE_URL;
-const METABASE_EMBED_ENABLED = process.env.METABASE_EMBED_ENABLED === 'true';
+const { signDashboardEmbed } = require('../services/bi-embed');
+
+/** Admins see any dashboard; a client only its own, and only once PUBLISHED. */
+function clientMayView(req, dashboard) {
+  if (req.bi.isAdmin) return true;
+  return ownsClient(req, dashboard.clientId) && dashboard.status === 'PUBLISHED';
+}
 
 // Shared "provision and persist" step used by both /:id/provision and
 // /:id/publish. Looks up the BiDashboard (with tenant/template context), resolves
@@ -28,7 +33,7 @@ async function provisionAndPersistDashboard(prisma, dashboardId, overrides = {})
     where: { id: dashboardId },
     include: {
       client: { select: { id: true, name: true } },
-      request: { select: { id: true, businessName: true, businessType: true, status: true } },
+      request: { select: { id: true, businessName: true, businessType: true, status: true, licenseId: true } },
       upload: { select: { businessName: true } },
     },
   });
@@ -50,28 +55,78 @@ async function provisionAndPersistDashboard(prisma, dashboardId, overrides = {})
     err.status = 409;
     throw err;
   }
-  const result = await provisionClientDashboard({
-    prisma,
-    dashboard,
-    template,
-    masterDashboardId: overrides.masterDashboardId != null ? Number(overrides.masterDashboardId) : null,
-    businessCollectionId: overrides.businessCollectionId != null ? Number(overrides.businessCollectionId) : null,
-    tenantId: overrides.tenantId || dashboard.clientId,
-    businessName: overrides.businessName || null,
-  });
-  // Persist the generated client Metabase dashboard id, and rename the
-  // CarthaPOS dashboard row with the client/business name so it matches the
-  // renamed Metabase copy.
+  // An admin-chosen master must not be a client's copy (it carries that client's filter).
+  const masterDashboardId = overrides.masterDashboardId != null ? Number(overrides.masterDashboardId) : null;
+  if (masterDashboardId != null && await prisma.biDashboard.findFirst({ where: { metabaseDashboardId: masterDashboardId }, select: { id: true } })) {
+    const err = new Error(`Metabase dashboard ${masterDashboardId} is a client copy, not a master template.`);
+    err.status = 400;
+    throw err;
+  }
+  let result;
+  try {
+    // The tenant is always this row's clientId: provisionClientDashboard takes no override.
+    result = await provisionClientDashboard({
+      prisma,
+      dashboard,
+      template,
+      masterDashboardId,
+      businessCollectionId: overrides.businessCollectionId != null ? Number(overrides.businessCollectionId) : null,
+      businessName: overrides.businessName || null,
+    });
+  } catch (err) {
+    if (err.provisioningFailed) await recordProvisioningFailure(prisma, dashboard, err);
+    throw err;
+  }
+  // Persist the generated client Metabase dashboard id. The row keeps its own, client-facing
+  // name ("Tableau de bord — Restaurant"): the Metabase copy's name is internal
+  // ("<client>_<type>_<business>", used to version copies) and is not shown to the client.
   const updated = await prisma.biDashboard.update({
     where: { id: dashboard.id },
     data: {
       metabaseDashboardId: result.metabaseDashboardId,
       templateUsed: dashboard.businessType,
       generatedAt: dashboard.generatedAt || new Date(),
-      name: result.dashboardName || result.businessName || dashboard.name,
     },
   });
+  if (dashboard.request && dashboard.request.status === REQUEST_STATUS.PROVISIONING_FAILED) {
+    await prisma.biRequest.updateMany({ where: { id: dashboard.request.id, status: REQUEST_STATUS.PROVISIONING_FAILED }, data: { status: REQUEST_STATUS.READY_FOR_REVIEW } });
+  }
   return { dashboard: updated, provisioning: result };
+}
+
+// A copy that could not be verified was deleted by provisionClientDashboard. Unlink it from
+// the row, mark the linked request PROVISIONING_FAILED and notify the admins.
+async function recordProvisioningFailure(prisma, dashboard, err) {
+  try {
+    await prisma.biDashboard.update({ where: { id: dashboard.id }, data: { metabaseDashboardId: null } });
+    if (dashboard.requestId) {
+      await prisma.biRequest.updateMany({
+        where: { id: dashboard.requestId, status: { notIn: [REQUEST_STATUS.COMPLETED, REQUEST_STATUS.CANCELLED, REQUEST_STATUS.REJECTED] } },
+        data: { status: REQUEST_STATUS.PROVISIONING_FAILED },
+      });
+      await recordEvent({
+        requestId: dashboard.requestId,
+        type: EVENT_TYPES.DASHBOARD_PROVISION_FAILED,
+        message: String(err.message).slice(0, 1000),
+        metadata: { dashboardId: dashboard.id, problems: (err.problems || []).slice(0, 50) },
+        performedByRole: 'system',
+      });
+    } else {
+      await prisma.biNotification.create({
+        data: {
+          clientId: null,
+          dashboardId: dashboard.id,
+          type: 'DASHBOARD_PROVISION_FAILED',
+          category: 'DASHBOARD',
+          title: 'Provisionnement refusé',
+          message: `La copie du tableau de bord "${dashboard.name}" n’a pas pu être vérifiée (filtre client) ; elle a été supprimée. ${String(err.message).slice(0, 300)}`,
+          role: 'ADMIN',
+        },
+      });
+    }
+  } catch (e) {
+    console.error('[DASHBOARDS] Could not record the provisioning failure:', e.message);
+  }
 }
 
 // ─── GET /api/bi/dashboards — List dashboards ───────────────────
@@ -89,13 +144,14 @@ router.get('/', async (req, res) => {
 
     // Identity-forced tenant scoping: an authenticated client is always
     // scoped to their own dashboards, regardless of any clientId parameter.
-    const identityClientId = await resolveClientId(req);
-    const scopedClientId = identityClientId || clientId;
+    // A client is always scoped to itself (its clientId parameter is ignored);
+    // an admin may filter by clientId or list everything.
+    const scopedId = scopedClientId(req, clientId);
 
-    if (assignedOnly === 'true' && scopedClientId) {
+    if (assignedOnly === 'true' && scopedId) {
       const [active, legacyPublished, total] = await Promise.all([
         prisma.biDashboardAssignment.findMany({
-          where: { clientId: scopedClientId, status: 'ACTIVE' },
+          where: { clientId: scopedId, status: 'ACTIVE' },
           include: {
             dashboard: {
               include: { notifications: { take: 1, orderBy: { createdAt: 'desc' } } },
@@ -105,10 +161,10 @@ router.get('/', async (req, res) => {
         // Legacy dashboards published before the assignment model existed:
         // keep them client-visible, but never mix in DRAFT/READY_FOR_REVIEW ones.
         prisma.biDashboard.findMany({
-          where: { clientId: scopedClientId, status: 'PUBLISHED', assignments: { none: {} } },
+          where: { clientId: scopedId, status: 'PUBLISHED', assignments: { none: {} } },
           include: { notifications: { take: 1, orderBy: { createdAt: 'desc' } } },
         }),
-        prisma.biDashboardAssignment.count({ where: { clientId: scopedClientId, status: 'ACTIVE' } }),
+        prisma.biDashboardAssignment.count({ where: { clientId: scopedId, status: 'ACTIVE' } }),
       ]);
 
       const items = [
@@ -135,21 +191,29 @@ router.get('/', async (req, res) => {
     }
 
     const where = {};
-    if (scopedClientId) where.clientId = scopedClientId;
+    if (scopedId) where.clientId = scopedId;
     if (licenseId) where.licenseId = licenseId;
     if (status) where.status = status;
     if (businessType) where.businessType = businessType;
+    // A client never sees drafts or dashboards under review, whatever status it asks for.
+    if (!req.bi.isAdmin) where.status = 'PUBLISHED';
 
-    const [items, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       prisma.biDashboard.findMany({
         where,
         skip,
         take,
         orderBy: { createdAt: 'desc' },
-        include: { notifications: { take: 1, orderBy: { createdAt: 'desc' } } },
+        include: {
+          notifications: { take: 1, orderBy: { createdAt: 'desc' } },
+          // The latest assignment says whether a version is the client's current one (ACTIVE)
+          // or an older one (SUPERSEDED): the portal's version history labels them so.
+          assignments: { take: 1, orderBy: { assignedAt: 'desc' }, select: { status: true, version: true, assignedAt: true } },
+        },
       }),
       prisma.biDashboard.count({ where }),
     ]);
+    const items = rows.map(({ assignments, ...d }) => ({ ...d, assignment: assignments[0] || null }));
 
     res.json({
       success: true,
@@ -176,13 +240,9 @@ router.get('/:id', async (req, res) => {
         },
       },
     });
-    if (!dashboard) return res.status(404).json({ error: 'Dashboard not found' });
-
-    // Ownership guard: a client may only view their own dashboards.
-    const identityClientId = await resolveClientId(req);
-    if (identityClientId && dashboard.clientId !== identityClientId) {
-      return res.status(404).json({ error: 'Dashboard not found' });
-    }
+    // Ownership: a client sees only its own PUBLISHED dashboards; another client's id, a
+    // draft and a missing id all give the same 404.
+    if (!dashboard || !clientMayView(req, dashboard)) return notFound(res, 'Dashboard not found');
 
     // Resolve associated template
     let template = null;
@@ -209,12 +269,18 @@ router.get('/:id', async (req, res) => {
       assignment = latest;
     }
 
+    // A client gets the catalogue fields of the template only: never the master's Metabase
+    // id or the legacy public-embed fields.
+    const templateView = !template ? null : req.bi.isAdmin
+      ? (({ embedType, embedPublicUuid, ...t }) => t)(template)
+      : { id: template.id, name: template.name, businessType: template.businessType, description: template.description };
+
     res.json({
       success: true,
       data: {
         ...dashboard,
         assignment,
-        template: template || null,
+        template: templateView,
       },
     });
   } catch (error) {
@@ -226,7 +292,7 @@ router.get('/:id', async (req, res) => {
 // Wrapper: syncs request status + versioning metadata around the unchanged
 // dashboard-creation call. uploadId is immutable once set (refinement #11).
 
-router.post('/generate-from-upload', async (req, res) => {
+router.post('/generate-from-upload', requireBiAdmin, async (req, res) => {
   try {
     const { uploadId, metabaseDashboardId } = req.body;
     if (!uploadId) {
@@ -309,7 +375,7 @@ router.post('/generate-from-upload', async (req, res) => {
         metabaseDashboardId: resolvedMetabaseId,
         generator: 'wizard',
         generatedAt: new Date(),
-        name: template ? template.name : `${businessType.charAt(0).toUpperCase() + businessType.slice(1)} Dashboard`,
+        name: `Tableau de bord — ${template ? template.name : businessType}`,
         description: template ? (template.description || '') : '',
         status: 'DRAFT',
       },
@@ -348,7 +414,7 @@ router.post('/generate-from-upload', async (req, res) => {
 // Validates DRAFT/READY_FOR_REVIEW, sets PUBLISHED, archives prior ACTIVE
 // assignments, completes the linked request (plan refinement #5, #14).
 
-router.post('/:id/publish', async (req, res) => {
+router.post('/:id/publish', requireBiAdmin, async (req, res) => {
   try {
     let dashboard = await prisma.biDashboard.findUnique({
       where: { id: req.params.id },
@@ -361,6 +427,10 @@ router.post('/:id/publish', async (req, res) => {
         error: `Cannot publish dashboard with status "${dashboard.status}". Only DRAFT / READY_FOR_REVIEW can be published.`,
       });
     }
+    if (dashboard.request && dashboard.request.status === REQUEST_STATUS.PROVISIONING_FAILED) {
+      // A retry after a failed verification: back to review once the copy verifies.
+      await prisma.biRequest.updateMany({ where: { id: dashboard.request.id, status: REQUEST_STATUS.PROVISIONING_FAILED }, data: { status: REQUEST_STATUS.READY_FOR_REVIEW } });
+    }
 
     // Ensure a real per-client Metabase dashboard exists BEFORE marking this
     // dashboard PUBLISHED. The BI Requests flow only calls /publish (unlike the
@@ -369,17 +439,16 @@ router.post('/:id/publish', async (req, res) => {
     // metabaseDashboardId, skip provisioning. If provisioning fails we fail
     // loudly and DO NOT publish, rather than storing a PUBLISHED row with no
     // real dashboard behind it.
-    if (dashboard.metabaseDashboardId == null) {
-      try {
-        const provisioned = await provisionAndPersistDashboard(prisma, dashboard.id, {
-          tenantId: dashboard.clientId,
-        });
-        dashboard = provisioned.dashboard;
-      } catch (provisionError) {
-        return res.status(provisionError.status || 500).json({
-          error: `Provisioning failed before publish — dashboard was NOT published. ${provisionError.message}`,
-        });
-      }
+    // Always (re)provision: an existing copy is reused and RE-VERIFIED, so nothing is
+    // published unless its tenant restriction was just checked in Metabase.
+    try {
+      const provisioned = await provisionAndPersistDashboard(prisma, dashboard.id, {});
+      dashboard = { ...provisioned.dashboard, request: dashboard.request };
+    } catch (provisionError) {
+      return res.status(provisionError.status || 500).json({
+        error: `Provisioning failed before publish — dashboard was NOT published. ${provisionError.message}`,
+        problems: provisionError.problems || undefined,
+      });
     }
 
     // Atomic guard: only the winning publisher proceeds.
@@ -463,7 +532,7 @@ router.post('/:id/publish', async (req, res) => {
 });
 
 // ─── POST /api/bi/dashboards — Create dashboard manually ─────────
-router.post('/', async (req, res) => {
+router.post('/', requireBiAdmin, async (req, res) => {
   try {
     const { clientId, licenseId, uploadId, businessType, name, description, metabaseDashboardId, createdBy } = req.body;
 
@@ -504,7 +573,7 @@ router.post('/', async (req, res) => {
         licenseId: licenseId || null,
         uploadId: uploadId || null,
         businessType,
-        name: name || `${businessType.charAt(0).toUpperCase() + businessType.slice(1)} Dashboard`,
+        name: name || `Tableau de bord — ${businessType}`,
         description: description || '',
         status: 'DRAFT',
         createdBy: createdBy || null,
@@ -520,7 +589,7 @@ router.post('/', async (req, res) => {
 });
 
 // ─── PATCH /api/bi/dashboards/:id — Update dashboard ────────────
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', requireBiAdmin, async (req, res) => {
   try {
     const { name, description, status, metabaseDashboardId } = req.body;
     const existing = await prisma.biDashboard.findUnique({ where: { id: req.params.id } });
@@ -529,7 +598,21 @@ router.patch('/:id', async (req, res) => {
     const data = {};
     if (name !== undefined) data.name = name;
     if (description !== undefined) data.description = description;
-    if (metabaseDashboardId !== undefined) data.metabaseDashboardId = metabaseDashboardId == null ? null : Number(metabaseDashboardId);
+    if (metabaseDashboardId !== undefined) {
+      // Pointing a row at a master template (every tenant's rows) or at another client's copy
+      // would show that data to this client. Copies are linked by provisioning only.
+      if (metabaseDashboardId != null) {
+        const id = Number(metabaseDashboardId);
+        const isMaster = await prisma.biDashboardTemplate.findFirst({ where: { metabaseDashboardId: id }, select: { id: true } });
+        const otherRow = await prisma.biDashboard.findFirst({ where: { metabaseDashboardId: id, NOT: { clientId: existing.clientId } }, select: { id: true } });
+        if (isMaster || otherRow) {
+          return res.status(400).json({ error: 'metabaseDashboardId must be this client\'s own provisioned copy; use /provision.' });
+        }
+        data.metabaseDashboardId = id;
+      } else {
+        data.metabaseDashboardId = null;
+      }
+    }
     if (status !== undefined) {
       const validTransitions = {
         'DRAFT': ['IN_PROGRESS'],
@@ -580,7 +663,7 @@ router.patch('/:id', async (req, res) => {
 });
 
 // ─── DELETE /api/bi/dashboards/:id — Delete dashboard ───────────
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireBiAdmin, async (req, res) => {
   try {
     const existing = await prisma.biDashboard.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ error: 'Dashboard not found' });
@@ -595,7 +678,7 @@ router.delete('/:id', async (req, res) => {
 });
 
 // ─── GET /api/bi/dashboards/:id/metabase-link — Get Metabase link for dashboard ──
-router.get('/:id/metabase-link', async (req, res) => {
+router.get('/:id/metabase-link', requireBiAdmin, async (req, res) => {
   try {
     const dashboard = await prisma.biDashboard.findUnique({ where: { id: req.params.id } });
     if (!dashboard) return res.status(404).json({ error: 'Dashboard not found' });
@@ -621,51 +704,39 @@ router.get('/:id/metabase-link', async (req, res) => {
   }
 });
 
-// ─── GET /api/bi/dashboards/:id/embed — Get all embed info for a dashboard ──
+// ─── GET /api/bi/dashboards/:id/embed — Signed embed URL for a dashboard ──
+// Sign-in and ownership first (a client: its own PUBLISHED dashboard; an admin: any client
+// copy, for review). The Metabase dashboard id comes from THIS BiDashboard row, never from
+// the request, and is never a master template. The tenant parameter is locked to the row's
+// own clientId. No public link is ever created or returned; the portal re-requests a token
+// before `expiresAt`.
 router.get('/:id/embed', async (req, res) => {
   try {
     const dashboard = await prisma.biDashboard.findUnique({ where: { id: req.params.id } });
-    if (!dashboard) return res.status(404).json({ error: 'Dashboard not found' });
+    if (!dashboard || !clientMayView(req, dashboard)) return notFound(res, 'Dashboard not found');
 
-    // Resolve template for embedding configuration
-    let template = null;
-    if (dashboard.businessType) {
-      template = await prisma.biDashboardTemplate.findUnique({
-        where: { businessType: dashboard.businessType },
-      });
-    }
-
-    // Only ever embed THIS dashboard's own provisioned Metabase copy. Never
-    // fall back to the shared template — a client must never see the template's
-    // data via another client's dashboard row.
     const metabaseDashboardId = dashboard.metabaseDashboardId ?? null;
-    const hasMetabaseLink = !!metabaseDashboardId;
+    const isMaster = metabaseDashboardId != null
+      && !!(await prisma.biDashboardTemplate.findFirst({ where: { metabaseDashboardId: Number(metabaseDashboardId) }, select: { id: true } }));
 
-    // Determine embed availability. A dashboard is embeddable when it has a
-    // Metabase link AND (the template declares a public embed OR we can resolve
-    // a public link from Metabase at runtime — covers collection-assigned dashboards).
-    const hasEmbedConfig = template && template.embedType !== 'none' && template.embedPublicUuid;
-    const embedAvailable = hasMetabaseLink && (hasEmbedConfig || metabaseClient.isConfigured());
-    const embedEnabled = embedAvailable && METABASE_EMBED_ENABLED;
-
-    // Build embed URL. Prefer the template's configured public UUID; otherwise
-    // fetch/create the dashboard's public link from Metabase so a
-    // collection-selected dashboard is embeddable without extra setup.
-    let iframeUrl = null;
-    let embedType = null;
-    if (embedEnabled) {
-      let publicUuid = template?.embedType === 'public' ? template.embedPublicUuid : null;
-      if (!publicUuid) {
-        try {
-          publicUuid = await metabaseClient.getPublicLink(metabaseDashboardId);
-        } catch (err) {
-          console.error(`[DASHBOARDS] Failed to resolve public link for Metabase dashboard ${metabaseDashboardId}:`, err.message);
-        }
+    let embedding = { available: false, enabled: false, embedType: 'signed', iframeUrl: null, expiresAt: null, reason: null };
+    if (metabaseDashboardId == null) {
+      embedding.reason = 'NOT_PROVISIONED';
+    } else if (isMaster) {
+      // A master template shows every tenant's rows: never embeddable.
+      embedding.reason = 'MASTER_TEMPLATE';
+    } else {
+      try {
+        const signed = signDashboardEmbed({ metabaseDashboardId, tenantId: dashboard.clientId });
+        embedding = { available: true, enabled: true, embedType: 'signed', iframeUrl: signed.iframeUrl, expiresAt: signed.expiresAt, refreshAfterSeconds: Math.max(30, signed.ttlSeconds - 60), reason: null };
+      } catch (err) {
+        embedding.reason = err.status === 503 ? 'EMBEDDING_NOT_CONFIGURED' : 'UNAVAILABLE';
       }
-      if (publicUuid) {
-        iframeUrl = `${METABASE_PUBLIC_URL}/public/dashboard/${publicUuid}`;
-        embedType = 'public';
-      }
+    }
+    if (req.bi.isAdmin) {
+      // Reviewers may open the client copy in Metabase itself (Metabase login required).
+      embedding.metabaseDashboardId = metabaseDashboardId;
+      embedding.metabaseUrl = metabaseDashboardId != null && !isMaster ? `${METABASE_BASE_URL}/dashboard/${metabaseDashboardId}` : null;
     }
 
     res.json({
@@ -673,7 +744,6 @@ router.get('/:id/embed', async (req, res) => {
       data: {
         dashboard: {
           id: dashboard.id,
-          clientId: dashboard.clientId,
           name: dashboard.name,
           description: dashboard.description,
           status: dashboard.status,
@@ -682,30 +752,12 @@ router.get('/:id/embed', async (req, res) => {
           updatedAt: dashboard.updatedAt,
           publishedAt: dashboard.assignedAt,
         },
-        template: template ? {
-          id: template.id,
-          name: template.name,
-          businessType: template.businessType,
-          metabaseDashboardId: template.metabaseDashboardId,
-          active: template.active,
-          embedType: template.embedType,
-          embedPublicUuid: template.embedPublicUuid,
-        } : null,
-        embedding: {
-          available: embedAvailable,
-          enabled: embedEnabled,
-          metabaseDashboardId,
-          metabaseUrl: hasMetabaseLink ? `${METABASE_BASE_URL}/dashboard/${metabaseDashboardId}` : null,
-          metabaseBaseUrl: METABASE_BASE_URL,
-          publicUrl: hasMetabaseLink ? `${METABASE_PUBLIC_URL}/dashboard/${metabaseDashboardId}` : null,
-          iframeUrl,
-          embedType,
-        },
+        embedding,
       },
     });
   } catch (error) {
     console.error('[DASHBOARDS] Embed info failed:', error);
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: 'Embed info failed' });
   }
 });
 
@@ -716,12 +768,12 @@ router.get('/:id/embed', async (req, res) => {
 // Body: { collectionId (business-type collection), metabaseDashboardId (master),
 //         tenantId, businessName }. Master/collection fall back to the registered
 // template + discovery. Idempotent: re-running reuses the existing instance.
-router.post('/:id/provision', async (req, res) => {
+router.post('/:id/provision', requireBiAdmin, async (req, res) => {
   try {
+    // req.body.tenantId is ignored: the tenant is always the dashboard row's own clientId.
     const { dashboard: updated, provisioning: result } = await provisionAndPersistDashboard(prisma, req.params.id, {
       masterDashboardId: req.body?.metabaseDashboardId != null ? Number(req.body.metabaseDashboardId) : null,
       businessCollectionId: req.body?.collectionId != null ? Number(req.body.collectionId) : null,
-      tenantId: req.body?.tenantId || null,
       businessName: req.body?.businessName || null,
     });
 
@@ -738,7 +790,7 @@ router.post('/:id/provision', async (req, res) => {
   } catch (error) {
     console.error('[DASHBOARDS] Provision failed:', error.message);
     const status = error.status || (/template|master|not found|not configured|collection/i.test(error.message) ? 400 : 500);
-    res.status(status).json({ error: error.message });
+    res.status(status).json({ error: error.message, problems: error.problems || undefined });
   }
 });
 

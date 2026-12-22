@@ -72,11 +72,11 @@ function escapeHtml(str) {
 
 function computeTimeline(row) {
   const now = Date.now();
-  const created = row.created_at ? new Date(row.created_at).getTime() : now;
-  const started = row.started_at ? new Date(row.started_at).getTime() : null;
-  const ready = row.ready_at ? new Date(row.ready_at).getTime() : null;
-  const served = row.served_at ? new Date(row.served_at).getTime() : null;
-  const completed = row.completed_at ? new Date(row.completed_at).getTime() : null;
+  const created = row.created_at ? fromDb(row.created_at).getTime() : now;
+  const started = row.started_at ? fromDb(row.started_at).getTime() : null;
+  const ready = row.ready_at ? fromDb(row.ready_at).getTime() : null;
+  const served = row.served_at ? fromDb(row.served_at).getTime() : null;
+  const completed = row.completed_at ? fromDb(row.completed_at).getTime() : null;
 
   const waitingTime = started ? Math.max(0, Math.floor((started - created) / 60000)) : Math.max(0, Math.floor((now - created) / 60000));
   const prepTime = ready && started ? Math.max(0, Math.floor((ready - started) / 60000)) : (row.status === 'preparing' ? Math.max(0, Math.floor((now - started) / 60000)) : 0);
@@ -97,10 +97,13 @@ function computeTimeline(row) {
   };
 }
 
+/** The database's times are UTC, without saying so; `new Date()` would take them for local time. */
+const fromDb = (stamp) => new Date(/^[\d-]{10} [\d:.]+$/.test(String(stamp)) ? `${String(stamp).replace(' ', 'T')}Z` : stamp);
+
 function formatElapsed(created_at, started_at) {
   if (!created_at) return { minutes: 0, text: '—' };
   const now = Date.now();
-  const ref = started_at ? new Date(started_at).getTime() : new Date(created_at).getTime();
+  const ref = started_at ? fromDb(started_at).getTime() : fromDb(created_at).getTime();
   const mins = Math.max(0, Math.floor((now - ref) / 60000));
   if (mins < 1) return { minutes: 0, text: '<1 min' };
   if (mins < 60) return { minutes: mins, text: `${mins} min` };
@@ -112,7 +115,7 @@ function formatElapsed(created_at, started_at) {
 function computeSmartPriority(created_at, started_at, currentPriority) {
   const ref = started_at || created_at;
   if (!ref) return currentPriority;
-  const mins = Math.max(0, Math.floor((Date.now() - new Date(ref).getTime()) / 60000));
+  const mins = Math.max(0, Math.floor((Date.now() - fromDb(ref).getTime()) / 60000));
   if (mins >= SLA_THRESHOLDS.urgent && currentPriority !== 'urgent') return 'urgent';
   if (mins >= SLA_THRESHOLDS.high && currentPriority === 'normal') return 'high';
   return currentPriority;
@@ -357,7 +360,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
         SUM(CASE WHEN ready_at IS NOT NULL AND started_at IS NOT NULL THEN 1 ELSE 0 END) as completed_with_ready,
         MIN(CASE WHEN status IN ('pending','preparing') THEN created_at END) as oldest_waiting,
         SUM(CASE WHEN status IN ('pending','preparing') THEN 1 ELSE 0 END) as active_queue
-       FROM kitchen_orders WHERE DATE(created_at) = DATE('now', 'localtime')`
+       FROM kitchen_orders WHERE DATE(created_at, 'localtime') = DATE('now', 'localtime')`
     );
 
     const s = stats || {};
@@ -399,7 +402,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
         SUM(CASE WHEN ko.ready_at IS NOT NULL AND ko.started_at IS NOT NULL THEN 1 ELSE 0 END) as with_prep
        FROM kitchen_orders ko
        LEFT JOIN kitchen_departments kd ON LOWER(ko.department) = LOWER(kd.name)
-       WHERE DATE(ko.created_at) = DATE('now', 'localtime')
+       WHERE DATE(ko.created_at, 'localtime') = DATE('now', 'localtime')
        GROUP BY ko.department
        ORDER BY total_orders DESC`
     );
@@ -450,7 +453,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
         SUM(CASE WHEN status = 'completed' AND completed_at IS NOT NULL AND started_at IS NOT NULL THEN 1 ELSE 0 END) as with_prep,
         SUM(CASE WHEN status IN ('pending','preparing') AND datetime(created_at, '+15 minutes') < datetime('now') THEN 1 ELSE 0 END) as overdue
        FROM kitchen_orders
-       WHERE DATE(created_at) = DATE('now', 'localtime') AND server_name != ''
+       WHERE DATE(created_at, 'localtime') = DATE('now', 'localtime') AND server_name != ''
        GROUP BY server_name
        ORDER BY total_orders DESC`
     );
@@ -479,7 +482,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
         SUM(CASE WHEN ko.status = 'cancelled' THEN 1 ELSE 0 END) as cancelled,
         SUM(CASE WHEN ko.status = 'completed' THEN 1 ELSE 0 END) as completed
        FROM kitchen_orders ko, json_each(ko.items) je
-       WHERE DATE(ko.created_at) = DATE('now', 'localtime')
+       WHERE DATE(ko.created_at, 'localtime') = DATE('now', 'localtime')
        GROUP BY je.value
        ORDER BY times_prepared DESC
        LIMIT 20`
@@ -562,8 +565,8 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
     const params = [];
 
     if (status && status !== 'all') { query += ' AND status = ?'; params.push(status); }
-    if (date_from) { query += ' AND DATE(created_at) >= DATE(?)'; params.push(date_from); }
-    if (date_to) { query += ' AND DATE(created_at) <= DATE(?)'; params.push(date_to); }
+    if (date_from) { query += " AND DATE(created_at, 'localtime') >= DATE(?)"; params.push(date_from); }
+    if (date_to) { query += " AND DATE(created_at, 'localtime') <= DATE(?)"; params.push(date_to); }
     if (department && department !== 'all') { query += ' AND LOWER(department) = LOWER(?)'; params.push(department); }
     if (server_name) { query += ' AND server_name LIKE ?'; params.push(`%${server_name}%`); }
     if (priority && priority !== 'all') { query += ' AND priority = ?'; params.push(priority); }
@@ -603,7 +606,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
         SUM(CASE WHEN ko.status IN ('completed','cancelled') THEN 1 ELSE 0 END) as finished
        FROM kitchen_orders ko
        LEFT JOIN kitchen_departments kd ON LOWER(ko.department) = LOWER(kd.name)
-       WHERE DATE(ko.created_at) = DATE('now', 'localtime')
+       WHERE DATE(ko.created_at, 'localtime') = DATE('now', 'localtime')
        GROUP BY ko.department`
     );
 
@@ -626,7 +629,7 @@ async function createKitchenOrder(databaseManager, data, options = {}) {
   const {
     table_number = '', items = [], notes = '', priority = 'normal',
     sale_id = null, total: callerTotal, server_name = '', customer_name = '',
-    department = 'kitchen', estimated_minutes = null,
+    department = 'kitchen', estimated_minutes = null, held_order_id = null,
   } = data;
 
   const safePriority = VALID_PRIORITIES.includes(priority) ? priority : 'normal';
@@ -648,11 +651,11 @@ async function createKitchenOrder(databaseManager, data, options = {}) {
   }
 
   const result = await databaseManager.runQuery(
-    `INSERT INTO kitchen_orders (table_number, items, notes, priority, status, sale_id, total, server_name, customer_name, department, estimated_minutes, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
+    `INSERT INTO kitchen_orders (table_number, items, notes, priority, status, sale_id, total, server_name, customer_name, department, estimated_minutes, held_order_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))`,
     [safeTable, JSON.stringify(safeItems), String(notes).trim(), safePriority, sale_id || null, safeTotal,
      String(server_name).trim(), String(customer_name).trim(), String(department).trim() || 'kitchen',
-     typeof estimated_minutes === 'number' ? estimated_minutes : null]
+     typeof estimated_minutes === 'number' ? estimated_minutes : null, held_order_id || null]
   );
 
   const order = await databaseManager.getRow('SELECT * FROM kitchen_orders WHERE id = ?', [result.lastID]);
@@ -664,4 +667,4 @@ async function createKitchenOrder(databaseManager, data, options = {}) {
   return payload;
 }
 
-module.exports = { registerKitchenHandlers, createKitchenOrder, escapeHtml, safeJsonParse, VALID_STATUSES, VALID_PRIORITIES, STATUS_TRANSITIONS, broadcastKitchenEvent };
+module.exports = { registerKitchenHandlers, createKitchenOrder, escapeHtml, safeJsonParse, VALID_STATUSES, VALID_PRIORITIES, STATUS_TRANSITIONS, broadcastKitchenEvent, syncSaleKitchenStatus };

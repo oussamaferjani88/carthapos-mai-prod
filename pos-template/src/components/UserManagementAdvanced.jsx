@@ -1,3 +1,4 @@
+import { isModuleSetEnabled, normalizeModuleName } from '../config/moduleRoutes';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -17,6 +18,7 @@ import {
   ChevronDown, ChevronUp, Clock, Lock, Search, Key, AlertTriangle, Check, Save,
   ChevronLeft, ChevronRight
 } from 'lucide-react';
+import { PageHeader, PageTabs, SearchField, StatStrip } from './PageKit';
 
 const BASE_MODULES = [
   { id: 'sales', label: 'Point de vente', icon: '💳', description: 'Caisse, encaissement et gestion des ventes' },
@@ -29,6 +31,9 @@ const BASE_MODULES = [
   { id: 'user-management', label: 'Gestion des utilisateurs', icon: '🛡️', description: 'Gestion des comptes utilisateurs et attributions de permissions' },
 ];
 
+/** Base permissions that still need a licence module (the others are always there). */
+const BASE_MODULE_LICENCE = { customers: 'customer-management' };
+
 const OPTIONAL_MODULES = [
   { id: 'kitchen', label: 'Cuisine', icon: '🍳', description: 'Gestion des commandes cuisine', configModule: 'kitchen' },
   { id: 'tables', label: 'Tables', icon: '🪑', description: 'Plan de salle et gestion des tables', configModule: 'tables' },
@@ -36,11 +41,24 @@ const OPTIONAL_MODULES = [
   { id: 'suppliers', label: 'Fournisseurs', icon: '🚚', description: 'Gestion des fournisseurs', configModule: 'suppliers' },
   { id: 'services', label: 'Services', icon: '💈', description: 'Gestion des services et rendez-vous', configModule: 'services' },
   { id: 'loyalty', label: 'Fidélité', icon: '❤️', description: 'Programme de fidélité clients', configModule: 'loyalty' },
-  { id: 'barcode', label: 'Code-barres', icon: '📱', description: 'Gestion des codes-barres produits', configModule: 'barcode' },
   { id: 'production', label: 'Production', icon: '🏭', description: 'Gestion de la production', configModule: 'production' },
   { id: 'appointments', label: 'Rendez-vous', icon: '📅', description: 'Gestion des rendez-vous', configModule: 'appointments' },
   { id: 'prescription', label: 'Ordonnances', icon: '💊', description: 'Gestion des ordonnances', configModule: 'prescription' },
 ];
+
+/**
+ * The permission modules offered for `appConfig` (MODULES_AUDIT.md item 5): only those of
+ * modules the licence has. app-config's `modules` is the SIGNED list in the POS
+ * (get-app-config applies it), matched on exact ids; the `features` flags no longer add
+ * anything, and « Clients » needs its module too.
+ */
+export function licensedPermissionModules(appConfig) {
+  const enabledNames = (appConfig?.modules || []).filter(m => m?.isEnabled !== false).map(m => normalizeModuleName(m?.name || m));
+  const licensed = (moduleId) => isModuleSetEnabled([moduleId], enabledNames);
+  const base = BASE_MODULES.filter(m => !BASE_MODULE_LICENCE[m.id] || licensed(BASE_MODULE_LICENCE[m.id]));
+  const optional = OPTIONAL_MODULES.filter(m => licensed(m.configModule));
+  return [...base, ...optional];
+}
 
 // Permissions presented to the operator as two levels per module.
 // "Lecture" = view only (can_read). "Écriture" = create + modify + delete
@@ -54,22 +72,22 @@ const ALWAYS_READ_ONLY_MODULES = [];
 const isAlwaysReadOnly = (id) => ALWAYS_READ_ONLY_MODULES.includes(id);
 
 const ROLES = [
-  { value: 'superadmin', label: 'Super admin', color: 'bg-purple-100 text-purple-800' },
-  { value: 'admin', label: 'Administrateur', color: 'bg-red-100 text-red-800' },
-  { value: 'manager', label: 'Manager', color: 'bg-blue-100 text-blue-800' },
-  { value: 'cashier', label: 'Caissier', color: 'bg-green-100 text-green-800' },
+  { value: 'superadmin', label: 'Super admin', color: 'bg-purple-500/15 text-purple-600 dark:text-purple-300' },
+  { value: 'admin', label: 'Administrateur', color: 'bg-destructive-soft text-destructive' },
+  { value: 'manager', label: 'Manager', color: 'bg-primary-soft text-primary-text' },
+  { value: 'cashier', label: 'Caissier', color: 'bg-success-soft text-success' },
 ];
 
 const AUDIT_ACTION_LABELS = {
-  LOGIN_SUCCESS: { label: 'Connexion réussie', color: 'text-green-600', icon: '🔑' },
-  LOGIN_FAILED: { label: 'Connexion échouée', color: 'text-red-600', icon: '❌' },
-  ACCOUNT_LOCKED: { label: 'Compte verrouillé', color: 'text-red-700', icon: '🔒' },
-  LOGOUT: { label: 'Déconnexion', color: 'text-gray-600', icon: '🚪' },
-  USER_CREATE: { label: 'Création utilisateur', color: 'text-blue-600', icon: '👤' },
-  USER_UPDATE: { label: 'Modification utilisateur', color: 'text-orange-600', icon: '✏️' },
-  USER_DELETE: { label: 'Désactivation utilisateur', color: 'text-red-600', icon: '🗑️' },
-  PASSWORD_CHANGE: { label: 'Changement mot de passe', color: 'text-yellow-600', icon: '🔑' },
-  PASSWORD_RESET: { label: 'Réinitialisation mot de passe', color: 'text-orange-600', icon: '🔑' },
+  LOGIN_SUCCESS: { label: 'Connexion réussie', color: 'text-success', icon: '🔑' },
+  LOGIN_FAILED: { label: 'Connexion échouée', color: 'text-destructive', icon: '❌' },
+  ACCOUNT_LOCKED: { label: 'Compte verrouillé', color: 'text-destructive', icon: '🔒' },
+  LOGOUT: { label: 'Déconnexion', color: 'text-muted-foreground', icon: '🚪' },
+  USER_CREATE: { label: 'Création utilisateur', color: 'text-primary-text', icon: '👤' },
+  USER_UPDATE: { label: 'Modification utilisateur', color: 'text-warning', icon: '✏️' },
+  USER_DELETE: { label: 'Désactivation utilisateur', color: 'text-destructive', icon: '🗑️' },
+  PASSWORD_CHANGE: { label: 'Changement mot de passe', color: 'text-warning', icon: '🔑' },
+  PASSWORD_RESET: { label: 'Réinitialisation mot de passe', color: 'text-warning', icon: '🔑' },
 };
 
 const ITEMS_PER_PAGE = 15;
@@ -155,15 +173,9 @@ const UserManagementAdvanced = ({ config }) => {
     return target.role !== 'admin' && target.role !== 'superadmin';
   }, [currentUser]);
 
-  const POS_MODULES = useMemo(() => {
-    const enabledNames = (appConfig?.modules || []).filter(m => m.isEnabled !== false).map(m => m.name);
-    const features = appConfig?.features || {};
-    const optional = OPTIONAL_MODULES.filter(m => {
-      if (features[m.id] === true) return true;
-      return enabledNames.some(n => n === m.configModule || n.includes(m.configModule) || m.configModule.includes(n));
-    });
-    return [...BASE_MODULES, ...optional];
-  }, [appConfig]);
+  const POS_MODULES = useMemo(() => licensedPermissionModules(appConfig), [appConfig]);
+  // Waiters belong to tables: shops without that module see nothing about them.
+  const hasTables = POS_MODULES.some(m => m.id === 'tables');
 
   // ── User form validation ──────────────────────────────────────
   const validateUserForm = () => {
@@ -440,88 +452,60 @@ const UserManagementAdvanced = ({ config }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <RefreshCw className="h-8 w-8 animate-spin text-blue-500" />
+        <RefreshCw className="h-8 w-8 animate-spin text-primary-text" />
         <span className="ml-3 text-lg">Chargement des utilisateurs...</span>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Gestion des utilisateurs</h1>
-          <p className="text-muted-foreground">Gérez les comptes, permissions et journal d'activité</p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => { loadUsers(); loadAudit(); }}>
+    <div className="space-y-4">
+      <PageHeader title="Utilisateurs" subtitle="Les comptes de l'équipe, leurs droits et le journal d'activité">
+          <Button variant="outline" className="h-11" onClick={() => { loadUsers(); loadAudit(); }}>
             <RefreshCw className="mr-2 h-4 w-4" />Actualiser
           </Button>
           {activeTab === 'users' && umCreate && (
-            <Button onClick={() => { setEditingUser(null); setUserForm({ username: '', full_name: '', email: '', phone: '', role: 'cashier', badge_id: '', pin: '', password: '', confirmPassword: '', is_server: false }); setFormErrors([]); setShowUserDialog(true); }}>
+            <Button className="h-11" onClick={() => { setEditingUser(null); setUserForm({ username: '', full_name: '', email: '', phone: '', role: 'cashier', badge_id: '', pin: '', password: '', confirmPassword: '', is_server: false }); setFormErrors([]); setShowUserDialog(true); }}>
               <Plus className="mr-2 h-4 w-4" />Nouvel utilisateur
             </Button>
           )}
-        </div>
-      </div>
+      </PageHeader>
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="users"><Users className="mr-2 h-4 w-4" />Utilisateurs ({stats.total})</TabsTrigger>
-          <TabsTrigger value="audit"><FileText className="mr-2 h-4 w-4" />Journal ({auditLogs.length})</TabsTrigger>
-        </TabsList>
+        <PageTabs
+          value={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: 'users', label: 'Utilisateurs', icon: Users, count: stats.total },
+            { id: 'audit', label: 'Journal', icon: FileText, count: auditLogs.length },
+          ]}
+        />
 
         {/* ═══ USERS TAB ═══════════════════════════════════════════ */}
         <TabsContent value="users" className="space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold">{stats.total}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Actifs</CardTitle>
-                <UserCheck className="h-4 w-4 text-green-600" />
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold text-green-600">{stats.active}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Admins</CardTitle>
-                <Shield className="h-4 w-4 text-red-600" />
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold text-red-600">{stats.admins}</div></CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Serveurs</CardTitle>
-                <span className="text-lg">🍽️</span>
-              </CardHeader>
-              <CardContent><div className="text-2xl font-bold text-purple-600">{stats.servers}</div></CardContent>
-            </Card>
-          </div>
+          <StatStrip
+            items={[
+              { label: 'Comptes', value: stats.total },
+              { label: 'Actifs', value: stats.active },
+              { label: 'Administrateurs', value: stats.admins },
+              ...(hasTables ? [{ label: 'Serveurs', value: stats.servers }] : []),
+            ]}
+          />
 
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Liste des utilisateurs</CardTitle>
-                <div className="flex gap-2">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                    <Input placeholder="Rechercher..." className="pl-10 w-64" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }} />
-                  </div>
+              <div>
+                <div className="flex flex-wrap gap-2">
+                  <SearchField value={searchTerm} onChange={(value) => { setSearchTerm(value); setPage(1); }} placeholder="Nom, identifiant, email…" />
                   <Select value={roleFilter} onValueChange={(v) => { setRoleFilter(v); setPage(1); }}>
-                    <SelectTrigger className="w-40"><SelectValue placeholder="Rôle" /></SelectTrigger>
+                    <SelectTrigger className="h-11 w-44"><SelectValue placeholder="Rôle" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tous les rôles</SelectItem>
                       {ROLES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
-                    <SelectTrigger className="w-36"><SelectValue placeholder="Statut" /></SelectTrigger>
+                    <SelectTrigger className="h-11 w-36"><SelectValue placeholder="Statut" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tous</SelectItem>
                       <SelectItem value="active">Actif</SelectItem>
@@ -536,20 +520,20 @@ const UserManagementAdvanced = ({ config }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-left py-3 px-2 cursor-pointer hover:text-blue-600" onClick={() => toggleSort('username')}>
+                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('username')}>
                         Utilisateur<SortIcon field="username" />
                       </th>
-                      <th className="text-left py-3 px-2 cursor-pointer hover:text-blue-600" onClick={() => toggleSort('full_name')}>
+                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('full_name')}>
                         Nom complet<SortIcon field="full_name" />
                       </th>
-                      <th className="text-left py-3 px-2 cursor-pointer hover:text-blue-600" onClick={() => toggleSort('role')}>
+                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('role')}>
                         Rôle<SortIcon field="role" />
                       </th>
-                      <th className="text-left py-3 px-2">Statut</th>
-                      <th className="text-left py-3 px-2 cursor-pointer hover:text-blue-600" onClick={() => toggleSort('last_login')}>
+                      <th className="px-3 py-3 text-left font-medium text-muted-foreground">Statut</th>
+                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('last_login')}>
                         Dernière connexion<SortIcon field="last_login" />
                       </th>
-                      <th className="text-right py-3 px-2">Actions</th>
+                      <th className="px-3 py-3 text-right font-medium text-muted-foreground">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -558,47 +542,47 @@ const UserManagementAdvanced = ({ config }) => {
                     ) : pagedUsers.map(user => {
                       const roleInfo = getRoleInfo(user.role);
                       return (
-                        <tr key={user.id} className={`border-b hover:bg-gray-50 ${!user.is_active ? 'opacity-50' : ''}`}>
-                          <td className="py-3 px-2">
+                        <tr key={user.id} className={`border-b hover:bg-muted ${!user.is_active ? 'opacity-50' : ''}`}>
+                          <td className="px-3 py-2">
                             <div className="flex items-center gap-2">
-                              <div className="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold">
+                              <div className="h-10 w-10 shrink-0 rounded-full bg-primary-soft text-primary-text flex items-center justify-center text-sm font-bold">
                                 {(user.full_name || user.username || '?')[0].toUpperCase()}
                               </div>
                               <div>
-                                <div className="font-medium">@{user.role === 'superadmin' ? 'superadmin' : user.username}</div>
+                                <div className="font-medium">@{user.username}</div>
                                 {user.email && <div className="text-xs text-muted-foreground">{user.email}</div>}
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-2">{user.full_name || '—'}</td>
-                          <td className="py-3 px-2">
+                          <td className="px-3 py-2">{user.full_name || '—'}</td>
+                          <td className="px-3 py-2">
                             <div className="flex items-center gap-1">
                               <Badge className={roleInfo.color}>{roleInfo.label}</Badge>
-                              {user.is_server && <Badge className="bg-purple-100 text-purple-800 text-[10px]">Serveur</Badge>}
+                              {!!user.is_server && hasTables && <Badge className="bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[10px]">Serveur</Badge>}
                             </div>
                           </td>
-                          <td className="py-3 px-2">
+                          <td className="px-3 py-2">
                             <Badge variant={user.is_active ? 'default' : 'destructive'}>
                               {user.is_active ? 'Actif' : 'Inactif'}
                             </Badge>
                           </td>
-                          <td className="py-3 px-2 text-xs text-muted-foreground">
+                          <td className="px-3 py-2 text-muted-foreground">
                             {user.last_login ? new Date(user.last_login).toLocaleString('fr-FR') : 'Jamais'}
                           </td>
-                          <td className="py-3 px-2">
+                          <td className="px-3 py-2">
                             <div className="flex items-center justify-end gap-1">
                               {canManagePermsOf(user) && umUpdate && (
-                                <Button variant="ghost" size="sm" onClick={() => openPermissions(user)} title="Permissions">
+                                <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => openPermissions(user)} title="Permissions">
                                   <Lock className="h-4 w-4" />
                                 </Button>
                               )}
                               {umUpdate && (
-                              <Button variant="ghost" size="sm" onClick={() => { setResetTarget(user); setResetPassword(''); setShowResetDialog(true); }} title="Réinitialiser MDP">
+                              <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => { setResetTarget(user); setResetPassword(''); setShowResetDialog(true); }} title="Réinitialiser MDP">
                                 <Key className="h-4 w-4" />
                               </Button>
                               )}
                               {umUpdate && (
-                              <Button variant="ghost" size="sm" onClick={() => {
+                              <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => {
                                 setEditingUser(user);
                                 setUserForm({ username: user.username, full_name: user.full_name || '', email: user.email || '', phone: user.phone || '', role: user.role, badge_id: user.badge_id || '', pin: '', password: '', confirmPassword: '', is_server: !!user.is_server });
                                 setFormErrors([]);
@@ -608,12 +592,12 @@ const UserManagementAdvanced = ({ config }) => {
                               </Button>
                               )}
                               {!isSuperAdmin(user) && umUpdate && (
-                                <Button variant="ghost" size="sm" onClick={() => handleToggleStatus(user)} title={user.is_active ? 'Désactiver' : 'Activer'}>
-                                  {user.is_active ? <UserX className="h-4 w-4 text-orange-500" /> : <UserCheck className="h-4 w-4 text-green-500" />}
+                                <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => handleToggleStatus(user)} title={user.is_active ? 'Désactiver' : 'Activer'}>
+                                  {user.is_active ? <UserX className="h-4 w-4 text-warning" /> : <UserCheck className="h-4 w-4 text-success" />}
                                 </Button>
                               )}
                               {!isSuperAdmin(user) && umDelete && (
-                                <Button variant="ghost" size="sm" onClick={() => { setDeleteTarget(user); setFormErrors([]); setShowDeleteDialog(true); }} title="Supprimer" className="text-red-600 hover:text-red-700">
+                                <Button variant="ghost" size="sm"  onClick={() => { setDeleteTarget(user); setFormErrors([]); setShowDeleteDialog(true); }} title="Supprimer" className="h-10 w-10 p-0 text-destructive hover:text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               )}
@@ -684,10 +668,10 @@ const UserManagementAdvanced = ({ config }) => {
                 <div className="space-y-1">
                   {pagedAudit.length === 0 && <p className="text-center text-muted-foreground py-8">Aucune entrée</p>}
                   {pagedAudit.map(log => {
-                    const info = AUDIT_ACTION_LABELS[log.action_type] || { label: log.action_type, color: 'text-gray-600', icon: '📋' };
+                    const info = AUDIT_ACTION_LABELS[log.action_type] || { label: log.action_type, color: 'text-muted-foreground', icon: '📋' };
                     const isExpanded = expandedLogId === log.id;
                     return (
-                      <div key={log.id} className="border rounded-lg overflow-hidden hover:border-gray-300 transition-colors">
+                      <div key={log.id} className="border rounded-lg overflow-hidden hover:border-border transition-colors">
                         <div className="flex items-center gap-3 px-4 py-2.5 cursor-pointer select-none" onClick={() => setExpandedLogId(isExpanded ? null : log.id)}>
                           <span className="text-lg">{info.icon}</span>
                           <div className="flex-1 min-w-0">
@@ -700,18 +684,18 @@ const UserManagementAdvanced = ({ config }) => {
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
                             {log.timestamp ? new Date(log.timestamp).toLocaleString('fr-FR') : '—'}
                           </span>
-                          {isExpanded ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
+                          {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
                         </div>
                         {isExpanded && (
-                          <div className="px-4 pb-3 border-t bg-gray-50/50 text-sm space-y-2 pt-2">
+                          <div className="px-4 pb-3 border-t bg-muted/50 text-sm space-y-2 pt-2">
                             <div className="grid grid-cols-2 gap-2">
                               <div><span className="text-muted-foreground text-xs">Utilisateur</span><p className="font-medium">{log.user_name} (ID: {log.user_id})</p></div>
                               <div><span className="text-muted-foreground text-xs">Type</span><p className="font-medium">{log.action_type}</p></div>
                               <div><span className="text-muted-foreground text-xs">Entité</span><p className="font-medium">{log.entity_type || '—'} {log.entity_id ? `#${log.entity_id}` : ''}</p></div>
                               <div><span className="text-muted-foreground text-xs">Date</span><p className="font-medium">{log.timestamp ? new Date(log.timestamp).toLocaleString('fr-FR') : '—'}</p></div>
                             </div>
-                            {log.old_value && <div><span className="text-muted-foreground text-xs">Valeur précédente</span><pre className="mt-1 bg-red-50 border border-red-100 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.old_value === 'string' ? log.old_value : JSON.stringify(JSON.parse(log.old_value || '{}'), null, 2)}</pre></div>}
-                            {log.new_value && <div><span className="text-muted-foreground text-xs">Nouvelle valeur</span><pre className="mt-1 bg-green-50 border border-green-100 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.new_value === 'string' ? log.new_value : JSON.stringify(JSON.parse(log.new_value || '{}'), null, 2)}</pre></div>}
+                            {log.old_value && <div><span className="text-muted-foreground text-xs">Valeur précédente</span><pre className="mt-1 bg-destructive-soft border border-destructive/30 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.old_value === 'string' ? log.old_value : JSON.stringify(JSON.parse(log.old_value || '{}'), null, 2)}</pre></div>}
+                            {log.new_value && <div><span className="text-muted-foreground text-xs">Nouvelle valeur</span><pre className="mt-1 bg-success-soft border border-success/30 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.new_value === 'string' ? log.new_value : JSON.stringify(JSON.parse(log.new_value || '{}'), null, 2)}</pre></div>}
                           </div>
                         )}
                       </div>
@@ -742,8 +726,8 @@ const UserManagementAdvanced = ({ config }) => {
           </DialogHeader>
           <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
             {formErrors.length > 0 && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg space-y-1">
-                {formErrors.map((err, i) => <p key={i} className="text-sm text-red-600 flex items-center gap-1"><AlertTriangle className="h-3 w-3 shrink-0" />{err}</p>)}
+              <div className="p-3 bg-destructive-soft border border-destructive/30 rounded-lg space-y-1">
+                {formErrors.map((err, i) => <p key={i} className="text-sm text-destructive flex items-center gap-1"><AlertTriangle className="h-3 w-3 shrink-0" />{err}</p>)}
               </div>
             )}
             {!editingUser && (
@@ -781,7 +765,7 @@ const UserManagementAdvanced = ({ config }) => {
                 <Input value={userForm.badge_id} onChange={(e) => setUserForm({ ...userForm, badge_id: e.target.value })} />
               </div>
             </div>
-            {userForm.role === 'cashier' && POS_MODULES.some(m => m.id === 'tables') && (
+            {userForm.role === 'cashier' && hasTables && (
               <div className="flex items-center gap-3 py-1">
                 <Switch checked={!!userForm.is_server} onCheckedChange={(v) => setUserForm({ ...userForm, is_server: v })} disabled={editingUser && isSuperAdmin(editingUser)} />
                 <div><Label>C'est un serveur</Label><p className="text-xs text-muted-foreground">Peut être assigné aux tables et zones</p></div>
@@ -825,7 +809,7 @@ const UserManagementAdvanced = ({ config }) => {
       <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center text-red-600">
+            <DialogTitle className="flex items-center text-destructive">
               <AlertTriangle className="mr-2 h-5 w-5" />Désactiver l'utilisateur
             </DialogTitle>
             <DialogDescription>
@@ -834,7 +818,7 @@ const UserManagementAdvanced = ({ config }) => {
             </DialogDescription>
           </DialogHeader>
           {formErrors.length > 0 && (
-            <div className="p-2 bg-red-50 rounded text-sm text-red-600">{formErrors.join(', ')}</div>
+            <div className="p-2 bg-destructive-soft rounded text-sm text-destructive">{formErrors.join(', ')}</div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>Annuler</Button>
@@ -907,7 +891,7 @@ const UserManagementAdvanced = ({ config }) => {
                         checked={modulePerms[mod.id]?.can_read || false}
                         onChange={(e) => setModulePerm(mod.id, 'can_read', e.target.checked)}
                         disabled={isAlwaysReadOnly(mod.id)}
-                        className="rounded border-gray-300 h-4 w-4"
+                        className="rounded border-border h-4 w-4"
                       />
                       <span>{READ_PERMISSION_LABEL}</span>
                     </label>
@@ -921,7 +905,7 @@ const UserManagementAdvanced = ({ config }) => {
                         type="checkbox"
                         checked={!!(modulePerms[mod.id] && (modulePerms[mod.id]?.can_create || modulePerms[mod.id]?.can_update || modulePerms[mod.id]?.can_delete))}
                         onChange={(e) => setModuleWrite(mod.id, e.target.checked)}
-                        className="rounded border-gray-300 h-4 w-4"
+                        className="rounded border-border h-4 w-4"
                       />
                       <span>{WRITE_PERMISSION_LABEL}</span>
                     </label>

@@ -1,8 +1,11 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 
 // JWT Secret - In production, store this in environment variables
 const JWT_SECRET = process.env.JWT_SECRET || 'carthapos-secret-key-change-in-production-2025';
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d'; // 7 days default
+// Access tokens live 8 hours by default (production refuses more than 12: there is no
+// refresh token; signing in again is the renewal). security/startupChecks.js.
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '8h';
 
 // HttpOnly session cookie name (admin panel session)
 const AUTH_COOKIE_NAME = process.env.AUTH_COOKIE_NAME || 'pos_admin';
@@ -46,16 +49,21 @@ function extractToken(req) {
  * @param {number} maxAgeMs
  * @returns {Object}
  */
+/**
+ * The session cookie is SameSite=Strict (AUTH_COOKIE_SAMESITE=lax to relax it; "none" is
+ * refused): browsers never attach it to a request started by another site, which is the
+ * main CSRF defence (with the Origin check in app.js). The admin must therefore be served
+ * from the same site as the API (same registrable domain, or the /api proxy of the static
+ * site, DEPLOY_ENV.md). Secure + HttpOnly in production.
+ */
+function sameSite() {
+  const v = String(process.env.AUTH_COOKIE_SAMESITE || 'strict').toLowerCase();
+  return v === 'lax' ? 'lax' : 'strict';
+}
 function cookieOptions(maxAgeMs) {
   return {
     httpOnly: true,
-    // In production the admin frontend and backend live on different subdomains
-    // of onrender.com, which browsers treat as separate sites. SameSite=Lax
-    // silently drops the cookie on those cross-site XHR/fetch calls, so admin
-    // cookie-based auth never reaches the backend. Only SameSite=None (paired
-    // with Secure, which browsers require alongside None) travels on cross-site
-    // requests. Keep 'lax' + non-secure for local dev (same localhost origin).
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    sameSite: sameSite(),
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     maxAge: maxAgeMs,
@@ -68,7 +76,7 @@ function cookieOptions(maxAgeMs) {
  */
 function authCookieMaxAge() {
   const match = String(JWT_EXPIRES_IN).match(/^(\d+)([smhd])$/);
-  if (!match) return 7 * 24 * 60 * 60 * 1000;
+  if (!match) return 8 * 60 * 60 * 1000;
   const multipliers = { s: 1000, m: 60 * 1000, h: 60 * 60 * 1000, d: 24 * 60 * 60 * 1000 };
   return parseInt(match[1], 10) * multipliers[match[2]];
 }
@@ -91,7 +99,7 @@ function clearAuthCookie(res) {
   // browsers won't actually delete it.
   res.clearCookie(AUTH_COOKIE_NAME, {
     httpOnly: true,
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    sameSite: sameSite(),
     secure: process.env.NODE_ENV === 'production',
     path: '/'
   });
@@ -107,12 +115,16 @@ const generateToken = (user) => {
     id: user.id,
     username: user.username,
     email: user.email,
-    role: user.role || 'user'
+    role: user.role || 'user',
+    // tv = the user's tokenVersion when signed; bumping it ends every session.
+    tv: user.tokenVersion || 0
   };
 
   return jwt.sign(payload, JWT_SECRET, {
     expiresIn: JWT_EXPIRES_IN,
-    issuer: 'CarthaPos'
+    issuer: 'CarthaPos',
+    // jti: this token's id, so a logout can revoke exactly this token.
+    jwtid: crypto.randomBytes(16).toString('hex')
   });
 };
 
@@ -246,5 +258,7 @@ module.exports = {
   AUTH_COOKIE_NAME,
   ADMIN_ROLES,
   JWT_SECRET,
-  JWT_EXPIRES_IN
+  JWT_EXPIRES_IN,
+  authCookieMaxAge,
+  sameSite
 };

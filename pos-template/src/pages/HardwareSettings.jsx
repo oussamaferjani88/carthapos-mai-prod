@@ -51,10 +51,10 @@ function SkeletonHardware() {
 
 const StatusIcon = ({ status }) => {
   switch (status) {
-    case 'connected': case 'ready': return <CheckCircle className="w-4 h-4 text-green-500" />;
-    case 'error': case 'disconnected': return <XCircle className="w-4 h-4 text-red-500" />;
-    case 'warning': case 'testing': return <AlertTriangle className="w-4 h-4 text-yellow-500" />;
-    default: return <Info className="w-4 h-4 text-gray-400" />;
+    case 'connected': case 'ready': return <CheckCircle className="w-4 h-4 text-success" />;
+    case 'error': case 'disconnected': return <XCircle className="w-4 h-4 text-destructive" />;
+    case 'warning': case 'testing': return <AlertTriangle className="w-4 h-4 text-warning" />;
+    default: return <Info className="w-4 h-4 text-muted-foreground" />;
   }
 };
 
@@ -114,8 +114,6 @@ export default function HardwareSettings() {
   const [printers, setPrinters] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [cashDrawerStatus, setCashDrawerStatus] = useState({ status: 'unknown', lastOpened: null, openCount: 0 });
-  const [backupHistory, setBackupHistory] = useState([]);
-  const [backupStatus, setBackupStatus] = useState({ autoBackup: true, interval: 300000, maxBackups: 50 });
   const [notifSettings, setNotifSettings] = useState({ notificationEnabled: true, notificationSoundEnabled: true, notificationPersistentAlerts: true, notificationLowStockAlerts: true });
   const [kioskSettings, setKioskSettings] = useState({ kioskEnabled: false, kioskFullscreen: false, kioskEmergencyExit: true, kioskHideCursor: true });
   const [kbSettings, setKbSettings] = useState({ keyboardEnabled: true, keyboardSoundEnabled: true });
@@ -125,22 +123,17 @@ export default function HardwareSettings() {
   const [printerForm, setPrinterForm] = useState({ ...DEFAULT_PRINTER });
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
-  const [showRestoreDialog, setShowRestoreDialog] = useState(false);
-  const [restoreFile, setRestoreFile] = useState(null);
   const [showAddDeptDialog, setShowAddDeptDialog] = useState(false);
   const [newDeptName, setNewDeptName] = useState('');
-  const restoreRef = React.useRef(null);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [dash, pr, rt, cd, bh, bs, ns, ks, kb] = await Promise.all([
+      const [dash, pr, rt, cd, ns, ks, kb] = await Promise.all([
         window.electronAPI.getHardwareDashboard().catch(() => null),
         window.electronAPI.getPrinters().catch(() => []),
         window.electronAPI.getDepartmentRoutes().catch(() => []),
         window.electronAPI.getCashDrawerStatusHw().catch(() => ({ status: 'unknown' })),
-        window.electronAPI.getBackupHistory().catch(() => []),
-        window.electronAPI.getBackupStatus().catch(() => ({ autoBackup: true, interval: 300000, maxBackups: 50 })),
         window.electronAPI.getNotificationSettingsHw().catch(() => ({})),
         window.electronAPI.getKioskSettingsHw().catch(() => ({})),
         window.electronAPI.getKeyboardSettingsHw().catch(() => ({}))
@@ -149,8 +142,6 @@ export default function HardwareSettings() {
       setPrinters(Array.isArray(pr) ? pr : []);
       setRoutes(Array.isArray(rt) ? rt : []);
       setCashDrawerStatus(cd || { status: 'unknown' });
-      setBackupHistory(Array.isArray(bh) ? bh : []);
-      setBackupStatus(bs || {});
       setNotifSettings(ns || {});
       setKioskSettings(ks || {});
       setKbSettings(kb || {});
@@ -246,26 +237,6 @@ export default function HardwareSettings() {
     catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
   };
 
-  const createBackup = async () => {
-    setSaving(true);
-    try { const r = await window.electronAPI.createBackup(); if (r.success) { toast({ title: 'Sauvegarde créée', description: r.filename }); await loadAll(); } else { toast({ title: 'Erreur', description: r.error, variant: 'destructive' }); } }
-    catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
-    finally { setSaving(false); }
-  };
-  const handleRestoreFile = (e) => {
-    const file = e.target.files[0]; if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => { setRestoreFile({ name: file.name, data: ev.target.result, size: file.size }); };
-    reader.readAsText(file); e.target.value = '';
-  };
-  const executeRestore = async () => {
-    if (!restoreFile) return;
-    setSaving(true);
-    try { const r = await window.electronAPI.restoreBackup(restoreFile.data); if (r.success) { toast({ title: 'Restauration réussie', description: `${r.count} lignes restaurées` }); setShowRestoreDialog(false); setRestoreFile(null); await loadAll(); } else { toast({ title: 'Erreur', description: r.error, variant: 'destructive' }); } }
-    catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
-    finally { setSaving(false); }
-  };
-
   const toggleNotif = async (key, val) => { const s = { ...notifSettings, [key]: val }; setNotifSettings(s); await saveSetting(key, val); };
   const toggleKiosk = async (key, val) => { const s = { ...kioskSettings, [key]: val }; setKioskSettings(s); await saveSetting(key, val); };
   const toggleKb = async (key, val) => { const s = { ...kbSettings, [key]: val }; setKbSettings(s); await saveSetting(key, val); };
@@ -277,23 +248,22 @@ export default function HardwareSettings() {
   if (loading) return <SkeletonHardware />;
 
   const dashItems = [
-    { icon: Printer, label: 'Imprimantes', sub: `${dashboard?.printers?.connected || 0}/${dashboard?.printers?.enabled || 0} connectées`, color: (dashboard?.printers?.connected || 0) > 0 ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 text-green-700' : 'bg-gradient-to-br from-red-50 to-rose-50 border-red-200 text-red-700', iconBg: (dashboard?.printers?.connected || 0) > 0 ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600', ring: (dashboard?.printers?.connected || 0) > 0 ? 'ring-green-500/20' : 'ring-red-500/20' },
-    { icon: Printer, label: 'Cuisine', sub: `${dashboard?.printers?.kitchen || 0} active(s)`, color: (dashboard?.printers?.kitchen || 0) > 0 ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 text-green-700' : 'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200 text-amber-700', iconBg: (dashboard?.printers?.kitchen || 0) > 0 ? 'bg-green-100 text-green-600' : 'bg-amber-100 text-amber-600', ring: (dashboard?.printers?.kitchen || 0) > 0 ? 'ring-green-500/20' : 'ring-amber-500/20' },
-    { icon: Wallet, label: 'Tiroir-Caisse', sub: cashDrawerStatus.isConnected ? 'Connecté' : 'Déconnecté', color: cashDrawerStatus.isConnected ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 text-green-700' : 'bg-gradient-to-br from-red-50 to-rose-50 border-red-200 text-red-700', iconBg: cashDrawerStatus.isConnected ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600', ring: cashDrawerStatus.isConnected ? 'ring-green-500/20' : 'ring-red-500/20' },
-    { icon: Database, label: 'Sauvegarde', sub: dashboard?.backup?.autoBackup ? 'Auto active' : 'Manuel', color: dashboard?.backup?.autoBackup ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 text-green-700' : 'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200 text-amber-700', iconBg: dashboard?.backup?.autoBackup ? 'bg-green-100 text-green-600' : 'bg-amber-100 text-amber-600', ring: dashboard?.backup?.autoBackup ? 'ring-green-500/20' : 'ring-amber-500/20' },
-    { icon: Shield, label: 'Kiosque', sub: dashboard?.kiosk?.enabled ? 'Actif' : 'Inactif', color: dashboard?.kiosk?.enabled ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 text-green-700' : 'bg-gradient-to-br from-gray-50 to-slate-50 border-gray-200 text-gray-600', iconBg: dashboard?.kiosk?.enabled ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-500', ring: dashboard?.kiosk?.enabled ? 'ring-green-500/20' : 'ring-gray-500/20' },
-    { icon: Bell, label: 'Notifications', sub: dashboard?.notifications?.enabled ? 'Actives' : 'Inactives', color: dashboard?.notifications?.enabled ? 'bg-gradient-to-br from-green-50 to-emerald-50 border-green-200 text-green-700' : 'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200 text-amber-700', iconBg: dashboard?.notifications?.enabled ? 'bg-green-100 text-green-600' : 'bg-amber-100 text-amber-600', ring: dashboard?.notifications?.enabled ? 'ring-green-500/20' : 'ring-amber-500/20' },
+    { icon: Printer, label: 'Imprimantes', sub: `${dashboard?.printers?.connected || 0}/${dashboard?.printers?.enabled || 0} connectées`, color: (dashboard?.printers?.connected || 0) > 0 ? 'bg-gradient-to-br from-success-soft to-success-soft border-success/30 text-success' : 'bg-gradient-to-br from-destructive-soft to-destructive-soft border-destructive/30 text-destructive', iconBg: (dashboard?.printers?.connected || 0) > 0 ? 'bg-success-soft text-success' : 'bg-destructive-soft text-destructive', ring: (dashboard?.printers?.connected || 0) > 0 ? 'ring-success/20' : 'ring-destructive/20' },
+    { icon: Printer, label: 'Cuisine', sub: `${dashboard?.printers?.kitchen || 0} active(s)`, color: (dashboard?.printers?.kitchen || 0) > 0 ? 'bg-gradient-to-br from-success-soft to-success-soft border-success/30 text-success' : 'bg-gradient-to-br from-warning-soft to-warning-soft border-warning/30 text-warning', iconBg: (dashboard?.printers?.kitchen || 0) > 0 ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning', ring: (dashboard?.printers?.kitchen || 0) > 0 ? 'ring-success/20' : 'ring-warning/20' },
+    { icon: Wallet, label: 'Tiroir-Caisse', sub: cashDrawerStatus.isConnected ? 'Connecté' : 'Déconnecté', color: cashDrawerStatus.isConnected ? 'bg-gradient-to-br from-success-soft to-success-soft border-success/30 text-success' : 'bg-gradient-to-br from-destructive-soft to-destructive-soft border-destructive/30 text-destructive', iconBg: cashDrawerStatus.isConnected ? 'bg-success-soft text-success' : 'bg-destructive-soft text-destructive', ring: cashDrawerStatus.isConnected ? 'ring-success/20' : 'ring-destructive/20' },
+    { icon: Shield, label: 'Kiosque', sub: dashboard?.kiosk?.enabled ? 'Actif' : 'Inactif', color: dashboard?.kiosk?.enabled ? 'bg-gradient-to-br from-success-soft to-success-soft border-success/30 text-success' : 'bg-gradient-to-br from-muted to-muted border-border text-muted-foreground', iconBg: dashboard?.kiosk?.enabled ? 'bg-success-soft text-success' : 'bg-muted text-muted-foreground', ring: dashboard?.kiosk?.enabled ? 'ring-success/20' : 'ring-border' },
+    { icon: Bell, label: 'Notifications', sub: dashboard?.notifications?.enabled ? 'Actives' : 'Inactives', color: dashboard?.notifications?.enabled ? 'bg-gradient-to-br from-success-soft to-success-soft border-success/30 text-success' : 'bg-gradient-to-br from-warning-soft to-warning-soft border-warning/30 text-warning', iconBg: dashboard?.notifications?.enabled ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning', ring: dashboard?.notifications?.enabled ? 'ring-success/20' : 'ring-warning/20' },
   ];
 
   const printerTypeBadgeColors = {
-    receipt: 'bg-blue-100 text-blue-700 border-blue-200',
-    kitchen: 'bg-orange-100 text-orange-700 border-orange-200',
-    bar: 'bg-purple-100 text-purple-700 border-purple-200',
-    bakery: 'bg-amber-100 text-amber-700 border-amber-200',
-    grill: 'bg-red-100 text-red-700 border-red-200',
-    dessert: 'bg-pink-100 text-pink-700 border-pink-200',
-    customer: 'bg-cyan-100 text-cyan-700 border-cyan-200',
-    other: 'bg-gray-100 text-gray-600 border-gray-200',
+    receipt: 'bg-primary-soft text-primary-text border-primary/30',
+    kitchen: 'bg-warning-soft text-warning border-warning/30',
+    bar: 'bg-purple-500/15 text-purple-600 dark:text-purple-300 border-purple-500/30',
+    bakery: 'bg-warning-soft text-warning border-warning/30',
+    grill: 'bg-destructive-soft text-destructive border-destructive/30',
+    dessert: 'bg-pink-500/15 text-pink-600 dark:text-pink-300 border-pink-500/30',
+    customer: 'bg-info-soft text-info border-info/30',
+    other: 'bg-muted text-muted-foreground border-border',
   };
 
   const getConnectionIcon = (type) => {
@@ -314,7 +284,7 @@ export default function HardwareSettings() {
     }
   };
 
-  const deptColors = ['bg-blue-500', 'bg-purple-500', 'bg-emerald-500', 'bg-orange-500', 'bg-pink-500', 'bg-cyan-500', 'bg-amber-500', 'bg-rose-500', 'bg-indigo-500', 'bg-teal-500'];
+  const deptColors = ['bg-primary', 'bg-purple-500', 'bg-success', 'bg-warning', 'bg-pink-500', 'bg-info', 'bg-warning', 'bg-destructive', 'bg-primary', 'bg-teal-500'];
 
   return (
     <div className="space-y-10">
@@ -398,10 +368,10 @@ export default function HardwareSettings() {
                   {/* Top colored accent bar */}
                   <div className={`absolute top-0 left-0 right-0 h-1 ${
                     connStatus === 'connected' || connStatus === 'ready'
-                      ? 'bg-gradient-to-r from-green-400 to-emerald-500'
+                      ? 'bg-gradient-to-r from-success/70 to-success'
                       : connStatus === 'error' || connStatus === 'disconnected'
-                        ? 'bg-gradient-to-r from-red-400 to-rose-500'
-                        : 'bg-gradient-to-r from-gray-300 to-gray-400'
+                        ? 'bg-gradient-to-r from-destructive/70 to-destructive'
+                        : 'bg-gradient-to-r from-border to-border'
                   }`} />
 
                   <CardContent className="p-5 pt-6 space-y-4">
@@ -456,13 +426,13 @@ export default function HardwareSettings() {
                       <div className="ml-auto flex items-center gap-1">
                         {(connStatus === 'connected' || connStatus === 'ready') && (
                           <span className="relative flex h-2.5 w-2.5">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success/70 opacity-75" />
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-success" />
                           </span>
                         )}
                         {(connStatus === 'error' || connStatus === 'disconnected') && (
                           <span className="relative flex h-2.5 w-2.5">
-                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" />
+                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-destructive" />
                           </span>
                         )}
                         <StatusBadge status={connStatus} />
@@ -640,8 +610,8 @@ export default function HardwareSettings() {
               {/* Status visual */}
               <div className={`w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
                 cashDrawerStatus.isConnected
-                  ? 'bg-gradient-to-br from-green-100 to-emerald-100 text-green-600'
-                  : 'bg-gradient-to-br from-red-100 to-rose-100 text-red-500'
+                  ? 'bg-gradient-to-br from-success-soft to-success-soft text-success'
+                  : 'bg-gradient-to-br from-destructive-soft to-destructive-soft text-destructive'
               }`}>
                 <Wallet className="h-8 w-8" />
               </div>
@@ -652,8 +622,8 @@ export default function HardwareSettings() {
                   <StatusBadge status={cashDrawerStatus.isConnected ? 'connected' : 'disconnected'} />
                   {cashDrawerStatus.isConnected && (
                     <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success/70 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-success" />
                     </span>
                   )}
                 </div>
@@ -679,75 +649,6 @@ export default function HardwareSettings() {
                 </Button>
               </div>
             </div>
-          </CardContent>
-        </Card>
-      </section>
-
-      {/* ═══════════════ BACKUP ═══════════════ */}
-      <section>
-        <SectionHeader icon={Database} title="Sauvegarde" description="Sauvegarde et restauration de la base de données" />
-        <Card className="transition-all duration-200 hover:shadow-md">
-          <CardContent className="p-6 space-y-6">
-            {/* Auto backup toggle */}
-            <div className="flex items-center justify-between p-4 bg-muted/30 rounded-xl">
-              <div className="space-y-0.5">
-                <Label className="text-sm font-medium">Sauvegarde automatique</Label>
-                <p className="text-xs text-muted-foreground">Créer des sauvegardes périodiques automatiquement</p>
-              </div>
-              <Switch
-                checked={backupStatus.autoBackup}
-                onCheckedChange={(v) => { setBackupStatus(p => ({ ...p, autoBackup: v })); saveSetting('autoBackup', v); }}
-              />
-            </div>
-
-            {/* Settings grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Intervalle de sauvegarde">
-                <Select value={String(backupStatus.interval || 300000)} onValueChange={(v) => { const n = parseInt(v); setBackupStatus(p => ({ ...p, interval: n })); saveSetting('backupInterval', n); }}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="60000">1 minute</SelectItem>
-                    <SelectItem value="300000">5 minutes</SelectItem>
-                    <SelectItem value="600000">10 minutes</SelectItem>
-                    <SelectItem value="1800000">30 minutes</SelectItem>
-                    <SelectItem value="3600000">1 heure</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field label="Nombre max de sauvegardes">
-                <Input type="number" min="1" max="200" value={backupStatus.maxBackups || 50} onChange={(e) => { const v = Math.max(1, Math.min(200, parseInt(e.target.value) || 50)); setBackupStatus(p => ({ ...p, maxBackups: v })); }} onBlur={(e) => saveSetting('backupMaxBackups', backupStatus.maxBackups)} />
-              </Field>
-            </div>
-
-            {/* Action buttons */}
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={createBackup} variant="default" disabled={saving} className="gap-2 transition-colors">
-                <Download className="h-4 w-4" /> {saving ? 'Création...' : 'Créer une sauvegarde'}
-              </Button>
-              <Button variant="outline" onClick={() => setShowRestoreDialog(true)} className="gap-2 transition-colors">
-                <Upload className="h-4 w-4" /> Restaurer
-              </Button>
-            </div>
-
-            {/* Backup history */}
-            {backupHistory.length > 0 && (
-              <div className="space-y-2.5">
-                <Label className="text-sm font-medium text-muted-foreground">Historique récent</Label>
-                <div className="max-h-48 overflow-y-auto space-y-2 rounded-xl border">
-                  {backupHistory.slice(0, 5).map((b, i) => (
-                    <div key={i} className="flex items-center justify-between text-sm p-3 hover:bg-muted/30 transition-colors first:rounded-t-xl last:rounded-b-xl">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Database className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        <span className="font-mono text-xs truncate">{b.filename}</span>
-                      </div>
-                      <span className="text-xs text-muted-foreground whitespace-nowrap ml-3">
-                        {(b.size / 1024).toFixed(1)} Ko &middot; {new Date(b.created_at).toLocaleString('fr-FR')}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
           </CardContent>
         </Card>
       </section>
@@ -956,27 +857,6 @@ export default function HardwareSettings() {
       </Dialog>
 
       {/* ═══════════════ RESTORE DIALOG ═══════════════ */}
-      <Dialog open={showRestoreDialog} onOpenChange={setShowRestoreDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Restaurer une sauvegarde</DialogTitle>
-            <DialogDescription>Sélectionnez un fichier JSON exporté pour restaurer la configuration. Cette action écrase toutes les données actuelles.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <input ref={restoreRef} type="file" accept=".json" className="hidden" onChange={handleRestoreFile} />
-            <Button variant="outline" className="w-full" onClick={() => restoreRef.current?.click()}><Upload className="mr-2 h-4 w-4" /> Choisir un fichier</Button>
-            {restoreFile && (
-              <div className="flex items-center gap-2 text-sm text-green-600">
-                <Database className="h-4 w-4" /> {restoreFile.name} ({Math.round(restoreFile.size / 1024)} Ko)
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowRestoreDialog(false); setRestoreFile(null); }}>Annuler</Button>
-            <Button onClick={executeRestore} disabled={!restoreFile || saving} variant="destructive">{saving ? 'Restauration...' : 'Restaurer'}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

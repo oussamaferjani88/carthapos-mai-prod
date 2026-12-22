@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Edit, Trash2, Copy, Barcode, Eye, Package } from 'lucide-react';
+import { Edit, Trash2, Copy, Barcode, Eye, Package, Shirt } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -19,6 +19,8 @@ const ProductTableView = memo(function ProductTableView({
   formatPrice,
   config,
   showBarcode,
+  showSupplier = false,
+  onVariants,
   canCreate = true,
   canUpdate = true,
   canDelete = true
@@ -33,8 +35,8 @@ const ProductTableView = memo(function ProductTableView({
     const stock = product.stock ?? 0;
     const minStock = product.min_stock ?? 0;
     if (stock === 0) return <Badge variant="destructive" className="text-xs">Rupture</Badge>;
-    if (minStock > 0 && stock <= minStock) return <Badge variant="outline" className="text-xs text-orange-600 border-orange-300 bg-orange-50">Faible</Badge>;
-    return <Badge variant="default" className="text-xs bg-emerald-100 text-emerald-700 border-emerald-200">{stock}</Badge>;
+    if (minStock > 0 && stock <= minStock) return <Badge variant="outline" className="text-xs text-warning border-warning/30 bg-warning-soft">Faible</Badge>;
+    return <Badge variant="default" className="text-xs bg-success-soft text-success border-success/30">{stock}</Badge>;
   };
 
   const getMargin = (product) => {
@@ -64,14 +66,14 @@ const ProductTableView = memo(function ProductTableView({
             <TableHead className="text-right">Marge</TableHead>
             <TableHead className="text-center">Stock</TableHead>
             {showBarcode && <TableHead>Code-barres</TableHead>}
-            <TableHead>Fournisseur</TableHead>
+            {showSupplier && <TableHead>Fournisseur</TableHead>}
             <TableHead className="text-right w-32">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {products.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={showBarcode ? 11 : 10} className="h-32 text-center">
+              <TableCell colSpan={9 + (showBarcode ? 1 : 0) + (showSupplier ? 1 : 0)} className="h-32 text-center">
                 <Package className="h-8 w-8 mx-auto mb-2 text-muted-foreground/30" />
                 <p className="text-sm text-muted-foreground">Aucun produit trouvé</p>
               </TableCell>
@@ -107,6 +109,7 @@ const ProductTableView = memo(function ProductTableView({
                         {product.price_type === 'ht' ? 'HT' : 'TTC'}
                       </Badge>
                     )}
+                    {product.variants && <span className="ml-1 text-xs text-muted-foreground">{product.variants.map((v) => [v.size, v.color].filter(Boolean).join(' ')).slice(0, 4).join(', ')}{product.variants.length > 4 ? '…' : ''}</span>}
                   </div>
                 </TableCell>
                 <TableCell>
@@ -120,14 +123,14 @@ const ProductTableView = memo(function ProductTableView({
                   <TableCell>
                     {product.barcode ? (
                       <span className="font-mono text-xs text-muted-foreground">{product.barcode}</span>
-                    ) : canUpdate ? (
+                    ) : canUpdate && !product.variants ? (
                       <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); onGenerateBarcode(product); }}>
                         <Barcode className="h-3 w-3 mr-1" /> Générer
                       </Button>
                     ) : <span className="text-xs text-muted-foreground">—</span>}
                   </TableCell>
                 )}
-                <TableCell className="text-sm text-muted-foreground">{product.supplier || '—'}</TableCell>
+                {showSupplier && <TableCell className="text-sm text-muted-foreground">{product.supplier || '—'}</TableCell>}
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onView(product)}>
@@ -136,6 +139,11 @@ const ProductTableView = memo(function ProductTableView({
                     {canUpdate && (
                       <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onEdit(product)}>
                         <Edit className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {canUpdate && onVariants && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Tailles et couleurs" aria-label={`Tailles et couleurs : ${product.name}`} onClick={() => onVariants(product)}>
+                        <Shirt className="h-3.5 w-3.5" />
                       </Button>
                     )}
                     {canCreate && (

@@ -18,6 +18,7 @@ const BiDatasetRegistry = require('./BiDatasetRegistry.cjs');
 
 const FACT_DATASETS = new Set([
   'sales', 'sale_items', 'kitchen_orders', 'stock_movements',
+  'purchases', 'purchase_items', 'supplier_payments',
   'shifts', 'cash_drawer_events', 'z_reports', 'appointments', 'inventory',
   'audit_logs',
 ]);
@@ -43,6 +44,9 @@ const LABELS = {
   services: 'Services',
   appointments: 'Rendez-vous',
   stock_movements: 'Mouvements de stock',
+  purchases: 'Receptions fournisseurs',
+  purchase_items: 'Lignes de reception',
+  supplier_payments: 'Paiements fournisseurs',
   shifts: 'Caisses / Shifts',
   cash_drawer_events: 'Evenements caisse',
   z_reports: 'Rapports Z',
@@ -142,6 +146,7 @@ function validateReferentialIntegrity(datasets) {
   const hasSuppliers = datasets.suppliers && datasets.suppliers.length > 0;
   const hasTables = datasets.tables && datasets.tables.length > 0;
   const hasServices = datasets.services && datasets.services.length > 0;
+  const hasAppointments = datasets.appointments && datasets.appointments.length > 0;
 
   if (hasSaleItems && hasSales) {
     const saleIds = new Set(datasets.sales.map(s => s.sale_id));
@@ -209,7 +214,7 @@ function validateReferentialIntegrity(datasets) {
     }
   }
 
-  if (hasServices && hasAppointments && datasets.appointments && datasets.appointments.length > 0) {
+  if (hasServices && hasAppointments) {
     const serviceIds = new Set(datasets.services.map(s => s.service_id));
     const orphans = datasets.appointments.filter(
       a => a.service_id && !serviceIds.has(a.service_id)

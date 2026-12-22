@@ -5,16 +5,21 @@
  * Security: Every settings-modifying handler requires admin/manager role.
  */
 
+const path = require('path');
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
+const { applyEnabledModules } = require('../security/enabledModules.cjs');
 
 const SETTINGS_WRITE_ROLES = ['admin', 'superadmin', 'manager'];
+
+// What settings:getAll returns WITHOUT a session (the auto-lock of the login and lock
+// screens, AuthContext.jsx). Signed in: every key. See security/channelRules.cjs PUBLIC.
+const PUBLIC_SETTING_KEYS = ['autoLockEnabled', 'autoLockTimeout'];
 
 const ALLOWED_SETTINGS_KEYS = new Set([
   'businessName', 'businessLogo', 'businessAddress', 'businessPhone',
   'businessEmail', 'businessWebsite', 'businessTaxId',
   'currency', 'taxEnabled', 'numberFormat', 'language', 'timezone',
-  'autoBackup', 'backupFolder', 'backupFrequency',
   'printReceipts', 'printKitchen', 'receiptPrinter', 'kitchenPrinter', 'paperWidth',
   'soundEnabled', 'theme',
   'cashDrawerEnabled', 'cashDrawerPort', 'cashDrawerAutoOpen',
@@ -22,7 +27,6 @@ const ALLOWED_SETTINGS_KEYS = new Set([
   'keyboardEnabled', 'keyboardSoundEnabled',
   'notificationEnabled', 'notificationSoundEnabled', 'notificationPersistentAlerts', 'notificationLowStockAlerts',
   'kioskEnabled', 'kioskFullscreen', 'kioskEmergencyExit', 'kioskHideCursor',
-  'backupInterval', 'backupMaxBackups', 'backupIncludeImages',
   'receiptConfig',
   'autoLockEnabled', 'autoLockTimeout'
 ]);
@@ -105,8 +109,10 @@ function validateSettingsPayload(key, value) {
 
 function logAudit(dbManager, event, actionType, notes, oldValue, newValue) {
   if (!dbManager) return;
-  const userId = event?.__posSession?.userId || null;
-  const userName = event?.__posSession?.userData?.username || 'system';
+  // The caller's main-process session (never values from the renderer).
+  const session = event?.sender ? activeSessions.get(event.sender.id) : null;
+  const userId = session?.userId || null;
+  const userName = session?.userData?.username || 'system';
   dbManager.runQuery(
     `INSERT INTO audit_logs (user_id, user_name, action_type, notes, old_value, new_value, timestamp)
      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
@@ -120,13 +126,23 @@ function logAudit(dbManager, event, actionType, notes, oldValue, newValue) {
  * Register all app IPC handlers.
  * Called once from electron-modular.cjs with the DB manager and config loader.
  */
-function registerAppHandlers(loadAppConfig, databaseManager) {
-  const { ipcMain } = require('electron');
+function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMainOverride) {
+  const ipcMain = ipcMainOverride || require('electron').ipcMain;
 
   // ── App config (from app-config.json + SQLite settings overlay) ───────
   ipcMain.handle('get-app-config', async () => {
-    const config = loadAppConfig();
-    if (!config) return config;
+    const loaded = loadAppConfig();
+    if (!loaded) return loaded;
+    // A copy: the loader may cache its object.
+    const config = { ...loaded };
+
+    // Modules come from the SIGNED licence (security/enabledModules.cjs), never from the
+    // editable app-config.json: every page reading config.modules sees the licensed set.
+    if (moduleSource) {
+      const enabled = await moduleSource.get();
+      config.modules = applyEnabledModules(loaded, enabled);
+      config.modulesSource = enabled.source;
+    }
 
     // Merge user-modifiable settings from SQLite into config.theme
     // so rendering components (POSHeader, etc.) get persisted values.
@@ -160,6 +176,18 @@ function registerAppHandlers(loadAppConfig, databaseManager) {
       }
     } catch (e) {
       console.warn('⚠️ Could not merge settings into app config:', e.message);
+    }
+
+    // The installed app's version (the design chrome's footer). Packaged, Electron reads it
+    // from the app's package.json; unpackaged (started with a script path) getVersion()
+    // would be Electron's own version, so the template's package.json is read instead.
+    try {
+      const { app } = require('electron');
+      config.appVersion = app?.isPackaged
+        ? app.getVersion()
+        : require(path.join(__dirname, '..', '..', '..', 'package.json')).version || null;
+    } catch {
+      config.appVersion = null;
     }
 
     return config;
@@ -225,15 +253,16 @@ function registerAppHandlers(loadAppConfig, databaseManager) {
   });
 
   // ── Settings: get all ────────────────────────────────────────────────
-  ipcMain.handle('settings:getAll', async () => {
+  ipcMain.handle('settings:getAll', async (event) => {
     try {
       if (!databaseManager || typeof databaseManager.getData !== 'function') {
         return {};
       }
       const rows = await databaseManager.getData('SELECT key, value FROM settings');
+      const signedIn = Boolean(event?.sender && activeSessions.get(event.sender.id));
       const settings = {};
       for (const row of rows) {
-        settings[row.key] = row.value;
+        if (signedIn || PUBLIC_SETTING_KEYS.includes(row.key)) settings[row.key] = row.value;
       }
       return settings;
     } catch (error) {
@@ -437,4 +466,4 @@ function registerAppHandlers(loadAppConfig, databaseManager) {
   console.log('✅ App IPC handlers registered (unified, validated)');
 }
 
-module.exports = { registerAppHandlers };
+module.exports = { registerAppHandlers, PUBLIC_SETTING_KEYS };

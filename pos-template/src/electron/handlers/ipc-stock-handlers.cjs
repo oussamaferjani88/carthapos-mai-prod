@@ -1,4 +1,6 @@
 const { ipcMain } = require('electron');
+const { sessionAuthor } = require('../security/session.cjs');
+const { setStockLevel } = require('../stock/stockLevel.cjs');
 
 function registerStockHandlers(ipcMainInstance, databaseManager) {
   console.log(' Registering stock movement IPC handlers...');
@@ -28,7 +30,9 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
     });
   });
 
-  ipcMainInstance.handle('stock:add-movement', (event, data) => {
+  ipcMainInstance.handle('stock:add-movement', (event, sent) => {
+    // Recorded under the session user's name, whatever the screen sent.
+    const data = { ...sent, user_name: sessionAuthor(event, 'stock:add-movement', sent?.user_id).name };
     return new Promise((resolve, reject) => {
       const db = getDb();
       if (!db) return reject(new Error('Database not available'));
@@ -132,43 +136,21 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
     });
   });
 
-  ipcMainInstance.handle('stock:adjust', (event, data) => {
-    return new Promise((resolve, reject) => {
-      const db = getDb();
-      if (!db) return reject(new Error('Database not available'));
-      if (!data || !data.product_id) return reject(new Error('product_id required'));
-      if (typeof data.new_stock !== 'number' || data.new_stock < 0) {
-        return reject(new Error('new_stock must be a non-negative number'));
-      }
-      db.get('SELECT stock, name FROM products WHERE id = ?', [data.product_id], (err, product) => {
-        if (err) return reject(err);
-        if (!product) return reject(new Error('Product not found'));
-        const stockBefore = product.stock || 0;
-        const newStock = Math.max(0, Math.round(data.new_stock));
-        if (newStock === stockBefore) return resolve({ id: null, noChange: true });
-        const diff = newStock - stockBefore;
-        let movementType = data.movement_type || 'adjustment';
-        if (diff > 0 && movementType === 'adjustment') movementType = 'in';
-        if (diff < 0 && movementType === 'adjustment') movementType = 'out';
-        db.serialize(() => {
-          db.run('BEGIN TRANSACTION');
-          db.run('UPDATE products SET stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            [newStock, data.product_id]);
-          db.run(
-            `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [data.product_id, product.name, movementType, Math.abs(diff), stockBefore, newStock,
-             data.reason || '', data.reference || '', data.user_name || ''],
-            function(movErr) {
-              if (movErr) { db.run('ROLLBACK'); return reject(movErr); }
-              db.run('COMMIT', (commitErr) => {
-                if (commitErr) return reject(commitErr);
-                resolve({ id: this.lastID, stock_before: stockBefore, stock_after: newStock, movement_type: movementType });
-              });
-            }
-          );
-        });
-      });
+  ipcMainInstance.handle('stock:adjust', async (event, sent) => {
+    // Recorded under the session user's name, whatever the screen sent.
+    const data = sent && { ...sent, user_name: sessionAuthor(event, 'stock:adjust', sent.user_id).name };
+    if (!data || !data.product_id) throw new Error('product_id required');
+    if (typeof data.new_stock !== 'number' || data.new_stock < 0) {
+      throw new Error('new_stock must be a non-negative number');
+    }
+    // One place moves stock by hand (stock/stockLevel.cjs); the Stock page uses it too.
+    return setStockLevel(databaseManager, {
+      productId: data.product_id,
+      newStock: data.new_stock,
+      reason: data.reason,
+      reference: data.reference,
+      movementType: data.movement_type,
+      userName: data.user_name,
     });
   });
 

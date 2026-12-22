@@ -13,10 +13,32 @@
  */
 const express = require('express');
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
 const warehousePrisma = require('../prisma-warehouse/client');
 const cacheService = require('../services/analytics-cache-service');
 
 const prisma = warehousePrisma;
+
+// A return is a sale row with a negative total: sums are net by themselves, the number of
+// sales leaves it out.
+const isSale = (s) => ((s.total || 0) >= 0 ? 1 : 0);
+const salesOnly = (where) => ({ ...where, total: { gte: 0 } });
+async function aggregateSales({ _count, ...query }) {
+  const [sums, count] = await Promise.all([
+    prisma.factSale.aggregate(query),
+    prisma.factSale.count({ where: salesOnly(query.where) }),
+  ]);
+  return { ...sums, _count: { _all: count } };
+}
+async function groupSales({ _count, ...query }) {
+  const [groups, counts] = await Promise.all([
+    prisma.factSale.groupBy(query),
+    prisma.factSale.groupBy({ by: query.by, where: salesOnly(query.where), _count: { _all: true } }),
+  ]);
+  const [field] = query.by;
+  const byKey = new Map(counts.map((c) => [c[field], c._count._all]));
+  return groups.map((g) => ({ ...g, _count: { _all: byKey.get(g[field]) || 0 } }));
+}
 
 // ─── Date helpers (dimTimeId int YYYYMMDD <-> dateKey 'YYYY-MM-DD') ──
 const pad = (n) => String(n).padStart(2, '0');
@@ -51,7 +73,8 @@ const inRange = (key, from, to) => key >= from && key <= to;
 
 // ─── Query parsing ───────────────────────────────────────────────
 function parseQuery(req) {
-  const clientId = req.query.clientId;
+  // A client always reads its own warehouse figures; only an admin chooses the clientId.
+  const clientId = scopedClientId(req, req.query.clientId);
   return {
     clientId,
     from: req.query.from || null, // 'YYYY-MM-DD'
@@ -117,7 +140,7 @@ function aggregateSalesByDate(sales, fromKey, toKey, groupFn) {
     if (!map.has(k)) map.set(k, { key: k, revenue: 0, orders: 0, tax: 0, discount: 0 });
     const g = map.get(k);
     g.revenue += s.total || 0;
-    g.orders += 1;
+    g.orders += isSale(s);
     g.tax += s.tax || 0;
     g.discount += s.discount || 0;
   }
@@ -149,14 +172,14 @@ router.get('/overview', async (req, res) => {
     const { snapshot } = await getSnapshot(clientId);
     const r = await resolveRange(clientId, from, to, snapshot);
 
-    const agg = (f, t) => prisma.factSale.aggregate({
+    const agg = (f, t) => aggregateSales({
       where: { tenantId: clientId, dimTimeId: { gte: toDimInt(f), lte: toDimInt(t) } },
       _sum: { total: true, tax: true, discount: true },
       _count: { _all: true },
     });
     const [cur, prev] = await Promise.all([agg(r.fromKey, r.toKey), agg(r.prevFromKey, r.prevToKey)]);
 
-    const paymentMix = await prisma.factSale.groupBy({
+    const paymentMix = await groupSales({
       by: ['paymentMethod'],
       where: { tenantId: clientId, dimTimeId: { gte: r.fromInt, lte: r.toInt } },
       _sum: { total: true },
@@ -171,8 +194,8 @@ router.get('/overview', async (req, res) => {
         .filter((it) => it.dateKey && inRange(it.dateKey, r.fromKey, r.toKey))
         .reduce((a, it) => a + (it.quantity || 0), 0);
       uniqueCustomers = new Set(sales.map((s) => s.customerId).filter(Boolean)).size;
-      tableOrders = sales.filter((s) => s.tableId).length;
-      takeawayOrders = sales.length - tableOrders;
+      tableOrders = sales.filter((s) => s.tableId && isSale(s)).length;
+      takeawayOrders = sales.filter(isSale).length - tableOrders;
     }
 
     const metric = (curVal, prevVal) => {
@@ -224,7 +247,7 @@ router.get('/trend', async (req, res) => {
     const { snapshot } = await getSnapshot(clientId);
     const r = await resolveRange(clientId, from, to, snapshot);
 
-    const groups = await prisma.factSale.groupBy({
+    const groups = await groupSales({
       by: ['dimTimeId'],
       where: { tenantId: clientId, dimTimeId: { gte: r.fromInt, lte: r.toInt } },
       _sum: { total: true, tax: true, discount: true },
@@ -273,7 +296,7 @@ router.get('/payment-mix', async (req, res) => {
     const { snapshot } = await getSnapshot(clientId);
     const r = await resolveRange(clientId, from, to, snapshot);
 
-    const groups = await prisma.factSale.groupBy({
+    const groups = await groupSales({
       by: ['paymentMethod'],
       where: { tenantId: clientId, dimTimeId: { gte: r.fromInt, lte: r.toInt } },
       _sum: { total: true, tax: true },
@@ -288,11 +311,11 @@ router.get('/payment-mix', async (req, res) => {
       if (!s.dateKey || !inRange(s.dateKey, r.fromKey, r.toKey) || s.hour === null || s.hour === undefined) continue;
       hours[s.hour].hour = s.hour;
       hours[s.hour].revenue += s.total || 0;
-      hours[s.hour].orders += 1;
+      hours[s.hour].orders += isSale(s);
       const m = s.paymentMethod || 'unknown';
       if (!byMethodHour[m]) byMethodHour[m] = new Array(24).fill(0).map((_, i) => ({ hour: i, revenue: 0, orders: 0 }));
       byMethodHour[m][s.hour].revenue += s.total || 0;
-      byMethodHour[m][s.hour].orders += 1;
+      byMethodHour[m][s.hour].orders += isSale(s);
     }
 
     res.json({
@@ -326,7 +349,7 @@ router.get('/peak-hours', async (req, res) => {
     for (const s of (snapshot?.datasets.sales || [])) {
       if (!s.dateKey || !inRange(s.dateKey, r.fromKey, r.toKey) || s.hour === null || s.hour === undefined) continue;
       hours[s.hour].revenue += s.total || 0;
-      hours[s.hour].orders += 1;
+      hours[s.hour].orders += isSale(s);
     }
     const items = snapshot?.datasets.saleItems || [];
     for (const it of items) {
@@ -355,7 +378,7 @@ router.get('/weekday', async (req, res) => {
       if (!s.dateKey || !inRange(s.dateKey, r.fromKey, r.toKey)) continue;
       const d = new Date(`${s.dateKey}T00:00:00`).getDay();
       days[d].revenue += s.total || 0;
-      days[d].orders += 1;
+      days[d].orders += isSale(s);
     }
     const totalOrders = days.reduce((a, d) => a + d.orders, 0);
     res.json({
@@ -463,7 +486,7 @@ router.get('/customers', async (req, res) => {
       if (!map.has(cid)) map.set(cid, { customerId: s.customerId || null, name: s.customerName || 'Anonymous', revenue: 0, orders: 0, lastVisit: null });
       const g = map.get(cid);
       g.revenue += s.total || 0;
-      g.orders += 1;
+      g.orders += isSale(s);
       if (!g.lastVisit || s.dateKey > g.lastVisit) g.lastVisit = s.dateKey;
     }
     const profileMap = new Map((snapshot?.datasets.customers || []).map((c) => [String(c.customerId), c]));
@@ -524,7 +547,7 @@ router.get('/employees', async (req, res) => {
       if (!map.has(uid)) map.set(uid, { userId: s.userId || null, name: s.cashierFullName || s.cashierName || 'Unknown', revenue: 0, orders: 0, customers: new Set(), byDate: new Map() });
       const g = map.get(uid);
       g.revenue += s.total || 0;
-      g.orders += 1;
+      g.orders += isSale(s);
       if (s.customerId) g.customers.add(s.customerId);
       const prev = g.byDate.get(s.dateKey) || 0;
       g.byDate.set(s.dateKey, prev + (s.total || 0));
@@ -562,7 +585,7 @@ router.get('/tables', async (req, res) => {
       const tid = s.tableId;
       if (!map.has(tid)) map.set(tid, { tableId: tid, orders: 0, revenue: 0, customers: 0, customersSet: new Set() });
       const g = map.get(tid);
-      g.orders += 1;
+      g.orders += isSale(s);
       g.revenue += s.total || 0;
       if (s.customerId) g.customersSet.add(s.customerId);
     }
@@ -810,12 +833,12 @@ router.get('/insights', async (req, res) => {
     const { snapshot, reason } = await getSnapshot(clientId);
     const r = await resolveRange(clientId, from, to, snapshot);
 
-    const cur = await prisma.factSale.aggregate({
+    const cur = await aggregateSales({
       where: { tenantId: clientId, dimTimeId: { gte: r.fromInt, lte: r.toInt } },
       _sum: { total: true },
       _count: { _all: true },
     });
-    const prev = await prisma.factSale.aggregate({
+    const prev = await aggregateSales({
       where: { tenantId: clientId, dimTimeId: { gte: toDimInt(r.prevFromKey), lte: toDimInt(r.prevToKey) } },
       _sum: { total: true },
       _count: { _all: true },
@@ -867,7 +890,7 @@ router.get('/insights', async (req, res) => {
       const hours = new Array(24).fill(0).map((_, i) => ({ hour: i, orders: 0, revenue: 0 }));
       for (const s of snapshot.datasets.sales) {
         if (s.dateKey && inRange(s.dateKey, r.fromKey, r.toKey) && s.hour !== null && s.hour !== undefined) {
-          hours[s.hour].orders += 1;
+          hours[s.hour].orders += isSale(s);
           hours[s.hour].revenue += s.total || 0;
         }
       }
@@ -1017,7 +1040,7 @@ router.get('/drilldown', async (req, res) => {
         const s = saleMap.get(String(sid));
         if (s) {
           const ex = series.get(s.dateKey);
-          if (ex) ex.orders += 1;
+          if (ex) ex.orders += isSale(s);
           addBreakdown('category', itCategoryLabel(snapshot, uid), 0, 0);
         }
       }
@@ -1025,17 +1048,17 @@ router.get('/drilldown', async (req, res) => {
       entity.name = sales.find((s) => String(s.customerId) === uid)?.customerName || uid || 'Anonymous';
       for (const s of sales) {
         if (uid && String(s.customerId) !== uid) continue;
-        addSeries(s.dateKey, s.total || 0, 1);
-        addPayment(s.paymentMethod || 'unknown', s.total || 0, 1);
+        addSeries(s.dateKey, s.total || 0, isSale(s));
+        addPayment(s.paymentMethod || 'unknown', s.total || 0, isSale(s));
         const k = s.userId || 'unknown';
-        addBreakdown(k, s.cashierFullName || s.cashierName || 'Unknown', s.total || 0, 1);
+        addBreakdown(k, s.cashierFullName || s.cashierName || 'Unknown', s.total || 0, isSale(s));
       }
     } else if (dimension === 'employee') {
       entity.name = sales.find((s) => String(s.userId) === uid)?.cashierFullName || sales.find((s) => String(s.userId) === uid)?.cashierName || uid || 'Unknown';
       for (const s of sales) {
         if (String(s.userId) !== uid) continue;
-        addSeries(s.dateKey, s.total || 0, 1);
-        addPayment(s.paymentMethod || 'unknown', s.total || 0, 1);
+        addSeries(s.dateKey, s.total || 0, isSale(s));
+        addPayment(s.paymentMethod || 'unknown', s.total || 0, isSale(s));
         itemIds.add(String(s.saleId));
       }
       const saleIds = new Set(itemIds);
@@ -1048,8 +1071,8 @@ router.get('/drilldown', async (req, res) => {
       const s = uid ? sales.find((x) => String(x.saleId) === uid) || null : null;
       if (s) {
         entity.name = `Vente ${s.saleId}`;
-        addSeries(s.dateKey, s.total || 0, 1);
-        addPayment(s.paymentMethod || 'unknown', s.total || 0, 1);
+        addSeries(s.dateKey, s.total || 0, isSale(s));
+        addPayment(s.paymentMethod || 'unknown', s.total || 0, isSale(s));
         const detailItems = items.filter((it) => String(it.saleId) === uid);
         for (const it of detailItems) {
           addBreakdown(String(it.productId), it.productName || 'Produit', it.lineTotal || 0, 1, it.quantity || 0);
@@ -1177,7 +1200,7 @@ router.get('/status', async (req, res) => {
 // ─── POST /refresh — force rebuild enrichment cache ──────────────
 router.post('/refresh', async (req, res) => {
   try {
-    const clientId = req.body?.clientId || req.query.clientId;
+    const clientId = scopedClientId(req, req.body?.clientId || req.query.clientId);
     if (!clientId) return res.status(400).json({ error: 'clientId is required' });
     const result = await cacheService.refresh(clientId);
     res.json({

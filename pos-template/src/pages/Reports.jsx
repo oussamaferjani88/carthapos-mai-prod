@@ -1,4 +1,6 @@
+import { fromDb } from '../lib/dbTime';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { PageHeader, PageTabs } from '../components/PageKit';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Button } from '../components/ui/button';
@@ -15,17 +17,19 @@ import {
   ComposedChart
 } from 'recharts';
 import {
-  TrendingUp, Euro, ShoppingCart, Users, Package,
+  TrendingUp, ShoppingCart, Users, Package,
   Download, Search, ArrowUpDown, ChevronLeft, ChevronRight, ChevronFirst,
   ChevronLast, Receipt, Eye, X, Printer, Clock, CreditCard,
   Banknote, BarChart3, PieChart as PieChartIcon, Activity,
   UserCheck, RefreshCw, AlertCircle, Inbox, ArrowUpRight, ArrowDownRight,
-  FileSpreadsheet
+  FileSpreadsheet, Undo2
 } from 'lucide-react';
 import BiExportModal from '../components/BiExportModal';
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { formatCurrency } from '../utils/currency';
+import { usePermissions } from '../contexts/PermissionsContext';
+import { SALE_REFUNDED, openRefund } from '../lib/refund';
 
 const PERIOD_PRESETS = [
   { value: 'today', label: "Aujourd'hui" },
@@ -178,6 +182,7 @@ function TableSkeleton({ rows = 5, cols = 6 }) {
 /* ───────── Main Component ───────── */
 export default function Reports() {
   const { config: electronConfig } = useAppConfig();
+  const { canUpdate: canRefund } = usePermissions('sales');
   const [showBiExport, setShowBiExport] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
 
@@ -201,12 +206,12 @@ export default function Reports() {
     return formatCurrency(v || 0, config?.currency || 'TND', config?.currencyPosition || 'after');
   }, [config?.currency, config?.currencyPosition]);
 
+  // The model's own colour first, so the charts follow the theme of the till.
   const themeColors = useMemo(() => [
-    config.primaryColor,
-    config.accentColor || '#10B981',
+    'var(--primary)', '#10B981',
     '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899',
     '#06B6D4', '#84CC16', '#F97316', '#6366F1',
-  ], [config.primaryColor, config.accentColor]);
+  ], []);
 
   /* ─── Period State ─── */
   const [selectedPeriod, setSelectedPeriod] = useState('today');
@@ -420,9 +425,19 @@ export default function Reports() {
       if (activeTab === 'dashboard') loadDashboard();
       if (activeTab === 'analytics') loadAnalytics();
     };
+    const handleRefund = () => {
+      handleSaleCompleted();
+      if (activeTab === 'transactions') loadTransactions();
+      if (activeTab === 'cash_shifts') loadCashShifts();
+      if (activeTab === 'xz_reports') loadXReport();
+    };
     window.addEventListener('sale-completed', handleSaleCompleted);
-    return () => window.removeEventListener('sale-completed', handleSaleCompleted);
-  }, [activeTab, loadDashboard, loadAnalytics]);
+    window.addEventListener(SALE_REFUNDED, handleRefund);
+    return () => {
+      window.removeEventListener('sale-completed', handleSaleCompleted);
+      window.removeEventListener(SALE_REFUNDED, handleRefund);
+    };
+  }, [activeTab, loadDashboard, loadAnalytics, loadTransactions, loadCashShifts, loadXReport]);
 
   /* ─── Period change triggers ─── */
   useEffect(() => {
@@ -443,7 +458,8 @@ export default function Reports() {
     const c = dashboard.current || {};
     const p = dashboard.previous || {};
     const pctChange = (curr, prev) => {
-      if (!prev || prev === 0) return curr > 0 ? 100 : 0;
+      // Nothing before: there is no percentage to show (a shop's first day).
+      if (!prev) return null;
       return ((curr - prev) / Math.abs(prev)) * 100;
     };
     return [
@@ -454,8 +470,8 @@ export default function Reports() {
         previous: formatNumber(p.totalSales),
         change: pctChange(c.totalSales, p.totalSales),
         icon: ShoppingCart,
-        colorClass: 'text-blue-600',
-        bgClass: 'bg-blue-50',
+        colorClass: 'text-primary-text',
+        bgClass: 'bg-primary-soft',
       },
       {
         key: 'revenue',
@@ -463,9 +479,9 @@ export default function Reports() {
         value: formatPrice(c.totalRevenue),
         previous: formatPrice(p.totalRevenue),
         change: pctChange(c.totalRevenue, p.totalRevenue),
-        icon: Euro,
-        colorClass: 'text-green-600',
-        bgClass: 'bg-green-50',
+        icon: Banknote,
+        colorClass: 'text-success',
+        bgClass: 'bg-success-soft',
       },
       {
         key: 'avgSale',
@@ -474,8 +490,8 @@ export default function Reports() {
         previous: formatPrice(p.avgSale),
         change: pctChange(c.avgSale, p.avgSale),
         icon: TrendingUp,
-        colorClass: 'text-purple-600',
-        bgClass: 'bg-purple-50',
+        colorClass: 'text-purple-600 dark:text-purple-300',
+        bgClass: 'bg-purple-500/15',
       },
       {
         key: 'uniqueCustomers',
@@ -484,8 +500,8 @@ export default function Reports() {
         previous: formatNumber(p.uniqueCustomers),
         change: pctChange(c.uniqueCustomers, p.uniqueCustomers),
         icon: Users,
-        colorClass: 'text-orange-600',
-        bgClass: 'bg-orange-50',
+        colorClass: 'text-warning',
+        bgClass: 'bg-warning-soft',
       },
     ];
   }, [dashboard]);
@@ -585,27 +601,19 @@ export default function Reports() {
   function KpiCard({ kpi }) {
     const isPositive = kpi.change >= 0;
     return (
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium text-muted-foreground">{kpi.title}</CardTitle>
-          <div className={`p-2 rounded-lg ${kpi.bgClass}`}>
-            <kpi.icon className={`h-4 w-4 ${kpi.colorClass}`} />
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">{kpi.value}</div>
-          <div className="flex items-center gap-1.5 mt-1">
-            <span className={`flex items-center text-xs font-medium ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
-              {isPositive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+      <div className="rounded-xl border bg-card p-4">
+        <p className="flex items-center gap-2 text-sm text-muted-foreground"><kpi.icon className="h-4 w-4" /> {kpi.title}</p>
+        <p className="mt-1.5 text-2xl font-bold tabular-nums">{kpi.value}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+          {kpi.change !== null && (
+            <span className={`flex items-center font-semibold ${isPositive ? 'text-success' : 'text-destructive'}`}>
+              {isPositive ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
               {formatPercent(kpi.change)}
             </span>
-            <span className="text-xs text-muted-foreground">vs période précédente</span>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Période précédente : {kpi.previous}
-          </p>
-        </CardContent>
-      </Card>
+          )}
+          avant : {kpi.previous}
+        </p>
+      </div>
     );
   }
 
@@ -618,7 +626,7 @@ export default function Reports() {
         <p className="font-semibold text-sm mb-1">{label}</p>
         {payload.map((p, i) => (
           <p key={i} style={{ color: p.color }} className="text-xs">
-            {p.name === 'revenue' ? `Revenu : ${formatPrice(p.value)}` : `Ventes : ${formatNumber(p.value)}`}
+            {p.dataKey === 'revenue' ? `Revenu : ${formatPrice(p.value)}` : `Ventes : ${formatNumber(p.value)}`}
           </p>
         ))}
       </div>
@@ -737,13 +745,13 @@ export default function Reports() {
   function PeriodSelector() {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1 bg-muted rounded-lg p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border bg-card p-1">
           {PERIOD_PRESETS.map(p => (
             <Button
               key={p.value}
               variant={selectedPeriod === p.value ? 'default' : 'ghost'}
               size="sm"
-              className="h-7 px-2.5 text-xs"
+              className="h-10 px-3 text-sm"
               onClick={() => setSelectedPeriod(p.value)}
             >
               {p.label}
@@ -756,14 +764,14 @@ export default function Reports() {
               type="date"
               value={customStart}
               onChange={e => setCustomStart(e.target.value)}
-              className="h-7 w-36 text-xs"
+              className="h-10 w-40"
             />
             <span className="text-xs text-muted-foreground">à</span>
             <Input
               type="date"
               value={customEnd}
               onChange={e => setCustomEnd(e.target.value)}
-              className="h-7 w-36 text-xs"
+              className="h-10 w-40"
             />
           </div>
         )}
@@ -822,8 +830,8 @@ export default function Reports() {
                       <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 11 }} />
                       <Tooltip content={<SalesTooltip />} />
                       <Legend />
-                      <Bar yAxisId="left" dataKey="revenue" name="revenue" fill={config.primaryColor} radius={[4, 4, 0, 0]} opacity={0.85} />
-                      <Line yAxisId="right" type="monotone" dataKey="count" name="count" stroke={config.accentColor || '#10B981'} strokeWidth={2} dot={{ r: 3 }} />
+                      <Bar yAxisId="left" dataKey="revenue" name="Revenu" fill="var(--primary)" radius={[4, 4, 0, 0]} opacity={0.85} />
+                      <Line yAxisId="right" type="monotone" dataKey="count" name="Ventes" stroke={config.accentColor || '#10B981'} strokeWidth={2} dot={{ r: 3 }} />
                     </ComposedChart>
                   </ResponsiveContainer>
                 </ChartErrorBoundary>
@@ -1035,7 +1043,7 @@ export default function Reports() {
                         contentStyle={CHART_TOOLTIP_STYLE}
                         formatter={(value, name) => [name === 'revenue' ? formatPrice(value) : formatNumber(value), name === 'revenue' ? 'Revenu' : 'Ventes']}
                       />
-                      <Bar dataKey="revenue" fill={config.primaryColor} radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="revenue" fill="var(--primary)" radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </ChartErrorBoundary>
@@ -1063,8 +1071,8 @@ export default function Reports() {
                     <AreaChart data={revenueTrends}>
                       <defs>
                         <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor={config.primaryColor} stopOpacity={0.2} />
-                          <stop offset="95%" stopColor={config.primaryColor} stopOpacity={0} />
+                          <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.2} />
+                          <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -1077,10 +1085,10 @@ export default function Reports() {
                       <Area
                         type="monotone"
                         dataKey="revenue"
-                        stroke={config.primaryColor}
+                        stroke="var(--primary)"
                         strokeWidth={2}
                         fill="url(#revenueGradient)"
-                        dot={{ r: 3, fill: config.primaryColor }}
+                        dot={{ r: 3, fill: 'var(--primary)' }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -1151,12 +1159,12 @@ export default function Reports() {
                       <p className="text-xs text-muted-foreground">Total clients</p>
                     </div>
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
-                      <p className="text-2xl font-bold text-green-600">{formatNumber(customerStats.newCustomers || 0)}</p>
+                      <p className="text-2xl font-bold text-success">{formatNumber(customerStats.newCustomers || 0)}</p>
                       <p className="text-xs text-muted-foreground">Nouveaux</p>
                     </div>
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
-                      <p className="text-2xl font-bold text-blue-600">{customerStats.repeatRate || 0}%</p>
-                      <p className="text-xs text-muted-foreground">Fidélité</p>
+                      <p className="text-2xl font-bold text-primary-text">{customerStats.repeatRate || 0}%</p>
+                      <p className="text-xs text-muted-foreground">Clients qui reviennent</p>
                     </div>
                   </div>
                   {customerStats.topSpenders?.length > 0 && (
@@ -1258,7 +1266,11 @@ export default function Reports() {
                       return (
                         <>
                           <TableRow className="cursor-pointer" onClick={() => toggleTxExpand(tx.id)}>
-                            <TableCell className="font-medium text-xs">{receiptNo}</TableCell>
+                            <TableCell className="font-medium text-xs">
+                              {receiptNo}
+                              {tx.status === 'refund' && <Badge variant="outline" className="ml-2">Retour</Badge>}
+                              {tx.refunded_total > 0 && <Badge variant="outline" className="ml-2">{tx.refunded_total >= tx.total ? 'Remboursé' : 'Remboursé en partie'}</Badge>}
+                            </TableCell>
                             <TableCell className="text-xs">
                               {tx.date}
                               {tx.time && <span className="text-muted-foreground ml-1">{tx.time}</span>}
@@ -1281,7 +1293,7 @@ export default function Reports() {
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                       {tx.items.map((item, j) => (
                                         <div key={j} className="flex justify-between bg-background rounded px-2 py-1">
-                                          <span>{item.product_name || 'Produit'} × {item.quantity}</span>
+                                          <span>{item.product_name || 'Produit'} × {item.quantity}{item.detail ? <span className="block text-muted-foreground">{item.detail}</span> : null}</span>
                                           <span className="font-medium">{formatPrice((item.price || 0) * (item.quantity || 0))}</span>
                                         </div>
                                       ))}
@@ -1395,16 +1407,16 @@ export default function Reports() {
                             <TableCell className="font-medium text-xs">#{shift.id}</TableCell>
                             <TableCell className="text-xs">{shift.cashier_name || shift.user_name || '—'}</TableCell>
                             <TableCell className="text-xs">
-                              {shift.opened_at ? new Date(shift.opened_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                              {shift.opened_at ? fromDb(shift.opened_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                             </TableCell>
                             <TableCell className="text-xs">
                               {shift.closed_at
-                                ? new Date(shift.closed_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
-                                : <span className="text-amber-600">En cours</span>}
+                                ? fromDb(shift.closed_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
+                                : <span className="text-warning">En cours</span>}
                             </TableCell>
                             <TableCell className="text-xs font-medium text-right">{formatPrice(sales)}</TableCell>
                             <TableCell><StatusBadge status={shift.status} /></TableCell>
-                            <TableCell className={`text-xs font-medium text-right ${diff === null ? 'text-muted-foreground' : diff === 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            <TableCell className={`text-xs font-medium text-right ${diff === null ? 'text-muted-foreground' : diff === 0 ? 'text-success' : 'text-destructive'}`}>
                               {diff !== null ? formatPrice(diff) : '—'}
                             </TableCell>
                           </TableRow>
@@ -1418,7 +1430,7 @@ export default function Reports() {
                                   </div>
                                   <div>
                                     <p className="text-muted-foreground">Total ventes</p>
-                                    <p className="font-medium text-blue-600">{formatPrice(sales)}</p>
+                                    <p className="font-medium text-primary-text">{formatPrice(sales)}</p>
                                   </div>
                                   <div>
                                     <p className="text-muted-foreground">Attendu</p>
@@ -1435,7 +1447,7 @@ export default function Reports() {
                                   {diff !== null && (
                                     <div>
                                       <p className="text-muted-foreground">Écart</p>
-                                      <p className={`font-bold ${diff === 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                      <p className={`font-bold ${diff === 0 ? 'text-success' : 'text-destructive'}`}>
                                         {diff > 0 ? '+' : ''}{formatPrice(diff)}
                                       </p>
                                     </div>
@@ -1484,7 +1496,7 @@ export default function Reports() {
             ) : xReportData.error ? (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 <FileSpreadsheet className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p className="text-red-500">{xReportData.error}</p>
+                <p className="text-destructive">{xReportData.error}</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -1500,7 +1512,7 @@ export default function Reports() {
                   </div>
                   <div className="p-3 bg-muted/50 rounded-xl">
                     <p className="text-xs text-muted-foreground">Chiffre d'affaires</p>
-                    <p className="text-xl font-bold text-green-600">{formatPrice(xReportData.totalRevenue || 0)}</p>
+                    <p className="text-xl font-bold text-success">{formatPrice(xReportData.totalRevenue || 0)}</p>
                   </div>
                   <div className="p-3 bg-muted/50 rounded-xl">
                     <p className="text-xs text-muted-foreground">Espèces</p>
@@ -1511,6 +1523,9 @@ export default function Reports() {
                     <p className="text-xl font-bold">{formatPrice(xReportData.cardTotal || 0)}</p>
                   </div>
                 </div>
+                {xReportData.refundCount > 0 && (
+                  <p className="text-sm text-muted-foreground" data-testid="x-refunds">Retours déjà déduits : {xReportData.refundCount} ({formatPrice(xReportData.refundTotal)})</p>
+                )}
                 {xReportData.byPaymentMethod && xReportData.byPaymentMethod.length > 0 && (
                   <div>
                     <p className="text-xs font-semibold text-muted-foreground mb-2">Par mode de paiement</p>
@@ -1558,12 +1573,12 @@ export default function Reports() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <Banknote className="h-5 w-5 text-amber-600" />
+                <Banknote className="h-5 w-5 text-warning" />
                 Rapport Z — Fermeture de journée
               </CardTitle>
               <CardDescription>Clôture la journée, archive le rapport et ferme la caisse</CardDescription>
             </div>
-            <Button size="sm" className="bg-amber-600 hover:bg-amber-700" onClick={() => setZCloseDialogOpen(true)}>
+            <Button size="sm" className="bg-warning hover:bg-warning/90" onClick={() => setZCloseDialogOpen(true)}>
               <Banknote className="h-4 w-4 mr-1.5" /> Clôturer la journée
             </Button>
           </CardHeader>
@@ -1597,10 +1612,10 @@ export default function Reports() {
                         <TableCell className="text-xs">{zr.period_end ? new Date(zr.period_end).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</TableCell>
                         <TableCell className="text-xs">{zr.total_sales || 0}</TableCell>
                         <TableCell className="text-xs font-medium">{formatPrice(zr.total_revenue || 0)}</TableCell>
-                        <TableCell className="text-xs">{formatPrice(zr.cash_total || 0)}</TableCell>
-                        <TableCell className="text-xs">{formatPrice(zr.card_total || 0)}</TableCell>
-                        <TableCell className={`text-xs font-medium ${(zr.cash_difference || 0) === 0 ? 'text-green-600' : 'text-red-600'}`}>
-                          {(zr.cash_difference || 0) === 0 ? '—' : formatPrice(zr.cash_difference)}
+                        <TableCell className="text-xs">{formatPrice(zr.cash_sales || 0)}</TableCell>
+                        <TableCell className="text-xs">{formatPrice(zr.card_sales || 0)}</TableCell>
+                        <TableCell className={`text-xs font-medium ${(zr.difference || 0) === 0 ? 'text-success' : 'text-destructive'}`}>
+                          {(zr.difference || 0) === 0 ? '—' : formatPrice(zr.difference)}
                         </TableCell>
                         <TableCell>
                           <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); setSelectedZReport(zr); setZDetailOpen(true); }}>
@@ -1621,14 +1636,14 @@ export default function Reports() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Banknote className="h-5 w-5 text-amber-600" /> Clôturer la journée
+                <Banknote className="h-5 w-5 text-warning" /> Clôturer la journée
               </DialogTitle>
               <DialogDescription>
                 Cette action génère le rapport Z, archive les données et ferme la caisse. Êtes-vous sûr ?
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">
+              <div className="p-3 bg-warning-soft border border-warning/30 rounded-xl text-sm text-warning">
                 Le rapport Z récapitule toutes les ventes de la journée et ferme le shift en cours.
               </div>
               <div className="grid gap-1.5">
@@ -1638,7 +1653,7 @@ export default function Reports() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setZCloseDialogOpen(false)}>Annuler</Button>
-              <Button className="bg-amber-600 hover:bg-amber-700" onClick={handleZClose}>
+              <Button className="bg-warning hover:bg-warning/90" onClick={handleZClose}>
                 <Banknote className="h-4 w-4 mr-1.5" /> Confirmer la clôture
               </Button>
             </DialogFooter>
@@ -1663,14 +1678,14 @@ export default function Reports() {
                     {[
                       ['Ventes totales', selectedZReport.total_sales || 0],
                       ['Chiffre d\'affaires', formatPrice(selectedZReport.total_revenue || 0)],
-                      ['Sous-total HT', formatPrice(selectedZReport.subtotal || 0)],
-                      ['TVA totale', formatPrice(selectedZReport.tax_total || 0)],
-                      ['Réductions', formatPrice(selectedZReport.discount_total || 0)],
-                      ['Espèces', formatPrice(selectedZReport.cash_total || 0)],
-                      ['Carte', formatPrice(selectedZReport.card_total || 0)],
-                      ['Mobile', formatPrice(selectedZReport.mobile_total || 0)],
-                      ['Crédit', formatPrice(selectedZReport.credit_total || 0)],
-                      ['Écart caisse', formatPrice(selectedZReport.cash_difference || 0)],
+                      ['Retours', selectedZReport.refund_count > 0 ? `${selectedZReport.refund_count} (${formatPrice(-selectedZReport.refund_total)})` : 0],
+                      ['Sous-total HT', formatPrice((selectedZReport.total_revenue || 0) - (selectedZReport.total_tax || 0))],
+                      ['TVA totale', formatPrice(selectedZReport.total_tax || 0)],
+                      ['Réductions', formatPrice(selectedZReport.total_discounts || 0)],
+                      ['Espèces', formatPrice(selectedZReport.cash_sales || 0)],
+                      ['Carte', formatPrice(selectedZReport.card_sales || 0)],
+                      ['Autres', formatPrice(selectedZReport.other_sales || 0)],
+                      ['Écart caisse', formatPrice(selectedZReport.difference || 0)],
                     ].map(([label, val]) => (
                       <div key={label} className="flex justify-between text-sm py-1 border-b last:border-0">
                         <span className="text-muted-foreground">{label}</span>
@@ -1717,6 +1732,9 @@ export default function Reports() {
                 ['Date', selectedTx.date],
                 selectedTx.time && ['Heure', selectedTx.time],
                 ['Caissier', selectedTx.cashier || '—'],
+                selectedTx.refund_of_receipt && ['Retour du ticket', selectedTx.refund_of_receipt],
+                selectedTx.status === 'refund' && selectedTx.notes && ['Raison', selectedTx.notes],
+                selectedTx.refunded_total > 0 && ['Déjà remboursé', formatPrice(selectedTx.refunded_total)],
                 ['Client', selectedTx.customer || '—'],
                 ['Paiement', selectedTx.paymentMethod || '—'],
                 selectedTx.tableNumber && ['Table', `#${selectedTx.tableNumber}`],
@@ -1767,26 +1785,31 @@ export default function Reports() {
                   <span>{formatPrice(selectedTx.subtotal)}</span>
                 </div>
               )}
-              {selectedTx.discount > 0 && (
-                <div className="flex justify-between text-sm text-amber-600">
+              {Boolean(selectedTx.discount) && (
+                <div className="flex justify-between text-sm text-warning">
                   <span>Réduction</span>
-                  <span>-{formatPrice(selectedTx.discount)}</span>
+                  <span>{formatPrice(-selectedTx.discount)}</span>
                 </div>
               )}
-              {selectedTx.tax > 0 && (
+              {Boolean(selectedTx.tax) && (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">TVA</span>
-                  <span className="text-green-600">{formatPrice(selectedTx.tax)}</span>
+                  <span className="text-success">{formatPrice(selectedTx.tax)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t pt-2">
                 <span className="font-bold">Total TTC</span>
-                <span className="font-bold text-lg" style={{ color: config.primaryColor }}>{formatPrice(selectedTx.total)}</span>
+                <span className="font-bold text-lg" style={{ color: 'var(--primary)' }}>{formatPrice(selectedTx.total)}</span>
               </div>
             </div>
           </div>
 
           <DialogFooter>
+            {canRefund && selectedTx.receiptNumber && !['refund', 'pending', 'cancelled'].includes(selectedTx.status) && !(selectedTx.refunded_total >= selectedTx.total) && (
+              <Button variant="outline" onClick={() => { setTxDetailOpen(false); openRefund(selectedTx.receiptNumber); }}>
+                <Undo2 className="mr-1.5 h-4 w-4" /> Rembourser
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setTxDetailOpen(false)}>
               Fermer
             </Button>
@@ -1799,33 +1822,27 @@ export default function Reports() {
   /* ═══════════════════ MAIN RENDER ═══════════════════ */
 
   return (
-    <div className="space-y-6 print:space-y-4">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold print:text-2xl">Rapports</h1>
-          <p className="text-muted-foreground text-sm">
-            Analysez les performances de votre activité
-          </p>
-        </div>
+      <PageHeader title="Rapports" subtitle="Les ventes, les caisses et les clients de la période">
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <Button variant="outline" size="sm" onClick={exportCSV}>
+          <Button variant="outline" className="h-11" onClick={exportCSV}>
             <FileSpreadsheet className="mr-1.5 h-4 w-4" />
             CSV
           </Button>
-          <Button variant="outline" size="sm" onClick={printView}>
+          <Button variant="outline" className="h-11" onClick={printView}>
             <Printer className="mr-1.5 h-4 w-4" />
             Imprimer
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setShowBiExport(true)}>
+          <Button variant="outline" className="h-11" onClick={() => setShowBiExport(true)}>
             <Download className="mr-1.5 h-4 w-4" />
             Export BI
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={refreshCurrent} title="Rafraîchir">
+          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Rafraîchir" onClick={refreshCurrent} title="Rafraîchir">
             <RefreshCw className="h-4 w-4" />
           </Button>
         </div>
-      </div>
+      </PageHeader>
 
       {/* Period Selector */}
       <div className="print:hidden">
@@ -1834,28 +1851,19 @@ export default function Reports() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="print:hidden">
-          <TabsTrigger value="dashboard">
-            <BarChart3 className="h-4 w-4 mr-1.5" />
-            Tableau de Bord
-          </TabsTrigger>
-          <TabsTrigger value="analytics">
-            <Activity className="h-4 w-4 mr-1.5" />
-            Analyses
-          </TabsTrigger>
-          <TabsTrigger value="transactions">
-            <Receipt className="h-4 w-4 mr-1.5" />
-            Transactions
-          </TabsTrigger>
-          <TabsTrigger value="cash_shifts">
-            <Banknote className="h-4 w-4 mr-1.5" />
-            Caisses
-          </TabsTrigger>
-          <TabsTrigger value="xz_reports">
-            <FileSpreadsheet className="h-4 w-4 mr-1.5" />
-            Rapports X/Z
-          </TabsTrigger>
-        </TabsList>
+        <div className="print:hidden">
+          <PageTabs
+            value={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: 'dashboard', label: 'Vue d’ensemble', icon: BarChart3 },
+              { id: 'analytics', label: 'Analyses', icon: Activity },
+              { id: 'transactions', label: 'Transactions', icon: Receipt },
+              { id: 'cash_shifts', label: 'Caisses', icon: Banknote },
+              { id: 'xz_reports', label: 'Rapports X et Z', icon: FileSpreadsheet },
+            ]}
+          />
+        </div>
 
         <TabsContent value="dashboard">
           <DashboardTab />

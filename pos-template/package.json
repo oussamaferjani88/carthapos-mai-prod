@@ -52,6 +52,7 @@
     "@radix-ui/react-tooltip": "^1.2.6",
     "@tailwindcss/vite": "^4.1.7",
     "bcryptjs": "^2.4.3",
+    "bindings": "^1.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -59,6 +60,7 @@
     "cross-env": "^7.0.3",
     "date-fns": "^2.29.3",
     "embla-carousel-react": "^8.6.0",
+    "file-uri-to-path": "^1.0.0",
     "framer-motion": "^12.15.0",
     "input-otp": "^1.4.2",
     "lucide-react": "^0.510.0",
@@ -130,7 +132,12 @@
       "!**/__tests__/**/*",
       "!**/__snapshots__/**/*",
       "!**/benchmark*/**/*",
-      "!**/perf*/**/*"
+      "!**/perf*/**/*",
+      "!node_modules/**/*",
+      "node_modules/sqlite3/**/*",
+      "node_modules/bindings/**/*",
+      "node_modules/file-uri-to-path/**/*",
+      "node_modules/bcryptjs/**/*"
     ],
     "asarUnpack": [
       "src/electron/**/*",
@@ -190,6 +197,11 @@
     },
     "linux": {
       "target": "AppImage"
-    }
+    },
+    "electronLanguages": [
+      "fr",
+      "en-US",
+      "ar"
+    ]
   }
 }

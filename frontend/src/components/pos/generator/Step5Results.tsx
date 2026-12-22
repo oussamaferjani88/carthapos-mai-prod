@@ -4,7 +4,8 @@
  * activation instructions and download links.
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Badge } from '../../ui/badge';
@@ -24,7 +25,7 @@ import {
   Package,
 } from 'lucide-react';
 import { posService } from '../../../services';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 // e.g. "D:\...\pos-restaurant\dist\carthapos-restaurant.exe" -> "D:\...\pos-restaurant"
 const getProjectDirectoryFromExecutablePath = (execPath: string) => {
@@ -48,21 +49,21 @@ const getProjectDirectoryFromExecutablePath = (execPath: string) => {
 const BINDING_INFO = {
   MACHINE: {
     icon: Monitor,
-    label: 'Machine fixe',
+    label: 'Sur un PC',
     needsKeyFile: false,
     instruction:
       "La licence est intégrée à l'application et liée à cette machine. Aucune action requise : l'activation est automatique au premier lancement.",
   },
   USB: {
     icon: Usb,
-    label: 'Clé USB',
+    label: 'Avec une clé USB',
     needsKeyFile: true,
     instruction:
       "Copiez le fichier license.key à la racine de la clé USB. Le POS ne s'active que lorsque cette clé est branchée sur la machine.",
   },
   HYBRID: {
     icon: HardDrive,
-    label: 'Hybride (machine + USB)',
+    label: 'Un PC et une clé USB',
     needsKeyFile: true,
     instruction:
       "Copiez le fichier license.key à la racine de la clé USB. L'application ne démarre que sur la machine autorisée, avec la clé branchée.",
@@ -82,18 +83,30 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
       ? 'building'
       : generationResult?.posApplication?.buildStatus || 'completed'
   );
+  // The licence whose installer is ready; the download goes through a signed link.
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [elapsedTime, setElapsedTime] = useState(0);
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
   const [downloadStarted, setDownloadStarted] = useState(false);
 
-  const downloadLinkRef = useRef<HTMLAnchorElement>(null);
+  const startDownload = async () => {
+    if (!downloadUrl) return;
+    try {
+      await posService.openInstallerDownload(downloadUrl);
+      toast.success('Téléchargement démarré');
+    } catch (error: any) {
+      toast.error(error?.message || 'Téléchargement indisponible');
+    }
+  };
 
   // 'source_ready' means a GitHub Actions build was triggered but the backend
   // only persists the real 'building' status asynchronously after the response.
   // Treat it as in-progress so the UI isn't blank and polling kicks in.
   const isBuilding = buildStatus === 'building' || buildStatus === 'source_ready';
+  // One installer for every client: the design and the licence arrive at activation, with
+  // the key below (backend services/posDelivery.js). Nothing was built for this client.
+  const isActivationDelivery = generationResult?.posApplication?.delivery === 'activation';
 
   const resolvedBinding = (bindingType ||
     generationResult?.licenseFile?.payload?.bindingType ||
@@ -114,16 +127,21 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
 
     const licenseId = generationResult?.licenseId || generationResult?.license?.id;
 
-    if (generationResult?.posApplication?.executablePath) {
+    if (generationResult?.posApplication?.delivery === 'activation') {
+      setDownloadUrl(licenseId || null);
+      setBuildStatus('completed');
+      setProgress(100);
+    } else if (generationResult?.posApplication?.executablePath) {
       const projectDir = getProjectDirectoryFromExecutablePath(generationResult.posApplication.executablePath);
-      setDownloadUrl(posService.getDownloadUrl(projectDir as string, licenseId));
+      void projectDir;
+      setDownloadUrl(licenseId || null);
       setBuildStatus('completed');
       setProgress(100);
     } else if (
       generationResult?.posApplication?.path &&
       generationResult?.posApplication?.buildStatus === 'completed'
     ) {
-      setDownloadUrl(posService.getDownloadUrl(generationResult.posApplication.path, licenseId));
+      setDownloadUrl(licenseId || null);
       setBuildStatus('completed');
       setProgress(100);
     }
@@ -131,13 +149,11 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
 
   // Auto-trigger download when URL is ready and build is completed
   useEffect(() => {
-    if (buildStatus === 'completed' && downloadUrl && !downloadStarted && downloadLinkRef.current) {
+    if (buildStatus === 'completed' && downloadUrl && !downloadStarted) {
       setDownloadStarted(true);
-      setTimeout(() => {
-        downloadLinkRef.current?.click();
-        toast.success('Téléchargement démarré');
-      }, 500);
+      setTimeout(() => { void startDownload(); }, 500);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildStatus, downloadUrl, downloadStarted]);
 
   // Timer for elapsed time and progress simulation while building
@@ -168,7 +184,7 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
             setBuildStatus('completed');
             setProgress(100);
             if (status.downloadPath) {
-              setDownloadUrl(posService.getDownloadUrl(status.downloadPath, licenseId));
+              setDownloadUrl(licenseId);
             }
             toast.success('La construction est terminée');
           } else if (status.status === 'failed') {
@@ -210,10 +226,10 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
           <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground text-background">
             <CheckCircle className="size-4" />
           </span>
-          Génération terminée
+          Votre caisse est créée
         </CardTitle>
         <CardDescription>
-          Le système POS et sa licence ont été générés avec succès.
+          Installez-la sur le PC de votre commerce, puis entrez la clé ci-dessous.
         </CardDescription>
       </CardHeader>
 
@@ -233,7 +249,9 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
             </div>
 
             <div className="mt-3 space-y-1.5">
-              <p className="text-xs text-muted-foreground">Clé de licence</p>
+              <p className="text-xs text-muted-foreground">
+                {isActivationDelivery ? "Clé d'activation" : 'Clé de licence'}
+              </p>
               <div className="flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate rounded-md border border-border bg-muted/50 px-2.5 py-1.5 font-mono text-xs text-foreground">
                   {generationResult.license.licenseKey}
@@ -250,7 +268,13 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
               </div>
             </div>
 
-            {showKeyDownload ? (
+            {isActivationDelivery ? (
+              <ol className="mt-3 list-decimal space-y-1 pl-4 text-xs text-muted-foreground">
+                <li>Téléchargez et installez CarthaPOS sur le poste de caisse.</li>
+                <li>Au premier lancement, saisissez cette clé : votre caisse se lie à ce poste et charge votre design.</li>
+                <li>Internet n&apos;est nécessaire que pour cette activation. La clé ne fonctionne que sur un seul poste.</li>
+              </ol>
+            ) : showKeyDownload ? (
               <div className="mt-3 space-y-2">
                 <a
                   href={`data:text/plain;charset=utf-8,${encodeURIComponent(generationResult.licenseFile.content)}`}
@@ -282,7 +306,7 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                 <Package className="size-4 text-muted-foreground" />
-                Application POS
+                Installateur
               </div>
               {isBuilding && <Badge variant="info">Construction…</Badge>}
               {buildStatus === 'failed' && <Badge variant="destructive">Échec</Badge>}
@@ -294,7 +318,7 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-sm text-foreground">
                     <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                    <span>Construction sur GitHub Actions — {Math.round(progress)}%</span>
+                    <span>Fabrication de votre installateur : {Math.round(progress)}%</span>
                   </div>
                   <Progress value={progress} className="h-1.5" />
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -312,8 +336,7 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
                 <div className="flex gap-2 text-sm text-destructive">
                   <AlertCircle className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    La construction a échoué. Consultez les logs GitHub Actions ou contactez
-                    le support.
+                    La fabrication a échoué. Réessayez depuis « Mes Projets » ou contactez-nous.
                   </span>
                 </div>
               )}
@@ -321,25 +344,20 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
               {buildStatus === 'completed' && downloadUrl && (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground">
-                    Build terminé. Le téléchargement démarre automatiquement.
+                    {isActivationDelivery
+                      ? 'Votre caisse est prête. Le téléchargement démarre automatiquement.'
+                      : 'Votre installateur est prêt. Le téléchargement démarre automatiquement.'}
                   </p>
 
-                  {/* Hidden link used for the automatic download trigger */}
-                  <a ref={downloadLinkRef} href={downloadUrl} download className="hidden" />
-
-                  <a href={downloadUrl} download className="block">
-                    <Button
-                      className="w-full"
-                      onClick={() => toast.success('Téléchargement démarré')}
-                    >
-                      <Download className="size-4" />
-                      Télécharger l&apos;installateur
-                    </Button>
-                  </a>
+                  <Button className="w-full" onClick={() => { void startDownload(); }}>
+                    <Download className="size-4" />
+                    Télécharger l&apos;installateur
+                  </Button>
 
                   <p className="text-xs text-muted-foreground">
-                    Le fichier reste stocké sur nos serveurs et peut être retéléchargé à tout
-                    moment depuis « Mes Projets ».
+                    {isActivationDelivery
+                      ? "Le même installateur sert pour toutes vos mises à jour de design : modifiez votre design et votre caisse le récupère d'elle-même, sans réinstallation."
+                      : 'Le fichier reste stocké sur nos serveurs et peut être retéléchargé à tout moment depuis « Mes Projets ».'}
                   </p>
                 </div>
               )}
@@ -361,8 +379,11 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
         )}
       </CardContent>
 
-      <CardFooter className="border-t">
-        <Button onClick={onNewPOS}>Nouveau POS</Button>
+      <CardFooter className="gap-2 border-t border-border !pt-4">
+        <Button asChild>
+          <Link to="/dashboard/projects">Mes projets</Link>
+        </Button>
+        <Button variant="outline" onClick={onNewPOS}>Créer une autre caisse</Button>
       </CardFooter>
     </Card>
   );

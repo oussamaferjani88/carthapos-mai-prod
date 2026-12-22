@@ -99,6 +99,29 @@ export const AuthProvider = ({ children }) => {
     }
   }, [lockSettings, user, startInactivityTimer]);
 
+  // The main process ends a session left idle (8 hours by default), whether or not the
+  // automatic lock is on: a till left on overnight. Without this the screen still looks
+  // signed in while every action is refused. The lock screen signs the same user in again,
+  // on the page they were on.
+  useEffect(() => {
+    if (!user || isPreviewMode() || !window.electronAPI?.authSessionOpen) return undefined;
+    let stopped = false;
+    const check = () => {
+      window.electronAPI.authSessionOpen()
+        .then((open) => { if (!stopped && open === false) setIsLocked(true); })
+        .catch(() => {});
+    };
+    const timer = setInterval(check, 30000);
+    window.addEventListener('focus', check);
+    window.addEventListener('pos:not-signed-in', check);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('pos:not-signed-in', check);
+    };
+  }, [user]);
+
   const checkAuthStatus = async () => {
     const storedAuth = localStorage.getItem('pos_auth');
     const storedUser = localStorage.getItem('pos_user');
@@ -124,15 +147,22 @@ export const AuthProvider = ({ children }) => {
           }
         }
         
-        setUser(parsedUser);
-
-        // Re-register session in main process after app restart/page reload
-        // Without this, activeSessions Map is empty and admin checks fail
+        // Re-open the main-process session after an app restart / page reload. The main
+        // process owns the session: it needs the token issued at login (kept in
+        // pos_user.sessionToken) and refuses an expired or forged one, in which case the
+        // user signs in again instead of seeing a signed-in screen whose calls all fail.
         if (!isPreviewMode() && window.electronAPI?.authSessionSet) {
           try {
             await window.electronAPI.authSessionSet(parsedUser.id, parsedUser);
-          } catch (e) { /* non-critical */ }
+          } catch (e) {
+            console.warn('Session not restored, sign-in required:', e?.message || e);
+            localStorage.removeItem('pos_auth');
+            localStorage.removeItem('pos_user');
+            setLoading(false);
+            return;
+          }
         }
+        setUser(parsedUser);
       } catch (error) {
         console.error('Error parsing stored user:', error);
         localStorage.removeItem('pos_auth');
@@ -229,10 +259,19 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  const unlock = useCallback(() => {
+  // Unlocking is a new login: its token replaces the old one, for the next restart.
+  const unlock = useCallback((authenticated) => {
+    if (authenticated?.sessionToken && userRef.current?.id === authenticated.id) {
+      localStorage.setItem('pos_user', JSON.stringify(authenticated));
+    }
     setIsLocked(false);
     startInactivityTimer();
   }, [startInactivityTimer]);
+
+  // Locks now (the design chrome's user menu); the same lock screen as the inactivity timer.
+  const lock = useCallback(() => {
+    if (userRef.current) setIsLocked(true);
+  }, []);
 
   // Logout is synchronous: IPC calls are fire-and-forget to prevent async gaps
   // between setIsLocked(false) and setUser(null) which caused React error #300
@@ -246,6 +285,9 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     localStorage.removeItem('pos_auth');
     localStorage.removeItem('pos_user');
+    // The next user starts on their own landing page (`/`), not on the page the previous
+    // user had open (a cashier would otherwise land on the admin's Dashboard).
+    if (window.location.hash && window.location.hash !== '#/') window.location.hash = '#/';
     localStorage.removeItem('pos_session_orders');
 
     // Fire-and-forget IPC cleanup (non-blocking)
@@ -281,7 +323,8 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!user,
     isLocked,
     unlock,
-  }), [user, login, loginByUserSelect, logout, setUserDirectly, hasPermission, loading, isLocked, unlock]);
+    lock,
+  }), [user, login, loginByUserSelect, logout, setUserDirectly, hasPermission, loading, isLocked, unlock, lock]);
 
   return (
     <AuthContext.Provider value={value}>

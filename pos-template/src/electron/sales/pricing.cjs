@@ -1,0 +1,159 @@
+/**
+ * The price of a ticket, decided in the main process only (SHIP_PLAN.md §9, M5).
+ *
+ * Inputs are the product rows read from SQLite (never prices from the renderer) and
+ * the cart's lines { productId, quantity }. Everything is integer cents.
+ *
+ * Tax model (the template's own fields, one consistent reading):
+ *   - a product's VAT rate is its `vat_rate_id` row in `vat_rates` when that row is
+ *     active, else 0; with the `taxEnabled` setting off every rate is 0;
+ *   - `price_type` 'ttc' (the default): the price includes VAT, which is extracted:
+ *     vat = round(line × rate / (100 + rate)); 'ht': VAT is added on top:
+ *     vat = round(line × rate / 100), line total = line + vat;
+ *   - the ticket discount (percent of the gross, or an amount, capped at the gross) is
+ *     taken off the VAT-inclusive gross; the VAT shrinks in proportion;
+ *   - a loyalty reward comes off what is left (loyalty.cjs `rewardCents`), the same way:
+ *     `discountCents` is both together, `rewardCents` the reward's part.
+ *
+ * The renderer shows the same figures with the vendored `ticketTotals`
+ * (frontend .../widgets/salesData.ts); tests/layout-renderer pins the two together.
+ */
+
+const { centsFromDb } = require('../money.cjs');
+const { OptionRefusal, chooseOptions, detailOf, lineId, loadGroups, parseLineId } = require('./productOptions.cjs');
+const { isItemSql } = require('../stock/variants.cjs');
+const { rewardCents } = require('./loyalty.cjs');
+const { SaleRefusal } = require('./saleRefusal.cjs');
+
+const MAX_LINES = 200;
+const MAX_QUANTITY = 9999;
+const METHODS = Object.freeze(['cash', 'card', 'other']);
+
+/**
+ * The cart's lines, merged per product and choices; throws on anything malformed. A line's
+ * `productId` is the line's id (« 12 », or « 12~3.7 » with its choices: productOptions.cjs).
+ */
+function normaliseLines(lines) {
+  if (!Array.isArray(lines) || lines.length === 0) throw new SaleRefusal('empty-cart', 'Vente refusée: le ticket est vide');
+  if (lines.length > MAX_LINES) throw new SaleRefusal('invalid-line', `Vente refusée: plus de ${MAX_LINES} lignes`);
+  const merged = new Map();
+  for (const line of lines) {
+    const parsed = parseLineId(line?.productId);
+    const quantity = Number(line?.quantity);
+    if (!parsed) throw new SaleRefusal('invalid-line', 'Vente refusée: article invalide');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+      throw new SaleRefusal('invalid-quantity', 'Vente refusée: quantité invalide');
+    }
+    const id = lineId(parsed.productId, parsed.optionIds);
+    merged.set(id, { ...parsed, quantity: (merged.get(id)?.quantity || 0) + quantity });
+  }
+  for (const { quantity } of merged.values()) {
+    if (quantity > MAX_QUANTITY) throw new SaleRefusal('invalid-quantity', 'Vente refusée: quantité invalide');
+  }
+  return [...merged.values()].map(({ productId, optionIds, quantity }) => ({ productId, quantity, ...(optionIds.length > 0 ? { optionIds } : {}) }));
+}
+
+/** A discount { type: 'percent' | 'amount', value } or null; throws when malformed. */
+function normaliseDiscount(discount) {
+  if (discount === null || discount === undefined) return null;
+  const value = Number(discount.value);
+  if (discount.type === 'percent' && Number.isFinite(value) && value >= 0 && value <= 100) return { type: 'percent', value };
+  if (discount.type === 'amount' && Number.isInteger(value) && value >= 0) return { type: 'amount', value };
+  throw new SaleRefusal('invalid-discount', 'Vente refusée: remise invalide');
+}
+
+/** VAT (cents) and VAT-inclusive total (cents) of one line. */
+function lineAmounts(unitPriceCents, quantity, ratePercent, priceType) {
+  const base = unitPriceCents * quantity;
+  if (!ratePercent) return { totalCents: base, vatCents: 0 };
+  if (priceType === 'ht') {
+    const vatCents = Math.round((base * ratePercent) / 100);
+    return { totalCents: base + vatCents, vatCents };
+  }
+  return { totalCents: base, vatCents: Math.round((base * ratePercent) / (100 + ratePercent)) };
+}
+
+/**
+ * The ticket's figures from priced lines [{ unitPriceCents, quantity, vatRate, priceType }]
+ * and a normalised discount; with a `reward`, the lines also carry { productId, parentId,
+ * ownPriceCents }. Pure: the same function the renderer mirrors.
+ */
+function ticketTotals(lines, discount, reward = null) {
+  let grossCents = 0;
+  let vatCents = 0;
+  let itemCount = 0;
+  const priced = lines.map((line) => {
+    const amounts = lineAmounts(line.unitPriceCents, line.quantity, line.vatRate, line.priceType);
+    grossCents += amounts.totalCents;
+    vatCents += amounts.vatCents;
+    itemCount += line.quantity;
+    return { ...line, lineTotalCents: amounts.totalCents, vatCents: amounts.vatCents };
+  });
+  let discountCents = 0;
+  if (discount?.type === 'percent') discountCents = Math.round((grossCents * discount.value) / 100);
+  if (discount?.type === 'amount') discountCents = Math.min(discount.value, grossCents);
+  let offered = 0;
+  if (reward) {
+    offered = rewardCents(reward, lines.map((line) => ({ productId: line.productId, parentId: line.parentId, ownCents: lineAmounts(line.ownPriceCents, 1, line.vatRate, line.priceType).totalCents })), grossCents - discountCents);
+    discountCents += offered;
+  }
+  const totalCents = grossCents - discountCents;
+  const taxCents = grossCents > 0 ? Math.round((vatCents * totalCents) / grossCents) : 0;
+  return { lines: priced, itemCount, grossCents, discountCents, taxCents, subtotalCents: totalCents - taxCents, totalCents, ...(reward ? { rewardCents: offered } : {}) };
+}
+
+/** Whether VAT applies (the `taxEnabled` setting; absent = on, as Sales.jsx). */
+async function taxEnabled(db) {
+  const row = await db.getRow("SELECT value FROM settings WHERE key = 'taxEnabled'").catch(() => null);
+  return !row || row.value === 'true' || row.value === true || row.value === 1 || row.value === '1';
+}
+
+/**
+ * Prices the cart from the database. Returns the totals plus, per line, the product's
+ * name, stock and stock rule, for the checkout to check and record.
+ */
+async function priceTicket(db, rawLines, rawDiscount, reward = null) {
+  const lines = normaliseLines(rawLines);
+  const discount = normaliseDiscount(rawDiscount);
+  const ids = [...new Set(lines.map((line) => line.productId))];
+  const rows = await db.getData(
+    `SELECT p.id, p.parent_id, p.name, p.price, p.stock, p.manage_stock, p.price_type, v.rate AS vat_rate, v.is_active AS vat_active,
+            ${isItemSql('p')} AS is_item
+     FROM products p LEFT JOIN vat_rates v ON v.id = p.vat_rate_id
+     WHERE p.id IN (${ids.map(() => '?').join(',')})`,
+    ids,
+  );
+  const byId = new Map((rows || []).map((row) => [Number(row.id), row]));
+  const withTax = await taxEnabled(db);
+  const groups = await loadGroups(db, ids);
+  const priced = lines.map(({ productId, quantity, optionIds = [] }) => {
+    const row = byId.get(productId);
+    if (!row) throw new SaleRefusal('unknown-product', `Vente refusée: article #${productId} introuvable`);
+    if (Number(row.is_item) === 1) throw new SaleRefusal('options-missing', `Vente refusée: « ${row.name} » : choisissez la taille ou la couleur`);
+    const rate = withTax && row.vat_rate !== null && row.vat_rate !== undefined && Number(row.vat_active) !== 0 ? Number(row.vat_rate) || 0 : 0;
+    let options;
+    try {
+      options = chooseOptions(row.name, groups.get(productId), optionIds);
+    } catch (error) {
+      throw error instanceof OptionRefusal ? new SaleRefusal(error.code, `Vente refusée: ${error.message}`) : error;
+    }
+    return {
+      id: lineId(productId, optionIds),
+      productId,
+      parentId: row.parent_id ?? null,
+      name: row.name,
+      options,
+      detail: detailOf(options),
+      quantity,
+      unitPriceCents: centsFromDb(row.price) + options.reduce((sum, option) => sum + option.priceCents, 0),
+      ownPriceCents: centsFromDb(row.price),
+      vatRate: rate,
+      priceType: row.price_type === 'ht' ? 'ht' : 'ttc',
+      stock: Number(row.stock) || 0,
+      manageStock: !(row.manage_stock === 0 || row.manage_stock === false || row.manage_stock === '0'),
+    };
+  });
+  return { discount, ...ticketTotals(priced, discount, reward) };
+}
+
+module.exports = { MAX_LINES, MAX_QUANTITY, METHODS, SaleRefusal, normaliseLines, normaliseDiscount, lineAmounts, ticketTotals, taxEnabled, priceTicket };

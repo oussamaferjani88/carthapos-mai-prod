@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'sonner';
 import './App.css';
 import './styles/pos-animations.css';
 
 // Configuration
-import { POSConfiguration } from './lib/POSConfiguration';
+import { applyPosTheme } from './theme/posTheme';
 
 // Components
 import LicenseCheck from './components/LicenseCheck';
@@ -17,6 +18,8 @@ import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
 import { DebugPanel } from './components/DebugPanel';
 import VirtualKeyboard from './components/VirtualKeyboard';
+import RefundHost from './components/RefundHost';
+import BackupReminder from './components/backup/BackupReminder';
 
 // Debug utilities
 import './utils/debug';
@@ -34,8 +37,6 @@ const Appointments = lazy(() => import('./pages/Appointments'));
 const Services = lazy(() => import('./pages/Services'));
 const Suppliers = lazy(() => import('./pages/Suppliers'));
 const Inventory = lazy(() => import('./pages/Inventory'));
-const Barcode = lazy(() => import('./pages/Barcode'));
-const QuickService = lazy(() => import('./pages/QuickService'));
 const UserAdmin = lazy(() => import('./pages/UserAdmin'));
 const MenuManagement = lazy(() => import('./pages/MenuManagement'));
 const Takeaway = lazy(() => import('./pages/Takeaway'));
@@ -47,21 +48,43 @@ const Production = lazy(() => import('./pages/Production'));
 const HardwareSettings = lazy(() => import('./pages/HardwareSettings'));
 const ReceiptDesigner = lazy(() => import('./pages/ReceiptDesigner'));
 const CashRegister = lazy(() => import('./pages/CashRegister'));
+// The client's designed Dashboard (app-config.json `layout`), with the page above as fallback.
+const LayoutPage = lazy(() => import('./layout-renderer/LayoutPage'));
+// The client's design everywhere (chrome, navigation, pages), loaded only when app-config.json has a layout.
+const DesignApp = lazy(() => import('./layout-renderer/DesignApp'));
 
 // Hooks
 import { useAppConfig } from './hooks/useAppConfig';
+import { useEnabledModules } from './hooks/useEnabledModules';
 import { useLicense } from './hooks/useLicense';
-import { requiredModulesByHref, isModuleSetEnabled } from './config/moduleRoutes';
+import { MOVED_ROUTES, requiredModulesByHref, isModuleSetEnabled } from './config/moduleRoutes';
 
 // Contexts
 import { AuthProvider, useAuth } from './contexts/AuthContext';
-import { PermissionsProvider } from './contexts/PermissionsContext';
+import { PermissionsProvider, usePermissions } from './contexts/PermissionsContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminOnlyRoute from './components/AdminOnlyRoute';
-import PermissionRoute from './components/PermissionRoute';
+import PermissionRoute, { ModuleNotLicensed } from './components/PermissionRoute';
 import { isPreviewMode } from './utils/environment';
 
 // Loading component for lazy-loaded pages
+/** `/`: the designed Dashboard when the layout has one, else the built-in Dashboard. */
+function DashboardRoute({ config, enabledModules }) {
+  const { user } = useAuth();
+  return <LayoutPage config={config} pageId="dashboard" role={user?.role} enabledModules={enabledModules} fallback={<Dashboard />} />;
+}
+
+/**
+ * `/sales`: the designed Sales page when the layout has one (cart in the renderer, prices,
+ * stock and payment through checked IPC: layout-renderer/LiveSalesProvider.jsx), else the
+ * built-in Sales page.
+ */
+function SalesRoute({ config, enabledModules }) {
+  const { user } = useAuth();
+  const { canCreate, canUpdate } = usePermissions('sales');
+  return <LayoutPage config={config} pageId="sales" role={user?.role} enabledModules={enabledModules} canWriteSales={canCreate} canRefund={canUpdate} fallback={<Sales />} />;
+}
+
 const PageLoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen">
     <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary/20 border-t-primary"></div>
@@ -72,12 +95,10 @@ const PageLoadingFallback = () => (
 // POSNavbar's navigationConfig, see src/config/moduleRoutes.js) so a route
 // is never reachable when its nav item is hidden, or vice versa.
 const ROUTE_TABLE = [
-  { path: '/', Component: Dashboard, admin: false, module: 'dashboard' },
-  { path: '/sales', Component: Sales, admin: false, module: 'sales' },
+  { path: '/', Component: DashboardRoute, admin: false, module: 'dashboard' },
+  { path: '/sales', Component: SalesRoute, admin: false, module: 'sales' },
   { path: '/products', Component: Products, admin: false, module: 'products' },
   { path: '/inventory', Component: Inventory, admin: false, module: 'inventory' },
-  { path: '/barcode', Component: Barcode, admin: false, module: 'barcode' },
-  { path: '/quick-service', Component: QuickService, admin: false, module: 'sales' },
   { path: '/customers', Component: Customers, admin: false, module: 'customers' },
   { path: '/tables', Component: Tables, admin: false, module: 'tables' },
   { path: '/kitchen', Component: Kitchen, admin: false, module: 'kitchen' },
@@ -103,10 +124,31 @@ const ROUTE_TABLE = [
 // MainPOSApp extracted outside AppContent to prevent infinite re-mount cycles.
 // Defining it inside the render body created a NEW component type on every render,
 // causing React to unmount/remount the entire Router tree (error #300).
+//
+// With a layout in app-config.json the design's chrome and pages are used (DesignApp,
+// M6); it falls back to the template's own app below when the document is invalid.
 function MainPOSApp({ config, license }) {
-  const enabledModules = (config?.modules || [])
-    .filter(m => m.isEnabled !== false)
-    .map(m => m.name);
+  const template = <TemplateApp config={config} license={license} />;
+  if (!config?.layout?.document || config?.features?.layoutRenderer === false) return template;
+  return (
+    <Suspense fallback={<PageLoadingFallback />}>
+      <DesignApp
+        config={config}
+        license={license}
+        routes={ROUTE_TABLE}
+        pages={{ Dashboard, Sales, Products, Inventory, Reports, Settings }}
+        fallback={template}
+      />
+    </Suspense>
+  );
+}
+
+/** The template's own chrome (Layout: navbar, header, footer) and routes. */
+function TemplateApp({ config, license }) {
+  // Route gating follows the SIGNED licence (main process, license:enabled-modules),
+  // not the editable app-config.json. Routes wait for it, so a deep link is not
+  // redirected while it loads.
+  const { loaded: modulesLoaded, modules: enabledModules } = useEnabledModules(config);
 
   return (
     <Router>
@@ -114,31 +156,39 @@ function MainPOSApp({ config, license }) {
         <Layout config={config} license={license}>
           <main className="transition-all duration-300 ease-in-out">
             <Suspense fallback={<PageLoadingFallback />}>
+              {!modulesLoaded ? <PageLoadingFallback /> : (
               <Routes>
-                {ROUTE_TABLE.filter(({ path }) =>
-                  isModuleSetEnabled(requiredModulesByHref[path], enabledModules)
-                ).map((route) => {
+                {ROUTE_TABLE.map((route) => {
                   const RouteComponent = route.Component;
                   const Guard = route.admin ? AdminOnlyRoute : ProtectedRoute;
                   const mod = route.admin ? undefined : route.module;
+                  // A module the signed licence lacks: the route stays (a deep link or a
+                  // shortcut lands here) but shows « Accès non autorisé », never the page.
+                  const licensed = isModuleSetEnabled(requiredModulesByHref[route.path], enabledModules);
                   return (
                     <Route
                       key={route.path}
                       path={route.path}
                       element={(
                         <Guard>
-                          <PermissionRoute module={mod}>
-                            <RouteComponent />
-                          </PermissionRoute>
+                          {licensed ? (
+                            <PermissionRoute module={mod}>
+                              <RouteComponent config={config} enabledModules={enabledModules} />
+                            </PermissionRoute>
+                          ) : <ModuleNotLicensed />}
                         </Guard>
                       )}
                     />
                   );
                 })}
+                {Object.entries(MOVED_ROUTES).map(([path, to]) => <Route key={path} path={path} element={<Navigate to={to} replace />} />)}
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              )}
             </Suspense>
           </main>
+          {/* The pages inside a provider of the design (LayoutPage) bring their own. */}
+          <Toaster position="top-center" richColors closeButton />
         </Layout>
       </div>
     </Router>
@@ -228,31 +278,10 @@ function AppContent() {
     setIsFirstTime(false);
   };
 
-  // Phase 4: Global CSS Variables - Apply POSConfiguration theme globally
+  // ONE colour system for the whole POS (src/theme/posTheme.js): every page, dialog and
+  // component reads the variables set here, and dark mode is the `dark` class on <html>.
   useEffect(() => {
-    if (config) {
-      const getThemeConfig = () => {
-        if (config.theme) return POSConfiguration.createConfig(config.theme);
-        if (typeof window !== 'undefined' && window.themeConfig) return POSConfiguration.createConfig(window.themeConfig);
-        return POSConfiguration.createConfig({
-          primaryColor: '#3b82f6',
-          secondaryColor: '#1e40af',
-          backgroundColor: '#ffffff',
-          textColor: '#1f2937',
-          textMutedColor: '#6b7280',
-          cardBorderColor: '#e5e7eb',
-          currency: 'TND',
-          currencyPosition: 'after'
-        });
-      };
-
-      const themeConfig = getThemeConfig();
-      const styleVars = POSConfiguration.getStyleVars(themeConfig);
-      const root = document.documentElement;
-      Object.entries(styleVars).forEach(([property, value]) => {
-        root.style.setProperty(property, value);
-      });
-    }
+    if (config) applyPosTheme(config);
   }, [config]);
 
   useEffect(() => {
@@ -306,11 +335,6 @@ function AppContent() {
     return selectedUser.fullName || selectedUser.full_name || selectedUser.username;
   }, [selectedUser]);
 
-  // Show first-time setup wizard (production mode only)
-  if (!isPreviewMode() && isFirstTime && !checkingSetup) {
-    return <SetupWizard onComplete={handleSetupComplete} />;
-  }
-
   if (!isInitialized) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
@@ -330,15 +354,15 @@ function AppContent() {
           <div className="space-y-2 text-sm text-muted-foreground bg-muted/30 rounded-lg p-4">
             <div className="flex justify-between items-center">
               <span>Configuration:</span>
-              <div className={`w-3 h-3 rounded-full ${configLoading ? 'bg-yellow-500 animate-pulse' : 'bg-green-500'}`}></div>
+              <div className={`w-3 h-3 rounded-full ${configLoading ? 'bg-warning animate-pulse' : 'bg-success'}`}></div>
             </div>
             <div className="flex justify-between items-center">
               <span>Licence:</span>
-              <div className={`w-3 h-3 rounded-full ${licenseLoading ? 'bg-yellow-500 animate-pulse' : 'bg-green-500'}`}></div>
+              <div className={`w-3 h-3 rounded-full ${licenseLoading ? 'bg-warning animate-pulse' : 'bg-success'}`}></div>
             </div>
             <div className="flex justify-between items-center">
               <span>Validation:</span>
-              <div className={`w-3 h-3 rounded-full ${licenseValid ? 'bg-green-500' : 'bg-red-500'}`}></div>
+              <div className={`w-3 h-3 rounded-full ${licenseValid ? 'bg-success' : 'bg-destructive'}`}></div>
             </div>
           </div>
         </div>
@@ -349,6 +373,13 @@ function AppContent() {
   // Enforce license in production (Electron). Preview/browser mode is demo-only.
   if (!isPreviewMode() && !licenseValid) {
     return <LicenseCheck />;
+  }
+
+  // First-time setup (production only) comes AFTER the licence: activating the generic
+  // installer brings the client's own database, so an account created before the key
+  // would sit in the pre-activation database and setup would be asked a second time.
+  if (!isPreviewMode() && isFirstTime) {
+    return <SetupWizard onComplete={handleSetupComplete} />;
   }
 
   return (
@@ -381,7 +412,11 @@ function AppContent() {
           />
         )
       ) : (
-        <MainPOSApp config={config} license={license} />
+        <>
+          <MainPOSApp config={config} license={license} />
+          <RefundHost config={config} locked={isLocked} />
+          {isLocked ? null : <BackupReminder user={user} />}
+        </>
       )}
       <VirtualKeyboard disabled={(!user && !isFirstTime) || isLocked} autoOpen={isFirstTime && !user} />
     </>

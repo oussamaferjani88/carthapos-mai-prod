@@ -14,6 +14,7 @@ import {
   STATUS_LABELS,
   STAGES,
   statusBadgeClass,
+  businessTypeLabel,
   type BiRequest,
   type BiNotification,
 } from "@/lib/bi-client";
@@ -141,16 +142,16 @@ export default function BiWorkspace() {
       {error && <BIErrorState message={error} onRetry={loadRequests} />}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="requests" className="gap-2">
-            <FileArchive className="w-4 h-4" /> Demandes
+        <TabsList className="max-w-full justify-start overflow-x-auto overflow-y-hidden [scrollbar-width:none]">
+          <TabsTrigger value="requests" className="gap-1.5 px-2 sm:gap-2 sm:px-3">
+            <FileArchive className="hidden w-4 h-4 sm:block" /> Demandes
             {requests.length > 0 && <Badge variant="secondary" className="ml-1">{requests.length}</Badge>}
           </TabsTrigger>
-          <TabsTrigger value="dashboards" className="gap-2">
-            <LayoutDashboard className="w-4 h-4" /> Mes tableaux de bord
+          <TabsTrigger value="dashboards" className="gap-1.5 px-2 sm:gap-2 sm:px-3">
+            <LayoutDashboard className="hidden w-4 h-4 sm:block" /> <span className="hidden sm:inline">Mes tableaux de bord</span><span className="sm:hidden">Tableaux</span>
           </TabsTrigger>
-          <TabsTrigger value="notifications" className="gap-2">
-            <Bell className="w-4 h-4" /> Notifications
+          <TabsTrigger value="notifications" className="gap-1.5 px-2 sm:gap-2 sm:px-3">
+            <Bell className="hidden w-4 h-4 sm:block" /> Notifications
             {unread > 0 && <Badge variant="destructive" className="ml-1">{unread}</Badge>}
           </TabsTrigger>
         </TabsList>
@@ -203,8 +204,8 @@ export default function BiWorkspace() {
                             <span className="text-xs text-muted-foreground">{progress}%</span>
                           </div>
                           <div className="text-xs text-muted-foreground mt-1.5">
-                            {request.businessType}
-                            {request.dashboardTemplate ? ` · ${request.dashboardTemplate}` : ""}
+                            {businessTypeLabel(request.businessType)}
+                            {request.dashboardTemplate && request.dashboardTemplate !== request.businessType ? ` · ${businessTypeLabel(request.dashboardTemplate)}` : ""}
                             {stage ? ` · Étape : ${stage}` : ""}
                           </div>
                         </button>

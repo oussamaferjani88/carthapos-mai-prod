@@ -4,6 +4,7 @@
  */
 
 import { modulesApi } from '../lib/api';
+import { FALLBACK_MANDATORY, flattenModules, requiredIds, sectorPresetIds } from './moduleSelection';
 
 class ModuleService {
   /**
@@ -21,39 +22,16 @@ class ModuleService {
   }
 
   /**
-   * Modules no longer independent — now part of pos-core
-   */
-  getDeprecatedModuleSlugs() {
-    return ['inventory', 'quick-service'];
-  }
-
-  /**
-   * Get modules by category, filtering out deprecated ones
+   * Modules by category, in the catalogue's order (backend/config/moduleCatalog.json).
    * @returns {Promise<Object>} Modules grouped by category
    */
   async getModulesByCategory() {
     try {
-      console.log('Fetching modules by category from API...');
       const response = await modulesApi.getByCategory();
-      const data = response.data;
-      const deprecated = this.getDeprecatedModuleSlugs();
-      const filtered = {};
-      for (const [category, modules] of Object.entries(data)) {
-        const filteredModules = (modules || []).filter(m => !deprecated.includes(m.name));
-        if (filteredModules.length > 0) {
-          filtered[category] = filteredModules;
-        }
-      }
-      return filtered;
+      return response.data;
     } catch (error) {
       console.error('Error fetching modules by category:', error);
-      console.error('Error details:', {
-        message: error.message,
-        response: error.response?.data,
-        status: error.response?.status,
-        url: error.config?.url
-      });
-      throw new Error(error.response?.data?.error || 'Module not found');
+      throw new Error(error.response?.data?.error || 'Les modules ne se sont pas chargés');
     }
   }
 
@@ -72,52 +50,18 @@ class ModuleService {
     }
   }
 
-  /**
-   * Get required modules (barcode, user-management)
-   * @param {Object} modulesByCategory - Modules grouped by category
-   * @returns {Array<string>} Array of required module IDs
-   */
+  /** Row ids of the modules every till includes. */
   getRequiredModuleIds(modulesByCategory) {
-    const slugToId = {};
-    Object.values(modulesByCategory).flat().forEach(m => {
-      slugToId[m.name] = m.id;
-    });
-    
-    // Required modules for a POS install: 'pos-core' (caisse de base), 'reports' (rapports), and 'user-management' (gestion des utilisateurs)
-    const requiredModuleSlugs = ['pos-core', 'reports', 'user-management'];
-    return requiredModuleSlugs.map(slug => slugToId[slug]).filter(Boolean);
+    return requiredIds(flattenModules(modulesByCategory));
   }
 
-  /**
-   * Get default modules for a sector
-   * @param {Object} sector - Sector object
-   * @param {Object} modulesByCategory - Modules grouped by category
-   * @returns {Array<string>} Array of module IDs
-   */
+  /** Row ids of a sector's preset: the mandatory set, its modules and what they need. */
   getDefaultModulesForSector(sector, modulesByCategory) {
-    const slugToId = {};
-    Object.values(modulesByCategory).flat().forEach(m => {
-      slugToId[m.name] = m.id;
-    });
-    
-    const defaultModuleIds = (sector.defaultModules || [])
-      .map(slug => slugToId[slug])
-      .filter(Boolean);
-    
-    // Always include required modules
-    const requiredModuleIds = this.getRequiredModuleIds(modulesByCategory);
-    return [...new Set([...defaultModuleIds, ...requiredModuleIds])];
+    return sectorPresetIds(sector, flattenModules(modulesByCategory));
   }
 
-  /**
-   * Check if module is required
-   * @param {string} moduleName - Module name/slug
-   * @returns {boolean}
-   */
   isModuleRequired(moduleName) {
-    // Required module slugs must match module.name (slug)
-    const requiredModuleSlugs = ['pos-core', 'reports', 'user-management'];
-    return requiredModuleSlugs.includes(moduleName);
+    return FALLBACK_MANDATORY.includes(moduleName);
   }
 
   /**

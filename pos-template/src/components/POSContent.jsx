@@ -52,7 +52,7 @@ export const POSContent = ({
   if (loading || !config) {
     return (
       <div className="flex-1 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
       </div>
     );
   }
@@ -78,13 +78,13 @@ export const POSContent = ({
   const getNotificationColors = (type) => {
     switch (type) {
       case 'success':
-        return 'bg-green-500 text-white';
+        return 'bg-success text-success-foreground';
       case 'error':
-        return 'bg-red-500 text-white';
+        return 'bg-destructive text-destructive-foreground';
       case 'info':
-        return 'bg-blue-500 text-white';
+        return 'bg-primary text-primary-foreground';
       default:
-        return 'bg-gray-800 text-white';
+        return 'bg-foreground text-white';
     }
   };
 

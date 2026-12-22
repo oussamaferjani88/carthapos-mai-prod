@@ -6,7 +6,6 @@ const multer = require('multer');
 const { PrismaClient } = require('@prisma/client');
 const etlPipeline = require('../services/etl-pipeline');
 
-const { resolveClientId } = require('../utils/identity');
 const { savePreview } = require('../utils/bi-preview-store');
 const {
   REQUEST_STATUS,
@@ -17,10 +16,14 @@ const {
   TERMINAL_REQUEST_STATUSES,
 } = require('../utils/bi-status');
 const { prisma, recordEvent, serializeRequest, guardTransition } = require('../utils/bi-workflow');
+const { startLoadIfReady } = require('../services/biAutoLoad');
+const { forClient } = require('../services/bi-client-messages');
 
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
 
-const legacyUploadsDir = path.join(__dirname, '..', 'uploads', 'bi-requests');
+const { biStorageDir } = require('../utils/bi-storage');
+const legacyUploadsDir = biStorageDir('bi-requests');
 function ensureLegacyDir() {
   if (!fs.existsSync(legacyUploadsDir)) fs.mkdirSync(legacyUploadsDir, { recursive: true });
 }
@@ -33,7 +36,7 @@ function ensureLegacyDir() {
 const workflowStorage = multer.diskStorage({
   destination: (_req, file, cb) => {
     if (file.fieldname === 'file' || file.fieldname === 'files') {
-      const dir = path.join(__dirname, '..', 'uploads', 'bi-zips');
+      const dir = biStorageDir('bi-zips');
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       return cb(null, dir);
     }
@@ -103,6 +106,8 @@ function canReupload(status) {
 async function validateUploadInBackground(upload) {
   try {
     const result = await etlPipeline.extractAndValidate(upload.id, upload.filePath);
+    // The warehouse tenant is the upload's owner, never the client_id inside the ZIP.
+    result.metadata.clientId = upload.clientId;
     const datasets = result.datasets || {};
     const totalRows = Object.values(datasets).reduce((s, d) => s + (Array.isArray(d.rows) ? d.rows.length : 0), 0);
     await prisma.biUpload.update({
@@ -128,6 +133,8 @@ async function validateUploadInBackground(upload) {
       performedByRole: 'system',
     });
     console.log(`[BI-REQUESTS] Background validation OK uploadId=${upload.id} requestId=${upload.requestId}`);
+    // The request is already approved: this valid file is loaded now (services/biAutoLoad.js).
+    await startLoadIfReady(upload.requestId);
   } catch (error) {
     console.error(`[BI-REQUESTS] Background validation FAILED uploadId=${upload.id}:`, error.message);
     await prisma.biUpload
@@ -158,9 +165,14 @@ router.post(
         paymentRequired,
       } = req.body;
 
-      const clientId = await resolveClientId(req);
+      // A client creates requests for itself (from the sign-in token); an admin names the
+      // client, which must exist.
+      const clientId = req.bi.isAdmin ? (req.body.clientId || null) : req.bi.clientId;
       if (!clientId) {
-        return res.status(401).json({ error: 'Unable to resolve client identity.' });
+        return res.status(400).json({ error: 'clientId is required when an admin creates a request.' });
+      }
+      if (req.bi.isAdmin && !(await prisma.client.findUnique({ where: { id: String(clientId) }, select: { id: true } }))) {
+        return res.status(400).json({ error: 'Unknown clientId' });
       }
 
       let license = null;
@@ -169,13 +181,13 @@ router.post(
           where: { id: licenseId },
           select: { clientId: true, sector: true },
         });
-        if (!license) return res.status(400).json({ error: 'Invalid licenseId' });
-        if (license.clientId !== clientId) {
-          return res.status(403).json({ error: 'License does not belong to this client' });
-        }
+        // Another client's licence is reported exactly like a missing one.
+        if (!license || license.clientId !== clientId) return notFound(res, 'License not found');
       }
 
-      const templateKey = dashboardTemplate || dashboardType || (license && license.sector) || 'restaurant';
+      // An old sector name (salon, boulangerie…) maps to today's business type, whose dashboard exists.
+      const requestedType = dashboardTemplate || dashboardType || (license && license.sector) || 'restaurant';
+      const templateKey = require('../utils/moduleCatalog').normalizeSectorId(requestedType) || requestedType;
 
       const finalMessage =
         message && message.trim()
@@ -186,7 +198,7 @@ router.post(
         originalName: file.originalname,
         storedName: file.filename,
         size: file.size,
-        url: `/uploads/bi-requests/${file.filename}`,
+        url: null, // served by GET /api/bi-requests/:id/files/:storedName (serializeRequest)
         uploadedAt: new Date().toISOString(),
       }));
 
@@ -261,19 +273,15 @@ router.post(
     try {
       const existing = await prisma.biRequest.findUnique({
         where: { id: req.params.id },
-        select: { id: true, clientId: true, status: true },
+        select: { id: true, clientId: true, status: true, businessType: true },
       });
-      if (!existing) return res.status(404).json({ error: 'BI request not found' });
+      if (!existing || !ownsClient(req, existing.clientId)) return notFound(res, 'BI request not found');
       if (!canReupload(existing.status)) {
         return res.status(400).json({
           error: `Cannot upload data to a request with status "${existing.status}".`,
         });
       }
 
-      const clientId = await resolveClientId(req);
-      if (clientId && clientId !== existing.clientId) {
-        return res.status(403).json({ error: 'This request does not belong to your client' });
-      }
 
       const files = (req.files && req.files.files ? req.files.files : []).filter((f) => f);
       if (files.length === 0) return res.status(400).json({ error: 'No ZIP file provided' });
@@ -316,9 +324,9 @@ router.post('/:id/cancel', async (req, res) => {
   try {
     const existing = await prisma.biRequest.findUnique({
       where: { id: req.params.id },
-      select: { id: true, status: true },
+      select: { id: true, status: true, clientId: true },
     });
-    if (!existing) return res.status(404).json({ error: 'BI request not found' });
+    if (!existing || !ownsClient(req, existing.clientId)) return notFound(res, 'BI request not found');
 
     const won = await guardTransition({
       model: 'biRequest',
@@ -345,7 +353,7 @@ router.post('/:id/cancel', async (req, res) => {
 });
 
 // ─── DELETE /api/bi-requests/:id — Admin deletes a request ────────
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireBiAdmin, async (req, res) => {
   try {
     const existing = await prisma.biRequest.findUnique({
       where: { id: req.params.id },
@@ -419,9 +427,10 @@ router.get('/', async (req, res) => {
 
     // Identity-forced tenant scoping: an authenticated client is always scoped
     // to their own requests, regardless of any clientId query parameter.
-    const identityClientId = await resolveClientId(req);
-    const scopedClientId = identityClientId || clientId;
-    if (scopedClientId) where.clientId = scopedClientId;
+    // A client is always scoped to itself (its clientId parameter is ignored);
+    // an admin may filter by clientId or list everything.
+    const scopedId = scopedClientId(req, clientId);
+    if (scopedId) where.clientId = scopedId;
 
     if (q && q.trim()) {
       const needle = q.trim();
@@ -526,20 +535,37 @@ router.get('/:id', async (req, res) => {
 
     if (!request) return res.status(404).json({ error: 'BI request not found' });
 
-    const clientId = await resolveClientId(req);
-    if (clientId && request.clientId !== clientId) {
-      return res.status(403).json({ error: 'This request does not belong to your client' });
-    }
+    // Ownership: another client's request is indistinguishable from a missing one.
+    if (!ownsClient(req, request.clientId)) return notFound(res, 'BI request not found');
 
-    res.json(serializeRequest(request));
+    // A client gets every failure reason in plain French, never the technical one.
+    const serialized = serializeRequest(request);
+    res.json(req.bi && req.bi.isAdmin ? serialized : forClient(serialized));
   } catch (error) {
     console.error('[BI-REQUESTS] Detail failed:', error);
     res.status(500).json({ error: 'Failed to fetch BI request' });
   }
 });
 
+// ─── GET /api/bi-requests/:id/files/:storedName — Legacy CSV attachment ──
+// Served only to the request's owner (or an admin); formerly a public /uploads URL.
+router.get('/:id/files/:storedName', async (req, res) => {
+  try {
+    const request = await prisma.biRequest.findUnique({ where: { id: req.params.id }, select: { clientId: true, files: true } });
+    if (!request || !ownsClient(req, request.clientId)) return notFound(res, 'File not found');
+    const name = path.basename(String(req.params.storedName));
+    const listed = Array.isArray(request.files) && request.files.some((f) => f && f.storedName === name);
+    const full = path.join(legacyUploadsDir, name);
+    if (!listed || !fs.existsSync(full)) return notFound(res, 'File not found');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.download(full, name);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch the file' });
+  }
+});
+
 // ─── PATCH /api/bi-requests/:id/status — Legacy raw update ────────
-router.patch('/:id/status', async (req, res) => {
+router.patch('/:id/status', requireBiAdmin, async (req, res) => {
   try {
     const { status, specialistNotes, paymentStatus, paymentMethod, paymentNotes, adminNotes } = req.body;
 
@@ -575,7 +601,7 @@ router.patch('/:id/status', async (req, res) => {
 });
 
 // ─── PATCH /api/bi-requests/:id/payment — Verify / reject payment ──
-router.patch('/:id/payment', async (req, res) => {
+router.patch('/:id/payment', requireBiAdmin, async (req, res) => {
   try {
     const { paymentStatus, paymentMethod, paymentNotes } = req.body;
 
@@ -616,7 +642,7 @@ router.patch('/:id/payment', async (req, res) => {
 });
 
 // ─── PATCH /api/bi-requests/:id/approve — Approve request ─────────
-router.patch('/:id/approve', async (req, res) => {
+router.patch('/:id/approve', requireBiAdmin, async (req, res) => {
   try {
     const { adminNotes } = req.body;
 
@@ -643,8 +669,11 @@ router.patch('/:id/approve', async (req, res) => {
 
     await recordEvent({ requestId: req.params.id, type: EVENT_TYPES.REQUEST_APPROVED, performedByRole: 'ADMIN' });
 
+    // The client's newest file is already valid: its load starts now (services/biAutoLoad.js).
+    const autoLoad = await startLoadIfReady(req.params.id);
+
     const request = await prisma.biRequest.findUnique({ where: { id: req.params.id } });
-    res.json({ message: 'BI request approved successfully', request: serializeRequest(request) });
+    res.json({ message: 'BI request approved successfully', request: serializeRequest(request), loadStarted: autoLoad.started });
   } catch (error) {
     console.error('[BI-REQUESTS] Approve failed:', error);
     res.status(500).json({ error: 'Failed to approve BI request' });
@@ -652,7 +681,7 @@ router.patch('/:id/approve', async (req, res) => {
 });
 
 // ─── PATCH /api/bi-requests/:id/reject — Reject request ──────────
-router.patch('/:id/reject', async (req, res) => {
+router.patch('/:id/reject', requireBiAdmin, async (req, res) => {
   try {
     const { adminNotes } = req.body;
 
@@ -686,7 +715,7 @@ router.patch('/:id/reject', async (req, res) => {
 });
 
 // ─── PATCH /api/bi-requests/:id/request-info — Request more info ──
-router.patch('/:id/request-info', async (req, res) => {
+router.patch('/:id/request-info', requireBiAdmin, async (req, res) => {
   try {
     const { adminNotes } = req.body;
 

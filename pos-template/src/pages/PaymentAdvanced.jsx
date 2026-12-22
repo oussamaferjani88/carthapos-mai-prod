@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getCurrencySymbol } from '../utils/currency';
 import { CreditCard, Plus, Smartphone, Wifi, CheckCircle, XCircle, Clock, DollarSign } from 'lucide-react';
+import { PageHeader, PageTabs, StatStrip } from '../components/PageKit';
 
 const PaymentAdvanced = () => {
   const formatCurrency = (v) => `${(parseFloat(v) || 0).toFixed(2)} ${getCurrencySymbol('TND')}`;
@@ -94,15 +95,15 @@ const PaymentAdvanced = () => {
   const [activeTab, setActiveTab] = useState('overview');
 
   const statusColors = {
-    connected: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-    disconnected: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300',
-    pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300'
+    connected: 'bg-success-soft text-success dark:bg-success dark:text-success',
+    disconnected: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive',
+    pending: 'bg-warning-soft text-warning dark:bg-warning dark:text-warning'
   };
 
   const transactionStatusColors = {
-    completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-    pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
-    failed: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+    completed: 'bg-success-soft text-success dark:bg-success dark:text-success',
+    pending: 'bg-warning-soft text-warning dark:bg-warning dark:text-warning',
+    failed: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
   };
 
   const typeIcons = {
@@ -150,83 +151,26 @@ const PaymentAdvanced = () => {
   const stats = getTotalStats();
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Paiements Avancés</h1>
-          <p className="text-muted-foreground mt-2">
-            Gérez vos méthodes de paiement et transactions
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Paiements" subtitle="Les moyens de paiement et leurs transactions" />
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Total Journalier</p>
-              <p className="text-2xl font-bold text-foreground">{formatCurrency(stats.dailyTotal)}</p>
-            </div>
-            <DollarSign className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Transactions</p>
-              <p className="text-2xl font-bold text-foreground">{stats.totalTransactions}</p>
-            </div>
-            <CreditCard className="w-8 h-8 text-primary" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Taux Succès</p>
-              <p className="text-2xl font-bold text-foreground">{stats.successRate}%</p>
-            </div>
-            <CheckCircle className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">En Attente</p>
-              <p className="text-2xl font-bold text-foreground">{stats.pendingTransactions}</p>
-            </div>
-            <Clock className="w-8 h-8 text-yellow-500" />
-          </div>
-        </div>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Aujourd\'hui', value: formatCurrency(stats.dailyTotal) },
+          { label: 'Transactions', value: stats.totalTransactions },
+          { label: 'Paiements acceptés', value: `${stats.successRate}%` },
+          { label: 'En attente', value: stats.pendingTransactions },
+        ]}
+      />
 
-      {/* Tabs */}
-      <div className="border-b border-border">
-        <nav className="flex space-x-8">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'overview'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
-            }`}
-          >
-            <CreditCard className="w-4 h-4 inline mr-2" />
-            Méthodes de Paiement
-          </button>
-          <button
-            onClick={() => setActiveTab('transactions')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${
-              activeTab === 'transactions'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-gray-300'
-            }`}
-          >
-            <Clock className="w-4 h-4 inline mr-2" />
-            Transactions
-          </button>
-        </nav>
-      </div>
+      <PageTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'overview', label: 'Méthodes de Paiement', icon: CreditCard },
+          { id: 'transactions', label: 'Transactions', icon: Clock },
+        ]}
+      />
 
       {/* Payment Methods Tab */}
       {activeTab === 'overview' && (
@@ -235,7 +179,7 @@ const PaymentAdvanced = () => {
             {paymentMethods.map((method) => {
               const IconComponent = typeIcons[method.type] || CreditCard;
               return (
-                <div key={method.id} className="bg-card border border-border rounded-lg p-6">
+                <div key={method.id} className="bg-card border border-border rounded-xl p-5">
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
                       <div className="p-3 bg-primary/10 rounded-lg">
@@ -269,8 +213,8 @@ const PaymentAdvanced = () => {
                       onClick={() => handleToggleMethod(method.id)}
                       className={`flex-1 px-3 py-2 rounded-md text-sm font-medium ${
                         method.enabled
-                          ? 'bg-red-500 text-white hover:bg-red-600'
-                          : 'bg-green-500 text-white hover:bg-green-600'
+                          ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
+                          : 'bg-success text-success-foreground hover:bg-success/90'
                       }`}
                     >
                       {method.enabled ? 'Désactiver' : 'Activer'}
@@ -290,7 +234,7 @@ const PaymentAdvanced = () => {
           </div>
 
           {/* Add New Payment Method */}
-          <div className="bg-card border border-border rounded-lg p-6">
+          <div className="bg-card border border-border rounded-xl p-5">
             <h3 className="text-lg font-semibold mb-4">Ajouter une Méthode de Paiement</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <button className="p-4 border border-dashed border-border rounded-lg hover:border-primary hover:bg-primary/5 transition-colors">
@@ -322,22 +266,22 @@ const PaymentAdvanced = () => {
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Référence
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Client
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Montant
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Méthode
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Statut
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
                       Heure
                     </th>
                   </tr>

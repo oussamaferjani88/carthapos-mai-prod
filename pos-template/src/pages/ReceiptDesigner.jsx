@@ -444,7 +444,7 @@ export default function ReceiptDesigner() {
     <div className="container mx-auto p-4 max-w-7xl">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-bold flex items-center gap-2">
+          <h1 className="text-2xl font-bold flex items-center gap-2">
             <Receipt className="h-8 w-8" /> Conception du Ticket
           </h1>
           <p className="text-muted-foreground mt-1">Personnalisez le design de vos tickets de caisse</p>

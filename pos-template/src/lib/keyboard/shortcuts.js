@@ -68,7 +68,6 @@ class KeyboardShortcutManager {
       'Ctrl+Shift+T': { action: 'openCashCount', description: 'Comptage de caisse' },
       'Ctrl+Shift+R': { action: 'openRefund', description: 'Remboursement' },
       'Ctrl+Shift+H': { action: 'openSalesHistory', description: 'Historique des ventes' },
-      'Ctrl+Shift+B': { action: 'openBackup', description: 'Sauvegarde' },
       'Ctrl+Shift+E': { action: 'exportData', description: 'Exporter les données' }
     };
     
@@ -288,12 +287,12 @@ class KeyboardShortcutManager {
     
     // Créer une modal d'aide
     const modal = document.createElement('div');
-    modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+    modal.className = 'fixed inset-0 bg-foreground bg-opacity-50 flex items-center justify-center z-50';
     modal.innerHTML = `
-      <div class="bg-white rounded-lg p-6 max-w-4xl max-h-[80vh] overflow-auto">
+      <div class="bg-card rounded-lg p-6 max-w-4xl max-h-[80vh] overflow-auto">
         <div class="flex justify-between items-center mb-4">
           <h2 class="text-2xl font-bold">Raccourcis Clavier</h2>
-          <button id="closeHelp" class="text-gray-500 hover:text-gray-700">
+          <button id="closeHelp" class="text-muted-foreground hover:text-foreground">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
             </svg>
@@ -338,7 +337,7 @@ class KeyboardShortcutManager {
     
     Object.entries(categories).forEach(([category, shortcuts]) => {
       content += `<div class="mb-4">
-        <h3 class="font-semibold text-lg mb-2 text-blue-600">${category}</h3>
+        <h3 class="font-semibold text-lg mb-2 text-primary-text">${category}</h3>
         <ul class="space-y-1">`;
       
       shortcuts.forEach(key => {
@@ -346,8 +345,8 @@ class KeyboardShortcutManager {
         if (shortcut) {
           content += `
             <li class="flex justify-between items-center py-1">
-              <span class="font-mono bg-gray-100 px-2 py-1 rounded text-sm">${key}</span>
-              <span class="text-gray-600 text-sm">${shortcut.description}</span>
+              <span class="font-mono bg-muted px-2 py-1 rounded text-sm">${key}</span>
+              <span class="text-muted-foreground text-sm">${shortcut.description}</span>
             </li>`;
         }
       });

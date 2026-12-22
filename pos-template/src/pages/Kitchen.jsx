@@ -1,3 +1,4 @@
+import { fromDb } from '../lib/dbTime';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   ChefHat, Clock, Play, Check, AlertTriangle, Printer, Eye, X, Maximize2, Minimize2,
@@ -12,6 +13,7 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { useToast } from '../hooks/use-toast';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { getCurrencySymbol } from '../utils/currency';
+import { PageTabs, SearchField } from '../components/PageKit';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
@@ -32,19 +34,19 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '
 const VALID_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
 
 const STATUS_CONFIG = {
-  pending:   { label: 'En attente', color: 'bg-amber-500', textColor: 'text-amber-600', border: 'border-amber-200', ring: 'ring-amber-400/30', next: 'preparing', nextLabel: 'Commencer', nextIcon: Play },
-  preparing: { label: 'En cours',   color: 'bg-blue-500',  textColor: 'text-blue-600',  border: 'border-blue-200',  ring: 'ring-blue-400/30',  next: 'ready',     nextLabel: 'Prêt',      nextIcon: Check },
-  ready:     { label: 'Prêt',       color: 'bg-emerald-500', textColor: 'text-emerald-600', border: 'border-emerald-200', ring: 'ring-emerald-400/30', next: 'served',    nextLabel: 'Servi',     nextIcon: Check },
-  served:    { label: 'Servi',      color: 'bg-green-500',  textColor: 'text-green-600',  border: 'border-green-200',  ring: 'ring-green-400/30',  next: 'completed', nextLabel: 'Terminé',  nextIcon: Check },
-  completed: { label: 'Terminé',    color: 'bg-gray-400',   textColor: 'text-gray-600',   border: 'border-gray-200',   ring: 'ring-gray-400/30',   next: null, nextLabel: null, nextIcon: null },
-  cancelled: { label: 'Annulé',     color: 'bg-red-500',    textColor: 'text-red-600',    border: 'border-red-200',    ring: 'ring-red-400/30',    next: null, nextLabel: null, nextIcon: null },
+  pending:   { label: 'En attente', color: 'bg-warning', textColor: 'text-warning', border: 'border-warning/30', ring: 'ring-warning/30', next: 'preparing', nextLabel: 'Commencer', nextIcon: Play },
+  preparing: { label: 'En cours',   color: 'bg-primary',  textColor: 'text-primary-text',  border: 'border-primary/30',  ring: 'ring-ring/30',  next: 'ready',     nextLabel: 'Prêt',      nextIcon: Check },
+  ready:     { label: 'Prêt',       color: 'bg-success', textColor: 'text-success', border: 'border-success/30', ring: 'ring-success/30', next: 'served',    nextLabel: 'Servi',     nextIcon: Check },
+  served:    { label: 'Servi',      color: 'bg-success',  textColor: 'text-success',  border: 'border-success/30',  ring: 'ring-success/30',  next: 'completed', nextLabel: 'Terminé',  nextIcon: Check },
+  completed: { label: 'Terminé',    color: 'bg-border',   textColor: 'text-muted-foreground',   border: 'border-border',   ring: 'ring-border',   next: null, nextLabel: null, nextIcon: null },
+  cancelled: { label: 'Annulé',     color: 'bg-destructive',    textColor: 'text-destructive',    border: 'border-destructive/30',    ring: 'ring-destructive/30',    next: null, nextLabel: null, nextIcon: null },
 };
 
 const PRIORITY_MAP = {
-  low:    { label: 'Faible',  icon: CircleDot, color: 'text-gray-500',    bg: 'bg-gray-100',  border: 'border-gray-300' },
-  normal: { label: 'Normal',  icon: ArrowRight, color: 'text-blue-600',   bg: 'bg-blue-100',  border: 'border-blue-300' },
-  high:   { label: 'Haute',   icon: ArrowUpCircle, color: 'text-orange-600', bg: 'bg-orange-100', border: 'border-orange-300' },
-  urgent: { label: 'Urgente', icon: AlertTriangle, color: 'text-red-600',  bg: 'bg-red-100',   border: 'border-red-400' },
+  low:    { label: 'Faible',  icon: CircleDot, color: 'text-muted-foreground',    bg: 'bg-muted',  border: 'border-border' },
+  normal: { label: 'Normal',  icon: ArrowRight, color: 'text-primary-text',   bg: 'bg-primary-soft',  border: 'border-primary/30' },
+  high:   { label: 'Haute',   icon: ArrowUpCircle, color: 'text-warning', bg: 'bg-warning-soft', border: 'border-warning/30' },
+  urgent: { label: 'Urgente', icon: AlertTriangle, color: 'text-destructive',  bg: 'bg-destructive-soft',   border: 'border-destructive' },
 };
 
 const DEPT_ICONS = {
@@ -53,12 +55,12 @@ const DEPT_ICONS = {
 };
 
 const KITCHEN_STATUS_MAP = {
-  order_received: { label: 'En attente', color: 'bg-amber-100 text-amber-700 border-amber-200', icon: Clock },
-  preparing:      { label: 'En cours',   color: 'bg-blue-100 text-blue-700 border-blue-200',   icon: Play },
-  ready:          { label: 'Prêt',       color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: Check },
-  served:         { label: 'Servi',      color: 'bg-green-100 text-green-700 border-green-200', icon: CheckCircle2 },
-  completed:      { label: 'Terminé',    color: 'bg-gray-100 text-gray-600 border-gray-200',    icon: Check },
-  cancelled:      { label: 'Annulé',     color: 'bg-red-100 text-red-600 border-red-200',       icon: Ban },
+  order_received: { label: 'En attente', color: 'bg-warning-soft text-warning border-warning/30', icon: Clock },
+  preparing:      { label: 'En cours',   color: 'bg-primary-soft text-primary-text border-primary/30',   icon: Play },
+  ready:          { label: 'Prêt',       color: 'bg-success-soft text-success border-success/30', icon: Check },
+  served:         { label: 'Servi',      color: 'bg-success-soft text-success border-success/30', icon: CheckCircle2 },
+  completed:      { label: 'Terminé',    color: 'bg-muted text-muted-foreground border-border',    icon: Check },
+  cancelled:      { label: 'Annulé',     color: 'bg-destructive-soft text-destructive border-destructive/30',       icon: Ban },
 };
 
 const HISTORY_LIMIT = 20;
@@ -68,18 +70,24 @@ function escapeHtml(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+/** « Table 4 », or how a counter order leaves: « Comptoir », « À emporter », « Livraison ». */
+function placeOf(order) {
+  const place = String(order.table_number || '').replace(/^table\s+/i, '');
+  return !place ? 'Comptoir' : ['Comptoir', 'À emporter', 'Livraison'].includes(place) ? place : `Table ${place}`;
+}
+
 function formatElapsed(created_at, started_at) {
   if (!created_at) return { minutes: 0, seconds: 0, totalSeconds: 0, text: '—', color: 'text-muted-foreground', level: 0 };
-  const ref = started_at ? new Date(started_at).getTime() : new Date(created_at).getTime();
+  const ref = started_at ? fromDb(started_at).getTime() : fromDb(created_at).getTime();
   const totalSeconds = Math.max(0, Math.floor((Date.now() - ref) / 1000));
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   let color, level;
-  if (minutes < 5) { color = 'text-emerald-600'; level = 0; }
-  else if (minutes < 10) { color = 'text-amber-500'; level = 1; }
-  else if (minutes < 15) { color = 'text-orange-500'; level = 2; }
-  else if (minutes < 20) { color = 'text-red-500'; level = 3; }
-  else { color = 'text-red-600 animate-pulse'; level = 4; }
+  if (minutes < 5) { color = 'text-success'; level = 0; }
+  else if (minutes < 10) { color = 'text-warning'; level = 1; }
+  else if (minutes < 15) { color = 'text-warning'; level = 2; }
+  else if (minutes < 20) { color = 'text-destructive'; level = 3; }
+  else { color = 'text-destructive animate-pulse'; level = 4; }
   let text;
   if (minutes < 1) text = `${seconds}s`;
   else if (minutes < 60) text = seconds > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${minutes} min`;
@@ -136,193 +144,96 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
   const items = Array.isArray(order.items) ? order.items : [];
   const showItems = items.slice(0, 6);
   const remainingItems = items.length - 6;
-  const orderTime = order.created_at ? new Date(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const orderTime = order.created_at ? fromDb(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—';
 
   return (
     <div
       draggable
       onDragStart={(e) => { e.dataTransfer.setData('application/kitchen-order', JSON.stringify({ id: order.id, status: order.status })); e.dataTransfer.effectAllowed = 'move'; onDragStart?.(order); }}
-      className={`group relative p-3 rounded-xl border-l-4 ${pri.border} bg-card shadow-sm hover:shadow-lg transition-all duration-200 cursor-grab active:cursor-grabbing ${
-        isOverdue ? 'ring-2 ring-red-400/70 shadow-red-100' : 'hover:shadow-md'
-      } ${cfg.border} ${selected ? 'ring-2 ring-primary/50 bg-primary/5' : ''} touch-manipulation select-none`}
+      className={`cursor-grab touch-manipulation select-none rounded-xl border bg-card p-3.5 active:cursor-grabbing ${isOverdue ? 'border-destructive ring-1 ring-destructive' : ''} ${selected ? 'border-primary ring-2 ring-primary' : ''}`}
       role="article"
-      aria-label={`Commande ${order.sale_id ? `#${order.sale_id}` : `#${order.id}`}, Table ${order.table_number || '—'}, ${cfg.label}, ${pri.label}`}
+      aria-label={`Commande ${order.sale_id ? `#${order.sale_id}` : `#${order.id}`}, ${placeOf(order)}, ${cfg.label}, ${pri.label}`}
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onView(order); }}}
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onView(order); }}}
     >
-      {order.priority === 'urgent' && (
-        <div className="absolute top-2 right-2">
-          <span className="flex h-2.5 w-2.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" /><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500" /></span>
+      <div className="flex items-start gap-2.5">
+        <button type="button" onClick={(e) => { e.stopPropagation(); onSelect?.(order.id); }} className="-ml-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-pressed={Boolean(selected)} aria-label={selected ? 'Désélectionner' : 'Sélectionner'}>
+          {selected ? <CheckSquare className="h-5 w-5 text-primary-text" /> : <Square className="h-5 w-5 text-muted-foreground" />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xl font-bold leading-7">{placeOf(order)}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            #{order.sale_id || order.id} à {orderTime}{order.server_name ? `, ${order.server_name}` : ''}{order.customer_name ? ` pour ${order.customer_name}` : ''}
+          </p>
         </div>
-      )}
-      {isOverdue && <div className="absolute inset-0 rounded-xl border-2 border-red-400/40 animate-pulse pointer-events-none" />}
-
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <button onClick={(e) => { e.stopPropagation(); onSelect?.(order.id); }}
-            className="w-5 h-5 rounded border flex items-center justify-center shrink-0 hover:bg-muted transition-colors"
-            aria-label={selected ? 'Désélectionner' : 'Sélectionner'}>
-            {selected ? <CheckSquare className="h-3.5 w-3.5 text-primary" /> : <Square className="h-3.5 w-3.5 text-muted-foreground/40" />}
-          </button>
-          <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-0.5 rounded-lg">
-            <Utensils className="h-3.5 w-3.5 text-muted-foreground" />
-            <span className="font-extrabold text-base">{order.table_number || '—'}</span>
-          </div>
-          <span className="text-muted-foreground/30">·</span>
-          <div className="flex items-center gap-1">
-            <Hash className="h-3 w-3 text-muted-foreground" />
-            <span className="font-bold text-sm">{order.sale_id || `#${order.id}`}</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Badge className={`${cfg.color} text-white text-[10px] px-1.5 py-0 shadow-sm`}>{cfg.label}</Badge>
-          <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${pri.color}`}>
-            <PriIcon className="h-2.5 w-2.5" /> {pri.label}
-          </span>
+        <div className="shrink-0 text-right">
+          <p className={`text-xl font-bold leading-7 tabular-nums ${isOverdue ? 'text-destructive' : elapsed.level >= 1 ? 'text-warning' : 'text-success'}`}>{elapsed.text}</p>
+          {remaining ? <p className={`text-[13px] tabular-nums ${remaining.overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{remaining.overdue ? `${remaining.text} de retard` : `reste ${remaining.text}`}</p>
+            : isOverdue ? <p className="text-[13px] font-semibold text-destructive">En retard</p> : null}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 mb-2 text-xs text-muted-foreground flex-wrap">
-        {order.server_name && <span className="flex items-center gap-1"><Users className="h-3 w-3" /> {order.server_name}</span>}
-        {order.customer_name && <span className="flex items-center gap-1 font-medium text-foreground">{order.customer_name}</span>}
-        {order.department && <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4">{getDeptIcon(order.department)} {order.department}</Badge>}
-      </div>
+      {order.department || order.priority === 'urgent' || order.priority === 'high' || order.priority === 'low' ? (
+        <div className="mt-2 flex flex-wrap gap-1.5 text-[13px] font-medium">
+          {order.priority && order.priority !== 'normal' ? <span className={`flex items-center gap-1 rounded-md px-2 py-1 ${pri.bg} ${pri.color}`}><PriIcon className="h-3.5 w-3.5" /> {pri.label}</span> : null}
+          {order.department ? <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">{order.department === 'kitchen' ? 'Cuisine' : order.department}</span> : null}
+        </div>
+      ) : null}
 
-      <div className="space-y-0.5 mb-2">
+      <ul className="mt-3 space-y-1.5 border-t pt-3">
         {showItems.map((item, idx) => (
-          <div key={idx} className="flex items-start gap-2 text-sm">
-            <span className="font-bold text-foreground shrink-0 w-7 text-right">{item.quantity}x</span>
-            <div className="min-w-0 flex-1">
-              <span className="font-medium text-foreground text-[13px]">{item.name || item.product_name}</span>
-              {item.special_instructions && <p className="text-[10px] text-orange-600 italic leading-tight mt-0.5">→ {item.special_instructions}</p>}
-            </div>
-          </div>
+          <li key={idx} className="flex items-baseline gap-2.5 text-base">
+            <span className="w-7 shrink-0 text-right font-bold tabular-nums">{item.quantity}×</span>
+            <span className="min-w-0 flex-1 font-medium leading-snug">
+              {item.name || item.product_name}
+              {item.special_instructions ? <span className="block text-sm font-semibold text-warning">{item.special_instructions}</span> : null}
+            </span>
+          </li>
         ))}
-        {remainingItems > 0 && <p className="text-xs text-muted-foreground pl-9">+ {remainingItems} autre{remainingItems > 1 ? 's' : ''}</p>}
-      </div>
+        {remainingItems > 0 ? <li className="pl-[38px] text-sm text-muted-foreground">et {remainingItems} autre{remainingItems > 1 ? 's' : ''}</li> : null}
+      </ul>
 
-      {order.notes && (
-        <div className="mb-2 px-2 py-1 bg-amber-50 border border-amber-200/80 rounded-lg text-[11px] text-amber-800 truncate">
-          <span className="font-semibold">📝</span> {order.notes}
-        </div>
-      )}
+      {order.notes ? <p className="mt-2.5 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">{order.notes}</p> : null}
 
-      <div className="flex items-center justify-between mb-2.5">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1">
-            <Clock className="h-3 w-3 text-muted-foreground" />
-            <span className="text-[11px] text-muted-foreground font-medium">{orderTime}</span>
-          </div>
-          <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md ${elapsed.level >= 3 ? 'bg-red-50' : elapsed.level >= 2 ? 'bg-orange-50' : 'bg-muted/30'}`}>
-            <Timer className={`h-3 w-3 ${elapsed.color}`} />
-            <span className={`text-[11px] font-bold tabular-nums ${elapsed.color}`}>{elapsed.text}</span>
-          </div>
-          {isOverdue && <Badge variant="destructive" className="text-[9px] px-1 py-0 animate-pulse">Retard</Badge>}
-        </div>
-        <div className="flex items-center gap-2">
-          {order.estimated_minutes > 0 && (
-            <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-              <span>⏱ ~{order.estimated_minutes}min</span>
-            </div>
-          )}
-          {remaining && (
-            <div className={`text-[11px] font-bold ${remaining.overdue ? 'text-red-600' : 'text-emerald-600'}`}>
-              {remaining.overdue ? `-retard ${remaining.text}` : remaining.text}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div className="flex gap-1.5">
-        {cfg.next && (
-          <Button size="sm" onClick={() => {
-            if (cfg.next === 'ready') onReady(order.id);
-            else if (cfg.next === 'served') onServe(order.id);
-            else if (cfg.next === 'completed') onComplete(order.id);
-            else onStart(order.id);
-          }}
-            className={`flex-1 h-8 text-xs font-semibold shadow-sm ${
-              cfg.next === 'preparing' ? 'bg-amber-500 hover:bg-amber-600 text-white' :
-              cfg.next === 'ready' ? 'bg-blue-600 hover:bg-blue-700 text-white' :
-              cfg.next === 'served' ? 'bg-green-600 hover:bg-green-700 text-white' :
-              cfg.next === 'completed' ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : ''
-            }`}
-            aria-label={cfg.nextLabel}>
-            <cfg.nextIcon className="h-3.5 w-3.5 mr-1" /> {cfg.nextLabel}
+      <div className="mt-3 flex gap-1.5">
+        {cfg.next ? (
+          <Button
+            onClick={() => {
+              if (cfg.next === 'ready') onReady(order.id);
+              else if (cfg.next === 'served') onServe(order.id);
+              else if (cfg.next === 'completed') onComplete(order.id);
+              else onStart(order.id);
+            }}
+            className={`h-11 flex-1 text-[15px] font-semibold ${cfg.next === 'preparing' || cfg.next === 'ready' ? '' : 'bg-success text-success-foreground hover:bg-success/90'}`}
+            aria-label={cfg.nextLabel}
+          >
+            <cfg.nextIcon className="mr-1 h-4 w-4" /> {cfg.nextLabel}
           </Button>
-        )}
-        {order.status !== 'completed' && order.status !== 'cancelled' && (
-          <Button variant="outline" size="sm" className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10 border-destructive/30" onClick={() => onCancel(order)} aria-label="Annuler">
-            <Ban className="h-3.5 w-3.5" />
-          </Button>
-        )}
-        <Button variant="outline" size="sm" className="h-8 w-8 p-0 hover:bg-muted" onClick={() => onView(order)} aria-label="Détails">
-          <Eye className="h-3.5 w-3.5" />
-        </Button>
-        <Button variant="outline" size="sm" className="h-8 w-8 p-0 hover:bg-muted" onClick={() => onPrint(order)} aria-label="Imprimer">
-          <Printer className="h-3.5 w-3.5" />
-        </Button>
+        ) : null}
+        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onView(order)} aria-label="Détails"><Eye className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onPrint(order)} aria-label="Imprimer"><Printer className="h-4 w-4" /></Button>
+        {order.status !== 'completed' && order.status !== 'cancelled' ? (
+          <Button variant="outline" size="icon" className="h-11 w-11 text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => onCancel(order)} aria-label="Annuler"><Ban className="h-4 w-4" /></Button>
+        ) : null}
       </div>
     </div>
   );
 });
 
-const StatsBar = React.memo(function StatsBar({ statsBar, stats, onNavigate }) {
+/** The day behind the board: one quiet line, louder only when something is late. */
+const StatsBar = React.memo(function StatsBar({ statsBar, stats }) {
+  const facts = [
+    [statsBar.served, 'servies'], [statsBar.completed, 'terminées'], [statsBar.cancelled, 'annulées'],
+    stats.active_queue > 0 && [stats.active_queue, 'en file'],
+    stats.avg_prep_time > 0 && [`${stats.avg_prep_time} min`, 'en moyenne'],
+    stats.completed_with_time > 0 && [`${stats.sla_compliance} %`, 'dans les temps'],
+    stats.performance_pct > 0 && [`${stats.performance_pct} %`, 'de performance'],
+  ].filter(Boolean);
   return (
-    <div className="shrink-0 border-b bg-muted/20 px-6 py-2.5">
-      <div className="flex items-center gap-3 overflow-x-auto">
-        {[
-          { key: 'pending', label: 'En attente', value: statsBar.pending, color: 'text-amber-600', icon: Clock, filter: 'pending', bg: 'bg-amber-50' },
-          { key: 'preparing', label: 'En cours', value: statsBar.preparing, color: 'text-blue-600', icon: Play, filter: 'preparing', bg: 'bg-blue-50' },
-          { key: 'ready', label: 'Prêtes', value: statsBar.ready, color: 'text-emerald-600', icon: Check, filter: 'ready', bg: 'bg-emerald-50' },
-          { key: 'served', label: 'Servies', value: statsBar.served, color: 'text-green-600', icon: CheckCircle2, bg: 'bg-green-50' },
-          { key: 'completed', label: 'Terminées', value: statsBar.completed, color: 'text-gray-500', icon: CheckCircle2, bg: 'bg-gray-50' },
-          { key: 'cancelled', label: 'Annulées', value: statsBar.cancelled, color: 'text-red-500', icon: Ban, bg: 'bg-red-50' },
-        ].map(s => (
-          <button key={s.key} onClick={() => s.filter && onNavigate?.(s.filter)}
-            className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border transition-all duration-200 hover:shadow-sm ${s.filter ? 'hover:border-primary/30 cursor-pointer' : 'cursor-default'} ${s.bg}`}>
-            <s.icon className={`h-3.5 w-3.5 ${s.color}`} />
-            <span className="text-xs font-medium text-muted-foreground">{s.label}</span>
-            <span className={`text-sm font-bold ${s.color}`}>{s.value}</span>
-          </button>
-        ))}
-        <Separator orientation="vertical" className="h-8 mx-1" />
-        {stats.active_queue > 0 && (
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary/5 border border-primary/20">
-            <Loader2 className="h-3.5 w-3.5 text-primary animate-spin" />
-            <span className="text-xs font-medium text-muted-foreground">File</span>
-            <span className="text-sm font-bold text-primary">{stats.active_queue}</span>
-          </div>
-        )}
-        {stats.avg_prep_time > 0 && (
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 border border-blue-200">
-            <Timer className="h-3.5 w-3.5 text-blue-500" />
-            <span className="text-xs font-medium text-muted-foreground">Moy.</span>
-            <span className="text-sm font-bold text-blue-600">{stats.avg_prep_time}min</span>
-          </div>
-        )}
-        {stats.overdue_count > 0 && (
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 border border-red-200">
-            <AlertTriangle className="h-3.5 w-3.5 text-red-500 animate-pulse" />
-            <span className="text-xs font-semibold text-red-600">{stats.overdue_count} retard</span>
-          </div>
-        )}
-        {stats.sla_compliance != null && (
-          <div className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border ${stats.sla_compliance >= 80 ? 'bg-emerald-50 border-emerald-200' : stats.sla_compliance >= 50 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'}`}>
-            <TrendingUp className={`h-3.5 w-3.5 ${stats.sla_compliance >= 80 ? 'text-emerald-600' : stats.sla_compliance >= 50 ? 'text-amber-600' : 'text-red-600'}`} />
-            <span className="text-xs font-medium text-muted-foreground">SLA</span>
-            <span className={`text-sm font-bold ${stats.sla_compliance >= 80 ? 'text-emerald-600' : stats.sla_compliance >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{stats.sla_compliance}%</span>
-          </div>
-        )}
-        {stats.performance_pct > 0 && (
-          <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-50 border border-violet-200">
-            <BarChart3 className="h-3.5 w-3.5 text-violet-500" />
-            <span className="text-xs font-medium text-muted-foreground">Perf.</span>
-            <span className="text-sm font-bold text-violet-600">{stats.performance_pct}%</span>
-          </div>
-        )}
-      </div>
-    </div>
+    <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+      {stats.overdue_count > 0 ? <span className="font-semibold text-destructive">{stats.overdue_count} en retard</span> : null}
+      {facts.map(([value, label]) => <span key={label}><b className="font-semibold tabular-nums text-foreground">{value}</b> {label}</span>)}
+    </p>
   );
 });
 
@@ -339,31 +250,31 @@ const DepartmentTabs = React.memo(function DepartmentTabs({ departments, orders,
   }, [slaSummary]);
 
   return (
-    <div className="shrink-0 border-b bg-muted/10 px-6 py-2">
+    <div className="min-w-0">
       <div className="flex items-center gap-1.5 overflow-x-auto">
         <button onClick={() => onSelect('all')}
-          className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shrink-0 ${activeDept === 'all' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+          className={`h-11 rounded-lg border bg-card px-4 text-sm font-medium transition-colors shrink-0 ${activeDept === 'all' ? 'border-primary !bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
           Tous
         </button>
         {departments.filter(d => d.is_active).map(dept => {
           const deptOrderCount = orders.filter(o => (o.department || 'kitchen').toLowerCase() === dept.name.toLowerCase()).length;
           const heat = deptHeatMap[dept.name.toLowerCase()];
           const sla = slaMap[dept.name.toLowerCase()];
-          const busyColor = heat?.busy_level === 'overloaded' ? 'bg-red-500' : heat?.busy_level === 'very_busy' ? 'bg-orange-400' : heat?.busy_level === 'busy' ? 'bg-amber-400' : 'bg-emerald-400';
+          const busyColor = heat?.busy_level === 'overloaded' ? 'bg-destructive' : heat?.busy_level === 'very_busy' ? 'bg-warning/70' : heat?.busy_level === 'busy' ? 'bg-warning/70' : 'bg-success/70';
           return (
             <button key={dept.id} onClick={() => onSelect(dept.name.toLowerCase())}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shrink-0 flex items-center gap-1.5 ${activeDept === dept.name.toLowerCase() ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-              {dept.icon && <span>{dept.icon}</span>}
+              className={`h-11 rounded-lg border bg-card px-4 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5 ${activeDept === dept.name.toLowerCase() ? 'border-primary !bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+              
               {dept.name}
-              {deptOrderCount > 0 && <span className={`text-[10px] px-1.5 rounded-full font-bold ${activeDept === dept.name.toLowerCase() ? 'bg-white/20' : 'bg-muted'}`}>{deptOrderCount}</span>}
+              {deptOrderCount > 0 && <span className={`text-xs px-1.5 rounded-full font-bold ${activeDept === dept.name.toLowerCase() ? 'bg-white/20' : 'bg-muted'}`}>{deptOrderCount}</span>}
               {heat && <span className={`w-2 h-2 rounded-full ${busyColor} shrink-0`} title={`${heat.busy_level} — ${heat.current_load} en cours`} />}
-              {sla && sla.sla_pct < 100 && <span className={`text-[10px] font-bold ${sla.sla_pct >= 80 ? 'text-emerald-600' : sla.sla_pct >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{sla.sla_pct}%</span>}
+              {sla && sla.sla_pct < 100 && <span className={`text-xs font-bold ${sla.sla_pct >= 80 ? 'text-success' : sla.sla_pct >= 50 ? 'text-warning' : 'text-destructive'}`}>{sla.sla_pct}%</span>}
             </button>
           );
         })}
         <button onClick={onAddDept}
-          className="px-2 py-1.5 rounded-lg text-xs font-medium transition-all duration-200 shrink-0 text-muted-foreground hover:bg-primary/10 hover:text-primary border border-dashed border-muted-foreground/30 hover:border-primary/50"
-          title="Ajouter un département">
+          className="h-11 w-11 flex items-center justify-center rounded-lg transition-colors shrink-0 text-muted-foreground hover:bg-primary/10 hover:text-primary border border-dashed border-muted-foreground/30 hover:border-primary/50"
+          title="Ajouter un département" aria-label="Ajouter un département">
           <Plus className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -374,12 +285,12 @@ const DepartmentTabs = React.memo(function DepartmentTabs({ departments, orders,
 function FilterPanel({ show, departments, filterPriority, setFilterPriority, filterServer, setFilterServer, filterOverdueOnly, setFilterOverdueOnly, onReset }) {
   if (!show) return null;
   return (
-    <div className="shrink-0 border-b bg-muted/5 px-6 py-3 animate-in slide-in-from-top-2 duration-200">
+    <div className="shrink-0 rounded-xl border bg-card px-4 py-3">
       <div className="flex items-center gap-4 flex-wrap">
         <div className="flex items-center gap-2">
-          <Label className="text-xs text-muted-foreground">Priorité</Label>
+          <Label className="text-sm text-muted-foreground">Priorité</Label>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-10 w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Toutes</SelectItem>
               <SelectItem value="low">Faible</SelectItem>
@@ -390,16 +301,16 @@ function FilterPanel({ show, departments, filterPriority, setFilterPriority, fil
           </Select>
         </div>
         <div className="flex items-center gap-2">
-          <Label className="text-xs text-muted-foreground">Serveur</Label>
-          <Input className="h-8 w-36 text-xs" placeholder="Nom du serveur..." value={filterServer} onChange={e => setFilterServer(e.target.value)} />
+          <Label className="text-sm text-muted-foreground">Serveur</Label>
+          <Input className="h-10 w-44" placeholder="Nom du serveur..." value={filterServer} onChange={e => setFilterServer(e.target.value)} />
         </div>
         <div className="flex items-center gap-2">
-          <Switch checked={filterOverdueOnly} onCheckedChange={setFilterOverdueOnly} className="scale-75" />
-          <Label className="text-xs text-muted-foreground cursor-pointer" onClick={() => setFilterOverdueOnly(p => !p)}>
-            <AlertTriangle className="h-3 w-3 inline mr-1 text-red-500" /> En retard uniquement
+          <Switch checked={filterOverdueOnly} onCheckedChange={setFilterOverdueOnly} />
+          <Label className="text-sm text-muted-foreground cursor-pointer" onClick={() => setFilterOverdueOnly(p => !p)}>
+            <AlertTriangle className="h-3 w-3 inline mr-1 text-destructive" /> En retard uniquement
           </Label>
         </div>
-        <Button variant="ghost" size="sm" className="h-8 text-xs text-muted-foreground" onClick={onReset}>
+        <Button variant="ghost" className="h-10 text-sm text-muted-foreground" onClick={onReset}>
           <X className="h-3 w-3 mr-1" /> Réinitialiser
         </Button>
       </div>
@@ -407,26 +318,28 @@ function FilterPanel({ show, departments, filterPriority, setFilterPriority, fil
   );
 }
 
-const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart, onReady, onServe, onComplete, onView, onPrint, onCancel, overdueThreshold, selectedIds, onSelect, onDrop, dragOverCol, setDragOverCol }) {
+const ALL_LABELS = { pending: 'Tout commencer', preparing: 'Tout est prêt', ready: 'Tout est servi' };
+
+const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart, onReady, onServe, onComplete, onView, onPrint, onCancel, overdueThreshold, selectedIds, onSelect, onDrop, dragOverCol, setDragOverCol, onAll }) {
   const cfg = STATUS_CONFIG[colKey];
   const isDragOver = dragOverCol === colKey;
   return (
-    <div className="flex flex-col min-h-0">
-      <div className={`flex items-center justify-between px-3 py-2.5 rounded-t-xl ${cfg.color} text-white transition-colors`}>
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-sm">{cfg.label}</span>
-          <Badge className="bg-white/25 text-white text-xs font-bold">{orders.length}</Badge>
-        </div>
+    <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/50" aria-label={cfg.label}>
+      <div className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
+        <span className={`h-3 w-3 rounded-full ${cfg.color}`} />
+        <span className="text-base font-bold">{cfg.label}</span>
+        <span className="rounded-md bg-muted px-2 py-0.5 text-sm font-bold tabular-nums">{orders.length}</span>
+        {onAll && orders.length > 1 ? <button type="button" onClick={onAll} className="ml-auto h-10 rounded-lg px-3 text-sm font-semibold text-primary-text hover:bg-primary-soft">{ALL_LABELS[colKey]}</button> : null}
       </div>
       <ScrollArea
-        className={`flex-1 rounded-b-xl border border-t-0 transition-colors duration-200 ${isDragOver ? 'bg-primary/5 border-primary/30 ring-2 ring-primary/20' : 'bg-muted/10'}`}
+        className={`min-h-0 flex-1 transition-colors ${isDragOver ? 'bg-primary-soft' : ''}`}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDragOverCol(colKey); }}
         onDragLeave={() => setDragOverCol(null)}
         onDrop={(e) => { e.preventDefault(); setDragOverCol(null); try { const data = JSON.parse(e.dataTransfer.getData('application/kitchen-order')); if (data?.id) onDrop(data.id, colKey); } catch {} }}
       >
-        <div className="p-2 space-y-2">
+        <div className="space-y-2.5 p-2.5">
           {orders.length === 0 ? (
-            <div className={`text-center py-10 text-xs text-muted-foreground/60 ${isDragOver ? 'text-primary font-medium' : ''}`}>
+            <div className={`py-12 text-center text-sm text-muted-foreground ${isDragOver ? 'text-primary font-medium' : ''}`}>
               {isDragOver ? 'Déposez ici' : 'Aucune commande'}
             </div>
           ) : (
@@ -439,7 +352,7 @@ const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart,
           )}
         </div>
       </ScrollArea>
-    </div>
+    </section>
   );
 });
 
@@ -457,16 +370,16 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
           <SheetTitle className="flex items-center gap-2">
             Commande {order.sale_id ? `#${order.sale_id}` : `#${order.id}`}
           </SheetTitle>
-          <SheetDescription>Table {order.table_number || '—'} · {cfg.label}</SheetDescription>
+          <SheetDescription>{placeOf(order)} · {cfg.label}</SheetDescription>
         </SheetHeader>
 
         <div className="grid grid-cols-2 gap-3 mt-4">
           {[
             { label: 'Commande', value: `#${order.sale_id || order.id}` },
-            { label: 'Table', value: order.table_number || '—' },
+            { label: 'Table', value: placeOf(order) },
             { label: 'Priorité', value: pri.label, className: pri.color },
             { label: 'Département', value: `${getDeptIcon(order.department)} ${order.department || 'kitchen'}` },
-            { label: 'Créée le', value: order.created_at ? new Date(order.created_at).toLocaleString('fr-FR') : '—' },
+            { label: 'Créée le', value: order.created_at ? fromDb(order.created_at).toLocaleString('fr-FR') : '—' },
             { label: 'Temps écoulé', value: elapsed.text, className: elapsed.color },
             order.server_name && { label: 'Serveur', value: order.server_name },
             order.customer_name && { label: 'Client', value: order.customer_name },
@@ -489,7 +402,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
               <div key={idx} className="flex items-start justify-between p-2.5 rounded-lg border bg-muted/30">
                 <div>
                   <span className="font-medium text-sm">{item.quantity}x {item.name || item.product_name}</span>
-                  {item.special_instructions && <p className="text-xs text-orange-600 italic mt-0.5">{item.special_instructions}</p>}
+                  {item.special_instructions && <p className="text-xs text-warning italic mt-0.5">{item.special_instructions}</p>}
                 </div>
               </div>
             ))}
@@ -501,13 +414,13 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
             <Separator className="my-4" />
             <div>
               <h4 className="font-medium mb-2 text-sm">Notes</h4>
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-800">{order.notes}</div>
+              <div className="p-3 bg-warning-soft border border-warning/30 rounded-xl text-sm text-warning">{order.notes}</div>
             </div>
           </>
         )}
 
         {order.cancel_reason && (
-          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+          <div className="mt-4 p-3 bg-destructive-soft border border-destructive/30 rounded-xl text-sm text-destructive">
             <strong>Raison d'annulation:</strong> {order.cancel_reason}
           </div>
         )}
@@ -517,7 +430,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
         <div className="flex flex-wrap gap-2">
           {cfg.next && (
             <Button onClick={() => { onStatusChange(order.id, cfg.next); onClose(); }}
-              className={`flex-1 ${cfg.next === 'ready' ? 'bg-blue-600 hover:bg-blue-700' : cfg.next === 'served' ? 'bg-green-600 hover:bg-green-700' : cfg.next === 'completed' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-amber-500 hover:bg-amber-600'}`}>
+              className={`flex-1 ${cfg.next === 'ready' ? 'bg-primary hover:bg-primary/90' : cfg.next === 'served' ? 'bg-success hover:bg-success/90' : cfg.next === 'completed' ? 'bg-success hover:bg-success/90' : 'bg-warning hover:bg-warning/90'}`}>
               {cfg.nextIcon && <cfg.nextIcon className="h-4 w-4 mr-1" />} {cfg.nextLabel}
             </Button>
           )}
@@ -538,52 +451,52 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
 function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAnalytics, stats }) {
   const [analyticsTab, setAnalyticsTab] = useState('departments');
   return (
-    <div className="flex-1 overflow-auto px-6 py-4">
+    <div className="flex-1 overflow-auto">
       <div className="flex items-center gap-3 mb-4">
         <ClipboardCheck className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-bold">Analytiques Cuisine</h2>
+        <h2 className="text-lg font-bold">Statistiques de la cuisine</h2>
       </div>
       <Tabs value={analyticsTab} onValueChange={setAnalyticsTab}>
         <TabsList className="mb-4">
-          <TabsTrigger value="departments" className="text-xs"><BarChart3 className="h-3.5 w-3.5 mr-1" /> Départements</TabsTrigger>
-          <TabsTrigger value="employees" className="text-xs"><Users className="h-3.5 w-3.5 mr-1" /> Employés</TabsTrigger>
-          <TabsTrigger value="products" className="text-xs"><Package className="h-3.5 w-3.5 mr-1" /> Produits</TabsTrigger>
-          <TabsTrigger value="sla" className="text-xs"><Activity className="h-3.5 w-3.5 mr-1" /> SLA</TabsTrigger>
+          <TabsTrigger value="departments" className="text-sm"><BarChart3 className="h-3.5 w-3.5 mr-1" /> Départements</TabsTrigger>
+          <TabsTrigger value="employees" className="text-sm"><Users className="h-3.5 w-3.5 mr-1" /> Employés</TabsTrigger>
+          <TabsTrigger value="products" className="text-sm"><Package className="h-3.5 w-3.5 mr-1" /> Produits</TabsTrigger>
+          <TabsTrigger value="sla" className="text-sm"><Activity className="h-3.5 w-3.5 mr-1" /> Délais</TabsTrigger>
         </TabsList>
 
         <TabsContent value="departments">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(departmentStats || []).map(ds => {
-              const loadColor = ds.busy_level === 'overloaded' ? 'bg-red-500' : ds.busy_level === 'very_busy' ? 'bg-orange-400' : ds.busy_level === 'busy' ? 'bg-amber-400' : 'bg-emerald-400';
+              const loadColor = ds.busy_level === 'overloaded' ? 'bg-destructive' : ds.busy_level === 'very_busy' ? 'bg-warning/70' : ds.busy_level === 'busy' ? 'bg-warning/70' : 'bg-success/70';
               return (
-                <div key={ds.department} className="p-4 rounded-xl border bg-card shadow-sm hover:shadow-md transition-shadow">
+                <div key={ds.department} className="p-4 rounded-xl border bg-card">
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-xl">{ds.dept_icon || '📋'}</span>
                     <div>
-                      <h3 className="font-semibold text-sm">{ds.department}</h3>
-                      <p className="text-[10px] text-muted-foreground">SLA: {ds.sla_target_minutes}min</p>
+                      <h3 className="font-semibold text-sm">{ds.department === 'kitchen' ? 'Cuisine' : ds.department}</h3>
+                      <p className="text-[13px] text-muted-foreground">Objectif : {ds.sla_target_minutes} min</p>
                     </div>
-                    <Badge className={`ml-auto ${ds.busy_level === 'overloaded' ? 'bg-red-100 text-red-700' : ds.busy_level === 'very_busy' ? 'bg-orange-100 text-orange-700' : ds.busy_level === 'busy' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                    <Badge className={`ml-auto ${ds.busy_level === 'overloaded' ? 'bg-destructive-soft text-destructive' : ds.busy_level === 'very_busy' ? 'bg-warning-soft text-warning' : ds.busy_level === 'busy' ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
                       {ds.busy_level === 'overloaded' ? 'Surchargé' : ds.busy_level === 'very_busy' ? 'Très actif' : ds.busy_level === 'busy' ? 'Actif' : 'Normal'}
                     </Badge>
                   </div>
                   <div className="space-y-2">
-                    <div className="flex justify-between text-xs"><span className="text-muted-foreground">Charge</span><span className="font-medium">{ds.current_load} en cours</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Charge</span><span className="font-medium">{ds.current_load} en cours</span></div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden"><div className={`h-full rounded-full ${loadColor} transition-all`} style={{ width: `${ds.load_pct}%` }} /></div>
                     <div className="grid grid-cols-3 gap-2 text-center">
-                      <div><p className="text-lg font-bold text-amber-600">{ds.pending}</p><p className="text-[10px] text-muted-foreground">Attente</p></div>
-                      <div><p className="text-lg font-bold text-blue-600">{ds.preparing}</p><p className="text-[10px] text-muted-foreground">Cours</p></div>
-                      <div><p className="text-lg font-bold text-emerald-600">{ds.ready}</p><p className="text-[10px] text-muted-foreground">Prêt</p></div>
+                      <div><p className="text-lg font-bold text-warning">{ds.pending}</p><p className="text-[13px] text-muted-foreground">Attente</p></div>
+                      <div><p className="text-lg font-bold text-primary-text">{ds.preparing}</p><p className="text-[13px] text-muted-foreground">Cours</p></div>
+                      <div><p className="text-lg font-bold text-success">{ds.ready}</p><p className="text-[13px] text-muted-foreground">Prêt</p></div>
                     </div>
-                    <div className="flex justify-between text-xs pt-1 border-t">
+                    <div className="flex justify-between text-sm pt-1 border-t">
                       <span className="text-muted-foreground">Attente moy.</span><span className="font-medium">{ds.avg_wait_time}min</span>
                     </div>
-                    <div className="flex justify-between text-xs">
+                    <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Prépa. moy.</span><span className="font-medium">{ds.avg_prep_time}min</span>
                     </div>
                     {ds.overdue > 0 && (
-                      <div className="flex justify-between text-xs">
-                        <span className="text-red-500">En retard</span><span className="font-bold text-red-600">{ds.overdue}</span>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-destructive">En retard</span><span className="font-bold text-destructive">{ds.overdue}</span>
                       </div>
                     )}
                   </div>
@@ -598,25 +511,25 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
           <div className="rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
-                <th className="text-left px-4 py-3 font-medium text-xs text-muted-foreground">Serveur</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Total</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Terminées</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Actives</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Annulées</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Prépa. moy.</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Taux</th>
+                <th className="text-left px-4 py-3 font-medium text-sm text-muted-foreground">Serveur</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Total</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Terminées</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Actives</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Annulées</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Prépa. moy.</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Taux</th>
               </tr></thead>
               <tbody>
                 {(employeeStats || []).map(es => (
                   <tr key={es.server_name} className="border-t hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3 font-medium flex items-center gap-2"><User className="h-4 w-4 text-muted-foreground" /> {es.server_name}</td>
                     <td className="text-center px-4 py-3 font-bold">{es.total_orders}</td>
-                    <td className="text-center px-4 py-3 text-emerald-600 font-medium">{es.completed}</td>
-                    <td className="text-center px-4 py-3 text-blue-600 font-medium">{es.active}</td>
-                    <td className="text-center px-4 py-3 text-red-500 font-medium">{es.cancelled}</td>
+                    <td className="text-center px-4 py-3 text-success font-medium">{es.completed}</td>
+                    <td className="text-center px-4 py-3 text-primary-text font-medium">{es.active}</td>
+                    <td className="text-center px-4 py-3 text-destructive font-medium">{es.cancelled}</td>
                     <td className="text-center px-4 py-3">{es.avg_prep_time}min</td>
                     <td className="text-center px-4 py-3">
-                      <span className={`font-bold ${es.completion_rate >= 80 ? 'text-emerald-600' : es.completion_rate >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{es.completion_rate}%</span>
+                      <span className={`font-bold ${es.completion_rate >= 80 ? 'text-success' : es.completion_rate >= 50 ? 'text-warning' : 'text-destructive'}`}>{es.completion_rate}%</span>
                     </td>
                   </tr>
                 ))}
@@ -630,18 +543,18 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
           <div className="rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
-                <th className="text-left px-4 py-3 font-medium text-xs text-muted-foreground">Produit</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Préparé</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Terminé</th>
-                <th className="text-center px-4 py-3 font-medium text-xs text-muted-foreground">Annulé</th>
+                <th className="text-left px-4 py-3 font-medium text-sm text-muted-foreground">Produit</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Préparé</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Terminé</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Annulé</th>
               </tr></thead>
               <tbody>
                 {(productAnalytics || []).map((pa, i) => (
                   <tr key={i} className="border-t hover:bg-muted/30 transition-colors">
                     <td className="px-4 py-3 font-medium">{pa.product_name}</td>
                     <td className="text-center px-4 py-3 font-bold">{pa.times_prepared}</td>
-                    <td className="text-center px-4 py-3 text-emerald-600">{pa.completed}</td>
-                    <td className="text-center px-4 py-3 text-red-500">{pa.cancelled}</td>
+                    <td className="text-center px-4 py-3 text-success">{pa.completed}</td>
+                    <td className="text-center px-4 py-3 text-destructive">{pa.cancelled}</td>
                   </tr>
                 ))}
                 {(!productAnalytics || productAnalytics.length === 0) && <tr><td colSpan={4} className="text-center py-8 text-muted-foreground text-sm">Aucune donnée produit</td></tr>}
@@ -653,19 +566,19 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
         <TabsContent value="sla">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(slaSummary || []).map(s => (
-              <div key={s.department} className={`p-5 rounded-xl border shadow-sm ${s.sla_pct >= 80 ? 'bg-emerald-50/50 border-emerald-200' : s.sla_pct >= 50 ? 'bg-amber-50/50 border-amber-200' : 'bg-red-50/50 border-red-200'}`}>
+              <div key={s.department} className={`p-5 rounded-xl border shadow-sm ${s.sla_pct >= 80 ? 'bg-success-soft border-success/30' : s.sla_pct >= 50 ? 'bg-warning-soft border-warning/30' : 'bg-destructive-soft border-destructive/30'}`}>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-sm">{s.department}</h3>
-                  <span className={`text-2xl font-extrabold ${s.sla_pct >= 80 ? 'text-emerald-600' : s.sla_pct >= 50 ? 'text-amber-600' : 'text-red-600'}`}>{s.sla_pct}%</span>
+                  <h3 className="font-semibold text-sm">{s.department === 'kitchen' ? 'Cuisine' : s.department}</h3>
+                  <span className={`text-2xl font-extrabold ${s.sla_pct >= 80 ? 'text-success' : s.sla_pct >= 50 ? 'text-warning' : 'text-destructive'}`}>{s.sla_pct}%</span>
                 </div>
-                <p className="text-xs text-muted-foreground mb-2">Cible: {s.sla_target_minutes}min</p>
-                <div className="h-3 bg-white rounded-full overflow-hidden shadow-inner">
-                  <div className={`h-full rounded-full transition-all duration-500 ${s.sla_pct >= 80 ? 'bg-emerald-500' : s.sla_pct >= 50 ? 'bg-amber-500' : 'bg-red-500'}`} style={{ width: `${s.sla_pct}%` }} />
+                <p className="text-sm text-muted-foreground mb-2">Objectif : {s.sla_target_minutes} min</p>
+                <div className="h-3 bg-card rounded-full overflow-hidden shadow-inner">
+                  <div className={`h-full rounded-full transition-all duration-500 ${s.sla_pct >= 80 ? 'bg-success' : s.sla_pct >= 50 ? 'bg-warning' : 'bg-destructive'}`} style={{ width: `${s.sla_pct}%` }} />
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-2">{s.within_sla}/{s.finished} commandes dans les temps</p>
+                <p className="text-[13px] text-muted-foreground mt-2">{s.within_sla}/{s.finished} commandes dans les temps</p>
               </div>
             ))}
-            {(!slaSummary || slaSummary.length === 0) && <p className="text-sm text-muted-foreground col-span-full text-center py-8">Aucune donnée SLA</p>}
+            {(!slaSummary || slaSummary.length === 0) && <p className="text-sm text-muted-foreground col-span-full text-center py-8">Aucune commande terminée pour le moment</p>}
           </div>
         </TabsContent>
       </Tabs>
@@ -675,12 +588,12 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
 
 function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryStatus, historyPage, setHistoryPage, historyDateFrom, setHistoryDateFrom, historyDateTo, setHistoryDateTo, historyDept, setHistoryDept, historyPriority, setHistoryPriority, departments, onLoad, onExport }) {
   return (
-    <div className="flex-1 overflow-auto px-6 py-4">
+    <div className="flex-1 overflow-auto">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <History className="h-5 w-5 text-muted-foreground" />
         <h2 className="text-lg font-bold">Historique</h2>
         <Select value={historyStatus} onValueChange={setHistoryStatus}>
-          <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-40 h-11 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Tous statuts</SelectItem>
             <SelectItem value="completed">Terminées</SelectItem>
@@ -689,14 +602,14 @@ function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryS
           </SelectContent>
         </Select>
         <Select value={historyDept} onValueChange={setHistoryDept}>
-          <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-40 h-11 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous départs.</SelectItem>
+            <SelectItem value="all">Tous les postes</SelectItem>
             {(departments || []).filter(d => d.is_active).map(d => <SelectItem key={d.id} value={d.name.toLowerCase()}>{d.icon} {d.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={historyPriority} onValueChange={setHistoryPriority}>
-          <SelectTrigger className="w-28 h-8 text-xs"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-28 h-10 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Toutes prios</SelectItem>
             <SelectItem value="urgent">Urgente</SelectItem>
@@ -705,12 +618,12 @@ function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryS
             <SelectItem value="low">Faible</SelectItem>
           </SelectContent>
         </Select>
-        <Input type="date" className="h-8 w-36 text-xs" value={historyDateFrom} onChange={e => setHistoryDateFrom(e.target.value)} />
-        <Input type="date" className="h-8 w-36 text-xs" value={historyDateTo} onChange={e => setHistoryDateTo(e.target.value)} />
-        <Button size="sm" variant="outline" className="h-8" onClick={onLoad} disabled={historyLoading}>
+        <Input type="date" className="h-10 w-36 text-sm" value={historyDateFrom} onChange={e => setHistoryDateFrom(e.target.value)} />
+        <Input type="date" className="h-10 w-36 text-sm" value={historyDateTo} onChange={e => setHistoryDateTo(e.target.value)} />
+        <Button size="sm" variant="outline" className="h-10" onClick={onLoad} disabled={historyLoading}>
           <RotateCcw className={`h-3.5 w-3.5 mr-1 ${historyLoading ? 'animate-spin' : ''}`} /> Charger
         </Button>
-        <Button size="sm" variant="outline" className="h-8" onClick={onExport} disabled={!historyOrders.length}>
+        <Button size="sm" variant="outline" className="h-10" onClick={onExport} disabled={!historyOrders.length}>
           <Download className="h-3.5 w-3.5 mr-1" /> CSV
         </Button>
       </div>
@@ -732,25 +645,25 @@ function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryS
                   <div className="flex items-center justify-between mb-1.5">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm">#{order.sale_id || order.id}</span>
-                      {order.table_number && <span className="text-xs font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">T{order.table_number}</span>}
+                      {order.table_number && <span className="text-sm font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">{placeOf(order)}</span>}
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Badge className={`${cfg.color} text-white text-[10px] px-1.5 py-0`}>{cfg.label}</Badge>
-                      <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${pri.color}`}><PriIcon className="h-2.5 w-2.5" /> {pri.label}</span>
+                      <Badge className={`${cfg.color} text-white text-[13px] px-1.5 py-0`}>{cfg.label}</Badge>
+                      <span className={`inline-flex items-center gap-0.5 text-[13px] font-semibold ${pri.color}`}><PriIcon className="h-2.5 w-2.5" /> {pri.label}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-                    <span>{order.created_at ? new Date(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
+                    <span>{order.created_at ? fromDb(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
                     <span>·</span>
                     <span>{order.server_name || '—'}</span>
                     {order.department && <span>· {order.department}</span>}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-sm text-muted-foreground">
                     {(order.items || []).length} article(s)
                     {order._elapsed && order._elapsed.text !== '—' && <span> · {order._elapsed.text}</span>}
                     {order.total > 0 && <span> · {Number(order.total).toFixed(2)} {getCurrencySymbol('TND')}</span>}
                   </div>
-                  {order.cancel_reason && <p className="text-[11px] text-red-600 mt-1.5 italic truncate">{order.cancel_reason}</p>}
+                  {order.cancel_reason && <p className="text-[13px] text-destructive mt-1.5 italic truncate">{order.cancel_reason}</p>}
                 </div>
               );
             })}
@@ -908,8 +821,8 @@ export default function Kitchen() {
     const onCreated = (order) => {
       setOrders(prev => { const exists = prev.some(o => o.id === order.id); if (exists) return prev; return [order, ...prev]; });
       playSound(order.priority === 'urgent' ? 'urgent' : 'new');
-      toast({ title: 'Nouvelle commande', description: `Table ${order.table_number || '—'} — ${order.department || 'Cuisine'}` });
-      showDesktopNotification('Nouvelle commande', `Table ${order.table_number || '—'} — ${order.department || 'Cuisine'}`);
+      toast({ title: 'Nouvelle commande', description: `${placeOf(order)} — ${order.department || 'Cuisine'}` });
+      showDesktopNotification('Nouvelle commande', `${placeOf(order)} — ${order.department || 'Cuisine'}`);
     };
     const onUpdated = (order) => { setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...order } : o)); };
     const onCancelled = (order) => { setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...order } : o)); playSound('cancelled'); };
@@ -929,6 +842,8 @@ export default function Kitchen() {
     try {
       await window.electronAPI.updateKitchenOrderStatus(orderId, newStatus);
       if (newStatus === 'ready') playSound('ready');
+      // The broadcast also updates the other screens; this one never waits for it.
+      await loadOrders();
     } catch (e) {
       toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
       await loadOrders();
@@ -961,8 +876,9 @@ export default function Kitchen() {
       await window.electronAPI.cancelKitchenOrder(cancelTarget.id, cancelReason);
       toast({ title: 'Commande annulée' });
       setCancelDialogOpen(false); setCancelTarget(null); setCancelReason(''); setDrawerOpen(false);
+      await loadOrders();
     } catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
-  }, [cancelTarget, cancelReason, toast]);
+  }, [cancelTarget, cancelReason, toast, loadOrders]);
 
   const toggleSelect = useCallback((orderId) => {
     setSelectedIds(prev => {
@@ -998,12 +914,12 @@ export default function Kitchen() {
       p(`${getDeptIcon(order.department)}  COMMANDE CUISINE  ${getDeptIcon(order.department)}`, 'center', true);
       doubleSep();
       p(`Commande: #${order.sale_id || order.id}`, 'center', true);
-      p(`Table: ${escapeHtml(order.table_number || '—')}`, 'center', true);
+      p(escapeHtml(placeOf(order)), 'center', true);
       sep();
       if (order.server_name) p(`Serveur:  ${escapeHtml(order.server_name)}`, 'left');
       if (order.customer_name) p(`Client:   ${escapeHtml(order.customer_name)}`, 'left');
       if (order.department) p(`Départ.:  ${escapeHtml(order.department)}`, 'left');
-      p(`Heure:    ${new Date(order.created_at).toLocaleTimeString('fr-FR')}`, 'left');
+      p(`Heure:    ${fromDb(order.created_at).toLocaleTimeString('fr-FR')}`, 'left');
       if (order.estimated_minutes) p(`Estimé:   ~${order.estimated_minutes} min`, 'left');
       const priLabel = PRIORITY_MAP[order.priority]?.label || 'Normal';
       p(`Priorité: ${priLabel}`, 'left');
@@ -1070,7 +986,7 @@ export default function Kitchen() {
       o.sale_id || o.id, o.table_number || '', STATUS_CONFIG[o.status]?.label || o.status,
       PRIORITY_MAP[o.priority]?.label || o.priority, o.server_name || '', o.customer_name || '',
       o.department || '', (o.items || []).length, o.total || 0,
-      o.created_at ? new Date(o.created_at).toLocaleString('fr-FR') : '', o._elapsed?.text || ''
+      o.created_at ? fromDb(o.created_at).toLocaleString('fr-FR') : '', o._elapsed?.text || ''
     ]);
     exportToCsv(`kitchen-history-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
     toast({ title: 'Export CSV généré' });
@@ -1107,7 +1023,7 @@ export default function Kitchen() {
       const pa = ['low', 'normal', 'high', 'urgent'].indexOf(a.priority);
       const pb = ['low', 'normal', 'high', 'urgent'].indexOf(b.priority);
       if (pa !== pb) return pb - pa;
-      return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+      return fromDb(a.created_at || 0) - fromDb(b.created_at || 0);
     });
   }, [orders, search, activeDept, filterPriority, filterServer, filterOverdueOnly, overdueThreshold]);
 
@@ -1121,11 +1037,11 @@ export default function Kitchen() {
     pending: orders.filter(o => o.status === 'pending').length,
     preparing: orders.filter(o => o.status === 'preparing').length,
     ready: orders.filter(o => o.status === 'ready').length,
-    served: orders.filter(o => o.status === 'served').length,
-    completed: orders.filter(o => o.status === 'completed').length,
-    cancelled: orders.filter(o => o.status === 'cancelled').length,
-    total: orders.length,
-  }), [orders]);
+    served: stats.served ?? orders.filter(o => o.status === 'served').length,
+    completed: stats.completed ?? orders.filter(o => o.status === 'completed').length,
+    cancelled: stats.cancelled ?? orders.filter(o => o.status === 'cancelled').length,
+    total: orders.length, // finished orders leave the active list: the totals know them
+  }), [orders, stats]);
 
   const pendingIds = useMemo(() => kanbanColumns.pending.map(o => o.id), [kanbanColumns.pending]);
   const preparingIds = useMemo(() => kanbanColumns.preparing.map(o => o.id), [kanbanColumns.preparing]);
@@ -1135,63 +1051,46 @@ export default function Kitchen() {
   if (loading) return <SkeletonKitchen />;
 
   return (
-    <div ref={mainRef} className="flex flex-col h-[calc(100vh-4rem)]">
-      <div className="shrink-0 border-b bg-card px-6 py-3 shadow-sm">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shadow-sm">
-              <ChefHat className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold leading-tight tracking-tight">Cuisine</h1>
-              <p className="text-xs text-muted-foreground">{statsBar.total} commande(s) aujourd'hui</p>
-            </div>
-            {statsBar.pending > 0 && <Badge className="bg-amber-500 text-white animate-pulse ml-2 shadow-sm">{statsBar.pending} en attente</Badge>}
-          </div>
-          <div className="flex items-center gap-2">
-            <Tabs value={view} onValueChange={setView} className="mr-2">
-              <TabsList className="h-9">
-                <TabsTrigger value="kanban" className="h-7 text-xs px-3"><ChefHat className="h-3.5 w-3.5 mr-1" /> KDS</TabsTrigger>
-                <TabsTrigger value="history" className="h-7 text-xs px-3"><History className="h-3.5 w-3.5 mr-1" /> Historique</TabsTrigger>
-                <TabsTrigger value="analytics" className="h-7 text-xs px-3"><BarChart3 className="h-3.5 w-3.5 mr-1" /> Stats</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            {view === 'kanban' && (
-              <>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Table, serveur, article..." className="pl-9 h-9 w-52 text-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
-                </div>
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-32 h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">Actives</SelectItem>
-                    <SelectItem value="all">Toutes</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant={showFilters ? 'default' : 'outline'} size="sm" className="h-9" onClick={() => setShowFilters(p => !p)}>
-                  <SlidersHorizontal className="h-4 w-4 mr-1" /> Filtres
-                </Button>
-              </>
-            )}
-            <Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={() => setSoundEnabled(p => !p)} aria-label={soundEnabled ? 'Couper le son' : 'Activer le son'}>
-              {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-            </Button>
-            <Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={toggleFullscreen} aria-label="Plein écran">
-              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </Button>
-            <Button variant="outline" size="sm" className="h-9" onClick={loadOrders}>
-              <RotateCcw className="h-4 w-4 mr-1" /> Actualiser
-            </Button>
-          </div>
+    <div ref={mainRef} className="flex h-full min-h-[560px] flex-col gap-3 bg-background">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div className="mr-auto">
+          <h1 className="text-2xl font-bold leading-tight tracking-tight">Cuisine</h1>
+          <StatsBar statsBar={statsBar} stats={stats} />
+        </div>
+        <PageTabs
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: 'kanban', label: 'Commandes', icon: ChefHat },
+            { id: 'history', label: 'Historique', icon: History },
+            { id: 'analytics', label: 'Statistiques', icon: BarChart3 },
+          ]}
+        />
+        <div className="flex gap-1.5">
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => setSoundEnabled(p => !p)} aria-label={soundEnabled ? 'Couper le son' : 'Activer le son'}>
+            {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+          </Button>
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={loadOrders} aria-label="Actualiser"><RotateCcw className="h-5 w-5" /></Button>
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={toggleFullscreen} aria-label="Plein écran">
+            {fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+          </Button>
         </div>
       </div>
 
-      <StatsBar statsBar={statsBar} stats={stats} onNavigate={(f) => { setStatusFilter('all'); setActiveDept('all'); setView('kanban'); }} />
-
-      {view === 'kanban' && (
-        <DepartmentTabs departments={departments} orders={orders} departmentStats={departmentStats} slaSummary={slaSummary} activeDept={activeDept} onSelect={setActiveDept} onAddDept={() => setShowDeptDialog(true)} />
-      )}
+      {view === 'kanban' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <DepartmentTabs departments={departments} orders={orders} departmentStats={departmentStats} slaSummary={slaSummary} activeDept={activeDept} onSelect={setActiveDept} onAddDept={() => setShowDeptDialog(true)} />
+          <SearchField value={search} onChange={setSearch} placeholder="Table, serveur, article…" className="ml-auto max-w-[230px]"  />
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-11 w-32 bg-card"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="active">Actives</SelectItem>
+              <SelectItem value="all">Toutes</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant={showFilters ? 'default' : 'outline'} className="h-11" onClick={() => setShowFilters(p => !p)}><SlidersHorizontal className="mr-1.5 h-4 w-4" /> Filtres</Button>
+        </div>
+      ) : null}
 
       <FilterPanel show={showFilters && view === 'kanban'} departments={departments}
         filterPriority={filterPriority} setFilterPriority={setFilterPriority}
@@ -1200,56 +1099,33 @@ export default function Kitchen() {
         onReset={resetFilters} />
 
       {view === 'kanban' && selectedCount > 0 && (
-        <div className="shrink-0 border-b bg-primary/5 px-6 py-2">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-primary">{selectedCount} sélectionnée(s)</span>
+        <div className="shrink-0 rounded-xl border border-primary bg-primary-soft px-4 py-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-primary-text">{selectedCount} sélectionnée(s)</span>
             <Separator orientation="vertical" className="h-5" />
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => batchUpdate([...selectedIds], 'preparing')}><Play className="h-3.5 w-3.5 mr-1" /> Commencer</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => batchUpdate([...selectedIds], 'ready')}><Check className="h-3.5 w-3.5 mr-1" /> Prêt</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => batchUpdate([...selectedIds], 'served')}><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Servi</Button>
-            <Button size="sm" variant="outline" className="h-8 text-xs text-destructive" onClick={() => { const first = orders.find(o => selectedIds.has(o.id)); if (first) { setCancelTarget(first); setCancelReason(''); setCancelDialogOpen(true); } }}><Ban className="h-3.5 w-3.5 mr-1" /> Annuler</Button>
-            <Button size="sm" variant="ghost" className="h-8 text-xs text-muted-foreground" onClick={() => { [...selectedIds].forEach(id => { const o = orders.find(x => x.id === id); if (o) printOrder(o); }); }}><Printer className="h-3.5 w-3.5 mr-1" /> Imprimer</Button>
-            <Button variant="ghost" size="sm" className="h-8 text-xs ml-auto" onClick={() => setSelectedIds(new Set())}><X className="h-3 w-3 mr-1" /> Tout désélectionner</Button>
-          </div>
-        </div>
-      )}
-
-      {view === 'kanban' && (pendingIds.length > 0 || preparingIds.length > 0 || readyIds.length > 0) && selectedCount === 0 && (
-        <div className="shrink-0 border-b bg-muted/10 px-6 py-2">
-          <div className="flex items-center gap-2">
-            {pendingIds.length > 0 && (
-              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => batchUpdate(pendingIds, 'preparing')}>
-                <Play className="h-3.5 w-3.5 mr-1" /> Tout commencer ({pendingIds.length})
-              </Button>
-            )}
-            {preparingIds.length > 0 && (
-              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => batchUpdate(preparingIds, 'ready')}>
-                <Check className="h-3.5 w-3.5 mr-1" /> Tout prêt ({preparingIds.length})
-              </Button>
-            )}
-            {readyIds.length > 0 && (
-              <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => batchUpdate(readyIds, 'served')}>
-                <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Tout servi ({readyIds.length})
-              </Button>
-            )}
+            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'preparing')}><Play className="h-3.5 w-3.5 mr-1" /> Commencer</Button>
+            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'ready')}><Check className="h-3.5 w-3.5 mr-1" /> Prêt</Button>
+            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'served')}><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Servi</Button>
+            <Button size="sm" variant="outline" className="h-10 text-destructive" onClick={() => { const first = orders.find(o => selectedIds.has(o.id)); if (first) { setCancelTarget(first); setCancelReason(''); setCancelDialogOpen(true); } }}><Ban className="h-3.5 w-3.5 mr-1" /> Annuler</Button>
+            <Button size="sm" variant="ghost" className="h-10 text-muted-foreground" onClick={() => { [...selectedIds].forEach(id => { const o = orders.find(x => x.id === id); if (o) printOrder(o); }); }}><Printer className="h-3.5 w-3.5 mr-1" /> Imprimer</Button>
+            <Button variant="ghost" size="sm" className="h-10 ml-auto" onClick={() => setSelectedIds(new Set())}><X className="h-3 w-3 mr-1" /> Tout désélectionner</Button>
           </div>
         </div>
       )}
 
       {view === 'kanban' && (
-        <div className="flex-1 overflow-auto px-4 py-4">
+        <div className="min-h-0 flex-1 overflow-auto">
           {filteredOrders.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full">
-              <div className="w-20 h-20 rounded-2xl bg-muted/30 flex items-center justify-center mb-4 shadow-inner">
-                <ChefHat className="h-10 w-10 text-muted-foreground/30" />
-              </div>
-              <h3 className="text-lg font-semibold text-muted-foreground mb-1">Aucune commande</h3>
-              <p className="text-sm text-muted-foreground/70">{search ? 'Aucun résultat pour cette recherche' : 'Aucune commande active en cuisine'}</p>
+              <ChefHat className="mb-3 h-10 w-10 text-muted-foreground" />
+              <h3 className="mb-1 text-lg font-semibold">Aucune commande</h3>
+              <p className="text-muted-foreground">{search ? 'Aucun résultat pour cette recherche' : 'Aucune commande active en cuisine'}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-full min-h-0">
+            <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-3">
               {['pending', 'preparing', 'ready'].map(col => (
                 <KanbanColumn key={col} colKey={col} orders={kanbanColumns[col]}
+                  onAll={() => batchUpdate(col === 'pending' ? pendingIds : col === 'preparing' ? preparingIds : readyIds, STATUS_CONFIG[col].next)}
                   onStart={(id) => updateStatus(id, 'preparing')} onReady={(id) => updateStatus(id, 'ready')}
                   onServe={(id) => updateStatus(id, 'served')} onComplete={(id) => updateStatus(id, 'completed')}
                   onView={(o) => { setSelectedOrder(o); setDrawerOpen(true); }}

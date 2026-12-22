@@ -4,6 +4,9 @@
  */
 
 const { ipcMain } = require('electron');
+const { sessionAuthor } = require('../security/session.cjs');
+const { POINTS_USED_SQL, movePoints } = require('../sales/loyalty.cjs');
+const { averageSaleSql, saleCountSql } = require('../sales/refundSale.cjs');
 
 const VALID_STATUSES = ['active', 'inactive', 'vip'];
 
@@ -33,9 +36,9 @@ function validatePhone(phone) {
 function recalculateStats(db, customerId) {
   return new Promise((resolve, reject) => {
     db.get(
-      `SELECT COUNT(*) as visit_count,
+      `SELECT ${saleCountSql()} as visit_count,
               COALESCE(SUM(total), 0) as total_spent,
-              COALESCE(AVG(total), 0) as average_ticket,
+              ${averageSaleSql()} as average_ticket,
               MAX(created_at) as last_visit_date
        FROM sales WHERE customer_id = ?`,
       [customerId],
@@ -50,6 +53,17 @@ function recalculateStats(db, customerId) {
 function registerCustomerHandlers(ipcMainInstance, databaseManager) {
   const db = databaseManager.getDatabase();
   if (!db) { console.warn('⚠️ Database not available for customer handlers'); return; }
+
+  // The audit entry names the session user, not who the screen says.
+  function authorArgs(event, channel, sentId) {
+    // (runs in a sqlite callback after the guard checked the session: never throw here)
+    try {
+      const author = sessionAuthor(event, channel, sentId);
+      return [author.id, author.name];
+    } catch {
+      return [0, 'System'];
+    }
+  }
 
   function logAudit(user_id, user_name, action_type, entity_id, new_value, notes) {
     try {
@@ -66,7 +80,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
   ipcMainInstance.handle('get-customers', () => {
     return new Promise((resolve, reject) => {
       db.all(
-        `SELECT id, name, email, phone, address, loyalty_points,
+        `SELECT id, name, email, phone, address, loyalty_points, ${POINTS_USED_SQL} AS loyalty_used,
                 total_spent, visit_count, last_visit_date,
                 notes, tags, is_active, created_at, updated_at
          FROM customers ORDER BY name ASC`,
@@ -150,7 +164,8 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
             console.error('Error adding customer:', err);
             reject(err);
           } else {
-            logAudit(customer.created_by || 0, customer.created_by_name || null, 'CUSTOMER_CREATE', this.lastID, { name: name.trim(), email: cleanEmail, phone: cleanPhone }, `Client "${name.trim()}" créé`);
+            logAudit(...authorArgs(event, 'add-customer', customer.created_by), 'CUSTOMER_CREATE', this.lastID, { name: name.trim(), email: cleanEmail, phone: cleanPhone }, `Client "${name.trim()}" créé`);
+            if (loyalty_points > 0) db.run("INSERT INTO loyalty_movements (customer_id, kind, points, label) VALUES (?, 'adjust', ?, 'Points de départ')", [this.lastID, loyalty_points]);
             console.log('✅ Customer added:', this.lastID, name.trim());
             resolve({ id: this.lastID, success: true });
           }
@@ -192,11 +207,21 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
       }
     }
 
+    // Points typed on the form go through the journal, like every other point.
+    const typed = Number(loyalty_points);
+    if (loyalty_points !== undefined && loyalty_points !== null && Number.isInteger(typed) && typed >= 0) {
+      const author = sessionAuthor(event, 'update-customer', customer.updated_by);
+      await databaseManager.runTransaction(async (tx) => {
+        const row = await tx.get('SELECT loyalty_points FROM customers WHERE id = ?', [id]);
+        if (row) await movePoints(tx, { customerId: id, kind: 'adjust', points: typed - (Number(row.loyalty_points) || 0), label: 'Fiche du client', userName: author.name });
+      });
+    }
+
     return new Promise((resolve, reject) => {
       db.run(
         `UPDATE customers SET
           name = ?, email = ?, phone = ?, address = ?,
-          loyalty_points = ?, notes = ?, tags = ?,
+          notes = ?, tags = ?,
           is_active = ?, updated_at = datetime('now')
          WHERE id = ?`,
         [
@@ -204,7 +229,6 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
           cleanEmail,
           cleanPhone || null,
           address || null,
-          loyalty_points || 0,
           notes || '',
           tags || '',
           is_active !== undefined ? (is_active ? 1 : 0) : 1,
@@ -215,7 +239,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
             console.error('Error updating customer:', err);
             reject(err);
           } else {
-            logAudit(customer.updated_by || 0, customer.updated_by_name || null, 'CUSTOMER_UPDATE', id, { name: name.trim(), email: cleanEmail, phone: cleanPhone, is_active }, `Client "${name.trim()}" modifié`);
+            logAudit(...authorArgs(event, 'update-customer', customer.updated_by), 'CUSTOMER_UPDATE', id, { name: name.trim(), email: cleanEmail, phone: cleanPhone, is_active }, `Client "${name.trim()}" modifié`);
             resolve({ success: true });
           }
         }
@@ -261,6 +285,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
           console.error('Error deleting customer:', err);
           reject(err);
         } else {
+          db.run('DELETE FROM loyalty_movements WHERE customer_id = ?', [id]);
           logAudit(0, 'System', 'CUSTOMER_DELETE', id, null, `Client #${id} supprimé`);
           console.log('✅ Customer deleted:', id);
           resolve({ success: true });
@@ -316,14 +341,14 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
       const visitFrequency = await new Promise((resolve, reject) => {
         db.get(
           `SELECT
-             COUNT(*) as total_visits,
+             ${saleCountSql()} as total_visits,
              MIN(created_at) as first_visit,
              MAX(created_at) as last_visit,
              CASE WHEN COUNT(*) > 1
                THEN ROUND(JULIANDAY('now') - JULIANDAY(MIN(created_at))) / COUNT(*)
                ELSE 0
              END as avg_days_between
-           FROM sales WHERE customer_id = ?`,
+           FROM sales WHERE customer_id = ? AND COALESCE(status, 'paid') != 'refund'`,
           [customerId],
           (err, row) => err ? reject(err) : resolve(row || { total_visits: 0, avg_days_between: 0 })
         );
@@ -350,7 +375,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
         db.all(
           `SELECT p.id, p.name, p.price as current_price,
                   SUM(si.quantity) as total_qty,
-                  COUNT(DISTINCT si.sale_id) as times_bought,
+                  COUNT(DISTINCT CASE WHEN si.quantity > 0 THEN si.sale_id END) as times_bought,
                   AVG(si.price) as avg_purchase_price,
                   MIN(si.price) as first_price,
                   MAX(s.created_at) as last_purchased_at
@@ -378,7 +403,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
     try {
       const activities = await new Promise((resolve, reject) => {
         db.all(
-          `SELECT 'purchase' as type, s.id as ref_id, s.total as amount, s.payment_method,
+          `SELECT CASE WHEN s.status = 'refund' THEN 'refund' ELSE 'purchase' END as type, s.id as ref_id, s.total as amount, s.payment_method,
                   s.created_at, s.notes
            FROM sales s WHERE s.customer_id = ?
            UNION ALL

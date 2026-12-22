@@ -10,11 +10,35 @@ const perfLogger = require('./PerfLogger');
 
 const logger = createLogger('POS Generator');
 
+/**
+ * The build-once cache (GENERATION_SPEED.md) is the DEFAULT for local builds since the
+ * real runs passed with it (M7 43/43, M6 81/81 in cached mode). GENERATE_MODE=legacy (or
+ * options.generateMode) brings back today's paths; an explicit useShellCache:false (the
+ * portal's "force a fresh build") still runs the full build.
+ */
+const generateModeOf = (options) => String(options.generateMode || process.env.GENERATE_MODE || 'cached').toLowerCase();
+
+/** Which build a generation runs: 'source' | 'cached' (build-once) | 'shell-cache' (legacy) | 'full'. */
+function buildPathOf(options = {}) {
+  if (options.skipBuild || options.fastMode) return 'source';
+  if (generateModeOf(options) === 'cached' && options.useShellCache !== false) return 'cached';
+  return options.useShellCache ? 'shell-cache' : 'full';
+}
+
 async function generatePOSApplication(license, outputPath = null, options = {}) {
-  const startAll = performance.now();
   const generationId = `gen-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const licenseId = license?.id || 'unknown';
   const clientId = license?.clientId || license?.client?.id || 'unknown';
+  // Every job has its own timing context (PerfLogger.runJob): concurrent jobs no longer
+  // reset each other's steps.
+  return perfLogger.runJob({ generationId, licenseId, clientId }, () =>
+    runGeneration(license, outputPath, options, { generationId, licenseId, clientId }));
+}
+
+async function runGeneration(license, outputPath, options, { generationId, licenseId, clientId }) {
+  const startAll = performance.now();
+  const cachedMode = buildPathOf(options) === 'cached';
+  let projectBuilder = null;
 
   perfLogger.initGeneration({
     generationId,
@@ -35,7 +59,7 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
     const { projectInfo } = await perfLogger.measure(
       'Create Output Directory',
       async () => {
-        const projectBuilder = new ProjectBuilder(validatedLicense, outputPath);
+        projectBuilder = new ProjectBuilder(validatedLicense, outputPath);
         const pi = await projectBuilder.initialize();
         return { projectInfo: pi };
       }
@@ -73,30 +97,16 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
       () => assetManager.updateAssetReferences(
         businessName,
         validatedLicense.configuration?.primaryColor || '#3B82F6',
-        validatedLicense.configuration?.businessLogo || null
+        // The portal emits `logo` (a typed column); `businessLogo` is the legacy spelling.
+        validatedLicense.configuration?.businessLogo || validatedLicense.configuration?.logo || null
       )
     );
 
-    // 4. Merge feature-flag-derived modules into the license's module list.
-    // Module gating itself is fully runtime (app-config.json -> POSNavbar/App.jsx),
-    // so nothing here needs to touch generated source files anymore — this just
-    // ensures features-derived modules are present for ThemeCustomizer.updateAppConfig()
-    // to write into app-config.json.
-    let modulesToFilter = validatedLicense.modules || [];
-
-    if (validatedLicense.configuration?.features) {
-      const features = validatedLicense.configuration.features;
-      const existingNames = modulesToFilter
-        .map(m => m.module?.name || m.name)
-        .filter(Boolean);
-
-      Object.entries(features)
-        .filter(([name, enabled]) => enabled === true && !existingNames.includes(name))
-        .forEach(([name]) => {
-          logger.info(`➕ Adding module from features: ${name}`);
-          modulesToFilter.push({ name, isEnabled: true });
-        });
-    }
+    // 4. The modules written to app-config.json are the licence's, and only those
+    //    (MODULES_AUDIT.md item 5). Feature flags used to add unsigned module names here,
+    //    which a dev build then showed and a packaged one dropped; the signed licence is
+    //    the only source now.
+    const modulesToFilter = validatedLicense.modules || [];
 
     logger.info(`Final modules (${modulesToFilter.length})`);
 
@@ -115,7 +125,7 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
       () => dependencyManager.createConfigFiles()
     );
 
-    if (options.skipNodeModulesInstall || options.fastMode) {
+    if (options.skipNodeModulesInstall || options.fastMode || cachedMode) {
       logger.info('Skipping node_modules installation');
     } else {
       await perfLogger.measure(
@@ -130,6 +140,7 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
       'Theme Customizer - App Config',
       () => themeCustomizer.updateAppConfig()
     );
+    themeCustomizer.writeEmbeddedPublicKey();
 
     // 7. File patches
     const filePatcher = new FilePatcher(projectPath);
@@ -159,10 +170,6 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
       () => filePatcher.ensurePreloadFile()
     );
     await perfLogger.measure(
-      'File Patcher - UI Components',
-      () => filePatcher.ensureUIComponents()
-    );
-    await perfLogger.measure(
       'File Patcher - Package JSON',
       () => filePatcher.patchPackageJSON(businessName)
     );
@@ -179,6 +186,13 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
     } else if (options.skipBuild) {
       logger.info('Skipping local build step');
       buildStats = { skipped: true, reason: 'Build skipped' };
+    } else if (cachedMode) {
+      await perfLogger.measure(
+        'Build Electron (build-once cache)',
+        async () => {
+          buildStats = await buildManager.executeCachedBuild();
+        }
+      );
     } else if (options.useShellCache) {
       await perfLogger.measure(
         'Build Electron (cached shell)',
@@ -215,17 +229,22 @@ async function generatePOSApplication(license, outputPath = null, options = {}) 
       buildStats,
       generationId,
       timings,
+      // The ordered steps of THIS job (timings above is a name -> ms map).
+      steps: perfLogger.steps.map(s => ({ name: s.name, durationMs: s.durationMs, status: s.status })),
+      generateMode: cachedMode ? 'cached' : (options.useShellCache ? 'shell-cache' : (options.skipBuild || options.fastMode ? 'source' : 'full')),
       totalDurationMs: totalMs,
       timestamp: new Date().toISOString()
     };
 
     perfLogger.finishGeneration();
+    if (projectBuilder) projectBuilder.release();
 
     logger.info('POS generation completed successfully');
     return result;
 
   } catch (error) {
     perfLogger.finishGeneration();
+    if (projectBuilder) projectBuilder.release();
     logger.error('POS generation failed:', error);
     throw new Error(`Failed to generate POS application: ${error.message}`);
   }
@@ -244,5 +263,6 @@ async function getGenerationStats() {
 
 module.exports = {
   generatePOSApplication,
+  buildPathOf,
   getGenerationStats
 };

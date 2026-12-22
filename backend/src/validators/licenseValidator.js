@@ -1,6 +1,8 @@
 const Joi = require('joi');
 
-const validSectors = ['restaurant', 'cafe', 'boutique', 'retail', 'pharmacy', 'bakery', 'grocery', 'beauty', 'other'];
+// Canonical ids (backend/config/moduleCatalog.json `sectors`) plus older values that are
+// still accepted and mapped on creation (`legacySectorIds`), and 'other'.
+const validSectors = ['restaurant', 'cafe', 'bakery', 'retail', 'pharmacy', 'beauty', 'boutique', 'grocery', 'services', 'other'];
 const validBindingTypes = ['MACHINE', 'USB', 'HYBRID'];
 
 const createLicenseSchema = Joi.object({
@@ -38,12 +40,17 @@ const updateConfigurationSchema = Joi.object({
   backgroundColor: Joi.string().optional().pattern(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/),
   textColor: Joi.string().optional().pattern(/^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/),
   fontFamily: Joi.string().optional(),
-  borderRadius: Joi.string().optional().valid('none', 'small', 'medium', 'large'),
+  borderRadius: Joi.string().optional().valid('none', 'small', 'medium', 'large', 'xl', 'full'),
   currency: Joi.string().optional().length(3).uppercase(),
   taxRate: Joi.number().optional().min(0).max(100),
   language: Joi.string().optional().valid('fr', 'en', 'ar'),
   timezone: Joi.string().optional(),
-  navbarPosition: Joi.string().optional().allow('', null)
+  navbarPosition: Joi.string().optional().allow('', null),
+  // The pos-builder layout document, kept as-is (validate() now strips unlisted keys).
+  // Its structure is checked at generation by utils/config/layout-document-validator.js,
+  // where a bad document is left out of app-config.json instead of blocking the edit.
+  // null clears the stored document (edits merge, see licenseRepository.mergeConfiguration).
+  layoutDocument: Joi.object().optional().allow(null)
 }).min(1);
 
 const generateLicenseFileSchema = Joi.object({
@@ -56,6 +63,18 @@ const activateLicenseSchema = Joi.object({
   machineFingerprint: Joi.string().optional().allow('', null),
   usbDeviceId: Joi.string().optional().allow('', null),
   performedBy: Joi.string().optional().allow('', null)
+});
+
+// The generic POS: the key as the client typed it (activationService normalises it).
+const activateByKeySchema = Joi.object({
+  licenseKey: Joi.string().trim().min(16).max(64).required(),
+  machineFingerprint: Joi.string().trim().min(16).max(256).required(),
+  usbDeviceId: Joi.string().optional().allow('', null)
+});
+
+const clientConfigSchema = Joi.object({
+  licenseKey: Joi.string().trim().min(16).max(64).required(),
+  machineFingerprint: Joi.string().trim().min(16).max(256).required()
 });
 
 const validateLicenseSchema = Joi.object({
@@ -99,6 +118,12 @@ const toggleModuleSchema = Joi.object({
   isEnabled: Joi.boolean().required()
 });
 
+// PUT /:id/modules: the licence's new module set (catalogue ids, old names or row ids).
+const changeModulesSchema = Joi.object({
+  modules: Joi.array().items(Joi.string().max(100)).min(1).max(100).required(),
+  performedBy: Joi.string().optional()
+});
+
 const expiringQuerySchema = Joi.object({
   days: Joi.number().optional().min(1).max(365).default(30)
 });
@@ -110,6 +135,8 @@ module.exports = {
   updateConfigurationSchema,
   generateLicenseFileSchema,
   activateLicenseSchema,
+  activateByKeySchema,
+  clientConfigSchema,
   validateLicenseSchema,
   suspendRevokeSchema,
   renewLicenseSchema,
@@ -117,5 +144,6 @@ module.exports = {
   transferLicenseSchema,
   replaceLicenseSchema,
   toggleModuleSchema,
+  changeModulesSchema,
   expiringQuerySchema
 };

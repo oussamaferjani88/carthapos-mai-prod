@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PageHeader, PageTabs } from '../components/PageKit';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -7,13 +8,15 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { useAppConfig } from '../hooks/useAppConfig';
+import { usePermissions } from '../contexts/PermissionsContext';
+import { SALE_REFUNDED, openRefund } from '../lib/refund';
 import { getCurrencySymbol } from '../utils/currency';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
 import {
   DollarSign, Clock, Play, Square, History, Receipt, Download,
   AlertCircle, CheckCircle, XCircle, FileText, TrendingUp, TrendingDown,
-  CreditCard, Smartphone, Coins, Printer
+  CreditCard, Smartphone, Coins, Printer, Truck, Undo2
 } from 'lucide-react';
 
 export default function CashRegister() {
@@ -24,6 +27,7 @@ export default function CashRegister() {
   };
   const config = getConfig();
 
+  const { canUpdate: canRefund } = usePermissions('sales');
   const [activeShift, setActiveShift] = useState(null);
   const [loading, setLoading] = useState(true);
   const [shifts, setShifts] = useState([]);
@@ -39,6 +43,10 @@ export default function CashRegister() {
   const [closeNote, setCloseNote] = useState('');
 
   useEffect(() => { loadActiveShift(); loadShiftHistory(); }, []);
+  useEffect(() => {
+    window.addEventListener(SALE_REFUNDED, loadActiveShift);
+    return () => window.removeEventListener(SALE_REFUNDED, loadActiveShift);
+  }, []);
 
   const loadActiveShift = async () => {
     try {
@@ -83,7 +91,7 @@ export default function CashRegister() {
     });
 
     const cashSales = activeShift.cash_sales || 0;
-    const expectedTotal = (activeShift.opening_float || 0) + cashSales;
+    const expectedTotal = (activeShift.opening_float || 0) + cashSales - (activeShift.paid_out || 0);
     try {
       await window.electronAPI.closeShift({
         shift_id: activeShift.id,
@@ -126,84 +134,84 @@ export default function CashRegister() {
     return `${h}h${m.toString().padStart(2, '0')}`;
   };
 
+  // Another user's till is still open: this user must open their own to sell.
+  const notMine = activeShift?.mine === false;
+
   if (loading) return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div>;
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Caisse enregistreuse</h1>
-          <p className="text-muted-foreground">Gestion des shifts et fonds de caisse</p>
+    <div className="space-y-4">
+      <PageHeader
+        title="Caisse"
+        subtitle={activeShift ? `Ouverte par ${activeShift.user_name || 'Utilisateur'} le ${formatDate(activeShift.opened_at)}` : 'Le fond de caisse et les journées passées'}
+      >
+        {activeShift && !notMine && canRefund && <Button className="h-11" variant="outline" onClick={() => openRefund()}><Undo2 className="mr-2 h-4 w-4" /> Retour client</Button>}
+        {activeShift
+          ? <Button className="h-11" variant={notMine ? 'outline' : 'destructive'} onClick={() => setCloseDialog(true)}><Square className="mr-2 h-4 w-4" /> {notMine ? `Fermer la caisse de ${activeShift.user_name || 'Utilisateur'}` : 'Fermer la caisse'}</Button>
+          : null}
+        {!activeShift || notMine
+          ? <Button className="h-11" onClick={() => setOpenDialog(true)}><Play className="mr-2 h-4 w-4" /> {notMine ? 'Ouvrir ma caisse' : 'Ouvrir la caisse'}</Button>
+          : null}
+      </PageHeader>
+
+      <PageTabs
+        value={activeTab}
+        onChange={setActiveTab}
+        tabs={[
+          { id: 'current', label: 'Aujourd\'hui', icon: Clock },
+          { id: 'history', label: 'Historique', icon: History },
+        ]}
+      />
+
+      {activeTab === 'current' && notMine ? (
+        <p className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-[15px]" data-testid="other-user-till">
+          Cette caisse est celle de {activeShift.user_name || 'un autre utilisateur'}. Pour encaisser, ouvrez la vôtre.
+        </p>
+      ) : null}
+
+      {activeTab === 'current' ? (activeShift ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="rounded-xl border bg-card p-6">
+            <p className="flex items-center gap-2 text-sm font-medium text-success"><span className="h-2.5 w-2.5 rounded-full bg-success" /> Caisse ouverte depuis {getDuration(activeShift.opened_at, null)}</p>
+            <p className="mt-5 text-sm text-muted-foreground">Dans le tiroir</p>
+            <p className="text-4xl font-bold tabular-nums" data-testid="drawer-total">{formatCurrency((activeShift.opening_float || 0) + (activeShift.cash_sales || 0) - (activeShift.paid_out || 0))}</p>
+            <dl className="mt-5 divide-y border-t text-[15px]">
+              <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Coins className="h-4 w-4" /> Fond de caisse</dt><dd className="font-semibold tabular-nums">{formatCurrency(activeShift.opening_float || 0)}</dd></div>
+              <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><DollarSign className="h-4 w-4" /> {activeShift.refund_count > 0 ? 'Espèces, retours déduits' : 'Ventes en espèces'}</dt><dd className="font-semibold tabular-nums">{(activeShift.cash_sales || 0) < 0 ? '' : '+ '}{formatCurrency(activeShift.cash_sales || 0)}</dd></div>
+              {activeShift.paid_out > 0 ? <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Truck className="h-4 w-4" /> Payé aux fournisseurs</dt><dd className="font-semibold tabular-nums">− {formatCurrency(activeShift.paid_out)}</dd></div> : null}
+            </dl>
+          </div>
+          <div className="rounded-xl border bg-card p-6">
+            <p className="text-sm text-muted-foreground">Ventes depuis l'ouverture{activeShift.refund_count > 0 ? ', retours déduits' : ''}</p>
+            <p className="text-4xl font-bold tabular-nums">{formatCurrency((activeShift.cash_sales || 0) + (activeShift.card_sales || 0) + (activeShift.other_sales || 0))}</p>
+            <dl className="mt-5 divide-y border-t text-[15px]">
+              {[['Espèces', activeShift.cash_sales], ['Carte', activeShift.card_sales], ['Autres', activeShift.other_sales]].map(([label, amount]) => {
+                const total = (activeShift.cash_sales || 0) + (activeShift.card_sales || 0) + (activeShift.other_sales || 0);
+                return (
+                  <div key={label} className="py-3">
+                    <div className="flex justify-between"><dt className="text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{formatCurrency(amount || 0)}</dd></div>
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${total > 0 ? Math.min(100, Math.max(0, ((amount || 0) / total) * 100)) : 0}%` }} /></div>
+                  </div>
+                );
+              })}
+              {activeShift.refund_count > 0 && (
+                <div className="flex justify-between py-3" data-testid="shift-refunds"><dt className="flex items-center gap-2 text-muted-foreground"><Undo2 className="h-4 w-4" /> {activeShift.refund_count} retour{activeShift.refund_count > 1 ? 's' : ''}</dt><dd className="font-semibold tabular-nums">- {formatCurrency(activeShift.refund_total)}</dd></div>
+              )}
+            </dl>
+          </div>
         </div>
-        {!activeShift && (
-          <Button onClick={() => setOpenDialog(true)}>
-            <Play className="mr-2 h-4 w-4" />Ouvrir la caisse
-          </Button>
-        )}
-      </div>
-
-      {activeShift ? (
-        <Card className="border-green-200 bg-green-50/50">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="h-3 w-3 rounded-full bg-green-500 animate-pulse" />
-                <div>
-                  <h3 className="font-bold text-lg">Caisse ouverte</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Ouverte par {activeShift.user_name || 'Utilisateur'} · {formatDate(activeShift.opened_at)}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-4">
-                <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Fond de caisse</p>
-                  <p className="font-bold">{formatCurrency(activeShift.opening_float)}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Durée</p>
-                  <p className="font-bold">{getDuration(activeShift.opened_at, null)}</p>
-                </div>
-                <Button variant="destructive" onClick={() => { setCloseDialog(true); }}>
-                  <Square className="mr-2 h-4 w-4" />Fermer la caisse
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       ) : (
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-3 text-muted-foreground">
-              <AlertCircle className="h-5 w-5" />
-              <p>Aucune caisse ouverte. Cliquez sur "Ouvrir la caisse" pour commencer.</p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="border-b">
-        <nav className="flex space-x-8">
-          <button onClick={() => setActiveTab('current')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'current' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}>
-            <Clock className="w-4 h-4 inline mr-2" />Shift en cours
-          </button>
-          <button onClick={() => setActiveTab('history')}
-            className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'history' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}>
-            <History className="w-4 h-4 inline mr-2" />Historique
-          </button>
-        </nav>
-      </div>
+        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center">
+          <AlertCircle className="h-9 w-9 text-muted-foreground" />
+          <p className="text-lg font-semibold">La caisse est fermée</p>
+          <p className="max-w-sm text-muted-foreground">Comptez l'argent du tiroir, puis ouvrez la caisse pour commencer à vendre.</p>
+        </div>
+      )) : null}
 
       {activeTab === 'history' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Historique des shifts</CardTitle>
-            <CardDescription>Derniers 100 shifts fermés</CardDescription>
-          </CardHeader>
-          <CardContent>
+        <div className="overflow-hidden rounded-xl border bg-card">
             {shifts.length === 0 ? (
-              <p className="text-muted-foreground text-center py-8">Aucun shift fermé trouvé</p>
+              <p className="text-muted-foreground text-center py-12">Aucune journée terminée pour le moment</p>
             ) : (
               <Table>
                 <TableHeader>
@@ -213,7 +221,7 @@ export default function CashRegister() {
                     <TableHead>Durée</TableHead>
                     <TableHead>Fond</TableHead>
                     <TableHead>Attendu</TableHead>
-                    <TableHead>Réel</TableHead>
+                    <TableHead>Compté</TableHead>
                     <TableHead>Différence</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -228,7 +236,7 @@ export default function CashRegister() {
                       <TableCell>{formatCurrency(s.closing_expected)}</TableCell>
                       <TableCell>{formatCurrency(s.closing_actual)}</TableCell>
                       <TableCell>
-                        <span className={`font-medium ${parseFloat(s.difference) > 0 ? 'text-green-600' : parseFloat(s.difference) < 0 ? 'text-red-600' : ''}`}>
+                        <span className={`font-medium ${parseFloat(s.difference) > 0 ? 'text-success' : parseFloat(s.difference) < 0 ? 'text-destructive' : ''}`}>
                           {parseFloat(s.difference) >= 0 ? '+' : ''}{formatCurrency(s.difference)}
                         </span>
                       </TableCell>
@@ -242,27 +250,8 @@ export default function CashRegister() {
                 </TableBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
-      )}
-
-      {activeTab === 'current' && activeShift && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium"><DollarSign className="inline h-4 w-4 mr-1" />Ventes espèces</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-bold">{formatCurrency(activeShift.cash_sales || 0)}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium"><CreditCard className="inline h-4 w-4 mr-1" />Ventes carte</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-bold">{formatCurrency(activeShift.card_sales || 0)}</p></CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2"><CardTitle className="text-sm font-medium"><Coins className="inline h-4 w-4 mr-1" />Fond + espèces</CardTitle></CardHeader>
-            <CardContent><p className="text-2xl font-bold">{formatCurrency((activeShift.opening_float || 0) + (activeShift.cash_sales || 0))}</p></CardContent>
-          </Card>
         </div>
       )}
-
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent>
           <DialogHeader><DialogTitle>Ouvrir la caisse</DialogTitle></DialogHeader>
@@ -286,7 +275,8 @@ export default function CashRegister() {
             <div className="bg-muted p-3 rounded-lg text-sm space-y-1">
               <p className="flex justify-between"><span>Fond de caisse:</span><span className="font-medium">{formatCurrency(activeShift?.opening_float)}</span></p>
               <p className="flex justify-between"><span>Ventes espèces:</span><span className="font-medium">{formatCurrency(activeShift?.cash_sales)}</span></p>
-              <p className="flex justify-between font-bold border-t pt-1 mt-1"><span>Total attendu:</span><span>{formatCurrency((activeShift?.opening_float || 0) + (activeShift?.cash_sales || 0))}</span></p>
+              {activeShift?.paid_out > 0 ? <p className="flex justify-between"><span>Payé aux fournisseurs:</span><span className="font-medium">− {formatCurrency(activeShift.paid_out)}</span></p> : null}
+              <p className="flex justify-between font-bold border-t pt-1 mt-1"><span>Total attendu:</span><span>{formatCurrency((activeShift?.opening_float || 0) + (activeShift?.cash_sales || 0) - (activeShift?.paid_out || 0))}</span></p>
             </div>
             <Label className="text-base font-semibold">Comptage par dénomination</Label>
             <div className="grid grid-cols-2 gap-2">
@@ -298,7 +288,7 @@ export default function CashRegister() {
               ))}
             </div>
             {Object.entries(counts).filter(([,v]) => parseInt(v) > 0).length > 0 && (
-              <div className="bg-blue-50 p-3 rounded-lg text-sm">
+              <div className="bg-primary-soft p-3 rounded-lg text-sm">
                 <p className="flex justify-between"><span>Total compté:</span>
                   <span className="font-bold">{formatCurrency(Object.entries(counts).reduce((s, [d, c]) => s + parseFloat(d) * (parseInt(c) || 0), 0))}</span>
                 </p>
@@ -318,7 +308,7 @@ export default function CashRegister() {
 
       <Dialog open={detailDialog} onOpenChange={setDetailDialog}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Détail du shift</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Détail de la journée</DialogTitle></DialogHeader>
           {shiftDetail && (
             <div className="space-y-4">
               <div className="border rounded-lg p-4 space-y-2 text-sm">
@@ -331,9 +321,10 @@ export default function CashRegister() {
                 <div className="flex justify-between"><span className="text-muted-foreground">Fond de caisse:</span><span>{formatCurrency(shiftDetail.opening_float)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Ventes espèces:</span><span>{formatCurrency(shiftDetail.cash_sales)}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Ventes carte:</span><span>{formatCurrency(shiftDetail.card_sales)}</span></div>
+                {shiftDetail.paid_out > 0 ? <div className="flex justify-between"><span className="text-muted-foreground">Payé aux fournisseurs:</span><span>− {formatCurrency(shiftDetail.paid_out)}</span></div> : null}
                 <div className="flex justify-between font-bold border-t pt-1"><span>Total attendu:</span><span>{formatCurrency(shiftDetail.closing_expected)}</span></div>
                 <div className="flex justify-between"><span>Total compté:</span><span>{formatCurrency(shiftDetail.closing_actual)}</span></div>
-                <div className={`flex justify-between font-bold ${parseFloat(shiftDetail.difference) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <div className={`flex justify-between font-bold ${parseFloat(shiftDetail.difference) >= 0 ? 'text-success' : 'text-destructive'}`}>
                   <span>Différence:</span><span>{parseFloat(shiftDetail.difference) >= 0 ? '+' : ''}{formatCurrency(shiftDetail.difference)}</span>
                 </div>
               </div>

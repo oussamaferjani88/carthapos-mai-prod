@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Shield, Lock, CheckCircle, AlertCircle, Eye, EyeOff, Globe, Banknote, MapPin } from 'lucide-react';
+import { Shield, Lock, CheckCircle, AlertCircle, Eye, EyeOff, Globe, Banknote, MapPin, RotateCcw } from 'lucide-react';
 import { useAppConfig } from '../hooks/useAppConfig';
+import { callBackup } from '../lib/backups';
+import RestoreDialog from './backup/RestoreDialog';
 
 export default function SetupWizard({ onComplete }) {
   const { config } = useAppConfig();
@@ -15,6 +17,20 @@ export default function SetupWizard({ onComplete }) {
     confirmPassword: '',
   });
 
+  // A shop coming back on a new PC: its accounts are in the backup.
+  const [found, setFound] = useState(null);
+  const chooseBackup = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      setFound(await callBackup('backupLookAt', {}));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const [showPassword, setShowPassword] = useState(false);
   const [passwordChecks, setPasswordChecks] = useState({});
 
@@ -22,7 +38,7 @@ export default function SetupWizard({ onComplete }) {
   const businessName = theme.businessName || 'Mon Commerce';
   const currency = theme.currency || 'TND';
   const language = theme.language === 'fr' ? 'Français' : theme.language || 'Français';
-  const timezone = theme.timezone || 'Europe/Paris';
+  const timezone = theme.timezone || 'Africa/Tunis';
   const countryMap = {
     'Europe/Paris': 'France',
     'Africa/Tunis': 'Tunisie',
@@ -195,8 +211,8 @@ export default function SetupWizard({ onComplete }) {
                   const passed = passwordChecks?.checks?.[key] || passwordChecks?.[key];
                   return (
                     <div key={key} className="flex items-center gap-1 text-[10px]">
-                      <div className={`w-1 h-1 rounded-full ${passed ? 'bg-emerald-500' : 'bg-muted-foreground/30'}`} />
-                      <span className={passed ? 'text-emerald-600' : 'text-muted-foreground'}>{label}</span>
+                      <div className={`w-1 h-1 rounded-full ${passed ? 'bg-success' : 'bg-muted-foreground/30'}`} />
+                      <span className={passed ? 'text-success' : 'text-muted-foreground'}>{label}</span>
                     </div>
                   );
                 })}
@@ -229,6 +245,16 @@ export default function SetupWizard({ onComplete }) {
             )}
           </button>
         </form>
+
+        <button
+          type="button"
+          disabled={loading}
+          onClick={chooseBackup}
+          className="w-full mt-3 h-11 rounded-xl border bg-card text-foreground font-medium text-sm flex items-center justify-center gap-2 hover:bg-muted transition-all disabled:opacity-40"
+        >
+          <RotateCcw size={16} /> J&apos;ai déjà une sauvegarde
+        </button>
+        <RestoreDialog found={found} empty onClose={() => setFound(null)} />
 
         <p className="text-center text-[11px] text-muted-foreground mt-3">
           Configuration sécurisée — vos données restent locales

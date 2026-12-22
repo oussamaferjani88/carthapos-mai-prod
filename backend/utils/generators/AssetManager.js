@@ -9,6 +9,48 @@ const { createLogger } = require('../common/logger');
 
 const logger = createLogger('AssetManager');
 
+// The portal caps uploads at 600 kB (brandUpload.ts MAX_BRAND_LOGO_BYTES); allow headroom.
+const MAX_LOGO_BYTES = 1024 * 1024;
+
+/**
+ * Files copyTemplate never copies into a generated POS: OS junk, local env files, logs.
+ * Glob syntax: `*` = any run of characters except `/`, `?` = one such character; every
+ * other character is literal. A pattern matches the WHOLE file name; a pattern holding
+ * a `/` matches the whole path relative to the template instead.
+ */
+const SKIP_FILE_PATTERNS = [
+  '.DS_Store',
+  'Thumbs.db',
+  '.env',
+  '.env.local',
+  '.env.development',
+  '.env.production',
+  '*.log',
+  'npm-debug.log*',
+  'yarn-debug.log*',
+  'yarn-error.log*'
+];
+
+/**
+ * Glob → anchored RegExp. The previous version did `pattern.replace('*', '.*')`:
+ * unescaped `.`, only the first `*`, no anchors, so '*.log' became /.*.log/ and
+ * dropped dialog.tsx, catalog.ts, ProductFormDialog.jsx...
+ */
+function globToRegExp(pattern) {
+  let source = '';
+  for (const char of pattern) {
+    if (char === '*') source += '[^/]*';
+    else if (char === '?') source += '[^/]';
+    else source += char.replace(/[\\^$.|+()[\]{}]/g, '\\$&');
+  }
+  return new RegExp(`^${source}$`);
+}
+
+const SKIP_FILE_MATCHERS = SKIP_FILE_PATTERNS.map((pattern) => ({
+  regex: globToRegExp(pattern),
+  matchesPath: pattern.includes('/')
+}));
+
 class AssetManager {
   constructor(projectPath) {
     this.projectPath = projectPath;
@@ -52,13 +94,43 @@ class AssetManager {
        await this.copyDirectoryRecursive(this.templatePath, this.projectPath);
        
        logger.info(`Template files copied successfully (${(performance.now() - t0).toFixed(0)}ms)`);
-       
-       // DEFENSIVE: Ensure essential component files exist (in case they were missed)
-       await this.ensureEssentialFiles();
+
+       // Safety net (replaces the old hard-coded recovery lists): every template file that
+       // is not intentionally skipped must now exist in the generated folder.
+       const missing = this.findMissingTemplateFiles();
+       if (missing.length > 0) {
+         throw new Error(
+           `Template copy incomplete: ${missing.length} file(s) missing from ${this.projectPath}: ${missing.join(', ')}`
+         );
+       }
     } catch (error) {
       logger.error('Failed to copy template files:', error);
       throw error;
     }
+  }
+
+  /**
+   * Template files (relative, `/`-separated) that copyTemplate must have produced but
+   * that are absent from the project folder. The allow-list of intentionally skipped
+   * paths is exactly what shouldSkipDirectory / shouldSkipFile exclude, so a file left
+   * out on purpose (a *.log, .env, node_modules/...) never counts as missing.
+   * @returns {string[]}
+   */
+  findMissingTemplateFiles() {
+    const missing = [];
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        const relative = path.relative(this.templatePath, full);
+        if (entry.isDirectory()) {
+          if (!this.shouldSkipDirectory(entry.name)) walk(full);
+        } else if (!this.shouldSkipFile(entry.name, relative) && !fs.existsSync(path.join(this.projectPath, relative))) {
+          missing.push(relative.split(path.sep).join('/'));
+        }
+      }
+    };
+    walk(this.templatePath);
+    return missing.sort();
   }
 
   /**
@@ -143,6 +215,7 @@ class AssetManager {
       'tmp',
       'temp',
       '.shell-cache', // BuildSystemManager's cached-shell build scratch space - never a per-client file
+      '.build-cache', // the build-once cache (buildCache/): copying it put 560 MB into every client folder
       'release',
       'release-src'
     ];
@@ -152,27 +225,9 @@ class AssetManager {
   /**
    * Check if file should be skipped
    */
-  shouldSkipFile(name) {
-    const skipFiles = [
-      '.DS_Store',
-      'Thumbs.db',
-      '.env',
-      '.env.local',
-      '.env.development',
-      '.env.production',
-      '*.log',
-      'npm-debug.log*',
-      'yarn-debug.log*',
-      'yarn-error.log*'
-    ];
-    
-    return skipFiles.some(pattern => {
-      if (pattern.includes('*')) {
-        const regex = new RegExp(pattern.replace('*', '.*'));
-        return regex.test(name);
-      }
-      return pattern === name;
-    });
+  shouldSkipFile(name, relativePath = name) {
+    return SKIP_FILE_MATCHERS.some(({ regex, matchesPath }) =>
+      regex.test(matchesPath ? relativePath.split(path.sep).join('/') : name));
   }
 
   /**
@@ -389,9 +444,10 @@ window.addEventListener('DOMContentLoaded', () => {
    * Update asset references in HTML and JS files with branded content
    * @param {string} businessName - Business name for window title
    * @param {string} primaryColor - Primary color for generated favicon
-   * @param {string|null} logoPath - Path to business logo file (optional)
+   * @param {string|null} logo - Business logo: the portal's `data:image/…;base64` URI,
+   *   or a path to a logo file (optional). When usable it becomes the favicon.
    */
-  async updateAssetReferences(businessName, primaryColor = '#3B82F6', logoPath = null) {
+  async updateAssetReferences(businessName, primaryColor = '#3B82F6', logo = null) {
     logger.debug('Updating asset references with business name:', businessName);
 
     const htmlPath = path.join(this.projectPath, 'index.html');
@@ -416,11 +472,19 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     this.generateBrandedFavicon(primaryColor, businessName, publicDir);
 
-    // Update favicon reference to use the generated SVG
+    // The business logo is the favicon when there is one; the initials SVG stays as
+    // the alternate icon. Note: the template's inline branding script
+    // (pos-template/index.html) still swaps the first icon link for initials at runtime.
+    const logoFile = this.writeBusinessLogo(logo, publicDir) || await this.copyBusinessLogo(logo);
+    const iconLink = logoFile
+      ? `<link rel="icon" href="./${logoFile}" />
+    <link rel="alternate icon" type="image/svg+xml" href="./favicon.svg" />`
+      : `<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="alternate icon" href="./favicon.ico" />`;
+    // Replace the template's icon pair (or a single icon link) with ours.
     htmlContent = htmlContent.replace(
-      /<link[^>]*rel="icon"[^>]*>/,
-      `<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <link rel="alternate icon" href="./favicon.ico" />`
+      /<link[^>]*rel="icon"[^>]*>(\s*<link[^>]*rel="alternate icon"[^>]*>)?/,
+      () => iconLink
     );
     
     fs.writeFileSync(htmlPath, htmlContent);
@@ -445,10 +509,31 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 
   /**
+   * Write a `data:image/(png|jpeg|webp|svg+xml);base64,…` logo (the portal's format,
+   * see frontend/src/features/pos-builder/utils/brandUpload.ts) to public/.
+   * @returns {string|null} the file name written, or null when `logo` is not such a URI
+   */
+  writeBusinessLogo(logo, publicDir) {
+    const match = typeof logo === 'string'
+      && /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,([A-Za-z0-9+/=]+)$/.exec(logo);
+    if (!match) return null;
+    const bytes = Buffer.from(match[2], 'base64');
+    if (bytes.length === 0 || bytes.length > MAX_LOGO_BYTES) {
+      logger.warn(`Business logo ignored: ${bytes.length} bytes (max ${MAX_LOGO_BYTES})`);
+      return null;
+    }
+    const ext = { png: 'png', jpeg: 'jpg', jpg: 'jpg', webp: 'webp', 'svg+xml': 'svg' }[match[1]];
+    const destName = `business-logo.${ext}`;
+    fs.writeFileSync(path.join(publicDir, destName), bytes);
+    logger.info(`✅ Business logo written to public/${destName}`);
+    return destName;
+  }
+
+  /**
    * Copy business logo to public/ directory if provided
    */
   async copyBusinessLogo(logoPath) {
-    if (!logoPath || !fs.existsSync(logoPath)) {
+    if (!logoPath || typeof logoPath !== 'string' || logoPath.startsWith('data:') || !fs.existsSync(logoPath)) {
       logger.debug('No business logo to copy');
       return null;
     }
@@ -504,58 +589,9 @@ window.addEventListener('DOMContentLoaded', () => {
 
     return count;
   }
-
-  /**
-   * Ensure essential component files exist (defensive check)
-   * Sometimes parallel copy operations may miss files - this ensures they're all present
-   */
-  async ensureEssentialFiles() {
-    try {
-      // List of essential component files that must be copied
-      const essentialComponents = [
-        'ProductFormDialog.jsx',
-        'POSNavbar.jsx',
-        'POSContent.jsx',
-        'POSHeader.jsx',
-        'Layout.jsx',
-        'ThemeWrapper.jsx',
-        'SetupWizard.jsx'
-      ];
-
-      const componentsDir = path.join(this.projectPath, 'src', 'components');
-      const templateComponentsDir = path.join(this.templatePath, 'src', 'components');
-
-      if (!fs.existsSync(componentsDir)) {
-        logger.warn('Components directory does not exist yet');
-        return;
-      }
-
-      let copiedCount = 0;
-      for (const componentFile of essentialComponents) {
-        const destPath = path.join(componentsDir, componentFile);
-        const sourcePath = path.join(templateComponentsDir, componentFile);
-
-        // If file doesn't exist in destination, copy from template
-        if (!fs.existsSync(destPath) && fs.existsSync(sourcePath)) {
-          try {
-            fs.copyFileSync(sourcePath, destPath);
-            logger.info(`📋 Recovered missing component: ${componentFile}`);
-            copiedCount++;
-          } catch (err) {
-            logger.warn(`Could not recover ${componentFile}: ${err.message}`);
-          }
-        }
-      }
-
-      if (copiedCount > 0) {
-        logger.info(`✅ Recovered ${copiedCount} missing component files`);
-      }
-    } catch (error) {
-      logger.warn('Error ensuring essential files:', error.message);
-      // Don't throw - this is defensive and shouldn't block the build
-    }
-  }
 }
 
 
 module.exports = AssetManager;
+module.exports.SKIP_FILE_PATTERNS = SKIP_FILE_PATTERNS;
+module.exports.globToRegExp = globToRegExp;

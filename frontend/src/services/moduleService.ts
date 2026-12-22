@@ -1,4 +1,5 @@
 import { modulesApi } from '../lib/api';
+import { FALLBACK_MANDATORY } from './moduleSelection';
 
 class ModuleService {
   async getAllModules() {
@@ -32,7 +33,7 @@ class ModuleService {
   }
 
   getRequiredModuleIds(): string[] {
-    return ['pos-core', 'reports', 'user-management'];
+    return [...FALLBACK_MANDATORY];
   }
 
   getDefaultModulesForSector(sector: any, modulesByCategory: Record<string, any[]>): string[] {
@@ -43,7 +44,7 @@ class ModuleService {
   }
 
   isModuleRequired(moduleName: string): boolean {
-    return ['pos-core', 'reports', 'user-management'].includes(moduleName);
+    return (FALLBACK_MANDATORY as readonly string[]).includes(moduleName);
   }
 
   getSelectedModuleDisplayNames(selectedModuleIds: string[], modulesByCategory: Record<string, any[]>): string[] {

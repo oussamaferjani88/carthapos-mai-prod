@@ -57,19 +57,26 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  flattenModules,
+  isAvailableRow,
+  isRequiredRow,
+  isSelectableRow,
+  selectionCount,
+  type ModuleRow,
+} from '@/services/moduleSelection';
 
-interface POSModule {
-  id: string;
-  name: string;
-  displayName?: string;
-  description?: string;
-}
+type POSModule = ModuleRow;
 
 interface ModuleGridProps {
   modulesByCategory: Record<string, POSModule[]>;
   selectedModules: string[];
   onModuleToggle: (moduleId: string) => void;
   isModuleRequired: (moduleName: string) => boolean;
+  /** "Tout sélectionner" of a group (selectable modules only); falls back to toggling one by one. */
+  onSelectMany?: (modules: POSModule[]) => void;
+  /** "Tout désélectionner" of a group (never the locked or needed ones). */
+  onDeselectMany?: (modules: POSModule[]) => void;
 }
 
 // Module icon mapping (neutral, lucide-based)
@@ -102,6 +109,8 @@ const MODULE_ICONS: Record<string, LucideIcon> = {
   'employee-management': Briefcase,
   'tax-management': ReceiptText,
   'offline-mode': WifiOff,
+  'multi-store': Building2,
+  'transfers': Truck,
   'sales': Store,
   'customers': UsersRound,
   'default': Package,
@@ -111,9 +120,18 @@ const getModuleIcon = (moduleName: string): LucideIcon => MODULE_ICONS[moduleNam
 
 // Category labels and icons
 const CATEGORY_LABELS: Record<string, string> = {
-  'core': 'Core (Système)',
+  // The catalogue's categories (backend/config/moduleCatalog.json)
+  'essentials': 'Indispensables',
+  'stock': 'Stock & produits',
+  'customers': 'Clients & fidélité',
+  'payments': 'Paiements',
+  'appointments': 'Beauté & rendez-vous',
+  'trades': 'Métiers spécialisés',
+  'management': 'Gestion',
+  // Older rows
+  'core': 'Indispensables',
   'inventory': 'Inventaire',
-  'restaurant': 'Restaurant',
+  'restaurant': 'Restauration',
   'customer': 'Clients',
   'payment': 'Paiements',
   'specialized': 'Spécialisé',
@@ -122,6 +140,13 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  'essentials': Cpu,
+  'stock': Boxes,
+  'customers': Users,
+  'payments': CreditCard,
+  'appointments': CalendarDays,
+  'trades': Wrench,
+  'management': Building2,
   'core': Cpu,
   'inventory': Boxes,
   'restaurant': Utensils,
@@ -140,6 +165,8 @@ export default function ModuleGrid({
   selectedModules,
   onModuleToggle,
   isModuleRequired,
+  onSelectMany,
+  onDeselectMany,
 }: ModuleGridProps) {
   // Ensure props are always the right shape
   const modulesData = useMemo(
@@ -156,7 +183,10 @@ export default function ModuleGrid({
     () => Object.values(modulesData).flat().filter(Boolean),
     [modulesData],
   );
-  const totalModules = allModules.length;
+  const rows = useMemo(() => flattenModules(modulesData), [modulesData]);
+  const counts = selectionCount(selectedList, rows);
+  const required = (module: POSModule) => isRequiredRow(module) || isModuleRequired(module.name);
+  const selectable = (module: POSModule) => isSelectableRow(module) && !isModuleRequired(module.name);
 
   const normalizedSearch = search.trim().toLowerCase();
 
@@ -179,47 +209,53 @@ export default function ModuleGrid({
     (category) => (modulesData[category] || []).length > 0,
   );
 
-  const nonRequiredSelectedCount = selectedList.filter((id) => {
-    const module = allModules.find((m) => m.id === id);
-    return module && !isModuleRequired(module.name);
-  }).length;
+  const nonRequiredSelectedCount = allModules.filter((m) => selectable(m) && selectedList.includes(m.id)).length;
 
-  const deselectAll = () => {
-    selectedList.forEach((id) => {
-      const module = allModules.find((m) => m.id === id);
-      if (module && !isModuleRequired(module.name)) {
-        onModuleToggle(id);
-      }
-    });
+  const selectGroup = (modules: POSModule[]) => {
+    if (onSelectMany) return onSelectMany(modules);
+    modules.filter((m) => selectable(m) && !selectedList.includes(m.id)).forEach((m) => onModuleToggle(m.id));
   };
 
+  const deselectGroup = (modules: POSModule[]) => {
+    if (onDeselectMany) return onDeselectMany(modules);
+    modules.filter((m) => selectable(m) && selectedList.includes(m.id)).forEach((m) => onModuleToggle(m.id));
+  };
+
+  const deselectAll = () => deselectGroup(allModules);
+
+  // "Tout sélectionner" acts on the modules a click can change: never a locked
+  // (mandatory) one nor one that is not available yet.
   const toggleCategory = (modules: POSModule[]) => {
-    const hasUnselected = modules.some((m) => !selectedList.includes(m.id));
-    modules.forEach((module) => {
-      const isSelected = selectedList.includes(module.id);
-      if (hasUnselected && !isSelected) {
-        onModuleToggle(module.id);
-      } else if (!hasUnselected && isSelected && !isModuleRequired(module.name)) {
-        onModuleToggle(module.id);
-      }
-    });
+    const group = modules.filter(selectable);
+    const hasUnselected = group.some((m) => !selectedList.includes(m.id));
+    if (hasUnselected) selectGroup(group);
+    else deselectGroup(group);
   };
 
   const renderModuleCard = (module: POSModule) => {
-    const isRequired = isModuleRequired(module.name);
-    const isSelected = selectedList.includes(module.id);
+    const isRequired = required(module);
+    const isUnavailable = !isAvailableRow(module);
+    const isSelected = !isUnavailable && (isRequired || selectedList.includes(module.id));
     const ModuleIcon = getModuleIcon(module.name);
+    const locked = isRequired || isUnavailable;
 
     return (
       <button
         key={module.id}
         type="button"
-        disabled={isRequired}
+        data-testid={`module-card-${module.name}`}
+        data-state={isUnavailable ? 'soon' : isRequired ? 'locked' : isSelected ? 'selected' : 'unselected'}
+        // Locked and "Bientôt disponible" cards stay focusable (aria-disabled, not
+        // disabled) so a keyboard or screen-reader user hears why; the click explains.
+        aria-disabled={locked || undefined}
         onClick={() => onModuleToggle(module.id)}
-        aria-pressed={isSelected}
+        aria-pressed={locked ? undefined : isSelected}
+        aria-label={`${module.displayName ?? module.name}${isRequired ? ' (obligatoire, inclus)' : ''}${isUnavailable ? ' (bientôt disponible)' : ''}`}
         className={cn(
-          'flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-all duration-150',
-          isRequired
+          'flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+          isUnavailable
+            ? 'cursor-not-allowed border-dashed border-border bg-muted/40 opacity-70'
+            : isRequired
             ? 'cursor-not-allowed border-blue-200 bg-blue-50/70'
             : isSelected
               ? 'border-blue-500 bg-blue-50 shadow-sm hover:border-blue-600'
@@ -238,14 +274,19 @@ export default function ModuleGrid({
         </span>
 
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-medium">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span className="text-sm font-medium">
               {module.displayName}
             </span>
             {isRequired && (
               <Badge variant="neutral" className="shrink-0 gap-1 text-[11px]">
                 <Lock className="size-2.5" />
                 Obligatoire
+              </Badge>
+            )}
+            {isUnavailable && (
+              <Badge variant="outline" className="shrink-0 text-[11px]" data-testid={`module-soon-${module.name}`}>
+                Bientôt disponible
               </Badge>
             )}
           </span>
@@ -257,7 +298,9 @@ export default function ModuleGrid({
         </span>
 
         <span className="shrink-0 pt-1">
-          {isRequired ? (
+          {isUnavailable ? (
+            <Circle className="size-5 text-[#e0e0e2]" />
+          ) : isRequired ? (
             <Lock className="size-4 text-muted-foreground/60" />
           ) : isSelected ? (
             <CheckCircle2 className="size-5 text-blue-600" />
@@ -282,9 +325,9 @@ export default function ModuleGrid({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="gap-1.5 px-2.5 py-1 text-[13px]">
+          <Badge variant="outline" className="gap-1.5 px-2.5 py-1 text-[13px]" aria-live="polite" data-testid="module-count">
             <CheckCircle2 className="size-3.5 text-blue-600" />
-            {selectedList.length} sur {totalModules} sélectionnés
+            {counts.selected} sur {counts.total} sélectionnés
           </Badge>
           {nonRequiredSelectedCount > 0 && (
             <Button variant="ghost" size="sm" onClick={deselectAll}>
@@ -302,11 +345,12 @@ export default function ModuleGrid({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Rechercher un module..."
+            aria-label="Rechercher un module"
             className="pl-8"
           />
         </div>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="w-full sm:w-56">
+          <SelectTrigger className="w-full sm:w-56" aria-label="Filtrer par catégorie">
             <SelectValue placeholder="Toutes les catégories" />
           </SelectTrigger>
           <SelectContent>
@@ -355,13 +399,13 @@ export default function ModuleGrid({
             );
             if (modules.length === 0) return null;
 
-            const selectableModules = modules.filter((m) => !isModuleRequired(m.name));
-            const selectedCount = modules.filter((m) => selectedList.includes(m.id)).length;
-            const allSelected = selectedCount === modules.length;
+            const selectableModules = modules.filter(selectable);
+            const selectedCount = modules.filter((m) => isAvailableRow(m) && (required(m) || selectedList.includes(m.id))).length;
+            const allSelected = selectableModules.every((m) => selectedList.includes(m.id));
             const CategoryIcon = getCategoryIcon(category);
 
             return (
-              <section key={category}>
+              <section key={category} aria-label={getCategoryLabel(category)}>
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span className="grid size-5 shrink-0 place-items-center rounded bg-muted text-muted-foreground">
@@ -405,8 +449,9 @@ export default function ModuleGrid({
               Conseil : sélectionnez uniquement les modules dont vous avez besoin
             </p>
             <p className="text-[13px] leading-snug text-blue-700">
-              Vous pourrez toujours ajouter ou retirer des modules plus tard. Les modules
-              obligatoires (Core) sont pré-sélectionnés.
+              Les modules indispensables sont inclus dans toutes les caisses. Choisir un module
+              ajoute ceux dont il a besoin. Les modules « Bientôt disponible » ne peuvent pas
+              encore être choisis.
             </p>
           </div>
         </div>

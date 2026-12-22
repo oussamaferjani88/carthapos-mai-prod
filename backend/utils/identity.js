@@ -1,53 +1,16 @@
-const { PrismaClient } = require('@prisma/client');
-
-const prisma = new PrismaClient();
-
 /**
  * Resolve the BI client identity for a request.
- * Single source of identity for all new BI code (plan §4).
  *
- * Order of resolution:
- *  1. Authenticated user (JWT via `verifyToken`/`optionalAuth` → req.user):
- *     the Client row whose `userId` matches the JWT subject.
- *  2. Legacy header `X-User-Id` (kept for the current web-deploy client portal).
- *  3. Legacy `userId` body/query param → Client row via `userId`.
+ * The identity comes ONLY from the verified sign-in token, as resolved by
+ * `biAuthenticate` (middleware/bi-auth.js) into `req.bi`. The former fallbacks — an
+ * `X-User-Id` header, a `userId` body/query field — were removed: any caller could set them
+ * and become any client (TENANT_ISOLATION_REPORT.md §6).
  *
- * Returns the resolved clientId string, or null when the caller is not
- * acting as a specific client (treated as admin / unauthenticated).
+ * Returns the caller's clientId, or null for an admin (or a request that did not pass
+ * through biAuthenticate). Routes must not read "null" as "admin": use `req.bi.isAdmin`.
  */
-async function resolveClientId(req, options = {}) {
-  const fallbackUserId =
-    options.userId ||
-    req.body?.userId ||
-    req.query?.userId;
-
-  if (req.user && req.user.id) {
-    const client = await prisma.client.findUnique({
-      where: { userId: req.user.id },
-      select: { id: true },
-    });
-    if (client) return client.id;
-  }
-
-  const headerUserId = req.headers['x-user-id'];
-  if (headerUserId) {
-    const client = await prisma.client.findUnique({
-      where: { userId: headerUserId },
-      select: { id: true },
-    });
-    if (client) return client.id;
-    return headerUserId;
-  }
-
-  if (fallbackUserId) {
-    const client = await prisma.client.findUnique({
-      where: { userId: String(fallbackUserId) },
-      select: { id: true },
-    });
-    if (client) return client.id;
-  }
-
-  return null;
+async function resolveClientId(req) {
+  return (req && req.bi && !req.bi.isAdmin && req.bi.clientId) || null;
 }
 
 module.exports = { resolveClientId };

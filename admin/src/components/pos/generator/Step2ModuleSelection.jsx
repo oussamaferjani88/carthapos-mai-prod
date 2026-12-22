@@ -10,6 +10,8 @@ export default function Step2ModuleSelection({
   selectedModules,
   onModuleToggle,
   isModuleRequired,
+  onSelectMany,
+  onDeselectMany,
 }) {
   return (
     <ModuleGrid
@@ -17,6 +19,8 @@ export default function Step2ModuleSelection({
       selectedModules={selectedModules}
       onModuleToggle={onModuleToggle}
       isModuleRequired={isModuleRequired}
+      onSelectMany={onSelectMany}
+      onDeselectMany={onDeselectMany}
     />
   );
 }

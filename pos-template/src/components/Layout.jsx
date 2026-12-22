@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { cn } from '../lib/utils';
 import { useThemeApplier } from '../hooks/useThemeApplier';
 import { mapThemeForApplier } from '../lib/mapThemeForApplier';
@@ -48,7 +48,13 @@ export default function Layout({ children, config = {} }) {
 
   useThemeApplier(mapThemeForApplier(theme));
 
-  const layoutFlexDirection = mergedConfig.navbarPosition === 'top' ? 'flex-col' : 'flex-row';
+  // 'right' draws the same sidebar after the page: reverse the row, not the markup.
+  const layoutFlexDirection =
+    mergedConfig.navbarPosition === 'top'
+      ? 'flex-col'
+      : mergedConfig.navbarPosition === 'right'
+        ? 'flex-row-reverse'
+        : 'flex-row';
 
   return (
     <div 
@@ -103,7 +109,7 @@ export default function Layout({ children, config = {} }) {
                 })}
               </span>
               <div className="flex items-center space-x-1">
-                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                <div className="w-2 h-2 bg-success rounded-full"></div>
                 <span>En ligne</span>
               </div>
             </div>
@@ -113,7 +119,7 @@ export default function Layout({ children, config = {} }) {
 
       {isMobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-30 lg:hidden"
+          className="fixed inset-0 bg-foreground bg-opacity-50 z-30 lg:hidden"
           onClick={() => setIsMobileMenuOpen(false)}
         />
       )}

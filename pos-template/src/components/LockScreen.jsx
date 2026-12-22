@@ -4,10 +4,10 @@ import AuthKeyboard from './AuthKeyboard'
 
 const INITIALS_COLORS = [
   'bg-primary/15 text-primary',
-  'bg-blue-500/15 text-blue-600',
-  'bg-emerald-500/15 text-emerald-600',
-  'bg-orange-500/15 text-orange-600',
-  'bg-purple-500/15 text-purple-600',
+  'bg-primary/15 text-primary-text',
+  'bg-success/15 text-success',
+  'bg-warning/15 text-warning',
+  'bg-purple-500/15 text-purple-600 dark:text-purple-300',
 ]
 
 function getInitials(name) {
@@ -38,12 +38,12 @@ export default function LockScreen({ user, onUnlock, onLogout, config }) {
     try {
       const result = await window.electronAPI.authenticateUser(user.username, password)
       if (result && result.id) {
-        onUnlock()
+        onUnlock(result)
       } else {
         setError('Mot de passe incorrect')
       }
     } catch (err) {
-      setError(err?.message || 'Mot de passe incorrect')
+      setError(String(err?.message || 'Mot de passe incorrect').replace(/^Error invoking remote method '[^']*': (Error: )?/, ''))
     } finally {
       setLoading(false)
     }

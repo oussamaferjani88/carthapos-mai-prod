@@ -106,15 +106,15 @@ export default function SecuritySettings() {
   ]);
 
   const roles = [
-    { value: 'administrator', label: 'Administrateur', color: 'bg-red-100 text-red-800' },
-    { value: 'manager', label: 'Manager', color: 'bg-blue-100 text-blue-800' },
-    { value: 'cashier', label: 'Caissier', color: 'bg-green-100 text-green-800' },
-    { value: 'readonly', label: 'Lecture seule', color: 'bg-gray-100 text-gray-800' }
+    { value: 'administrator', label: 'Administrateur', color: 'bg-destructive-soft text-destructive' },
+    { value: 'manager', label: 'Manager', color: 'bg-primary-soft text-primary-text' },
+    { value: 'cashier', label: 'Caissier', color: 'bg-success-soft text-success' },
+    { value: 'readonly', label: 'Lecture seule', color: 'bg-muted text-foreground' }
   ];
 
   const getRoleColor = (role) => {
     const roleConfig = roles.find(r => r.value === role);
-    return roleConfig ? roleConfig.color : 'bg-gray-100 text-gray-800';
+    return roleConfig ? roleConfig.color : 'bg-muted text-foreground';
   };
 
   const getRoleLabel = (role) => {

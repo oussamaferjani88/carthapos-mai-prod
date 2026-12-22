@@ -1,5 +1,6 @@
 import React from 'react';
 
+/** One broken page shows this card, never a blank admin. `resetKey` (the route) clears it. */
 class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
@@ -14,26 +15,29 @@ class ErrorBoundary extends React.Component {
     console.error('Error caught by boundary:', error, errorInfo);
   }
 
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-          <h2 className="text-red-800 font-medium mb-2">Something went wrong</h2>
-          <details className="text-red-600 text-sm">
-            <summary>Error details</summary>
-            <pre className="mt-2 whitespace-pre-wrap">{this.state.error?.toString()}</pre>
-          </details>
-          <button 
-            onClick={() => this.setState({ hasError: false, error: null })}
-            className="mt-2 px-3 py-1 bg-red-600 text-white rounded text-sm"
-          >
-            Try again
-          </button>
-        </div>
-      );
+  componentDidUpdate(previous) {
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
     }
+  }
 
-    return this.props.children;
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+        <h2 className="mb-2 font-medium text-destructive">Cette page ne s'est pas affichée</h2>
+        <details className="text-sm text-muted-foreground">
+          <summary>Détails de l'erreur</summary>
+          <pre className="mt-2 whitespace-pre-wrap">{this.state.error?.toString()}</pre>
+        </details>
+        <button
+          onClick={() => this.setState({ hasError: false, error: null })}
+          className="mt-3 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+        >
+          Réessayer
+        </button>
+      </div>
+    );
   }
 }
 

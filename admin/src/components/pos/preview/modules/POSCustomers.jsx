@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Tabs, TabsList, TabsTrigger } from '../../../ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../ui/table';
 import {
-  Users, User, Phone, Mail, MapPin, Star, Edit2, Trash2, Gift,
+  Users, User, Search, Phone, Mail, MapPin, Star, Edit2, Trash2, Gift,
   ShoppingBag, TrendingUp, Award, Heart, DollarSign, Receipt, X,
   ArrowUpDown, ChevronLeft, ChevronRight, BarChart3, Eye, Power,
   Download, Upload, Settings, Plus

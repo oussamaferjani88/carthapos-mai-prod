@@ -1,0 +1,1830 @@
+{
+  "model": "analytique",
+  "modules": [
+    "pos-core",
+    "inventory",
+    "reports",
+    "user-management",
+    "tables",
+    "menu-management",
+    "takeaway",
+    "customer-management",
+    "loyalty"
+  ],
+  "layoutDocument": {
+    "schemaVersion": 1,
+    "tokens": {
+      "color": {
+        "primary": "#1F3F6E",
+        "secondary": "#475569",
+        "accent": "#1F6F78",
+        "background": "#EAEFF4",
+        "text": "#0F1B2A",
+        "muted": "#54616F",
+        "cardBackground": "#FFFFFF",
+        "cardBorder": "#D8E0E8"
+      },
+      "typography": {
+        "fontFamily": "Inter",
+        "fontSize": "14px",
+        "fontWeight": "normal"
+      },
+      "shape": {
+        "borderRadius": "small"
+      },
+      "nav": {
+        "position": "left",
+        "width": "64px",
+        "height": "48px",
+        "style": "modern"
+      },
+      "shell": {
+        "contentMaxWidth": "1200px",
+        "spacingScale": 1,
+        "sidebarCollapsible": true,
+        "navbarCollapsible": true,
+        "showBreadcrumbs": true,
+        "compactMode": false
+      },
+      "motion": {
+        "shadows": true,
+        "shadowIntensity": "light",
+        "animations": true,
+        "animationType": "slide",
+        "animationSpeed": "normal",
+        "cardAnimations": false,
+        "cardAnimationType": "slide",
+        "cardAnimationSpeed": "normal",
+        "glassEffect": false,
+        "gradientBackgrounds": false,
+        "largeTextMode": false,
+        "highContrastMode": false,
+        "reducedMotion": false
+      },
+      "controls": {
+        "buttonSize": "medium"
+      },
+      "business": {
+        "name": "Mon Commerce",
+        "logo": "",
+        "favicon": "",
+        "appTitle": "Mon Commerce",
+        "welcomeText": "Bienvenue chez Mon Commerce",
+        "footerText": "Powered by Mon Commerce",
+        "address": "",
+        "phone": "",
+        "email": "",
+        "website": "",
+        "taxId": ""
+      },
+      "locale": {
+        "currency": "TND",
+        "currencyPosition": "after",
+        "taxRate": 19,
+        "language": "fr",
+        "timezone": "Africa/Tunis",
+        "dateFormat": "DD/MM/YYYY",
+        "timeFormat": "24h",
+        "sector": "retail"
+      },
+      "receipt": {
+        "header": "",
+        "footer": "",
+        "printAuto": false
+      },
+      "feature": {
+        "showQuickStats": true,
+        "showRecentOrders": true,
+        "showTopProducts": true,
+        "showProductImages": true,
+        "enableTableManagement": true,
+        "enableCustomerDisplay": true,
+        "autoRefreshInterval": 30,
+        "enableBarcode": true,
+        "enableInventoryTracking": true,
+        "enableCash": true,
+        "enableCard": true,
+        "enableMobile": true,
+        "enableGiftCards": false,
+        "enableMultiLocation": false,
+        "enableUserRoles": false,
+        "enableAuditLog": false,
+        "enableNotifications": true,
+        "enableCaching": true,
+        "keyboardNavigation": true,
+        "lazyLoading": true
+      }
+    },
+    "pages": [
+      {
+        "pageId": "dashboard",
+        "name": "Tableau de bord",
+        "instances": [
+          {
+            "instanceId": "dashboard-greeting",
+            "type": "greeting-header",
+            "props": {
+              "variant": "compact"
+            }
+          },
+          {
+            "instanceId": "dashboard-kpi-revenus",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Revenus du jour",
+              "metric": "revenue",
+              "isCurrency": true,
+              "showDelta": true,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "dashboard-kpi-commandes",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Commandes",
+              "metric": "orders",
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "dashboard-kpi-ticket",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Ticket moyen",
+              "metric": "averageTicket",
+              "isCurrency": true,
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "dashboard-kpi-profit",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Profit du jour",
+              "metric": "profit",
+              "isCurrency": true,
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "dashboard-revenus",
+            "type": "revenue-panel",
+            "props": {
+              "defaultPeriod": "today",
+              "showGrid": true,
+              "variant": "area"
+            }
+          },
+          {
+            "instanceId": "dashboard-meilleures-ventes",
+            "type": "ranked-list",
+            "props": {
+              "maxItems": 5,
+              "showCurrency": true,
+              "variant": "bars"
+            }
+          },
+          {
+            "instanceId": "dashboard-transactions",
+            "type": "recent-transactions",
+            "props": {
+              "maxRows": 5,
+              "showPaymentPills": false,
+              "variant": "clean"
+            }
+          },
+          {
+            "instanceId": "dashboard-sante",
+            "type": "key-value-card",
+            "props": {
+              "variant": "status-icon",
+              "source": "health",
+              "look": "compact"
+            }
+          },
+          {
+            "instanceId": "dashboard-inventaire",
+            "type": "key-value-card",
+            "props": {
+              "variant": "key-value",
+              "source": "inventory",
+              "look": "compact"
+            }
+          },
+          {
+            "instanceId": "dashboard-caisse",
+            "type": "key-value-card",
+            "props": {
+              "variant": "status",
+              "source": "register",
+              "look": "compact"
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "dashboard-greeting",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 2
+            },
+            {
+              "instanceId": "dashboard-kpi-revenus",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-commandes",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-ticket",
+              "x": 6,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-profit",
+              "x": 9,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-revenus",
+              "x": 0,
+              "y": 6,
+              "w": 8,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-meilleures-ventes",
+              "x": 8,
+              "y": 6,
+              "w": 4,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-transactions",
+              "x": 0,
+              "y": 14,
+              "w": 6,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-sante",
+              "x": 6,
+              "y": 14,
+              "w": 3,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-inventaire",
+              "x": 9,
+              "y": 14,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-caisse",
+              "x": 9,
+              "y": 18,
+              "w": 3,
+              "h": 4
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "dashboard-greeting",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 2
+            },
+            {
+              "instanceId": "dashboard-kpi-revenus",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-commandes",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-ticket",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-profit",
+              "x": 3,
+              "y": 6,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-revenus",
+              "x": 0,
+              "y": 10,
+              "w": 8,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-meilleures-ventes",
+              "x": 0,
+              "y": 18,
+              "w": 4,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-transactions",
+              "x": 0,
+              "y": 26,
+              "w": 6,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-sante",
+              "x": 0,
+              "y": 34,
+              "w": 3,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-inventaire",
+              "x": 3,
+              "y": 34,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-caisse",
+              "x": 0,
+              "y": 42,
+              "w": 3,
+              "h": 4
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "dashboard-greeting",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 2
+            },
+            {
+              "instanceId": "dashboard-kpi-revenus",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-commandes",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-ticket",
+              "x": 0,
+              "y": 10,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-kpi-profit",
+              "x": 0,
+              "y": 14,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-revenus",
+              "x": 0,
+              "y": 18,
+              "w": 4,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-meilleures-ventes",
+              "x": 0,
+              "y": 26,
+              "w": 4,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-transactions",
+              "x": 0,
+              "y": 34,
+              "w": 4,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-sante",
+              "x": 0,
+              "y": 42,
+              "w": 3,
+              "h": 8
+            },
+            {
+              "instanceId": "dashboard-inventaire",
+              "x": 0,
+              "y": 50,
+              "w": 3,
+              "h": 4
+            },
+            {
+              "instanceId": "dashboard-caisse",
+              "x": 0,
+              "y": 54,
+              "w": 3,
+              "h": 4
+            }
+          ]
+        }
+      },
+      {
+        "pageId": "sales",
+        "name": "Ventes",
+        "instances": [
+          {
+            "instanceId": "sales-categories",
+            "type": "category-bar",
+            "props": {
+              "showGlyphs": true,
+              "maxItems": 8,
+              "variant": "underline"
+            }
+          },
+          {
+            "instanceId": "sales-search",
+            "type": "search-barcode",
+            "props": {
+              "showScanButton": true,
+              "statusChip": false,
+              "variant": "minimal"
+            }
+          },
+          {
+            "instanceId": "sales-products",
+            "type": "product-grid",
+            "props": {
+              "columns": 3,
+              "showPrices": true,
+              "showGlyphs": true,
+              "showOutOfStock": true,
+              "variant": "dense"
+            }
+          },
+          {
+            "instanceId": "sales-cart",
+            "type": "cart",
+            "props": {
+              "showTotals": true,
+              "showGlyphs": false,
+              "showEmptyState": true,
+              "showAutoPrint": false,
+              "variant": "dense"
+            },
+            "singleton": true
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "sales-categories",
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 3
+            },
+            {
+              "instanceId": "sales-search",
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "sales-products",
+              "x": 0,
+              "y": 3,
+              "w": 9,
+              "h": 19
+            },
+            {
+              "instanceId": "sales-cart",
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 22
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "sales-categories",
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 3
+            },
+            {
+              "instanceId": "sales-search",
+              "x": 0,
+              "y": 3,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "sales-cart",
+              "x": 3,
+              "y": 3,
+              "w": 3,
+              "h": 22
+            },
+            {
+              "instanceId": "sales-products",
+              "x": 0,
+              "y": 25,
+              "w": 8,
+              "h": 19
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "sales-categories",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 3
+            },
+            {
+              "instanceId": "sales-search",
+              "x": 0,
+              "y": 3,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "sales-cart",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 22
+            },
+            {
+              "instanceId": "sales-products",
+              "x": 0,
+              "y": 28,
+              "w": 4,
+              "h": 19
+            }
+          ]
+        },
+        "requiresModule": "sales"
+      },
+      {
+        "pageId": "stock",
+        "name": "Stock",
+        "instances": [
+          {
+            "instanceId": "stock-kpi-total",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Total produits",
+              "metric": "totalProducts",
+              "icon": "package",
+              "tint": "blue",
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "stock-kpi-families",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Stock faible",
+              "metric": "lowStock",
+              "icon": "alert-triangle",
+              "tint": "purple",
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "stock-kpi-margin",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Ruptures",
+              "metric": "outOfStock",
+              "icon": "boxes",
+              "tint": "teal",
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "stock-kpi-avg-price",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Valeur du stock",
+              "metric": "stockValue",
+              "icon": "wallet",
+              "tint": "green",
+              "isCurrency": true,
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "stock-stock",
+            "type": "product-cards",
+            "props": {
+              "title": "",
+              "maxCards": 5
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "stock-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-families",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-margin",
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-avg-price",
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-stock",
+              "x": 0,
+              "y": 2,
+              "w": 12,
+              "h": 20
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "stock-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-families",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-margin",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-avg-price",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-stock",
+              "x": 0,
+              "y": 4,
+              "w": 8,
+              "h": 20
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "stock-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-families",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-margin",
+              "x": 0,
+              "y": 4,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-kpi-avg-price",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "stock-stock",
+              "x": 0,
+              "y": 8,
+              "w": 4,
+              "h": 20
+            }
+          ]
+        },
+        "requiresModule": "products"
+      },
+      {
+        "pageId": "reports",
+        "name": "Rapports",
+        "instances": [
+          {
+            "instanceId": "reports-kpi-sales",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Total Ventes",
+              "metric": "orders",
+              "icon": "shopping-cart",
+              "tint": "blue",
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "reports-kpi-revenue",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Chiffre d'Affaires",
+              "metric": "revenue",
+              "icon": "euro",
+              "tint": "green",
+              "isCurrency": true,
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "reports-kpi-avg-sale",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Panier Moyen",
+              "metric": "averageTicket",
+              "icon": "trending-up",
+              "tint": "purple",
+              "isCurrency": true,
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "reports-kpi-customers",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Clients Uniques",
+              "metric": "clients",
+              "icon": "users",
+              "tint": "yellow",
+              "showDelta": false,
+              "variant": "sparkline"
+            }
+          },
+          {
+            "instanceId": "reports-sales-evolution",
+            "type": "revenue-panel",
+            "props": {
+              "title": "Évolution des Ventes",
+              "subtitle": "Revenus par période",
+              "defaultPeriod": "month",
+              "showGrid": true,
+              "variant": "area"
+            }
+          },
+          {
+            "instanceId": "reports-categories",
+            "type": "pie-chart",
+            "props": {
+              "title": "Catégories",
+              "dataset": "categories"
+            }
+          },
+          {
+            "instanceId": "reports-payment-methods",
+            "type": "pie-chart",
+            "props": {
+              "title": "Modes de Paiement",
+              "dataset": "paymentMethods"
+            }
+          },
+          {
+            "instanceId": "reports-top-products",
+            "type": "entity-table",
+            "props": {
+              "title": "Top 5 Produits",
+              "dataset": "topProducts",
+              "maxRows": 5
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "reports-kpi-sales",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-revenue",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-avg-sale",
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-customers",
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-sales-evolution",
+              "x": 0,
+              "y": 2,
+              "w": 8,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-categories",
+              "x": 8,
+              "y": 2,
+              "w": 4,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-payment-methods",
+              "x": 0,
+              "y": 12,
+              "w": 6,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-top-products",
+              "x": 6,
+              "y": 12,
+              "w": 6,
+              "h": 10
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "reports-kpi-sales",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-revenue",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-avg-sale",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-customers",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-sales-evolution",
+              "x": 0,
+              "y": 4,
+              "w": 8,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-categories",
+              "x": 0,
+              "y": 14,
+              "w": 4,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-payment-methods",
+              "x": 0,
+              "y": 24,
+              "w": 6,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-top-products",
+              "x": 0,
+              "y": 34,
+              "w": 6,
+              "h": 10
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "reports-kpi-sales",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-revenue",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-avg-sale",
+              "x": 0,
+              "y": 4,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-kpi-customers",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "reports-sales-evolution",
+              "x": 0,
+              "y": 8,
+              "w": 4,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-categories",
+              "x": 0,
+              "y": 18,
+              "w": 4,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-payment-methods",
+              "x": 0,
+              "y": 28,
+              "w": 4,
+              "h": 10
+            },
+            {
+              "instanceId": "reports-top-products",
+              "x": 0,
+              "y": 38,
+              "w": 4,
+              "h": 10
+            }
+          ]
+        },
+        "requiresModule": "reports"
+      },
+      {
+        "pageId": "settings",
+        "name": "Paramètres",
+        "instances": [
+          {
+            "instanceId": "settings-menu",
+            "type": "menu-cards",
+            "props": {
+              "title": "Paramètres",
+              "showSearch": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "settings-menu",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 22
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "settings-menu",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 22
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "settings-menu",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 22
+            }
+          ]
+        },
+        "requiresModule": "settings"
+      },
+      {
+        "pageId": "users",
+        "name": "Utilisateurs",
+        "instances": [
+          {
+            "instanceId": "users-utilisateurs",
+            "type": "users-table",
+            "props": {
+              "showSearch": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "users-utilisateurs",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 22
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "users-utilisateurs",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 22
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "users-utilisateurs",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 22
+            }
+          ]
+        }
+      },
+      {
+        "pageId": "takeaway",
+        "name": "Vente à emporter",
+        "instances": [
+          {
+            "instanceId": "takeaway-kpi-total",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Total commandes",
+              "value": "3",
+              "icon": "package",
+              "tint": "blue",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "takeaway-kpi-takeaway",
+            "type": "kpi-tile",
+            "props": {
+              "label": "À emporter",
+              "value": "2",
+              "icon": "package",
+              "tint": "teal",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "takeaway-kpi-delivery",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Livraisons",
+              "value": "1",
+              "icon": "shopping-cart",
+              "tint": "green",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "takeaway-kpi-preparing",
+            "type": "kpi-tile",
+            "props": {
+              "label": "En préparation",
+              "value": "1",
+              "icon": "clock",
+              "tint": "yellow",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "takeaway-kpi-ready",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Prêtes",
+              "value": "1",
+              "icon": "trending-up",
+              "tint": "purple",
+              "showDelta": false
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "takeaway-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-takeaway",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-delivery",
+              "x": 6,
+              "y": 0,
+              "w": 2,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-preparing",
+              "x": 8,
+              "y": 0,
+              "w": 2,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-ready",
+              "x": 10,
+              "y": 0,
+              "w": 2,
+              "h": 3
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "takeaway-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-takeaway",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-delivery",
+              "x": 6,
+              "y": 0,
+              "w": 2,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-preparing",
+              "x": 0,
+              "y": 3,
+              "w": 2,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-ready",
+              "x": 2,
+              "y": 3,
+              "w": 2,
+              "h": 3
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "takeaway-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-takeaway",
+              "x": 0,
+              "y": 3,
+              "w": 3,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-delivery",
+              "x": 0,
+              "y": 6,
+              "w": 2,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-preparing",
+              "x": 2,
+              "y": 6,
+              "w": 2,
+              "h": 3
+            },
+            {
+              "instanceId": "takeaway-kpi-ready",
+              "x": 0,
+              "y": 9,
+              "w": 2,
+              "h": 3
+            }
+          ]
+        },
+        "requiresModule": "takeaway",
+        "requiredModules": [
+          "takeaway"
+        ]
+      },
+      {
+        "pageId": "tables",
+        "name": "Gestion des tables",
+        "instances": [
+          {
+            "instanceId": "tables-floor-plan",
+            "type": "table-map",
+            "props": {
+              "columns": 6,
+              "showSeats": true
+            },
+            "requiresModule": [
+              "tables"
+            ]
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "tables-floor-plan",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 18
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "tables-floor-plan",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 18
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "tables-floor-plan",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 18
+            }
+          ]
+        },
+        "requiresModule": "tables",
+        "requiredModules": [
+          "tables"
+        ]
+      },
+      {
+        "pageId": "customers",
+        "name": "Clients",
+        "instances": [
+          {
+            "instanceId": "customers-list",
+            "type": "entity-table",
+            "props": {
+              "title": "",
+              "dataset": "customers",
+              "maxRows": 10,
+              "showHeader": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "customers-list",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 18
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "customers-list",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 18
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "customers-list",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 18
+            }
+          ]
+        },
+        "requiresModule": "customers",
+        "requiredModules": [
+          "customer-management"
+        ]
+      },
+      {
+        "pageId": "loyalty",
+        "name": "Programme de fidélité",
+        "instances": [
+          {
+            "instanceId": "loyalty-list",
+            "type": "entity-table",
+            "props": {
+              "title": "",
+              "dataset": "loyalty",
+              "maxRows": 10,
+              "showHeader": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "loyalty-list",
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 18
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "loyalty-list",
+              "x": 0,
+              "y": 0,
+              "w": 8,
+              "h": 18
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "loyalty-list",
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 18
+            }
+          ]
+        },
+        "requiresModule": "loyalty",
+        "requiredModules": [
+          "loyalty"
+        ]
+      },
+      {
+        "pageId": "menu",
+        "name": "Menu",
+        "instances": [
+          {
+            "instanceId": "menu-kpi-total",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Total articles",
+              "value": "4",
+              "icon": "package",
+              "tint": "blue",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "menu-kpi-available",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Disponibles",
+              "value": "3",
+              "icon": "trending-up",
+              "tint": "green",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "menu-kpi-unavailable",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Indisponibles",
+              "value": "1",
+              "icon": "alert-triangle",
+              "tint": "red",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "menu-kpi-categories",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Catégories",
+              "value": "4",
+              "icon": "tags",
+              "tint": "purple",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "menu-table",
+            "type": "entity-table",
+            "props": {
+              "title": "",
+              "dataset": "menuItems",
+              "maxRows": 5
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "menu-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-available",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-unavailable",
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-categories",
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-table",
+              "x": 0,
+              "y": 2,
+              "w": 12,
+              "h": 16
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "menu-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-available",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-unavailable",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-categories",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-table",
+              "x": 0,
+              "y": 4,
+              "w": 8,
+              "h": 16
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "menu-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-available",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-unavailable",
+              "x": 0,
+              "y": 4,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-kpi-categories",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "menu-table",
+              "x": 0,
+              "y": 8,
+              "w": 4,
+              "h": 16
+            }
+          ]
+        },
+        "requiresModule": "menu",
+        "requiredModules": [
+          "menu-management"
+        ]
+      },
+      {
+        "pageId": "inventory",
+        "name": "Inventaire",
+        "instances": [
+          {
+            "instanceId": "inventory-kpi-total",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Total produits",
+              "metric": "totalProducts",
+              "icon": "package",
+              "tint": "blue",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "inventory-kpi-low-stock",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Stock faible",
+              "metric": "lowStock",
+              "icon": "trending-down",
+              "tint": "yellow",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "inventory-kpi-out-of-stock",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Ruptures",
+              "metric": "outOfStock",
+              "icon": "alert-triangle",
+              "tint": "red",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "inventory-kpi-value",
+            "type": "kpi-tile",
+            "props": {
+              "label": "Valeur stock",
+              "metric": "stockValue",
+              "isCurrency": true,
+              "icon": "dollar-sign",
+              "tint": "purple",
+              "showDelta": false
+            }
+          },
+          {
+            "instanceId": "inventory-table",
+            "type": "stock-table",
+            "props": {
+              "title": "",
+              "showSearch": true,
+              "showRestock": true
+            }
+          }
+        ],
+        "placements": {
+          "desktop": [
+            {
+              "instanceId": "inventory-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-low-stock",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-out-of-stock",
+              "x": 6,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-value",
+              "x": 9,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-table",
+              "x": 0,
+              "y": 2,
+              "w": 12,
+              "h": 20
+            }
+          ],
+          "tablet": [
+            {
+              "instanceId": "inventory-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-low-stock",
+              "x": 3,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-out-of-stock",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-value",
+              "x": 3,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-table",
+              "x": 0,
+              "y": 4,
+              "w": 8,
+              "h": 20
+            }
+          ],
+          "mobile": [
+            {
+              "instanceId": "inventory-kpi-total",
+              "x": 0,
+              "y": 0,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-low-stock",
+              "x": 0,
+              "y": 2,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-out-of-stock",
+              "x": 0,
+              "y": 4,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-kpi-value",
+              "x": 0,
+              "y": 6,
+              "w": 3,
+              "h": 2
+            },
+            {
+              "instanceId": "inventory-table",
+              "x": 0,
+              "y": 8,
+              "w": 4,
+              "h": 20
+            }
+          ]
+        },
+        "requiresModule": "inventory",
+        "requiredModules": [
+          "inventory"
+        ]
+      }
+    ],
+    "activePageId": "dashboard",
+    "defaultBreakpoint": "desktop",
+    "shell": {
+      "sidebar": "rail",
+      "tone": "light"
+    },
+    "design": {
+      "id": "analytique"
+    }
+  }
+}

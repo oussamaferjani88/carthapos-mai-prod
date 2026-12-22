@@ -1,0 +1,14 @@
+{
+  // The POS builder is type-checked strictly; the rest of the portal is not (tsconfig.app.json).
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "types": ["vite/client", "vitest/globals"]
+  },
+  "include": ["src/vite-env.d.ts", "src/features/pos-builder"]
+}

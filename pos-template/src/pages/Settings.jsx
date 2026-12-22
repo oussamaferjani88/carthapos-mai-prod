@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { usePermissions } from '../contexts/PermissionsContext';
+import { PageHeader } from '../components/PageKit';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
@@ -22,6 +23,7 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { useLicense } from '../hooks/useLicense';
 import { useSettings } from '../hooks/useSettings';
 import { useToast } from '../hooks/use-toast';
+import BackupPanel from '../components/backup/BackupPanel';
 import ReceiptDesigner from './ReceiptDesigner';
 
 const CURRENCIES = [
@@ -49,15 +51,19 @@ const DEFAULT_SETTINGS = {
   taxEnabled: true, numberFormat: 'fr-FR', language: 'fr', timezone: 'Africa/Tunis',
   printReceipts: true, printKitchen: true, receiptPrinter: '', kitchenPrinter: '',
   paperWidth: '80', soundEnabled: true, theme: 'default',
-  autoLockEnabled: true, autoLockTimeout: 10,
-  autoBackup: false
+  autoLockEnabled: false, autoLockTimeout: 10
+};
+
+/** The shop types of the portal's catalogue (backend/config/moduleCatalog.json), as the owner reads them. */
+const SECTOR_LABELS = {
+  restaurant: 'Restaurant', cafe: 'Café', bakery: 'Boulangerie', retail: 'Commerce', pharmacy: 'Pharmacie', beauty: 'Beauté'
 };
 
 const MODULES = [
-  { id: 'general', title: 'Général', description: 'Informations de l\'entreprise, devise, langue...', icon: Building2, color: 'bg-blue-500' },
-  { id: 'kitchen', title: 'Départements Cuisine', description: 'Gérer les départements de préparation...', icon: ChefHat, color: 'bg-amber-500' },
+  { id: 'general', title: 'Général', description: 'Informations de l\'entreprise, devise, langue...', icon: Building2, color: 'bg-primary' },
+  { id: 'kitchen', title: 'Départements Cuisine', description: 'Gérer les départements de préparation...', icon: ChefHat, color: 'bg-warning' },
   { id: 'receipt', title: 'Tickets', description: 'Conception et personnalisation des reçus...', icon: Receipt, color: 'bg-purple-500' },
-  { id: 'backup', title: 'Sauvegardes', description: 'Sauvegarde et restauration des données...', icon: HardDrive, color: 'bg-amber-500' },
+  { id: 'backup', title: 'Sauvegardes', description: 'Sauvegarde et restauration des données...', icon: HardDrive, color: 'bg-warning' },
   { id: 'appearance', title: 'Apparence', description: 'Thème, sons et personnalisation...', icon: Palette, color: 'bg-pink-500' },
 ];
 
@@ -118,7 +124,8 @@ export default function Settings() {
     return ok;
   }, [toast]);
 
-  const [activeModule, setActiveModule] = useState(null);
+  // « #/settings?section=backup »: the backup reminder opens its section.
+  const [activeModule, setActiveModule] = useState(() => new URLSearchParams(window.location.hash.split('?')[1]).get('section'));
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -229,8 +236,7 @@ export default function Settings() {
         soundEnabled: dbSettings.soundEnabled ?? prev.soundEnabled,
         theme: dbSettings.theme ?? prev.theme,
         autoLockEnabled: dbSettings.autoLockEnabled ?? prev.autoLockEnabled,
-        autoLockTimeout: dbSettings.autoLockTimeout ?? prev.autoLockTimeout,
-        autoBackup: dbSettings.autoBackup ?? prev.autoBackup
+        autoLockTimeout: dbSettings.autoLockTimeout ?? prev.autoLockTimeout
       }));
     }
   }, [dbSettings]);
@@ -302,28 +308,27 @@ export default function Settings() {
   // ── Dashboard Landing ──
   if (!activeModule) {
     return (
-      <ScrollArea className="h-[calc(100vh-4rem)]">
-        <div className="max-w-5xl mx-auto p-8 space-y-10">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Paramètres</h1>
-            <p className="text-muted-foreground mt-1">Configurez votre système CarthaPOS</p>
-          </div>
-          <div className="relative">
+      <ScrollArea className="h-full">
+        <div className="space-y-5 p-4">
+          <PageHeader title="Paramètres" subtitle="L'établissement, les tickets, les sauvegardes et l'apparence" />
+          <div className="relative max-w-md">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Rechercher un paramètre..." className="pl-10 h-11" value={globalSearch} onChange={(e) => setGlobalSearch(e.target.value)} />
+            <Input placeholder="Rechercher un paramètre..." className="h-11 bg-card pl-10" value={globalSearch} onChange={(e) => setGlobalSearch(e.target.value)} />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {MODULES.filter(m => !(m.id === 'kitchen' && !isKitchenEnabled)).filter(m => !globalSearch || m.title.toLowerCase().includes(globalSearch.toLowerCase()) || m.description.toLowerCase().includes(globalSearch.toLowerCase())).map(m => (
               <button key={m.id} onClick={() => setActiveModule(m.id)}
-                className="group text-left p-6 rounded-xl border bg-card hover:shadow-md hover:border-primary/30 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/20">
-                <div className={`w-10 h-10 rounded-lg ${m.color} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
-                  <m.icon className="w-5 h-5 text-white" />
+                className="flex items-start gap-4 rounded-xl border bg-card p-5 text-left transition-colors hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft">
+                  <m.icon className="h-6 w-6 text-primary-text" />
                 </div>
-                <h3 className="font-semibold text-lg mb-1 flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                <h3 className="mb-0.5 flex items-center justify-between gap-2 text-base font-semibold">
                   {m.title}
-                  <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
                 </h3>
                 <p className="text-sm text-muted-foreground">{m.description}</p>
+                </div>
               </button>
             ))}
           </div>
@@ -334,7 +339,7 @@ export default function Settings() {
                   <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center"><Shield className="w-5 h-5 text-primary" /></div>
                   <div>
                     <p className="font-medium">{license.clientName || 'CarthaPOS'}</p>
-                    <p className="text-sm text-muted-foreground">Licence {license.licenseType === 'LIFETIME' ? 'à vie' : 'Abonnement'} — {license.sector || 'Général'}</p>
+                    <p className="text-sm text-muted-foreground">Licence {license.licenseType === 'LIFETIME' ? 'à vie' : 'Abonnement'}{SECTOR_LABELS[license.sector] ? ` — ${SECTOR_LABELS[license.sector]}` : ''}</p>
                   </div>
                 </div>
                 <Badge variant={license.licenseType === 'LIFETIME' ? 'default' : 'secondary'}>{license.modules?.filter(m => m.isEnabled).length || 0} modules</Badge>
@@ -353,7 +358,7 @@ export default function Settings() {
   return (
     <SettingsLayout active={activeModule} onBack={() => setActiveModule(null)} onNavigate={setActiveModule} isKitchenEnabled={isKitchenEnabled}>
       {readOnly && (
-        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 flex items-center gap-2">
+        <div className="mb-4 rounded-lg border border-warning/30 bg-warning-soft px-4 py-2.5 text-sm text-warning flex items-center gap-2">
           <Lock className="h-4 w-4 shrink-0" />
           Accès en lecture seule : vous pouvez consulter les paramètres mais pas les modifier.
         </div>
@@ -371,7 +376,7 @@ export default function Settings() {
                   {s.businessLogo ? (
                     <div className="relative group">
                       <div className="flex items-center gap-4 p-4 rounded-xl border bg-muted/30">
-                        <div className="w-20 h-20 rounded-lg bg-white border flex items-center justify-center overflow-hidden shrink-0">
+                        <div className="w-20 h-20 rounded-lg bg-card border flex items-center justify-center overflow-hidden shrink-0">
                           <img src={s.businessLogo} alt="Logo" className="max-w-full max-h-full object-contain" />
                         </div>
                         <div className="flex-1 min-w-0">
@@ -601,7 +606,7 @@ export default function Settings() {
                       </>
                     ) : (
                       <>
-                        <span className="text-2xl w-10 h-10 flex items-center justify-center rounded-xl bg-amber-50 border border-amber-100 shrink-0 transition-transform hover:scale-110">{dept.icon || '🍽️'}</span>
+                        <span className="text-2xl w-10 h-10 flex items-center justify-center rounded-xl bg-warning-soft border border-warning/30 shrink-0 transition-transform hover:scale-110">{dept.icon || '🍽️'}</span>
                         <div className="flex-1 min-w-0">
                           <span className="font-semibold text-sm">{dept.name}</span>
                           {dept.product_count !== undefined && <span className="text-xs text-muted-foreground ml-2">({dept.product_count} produit{dept.product_count !== 1 ? 's' : ''})</span>}
@@ -610,7 +615,7 @@ export default function Settings() {
                           {dept.is_active ? 'Actif' : 'Inactif'}
                         </Badge>
                         <Switch checked={dept.is_active === 1 || dept.is_active === true} onCheckedChange={() => handleToggleKitchenDept(dept.id, dept.is_active)} />
-                        <Button size="sm" variant="ghost" className="h-8 w-8 p-0 hover:bg-blue-50 hover:text-blue-600 transition-colors" onClick={() => { setEditingDept(dept.id); setEditDeptName(dept.name); setEditDeptIcon(dept.icon || ''); }}>
+                        <Button size="sm" variant="ghost" className="h-8 w-8 p-0 hover:bg-primary-soft hover:text-primary-text transition-colors" onClick={() => { setEditingDept(dept.id); setEditDeptName(dept.name); setEditDeptIcon(dept.icon || ''); }}>
                           <Edit2 className="h-4 w-4" />
                         </Button>
                         <Button size="sm" variant="ghost" className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10 transition-colors" onClick={() => setShowDeleteDeptConfirm(dept)}>
@@ -628,7 +633,7 @@ export default function Settings() {
           <Dialog open={!!showDeleteDeptConfirm} onOpenChange={() => setShowDeleteDeptConfirm(null)}>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle className="flex items-center text-orange-600"><AlertTriangle className="mr-2 h-5 w-5" /> Supprimer le département</DialogTitle>
+                <DialogTitle className="flex items-center text-warning"><AlertTriangle className="mr-2 h-5 w-5" /> Supprimer le département</DialogTitle>
                 <DialogDescription>
                   Supprimer "{showDeleteDeptConfirm?.name}" ? Les produits associés ne seront plus liés à ce département.
                 </DialogDescription>
@@ -645,16 +650,7 @@ export default function Settings() {
       {activeModule === 'backup' && (
         <div className="space-y-8">
           <SectionHeader icon={HardDrive} title="Sauvegardes" description="Sauvegardez et restaurez vos données" />
-          <Card><CardContent className="p-6 flex items-center justify-between">
-            <div><Label>Sauvegarde automatique</Label><p className="text-sm text-muted-foreground">Créer des sauvegardes périodiques</p></div>
-            <Switch checked={!!s.autoBackup} onCheckedChange={(v) => handleSettingChange('autoBackup', v)} />
-          </CardContent></Card>
-          <Card><CardContent className="p-6 space-y-4">
-            <div className="flex gap-3">
-              <Button onClick={async () => { try { const r = await window.electronAPI.createBackup(); if (r.success) toast({ title: 'Sauvegarde créée', description: r.filename }); } catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); } }}><Download className="mr-2 h-4 w-4" /> Créer une sauvegarde</Button>
-              <Button variant="outline" onClick={() => setShowImportDialog(true)}><Upload className="mr-2 h-4 w-4" /> Restaurer</Button>
-            </div>
-          </CardContent></Card>
+          <BackupPanel />
         </div>
       )}
 
@@ -723,12 +719,12 @@ export default function Settings() {
       </Dialog>
       <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
         <DialogContent><DialogHeader><DialogTitle>Importer la configuration</DialogTitle><DialogDescription>Les paramètres existants seront écrasés.</DialogDescription></DialogHeader>
-          <div className="space-y-4"><input ref={importRef} type="file" accept=".json" className="hidden" onChange={handleImportFile} /><Button variant="outline" className="w-full" onClick={() => importRef.current?.click()}><Upload className="h-4 w-4 mr-2" /> Choisir un fichier</Button>{importJson && <div className="text-sm text-green-600 flex items-center gap-2"><Database className="h-4 w-4" /> Fichier chargé ({Math.round(importJson.length / 1024)} Ko)</div>}</div>
+          <div className="space-y-4"><input ref={importRef} type="file" accept=".json" className="hidden" onChange={handleImportFile} /><Button variant="outline" className="w-full" onClick={() => importRef.current?.click()}><Upload className="h-4 w-4 mr-2" /> Choisir un fichier</Button>{importJson && <div className="text-sm text-success flex items-center gap-2"><Database className="h-4 w-4" /> Fichier chargé ({Math.round(importJson.length / 1024)} Ko)</div>}</div>
           <DialogFooter><Button variant="outline" onClick={() => { setShowImportDialog(false); setImportJson(''); }}>Annuler</Button><Button onClick={handleImport} disabled={!importJson}><Upload className="h-4 w-4 mr-1" /> Importer</Button></DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={showResetDialog} onOpenChange={setShowResetDialog}>
-        <DialogContent><DialogHeader><DialogTitle className="flex items-center text-orange-600"><AlertTriangle className="mr-2 h-5 w-5" /> Réinitialiser</DialogTitle><DialogDescription>Restaurer les valeurs par défaut ? Sauvegardez pour appliquer.</DialogDescription></DialogHeader>
+        <DialogContent><DialogHeader><DialogTitle className="flex items-center text-warning"><AlertTriangle className="mr-2 h-5 w-5" /> Réinitialiser</DialogTitle><DialogDescription>Restaurer les valeurs par défaut ? Sauvegardez pour appliquer.</DialogDescription></DialogHeader>
           <DialogFooter><Button variant="outline" onClick={() => setShowResetDialog(false)}>Annuler</Button><Button variant="destructive" onClick={confirmReset}>Réinitialiser</Button></DialogFooter>
         </DialogContent>
       </Dialog>

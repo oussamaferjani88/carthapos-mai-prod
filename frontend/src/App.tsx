@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { lazy, Suspense } from "react";
 import Navbar from "./components/Navbar";
@@ -20,17 +20,20 @@ const Features = lazy(() => import("./pages/Features"));
 const Docs = lazy(() => import("./pages/Docs"));
 const Blog = lazy(() => import("./pages/Blog"));
 const Contact = lazy(() => import("./pages/Contact"));
+const Legal = lazy(() => import("./pages/Legal"));
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
 const VerificationPending = lazy(() => import("./pages/VerificationPending"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Dashboard = lazy(() => import("./pages/dashboard/Dashboard"));
-const Generator = lazy(() => import("./pages/dashboard/Generator"));
-const BiExportDeploy = lazy(() => import("./pages/dashboard/BiExportDeploy"));
 const BIDashboardViewer = lazy(() => import("./pages/dashboard/BIDashboardViewer"));
 const BiWorkspace = lazy(() => import("./pages/dashboard/BiWorkspace"));
 const RequestWizard = lazy(() => import("./pages/dashboard/RequestWizard"));
 const RequestDetail = lazy(() => import("./pages/dashboard/RequestDetail"));
 const POSGeneratorPage = lazy(() => import("./pages/pos/POSGeneratorPage"));
+const AccountSettings = lazy(() => import("./pages/dashboard/AccountSettings"));
+const Affiliate = lazy(() => import("./pages/dashboard/Affiliate"));
 const PosProjects = lazy(() => import("./pages/dashboard/PosProjects"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -41,7 +44,8 @@ const App = () => (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Sonner />
+        {/* Below the top bars: at the bottom it covered the « Suivant » button. */}
+        <Sonner position="top-center" offset={72} />
       <BrowserRouter>
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
@@ -89,6 +93,24 @@ const App = () => (
                 <Footer />
               </>
             } />
+            <Route path="/terms" element={
+              <>
+                <Navbar />
+                <Suspense fallback={<PageSkeleton />}>
+                  <Legal name="terms" />
+                </Suspense>
+                <Footer />
+              </>
+            } />
+            <Route path="/privacy" element={
+              <>
+                <Navbar />
+                <Suspense fallback={<PageSkeleton />}>
+                  <Legal name="privacy" />
+                </Suspense>
+                <Footer />
+              </>
+            } />
             <Route path="/login" element={
               <Suspense fallback={<PageSkeleton />}>
                 <Login />
@@ -104,6 +126,16 @@ const App = () => (
                 <VerificationPending />
               </Suspense>
             } />
+            <Route path="/forgot-password" element={
+              <Suspense fallback={<PageSkeleton />}>
+                <ForgotPassword />
+              </Suspense>
+            } />
+            <Route path="/reset-password" element={
+              <Suspense fallback={<PageSkeleton />}>
+                <ResetPassword />
+              </Suspense>
+            } />
 
             {/* Dashboard Routes (no Navbar/Footer, has DashboardLayout) */}
             <Route path="/dashboard" element={<DashboardLayout />}>
@@ -112,9 +144,16 @@ const App = () => (
                   <Dashboard />
                 </Suspense>
               } />
-              <Route path="generator" element={
+              {/* The generator lives at /pos-generator; this older address leads there. */}
+              <Route path="generator" element={<Navigate to="/pos-generator" replace />} />
+              <Route path="settings" element={
                 <Suspense fallback={<PageSkeleton />}>
-                  <Generator />
+                  <AccountSettings />
+                </Suspense>
+              } />
+              <Route path="affiliate" element={
+                <Suspense fallback={<PageSkeleton />}>
+                  <Affiliate />
                 </Suspense>
               } />
               <Route path="projects" element={
@@ -122,11 +161,8 @@ const App = () => (
                   <PosProjects />
                 </Suspense>
               } />
-              <Route path="bi-export" element={
-                <Suspense fallback={<PageSkeleton />}>
-                  <BiExportDeploy />
-                </Suspense>
-              } />
+              {/* Exports are sent from « Mon espace BI »; this older address leads there. */}
+              <Route path="bi-export" element={<Navigate to="/dashboard/bi" replace />} />
               <Route path="bi-dashboard" element={
                 <Suspense fallback={<PageSkeleton />}>
                   <BIDashboardViewer />

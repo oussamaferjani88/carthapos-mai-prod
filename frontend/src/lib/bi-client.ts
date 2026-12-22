@@ -279,6 +279,23 @@ export const PROCESSING_JOB_STATUS_LABELS: Record<string, string> = {
   FAILED: "Échec",
 };
 
+/** The business types a client sees, in French (retired keys kept so old rows still read well). */
+export const BUSINESS_TYPE_LABELS: Record<string, string> = {
+  restaurant: "Restaurant",
+  cafe: "Café / Bar",
+  bakery: "Boulangerie / Pâtisserie",
+  retail: "Commerce de détail",
+  pharmacy: "Pharmacie",
+  beauty: "Salon de beauté",
+  salon: "Salon de beauté",
+  hotel: "Hôtel",
+};
+
+export function businessTypeLabel(type?: string | null): string {
+  if (!type) return "";
+  return BUSINESS_TYPE_LABELS[type] || type;
+}
+
 export const DASHBOARD_STATUS_LABELS: Record<string, string> = {
   DRAFT: "Brouillon",
   READY_FOR_REVIEW: "Prêt pour révision",

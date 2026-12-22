@@ -1,3 +1,5 @@
+import { shelfRows } from '../lib/productVariants';
+import { fromDb } from '../lib/dbTime';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { 
   ShoppingCart, 
@@ -211,15 +213,22 @@ const Sales = () => {
 
   useEffect(() => {
     loadProductsFromDB();
-    loadTablesFromDB();
     loadFamiliesFromDB();
     loadHeldOrdersFromDB();
     loadActiveShift();
     loadVatRatesFromDB();
     loadTaxSettings();
-    loadCustomersList();
     loadAutoPrintSetting();
   }, []);
+
+  // Tables and customers only when the licence includes them: their channels refuse
+  // otherwise (security/channelRules.cjs CHANNEL_MODULES).
+  useEffect(() => {
+    if (isTablesEnabled) loadTablesFromDB();
+  }, [isTablesEnabled]);
+  useEffect(() => {
+    if (isCustomersEnabled) loadCustomersList();
+  }, [isCustomersEnabled]);
 
   useEffect(() => {
     if (activeShift || showOpenShiftDialog || showCloseShiftDialog) return;
@@ -238,7 +247,9 @@ const Sales = () => {
       if (window.electronAPI?.getAllSettings) {
         const dbSettings = await window.electronAPI.getAllSettings();
         if (dbSettings) {
-          setTaxEnabled(dbSettings.taxEnabled === 'true' || dbSettings.taxEnabled === true);
+          // Absent = on, as the designed checkout (electron/sales/pricing.cjs taxEnabled).
+          const value = dbSettings.taxEnabled;
+          setTaxEnabled(value === undefined || value === null || value === 'true' || value === true || value === '1' || value === 1);
         }
       }
     } catch (error) {
@@ -307,7 +318,8 @@ const Sales = () => {
     try {
       if (window.electronAPI?.getActiveShift) {
         const shift = await window.electronAPI.getActiveShift();
-        if (shift) {
+        // Another user's till does not take this user's sales.
+        if (shift && shift.mine !== false) {
           setActiveShift(shift);
           shiftCheckedRef.current = true;
         } else if (!shiftCheckedRef.current) {
@@ -346,7 +358,7 @@ const Sales = () => {
       if (window.electronAPI?.closeShift) {
         const closing = parseFloat(closingActual) || 0;
         const totalSales = (activeShift.cash_sales || 0) + (activeShift.card_sales || 0) + (activeShift.other_sales || 0);
-        const expected = (activeShift.opening_float || 0) + totalSales;
+        const expected = (activeShift.opening_float || 0) + totalSales - (activeShift.paid_out || 0);
         await window.electronAPI.closeShift({
           shift_id: activeShift.id,
           closing_actual: closing,
@@ -378,7 +390,7 @@ const Sales = () => {
     try {
       if (window.electronAPI) {
         const data = await window.electronAPI.getProducts();
-        setProducts(data);
+        setProducts(shelfRows(data));
       }
     } catch (error) {
       console.error('Failed to load products:', error);
@@ -528,27 +540,33 @@ const Sales = () => {
     if (!taxEnabled || !vatRates.length) return { totalVat: 0, breakdown: [] };
     let totalVat = 0;
     const breakdown = cart.map(item => {
-      const { vatRate, vatAmount } = getVatForItem(item);
+      const { vatRate, vatAmount, priceType } = getVatForItem(item);
       totalVat += vatAmount;
-      return { ...item, vatRate, vatAmount };
+      return { ...item, vatRate, vatAmount, priceType };
     });
     return { totalVat: Math.round(totalVat * 100) / 100, breakdown };
   }, [cart, vatRates, taxEnabled, products]);
 
+  // The same arithmetic as the designed sale screen (electron/sales/pricing.cjs
+  // ticketTotals): a TTC price already includes its VAT, an HT price gets it added; the
+  // discount comes off the VAT-inclusive gross and the VAT shrinks with it. VAT comes
+  // only from the products' rates (no flat config rate: that one was a percentage
+  // applied as a multiplier).
+  const round2 = (value) => Math.round(value * 100) / 100;
+  const vatAddedOnTop = cartVatBreakdown.breakdown.reduce((sum, line) => sum + (line.priceType === 'ht' ? line.vatAmount : 0), 0);
+  const grossTotal = round2(subtotal + vatAddedOnTop);
   const calculatedDiscount = discountPercentage > 0
-    ? Math.round(subtotal * (discountPercentage / 100) * 100) / 100
-    : discountAmount;
-  const discountedSubtotal = Math.round((subtotal - calculatedDiscount) * 100) / 100;
-  const tax = cartVatBreakdown.totalVat > 0 ? cartVatBreakdown.totalVat :
-    taxEnabled ? Math.round(discountedSubtotal * (config.taxRate || 0) * 100) / 100 : 0;
-  const finalTotal = Math.round((discountedSubtotal + tax) * 100) / 100;
+    ? round2(grossTotal * (discountPercentage / 100))
+    : Math.min(discountAmount, grossTotal);
+  const finalTotal = round2(grossTotal - calculatedDiscount);
+  const tax = grossTotal > 0 ? round2((cartVatBreakdown.totalVat * finalTotal) / grossTotal) : 0;
 
   const formatPrice = (price) => {
     const p = typeof price === 'number' && !isNaN(price) ? price : 0;
     if (config.currencyPosition === 'before') {
-      return `${config.currency}${p.toFixed(2)}`;
+      return `${getCurrencySymbol(config.currency)}${p.toFixed(2)}`;
     }
-    return `${p.toFixed(2)} ${config.currency}`;
+    return `${p.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
   };
 
   const printReceipt = async (saleId, method) => {
@@ -1076,7 +1094,7 @@ const Sales = () => {
         const result = await window.electronAPI.openCashDrawer();
         if (result?.success) {
           setDrawerStatus('open');
-          setLocalNotification('Tiroir ouvert');
+          setLocalNotification(result.message || 'Tiroir ouvert');
           setTimeout(() => { setDrawerStatus('closed'); setLocalNotification(null); }, 3000);
         } else {
           setLocalNotification('Erreur: ' + (result?.error || 'Impossible d\'ouvrir le tiroir'));
@@ -1132,21 +1150,21 @@ const Sales = () => {
 
   const getTableStatusColor = (status) => {
     switch(status) {
-      case 'available': return 'bg-emerald-500';
-      case 'occupied': return 'bg-red-500';
-      case 'reserved': return 'bg-blue-500';
-      case 'cleaning': return 'bg-gray-400';
-      default: return 'bg-gray-400';
+      case 'available': return 'bg-success';
+      case 'occupied': return 'bg-destructive';
+      case 'reserved': return 'bg-primary';
+      case 'cleaning': return 'bg-border';
+      default: return 'bg-border';
     }
   };
 
   const getTableStatusBg = (status) => {
     switch(status) {
-      case 'available': return 'bg-emerald-50 border-emerald-200';
-      case 'occupied': return 'bg-red-50 border-red-200';
-      case 'reserved': return 'bg-blue-50 border-blue-200';
-      case 'cleaning': return 'bg-gray-50 border-gray-200';
-      default: return 'bg-gray-50 border-gray-200';
+      case 'available': return 'bg-success-soft border-success/30';
+      case 'occupied': return 'bg-destructive-soft border-destructive/30';
+      case 'reserved': return 'bg-primary-soft border-primary/30';
+      case 'cleaning': return 'bg-muted border-border';
+      default: return 'bg-muted border-border';
     }
   };
 
@@ -1161,22 +1179,22 @@ const Sales = () => {
   };
 
   return (
-    <div className="h-screen bg-gray-50 overflow-hidden flex pb-20">
+    <div className="h-screen bg-muted overflow-hidden flex pb-20">
       {/* Cash Register Lock Overlay */}
       {!activeShift && (
         <div
-          className="fixed inset-0 z-[200] bg-gray-900/60 backdrop-blur-sm flex items-center justify-center"
+          className="fixed inset-0 z-[200] bg-foreground/60 backdrop-blur-sm flex items-center justify-center"
           onPointerDown={(e) => e.preventDefault()}
           onClick={(e) => e.preventDefault()}
           onKeyDown={(e) => e.preventDefault()}
           tabIndex={-1}
         >
-          <div className="bg-white rounded-3xl shadow-2xl p-10 max-w-sm w-full mx-4 text-center animate-in zoom-in-95 fade-in duration-300">
-            <div className="w-20 h-20 bg-amber-100 rounded-2xl flex items-center justify-center mx-auto mb-6">
-              <Lock className="w-10 h-10 text-amber-600" />
+          <div className="bg-card rounded-3xl shadow-2xl p-10 max-w-sm w-full mx-4 text-center animate-in zoom-in-95 fade-in duration-300">
+            <div className="w-20 h-20 bg-warning-soft rounded-2xl flex items-center justify-center mx-auto mb-6">
+              <Lock className="w-10 h-10 text-warning" />
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Caisse fermée</h2>
-            <p className="text-sm text-gray-500 mb-8 leading-relaxed">
+            <h2 className="text-2xl font-bold text-foreground mb-2">Caisse fermée</h2>
+            <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
               Veuillez ouvrir votre caisse avant de commencer les ventes.
             </p>
             <button
@@ -1184,7 +1202,7 @@ const Sales = () => {
                 e.stopPropagation();
                 setShowOpenShiftDialog(true);
               }}
-              className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 active:scale-[0.98]"
+              className="w-full py-3.5 bg-success hover:bg-success/90 text-success-foreground rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 active:scale-[0.98]"
             >
               Ouvrir la caisse
             </button>
@@ -1195,9 +1213,9 @@ const Sales = () => {
       {/* Shift Status Badge */}
       {activeShift && (
         <div className="fixed top-4 right-4 z-50">
-          <div className="bg-white/90 backdrop-blur-sm border border-emerald-200 px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-2">
-            <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
-            <span className="text-xs font-medium text-emerald-700">
+          <div className="bg-white/90 backdrop-blur-sm border border-success/30 px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-2">
+            <span className="w-2 h-2 bg-success rounded-full animate-pulse" />
+            <span className="text-xs font-medium text-success">
               Caisse ouverte — {formatPrice(activeShift.opening_float)}
             </span>
           </div>
@@ -1207,7 +1225,7 @@ const Sales = () => {
       {/* Notification */}
       {localNotification && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-top-2 duration-300">
-          <div className="bg-emerald-500 text-white px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5 backdrop-blur-sm bg-emerald-500/95">
+          <div className="bg-success text-success-foreground px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2.5 backdrop-blur-sm bg-success/95">
             <span className="font-medium text-sm">{localNotification}</span>
           </div>
         </div>
@@ -1216,30 +1234,30 @@ const Sales = () => {
       {/* Table Selector Modal */}
       {showTableSelector && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-4xl max-h-[90vh] overflow-auto relative rounded-2xl shadow-2xl animate-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card w-full max-w-4xl max-h-[90vh] overflow-auto relative rounded-2xl shadow-2xl animate-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
-            <div className="sticky top-0 bg-white z-10 px-6 py-5 border-b border-gray-100 rounded-t-2xl">
+            <div className="sticky top-0 bg-card z-10 px-6 py-5 border-b border-border rounded-t-2xl">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900">
-                    <Utensils className="w-5 h-5 text-emerald-500" />
+                  <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
+                    <Utensils className="w-5 h-5 text-success" />
                     Sélection de Table
                   </h2>
-                  <p className="text-sm text-gray-500 mt-0.5">
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     Choisissez une table pour commencer la commande
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 text-xs text-gray-400">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Libre</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Réservée</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Fermée</span>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-success" /> Libre</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-primary" /> Réservée</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-destructive" /> Fermée</span>
                   </div>
                   <button
                     onClick={() => setShowTableSelector(false)}
-                    className="p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                    className="p-2 rounded-xl hover:bg-muted transition-colors"
                   >
-                    <X className="w-5 h-5 text-gray-400" />
+                    <X className="w-5 h-5 text-muted-foreground" />
                   </button>
                 </div>
               </div>
@@ -1248,9 +1266,9 @@ const Sales = () => {
             {/* Body */}
             <div className="p-6">
               {availableTables.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <Utensils className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-gray-500">Aucune table configurée</p>
+                  <p className="text-lg font-medium text-muted-foreground">Aucune table configurée</p>
                   <p className="text-sm mt-1">Ajoutez des tables dans la section Gestion</p>
                 </div>
               ) : (
@@ -1268,48 +1286,48 @@ const Sales = () => {
                         disabled={isOccupied}
                         className={`group relative flex flex-col items-center p-5 rounded-2xl border-2 transition-all duration-200 ${
                           isOccupied
-                            ? 'border-red-200 bg-red-50/50 cursor-not-allowed opacity-60'
+                            ? 'border-destructive/30 bg-destructive-soft cursor-not-allowed opacity-60'
                             : isReserved
-                            ? 'border-blue-200 bg-blue-50 hover:border-blue-300 hover:shadow-md hover:scale-[1.02] cursor-pointer active:scale-[0.98]'
+                            ? 'border-primary/30 bg-primary-soft hover:border-primary/30 hover:shadow-md hover:scale-[1.02] cursor-pointer active:scale-[0.98]'
                             : isCleaning
-                            ? 'border-gray-200 bg-gray-50 hover:border-gray-300 hover:shadow-md hover:scale-[1.02] cursor-pointer active:scale-[0.98]'
-                            : 'border-emerald-200 bg-emerald-50 hover:border-emerald-300 hover:shadow-md hover:scale-[1.02] cursor-pointer active:scale-[0.98]'
+                            ? 'border-border bg-muted hover:border-border hover:shadow-md hover:scale-[1.02] cursor-pointer active:scale-[0.98]'
+                            : 'border-success/30 bg-success-soft hover:border-success/30 hover:shadow-md hover:scale-[1.02] cursor-pointer active:scale-[0.98]'
                         }`}
                       >
                         {/* Status Badge */}
                         <div className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold shadow-sm ${
-                          isAvailable ? 'bg-emerald-500 text-white' :
-                          isReserved ? 'bg-blue-500 text-white' :
-                          isOccupied ? 'bg-red-500 text-white' :
-                          'bg-gray-400 text-white'
+                          isAvailable ? 'bg-success text-success-foreground' :
+                          isReserved ? 'bg-primary text-primary-foreground' :
+                          isOccupied ? 'bg-destructive text-destructive-foreground' :
+                          'bg-border text-white'
                         }`}>
                           {getTableStatusLabel(table.status)}
                         </div>
 
                         {/* Table Icon Area */}
                         <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-white font-bold text-xl shadow-sm mb-3 transition-transform group-hover:scale-110 ${
-                          isAvailable ? 'bg-emerald-500' :
-                          isReserved ? 'bg-blue-500' :
-                          isOccupied ? 'bg-red-500' :
-                          'bg-gray-400'
+                          isAvailable ? 'bg-success' :
+                          isReserved ? 'bg-primary' :
+                          isOccupied ? 'bg-destructive' :
+                          'bg-border'
                         }`}>
                           {table.table_number}
                         </div>
 
                         {/* Info */}
                         <div className="text-center">
-                          <div className="font-semibold text-sm text-gray-800">
+                          <div className="font-semibold text-sm text-foreground">
                             Table {table.table_number}
                           </div>
-                          <div className="text-xs text-gray-400 mt-0.5 flex items-center justify-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-gray-300 inline-block" />
+                          <div className="text-xs text-muted-foreground mt-0.5 flex items-center justify-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-border inline-block" />
                             {table.capacity} places
                           </div>
                         </div>
 
                         {/* Hover overlay for non-occupied */}
                         {!isOccupied && (
-                          <div className="absolute inset-0 rounded-2xl ring-2 ring-transparent group-hover:ring-blue-400/40 pointer-events-none transition-all" />
+                          <div className="absolute inset-0 rounded-2xl ring-2 ring-transparent group-hover:ring-ring/40 pointer-events-none transition-all" />
                         )}
                       </button>
                     );
@@ -1324,16 +1342,16 @@ const Sales = () => {
       {/* Customer Selector Modal */}
       {showCustomerSelector && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => { setShowCustomerSelector(false); setShowQuickCreateCustomer(false); }}>
-          <div className="bg-white w-full max-w-2xl max-h-[85vh] overflow-hidden relative rounded-2xl shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-card w-full max-w-2xl max-h-[85vh] overflow-hidden relative rounded-2xl shadow-2xl flex flex-col" onClick={(e) => e.stopPropagation()}>
             {/* Header */}
-            <div className="px-6 py-4 border-b border-gray-100 flex-shrink-0">
+            <div className="px-6 py-4 border-b border-border flex-shrink-0">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900">
-                    <User className="w-5 h-5 text-purple-500" />
+                  <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
+                    <User className="w-5 h-5 text-purple-600 dark:text-purple-300" />
                     Sélection de Client
                   </h2>
-                  <p className="text-sm text-gray-500 mt-0.5">
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     {selectedCustomer ? `Client actuel : ${selectedCustomer.name}` : 'Associer un client à cette vente'}
                   </p>
                 </div>
@@ -1341,24 +1359,24 @@ const Sales = () => {
                   {selectedCustomer && (
                     <button
                       onClick={() => { setSelectedCustomer(null); setShowCustomerSelector(false); }}
-                      className="text-xs text-red-500 hover:text-red-700 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors"
+                      className="text-xs text-destructive hover:text-destructive px-2 py-1 rounded-lg hover:bg-destructive-soft transition-colors"
                     >
                       Déselectionner
                     </button>
                   )}
-                  <button onClick={() => { setShowCustomerSelector(false); setShowQuickCreateCustomer(false); }} className="p-2 rounded-xl hover:bg-gray-100 transition-colors">
-                    <X className="w-5 h-5 text-gray-400" />
+                  <button onClick={() => { setShowCustomerSelector(false); setShowQuickCreateCustomer(false); }} className="p-2 rounded-xl hover:bg-muted transition-colors">
+                    <X className="w-5 h-5 text-muted-foreground" />
                   </button>
                 </div>
               </div>
               <div className="mt-3 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Rechercher par nom, email ou téléphone..."
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-300"
+                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-300"
                   autoFocus
                 />
               </div>
@@ -1366,33 +1384,33 @@ const Sales = () => {
 
             {/* Quick Create Form */}
             {showQuickCreateCustomer && (
-              <div className="px-6 py-4 bg-purple-50 border-b border-purple-100 flex-shrink-0">
-                <p className="text-xs font-semibold text-purple-700 mb-2">Création rapide</p>
+              <div className="px-6 py-4 bg-purple-500/15 border-b border-purple-500/30 flex-shrink-0">
+                <p className="text-xs font-semibold text-purple-600 dark:text-purple-300 mb-2">Création rapide</p>
                 <div className="grid grid-cols-3 gap-2">
                   <input
                     type="text"
                     placeholder="Nom *"
                     value={quickCustomerForm.name}
                     onChange={(e) => setQuickCustomerForm({ ...quickCustomerForm, name: e.target.value })}
-                    className="px-3 py-2 bg-white border border-purple-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
+                    className="px-3 py-2 bg-card border border-purple-500/30 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
                   />
                   <input
                     type="text"
                     placeholder="Téléphone"
                     value={quickCustomerForm.phone}
                     onChange={(e) => setQuickCustomerForm({ ...quickCustomerForm, phone: e.target.value })}
-                    className="px-3 py-2 bg-white border border-purple-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
+                    className="px-3 py-2 bg-card border border-purple-500/30 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
                   />
                   <input
                     type="email"
                     placeholder="Email"
                     value={quickCustomerForm.email}
                     onChange={(e) => setQuickCustomerForm({ ...quickCustomerForm, email: e.target.value })}
-                    className="px-3 py-2 bg-white border border-purple-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
+                    className="px-3 py-2 bg-card border border-purple-500/30 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
                   />
                 </div>
                 <div className="flex justify-end gap-2 mt-2">
-                  <button onClick={() => setShowQuickCreateCustomer(false)} className="text-xs px-3 py-1.5 text-gray-500 hover:text-gray-700">Annuler</button>
+                  <button onClick={() => setShowQuickCreateCustomer(false)} className="text-xs px-3 py-1.5 text-muted-foreground hover:text-foreground">Annuler</button>
                   <button
                     onClick={handleQuickCreateCustomer}
                     disabled={!quickCustomerForm.name.trim()}
@@ -1407,9 +1425,9 @@ const Sales = () => {
             {/* Customer List */}
             <div className="flex-1 overflow-y-auto px-6 py-3 min-h-0">
               {filteredCustomersList.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-gray-400">
+                <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                   <User className="w-12 h-12 mb-3 opacity-30" />
-                  <p className="font-medium text-gray-500">Aucun client trouvé</p>
+                  <p className="font-medium text-muted-foreground">Aucun client trouvé</p>
                   <p className="text-sm mt-1">Créez un nouveau client ou modifiez votre recherche</p>
                 </div>
               ) : (
@@ -1417,13 +1435,13 @@ const Sales = () => {
                   {filteredCustomersList.map((customer) => {
                     const isSelected = selectedCustomer?.id === customer.id;
                     const loyalty = customer.loyalty_points >= 500 ? 'VIP' : customer.loyalty_points >= 200 ? 'Gold' : customer.loyalty_points >= 50 ? 'Silver' : 'Bronze';
-                    const loyaltyColor = loyalty === 'VIP' ? 'text-purple-600 bg-purple-100' : loyalty === 'Gold' ? 'text-amber-600 bg-amber-100' : loyalty === 'Silver' ? 'text-gray-600 bg-gray-100' : 'text-orange-600 bg-orange-100';
+                    const loyaltyColor = loyalty === 'VIP' ? 'text-purple-600 dark:text-purple-300 bg-purple-500/15' : loyalty === 'Gold' ? 'text-warning bg-warning-soft' : loyalty === 'Silver' ? 'text-muted-foreground bg-muted' : 'text-warning bg-warning-soft';
                     return (
                       <button
                         key={customer.id}
                         onClick={() => { setSelectedCustomer(customer); setShowCustomerSelector(false); }}
                         className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all ${
-                          isSelected ? 'bg-purple-100 ring-2 ring-purple-400' : 'hover:bg-gray-50'
+                          isSelected ? 'bg-purple-500/15 ring-2 ring-purple-500/40' : 'hover:bg-muted'
                         }`}
                       >
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
@@ -1431,17 +1449,17 @@ const Sales = () => {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-sm text-gray-900 truncate">{customer.name}</span>
+                            <span className="font-medium text-sm text-foreground truncate">{customer.name}</span>
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${loyaltyColor}`}>{loyalty}</span>
                           </div>
-                          <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
+                          <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
                             {customer.phone && <span>{customer.phone}</span>}
                             {customer.email && <span className="truncate">{customer.email}</span>}
                           </div>
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <p className="text-xs font-medium text-gray-600">{customer.loyalty_points || 0} pts</p>
-                          <p className="text-[10px] text-gray-400">{(customer.total_spent || 0).toFixed(0)}{getCurrencySymbol(config.currency || 'TND')}</p>
+                          <p className="text-xs font-medium text-muted-foreground">{customer.loyalty_points || 0} pts</p>
+                          <p className="text-[10px] text-muted-foreground">{(customer.total_spent || 0).toFixed(0)}{getCurrencySymbol(config.currency || 'TND')}</p>
                         </div>
                       </button>
                     );
@@ -1451,10 +1469,10 @@ const Sales = () => {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-3 border-t border-gray-100 flex-shrink-0">
+            <div className="px-6 py-3 border-t border-border flex-shrink-0">
               <button
                 onClick={() => setShowQuickCreateCustomer(!showQuickCreateCustomer)}
-                className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-purple-200 rounded-xl text-sm font-medium text-purple-600 hover:bg-purple-50 hover:border-purple-300 transition-all"
+                className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-purple-500/30 rounded-xl text-sm font-medium text-purple-600 dark:text-purple-300 hover:bg-purple-50 hover:border-purple-300 transition-all"
               >
                 <Plus className="w-4 h-4" />
                 Nouveau client rapide
@@ -1468,33 +1486,33 @@ const Sales = () => {
       <div className="h-full w-full flex gap-2 p-2">
         {/* Cart Panel - Left */}
         <div className="w-[300px] min-w-[260px] flex flex-col h-full">
-          <div className="flex flex-col h-full bg-white rounded-2xl shadow-sm border border-gray-100">
+          <div className="flex flex-col h-full bg-card rounded-2xl shadow-sm border border-border">
             {/* Cart Header */}
-            <div className="px-4 py-3 flex-shrink-0 border-b border-gray-100">
+            <div className="px-4 py-3 flex-shrink-0 border-b border-border">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 font-semibold text-gray-800">
-                  <ShoppingCart className="w-4 h-4 text-gray-400" />
+                <span className="flex items-center gap-2 font-semibold text-foreground">
+                  <ShoppingCart className="w-4 h-4 text-muted-foreground" />
                   Commande
                   {selectedTableForOrder ? (
-                    <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg ml-1">
+                    <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg ml-1">
                       Table {selectedTableForOrder.table_number}
                     </span>
                   ) : isTablesEnabled && (
-                    <span className="text-xs font-medium bg-gray-100 text-gray-500 px-2 py-0.5 rounded-lg ml-1">
+                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-lg ml-1">
                       Sans table
                     </span>
                   )}
                   {heldOrders.length > 0 && (
                       <button
                         onClick={() => setShowHeldOrders(true)}
-                        className="text-xs font-medium bg-amber-50 text-amber-600 px-2 py-0.5 rounded-lg ml-1 hover:bg-amber-100 transition-colors flex items-center gap-1"
+                        className="text-xs font-medium bg-warning-soft text-warning px-2 py-0.5 rounded-lg ml-1 hover:bg-warning-soft transition-colors flex items-center gap-1"
                       >
                         <PauseCircle className="w-3 h-3" />
                         {heldOrders.length}
                       </button>
                     )}
                     {selectedCustomer && (
-                      <span className="text-xs font-medium bg-purple-50 text-purple-600 px-2 py-0.5 rounded-lg ml-1 flex items-center gap-1">
+                      <span className="text-xs font-medium bg-purple-500/15 text-purple-600 dark:text-purple-300 px-2 py-0.5 rounded-lg ml-1 flex items-center gap-1">
                         <User className="w-3 h-3" />
                         {selectedCustomer.name}
                         <button onClick={() => setSelectedCustomer(null)} className="hover:text-purple-800 ml-0.5"><X className="w-3 h-3" /></button>
@@ -1504,7 +1522,7 @@ const Sales = () => {
                 <button
                   onClick={holdOrder}
                   disabled={cart.length === 0}
-                  className="flex-1 py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-medium transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex-1 py-2 px-3 rounded-xl bg-warning-soft hover:bg-warning-soft text-warning text-xs font-medium transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <PauseCircle className="w-3.5 h-3.5" />
                   Attente
@@ -1515,7 +1533,7 @@ const Sales = () => {
             {/* Cart Items */}
             <div className="flex-1 min-h-0 overflow-y-auto cart-scroll px-3 py-2 space-y-1.5">
               {cart.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                   <ShoppingCart className="w-10 h-10 mb-2 opacity-30" />
                   <p className="text-sm font-medium">Panier vide</p>
                   <p className="text-xs mt-0.5">Cliquez sur un produit</p>
@@ -1524,24 +1542,24 @@ const Sales = () => {
                 cart.map((item) => (
                   <div
                     key={item.id}
-                    className="p-2.5 bg-gray-50 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors"
+                    className="p-2.5 bg-muted rounded-xl border border-border hover:border-border transition-colors"
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="font-medium text-sm text-gray-800 truncate flex-1 mr-2">
+                      <div className="font-medium text-sm text-foreground truncate flex-1 mr-2">
                         {item.name}
                       </div>
-                      <div className="text-sm font-semibold text-blue-600 whitespace-nowrap">
+                      <div className="text-sm font-semibold text-primary-text whitespace-nowrap">
                         {formatPrice(item.price * item.quantity)}
                       </div>
                     </div>
                     <div className="flex items-center justify-between">
-                      <div className="text-xs text-gray-400">
+                      <div className="text-xs text-muted-foreground">
                         {formatPrice(item.price)} x {item.quantity}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                          className="w-7 h-7 bg-white border border-gray-200 rounded-lg hover:bg-red-50 hover:border-red-200 hover:text-red-500 flex items-center justify-center text-gray-500 transition-all"
+                          className="w-7 h-7 bg-card border border-border rounded-lg hover:bg-destructive-soft hover:border-destructive/30 hover:text-destructive flex items-center justify-center text-muted-foreground transition-all"
                         >
                           <Minus className="w-3 h-3" />
                         </button>
@@ -1549,21 +1567,21 @@ const Sales = () => {
                           onClick={() => startEditQuantity(item.id)}
                           className={`w-9 h-7 rounded-lg font-semibold text-sm text-center transition-all border ${
                             editingQuantityId === item.id
-                              ? 'bg-blue-50 border-blue-400 text-blue-700 ring-2 ring-blue-200'
-                              : 'bg-white border-gray-200 text-gray-800 hover:border-blue-300 hover:bg-blue-50'
+                              ? 'bg-primary-soft border-primary text-primary-text ring-2 ring-ring'
+                              : 'bg-card border-border text-foreground hover:border-primary/30 hover:bg-primary-soft'
                           }`}
                         >
                           {editingQuantityId === item.id ? quantityInput || '0' : item.quantity}
                         </button>
                         <button
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="w-7 h-7 bg-white border border-gray-200 rounded-lg hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-500 flex items-center justify-center text-gray-500 transition-all"
+                          className="w-7 h-7 bg-card border border-border rounded-lg hover:bg-success-soft hover:border-success/30 hover:text-success flex items-center justify-center text-muted-foreground transition-all"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
                         <button
                           onClick={() => removeFromCart(item.id)}
-                          className="w-7 h-7 bg-white border border-gray-200 rounded-lg hover:bg-red-50 hover:border-red-200 hover:text-red-500 flex items-center justify-center text-gray-400 transition-all ml-0.5"
+                          className="w-7 h-7 bg-card border border-border rounded-lg hover:bg-destructive-soft hover:border-destructive/30 hover:text-destructive flex items-center justify-center text-muted-foreground transition-all ml-0.5"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -1575,12 +1593,12 @@ const Sales = () => {
             </div>
 
             {/* Totals & Actions */}
-            <div className="border-t border-gray-100 px-3 py-3 space-y-2.5">
+            <div className="border-t border-border px-3 py-3 space-y-2.5">
               {/* Discount */}
               {(calculatedDiscount > 0 || discountPercentage > 0) && (
-                <div className="bg-amber-50 rounded-xl p-2.5 border border-amber-200">
+                <div className="bg-warning-soft rounded-xl p-2.5 border border-warning/30">
                   <div className="flex items-center gap-2 justify-between text-xs">
-                    <span className="font-medium text-amber-700">Réduction</span>
+                    <span className="font-medium text-warning">Réduction</span>
                     <div className="flex gap-1.5 items-center">
                       <input
                         type="number"
@@ -1596,9 +1614,9 @@ const Sales = () => {
                           }
                         }}
                         placeholder="0"
-                        className="w-14 px-2 py-1 border border-amber-300 rounded-lg text-xs text-center bg-white"
+                        className="w-14 px-2 py-1 border border-warning/30 rounded-lg text-xs text-center bg-card"
                       />
-                      <span className="text-amber-700 font-semibold">
+                      <span className="text-warning font-semibold">
                         {discountPercentage > 0 ? `${discountPercentage}%` : formatPrice(calculatedDiscount)}
                       </span>
                     </div>
@@ -1608,20 +1626,20 @@ const Sales = () => {
 
               {/* Subtotal / Tax */}
               <div className="space-y-1 text-xs">
-                <div className="flex justify-between text-gray-500">
+                <div className="flex justify-between text-muted-foreground">
                   <span>Sous-total</span>
-                  <span className="font-medium text-gray-700">{formatPrice(subtotal)}</span>
+                  <span className="font-medium text-foreground">{formatPrice(subtotal)}</span>
                 </div>
                 {calculatedDiscount > 0 && (
-                  <div className="flex justify-between text-amber-600">
+                  <div className="flex justify-between text-warning">
                     <span>Réduction</span>
                     <span className="font-medium">-{formatPrice(calculatedDiscount)}</span>
                   </div>
                 )}
                 {taxEnabled && tax > 0 && (
-                  <div className="flex justify-between text-gray-500">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>TVA</span>
-                    <span className="font-medium text-emerald-600">{formatPrice(tax)}</span>
+                    <span className="font-medium text-success">{formatPrice(tax)}</span>
             </div>
               )}
             </div>
@@ -1629,60 +1647,60 @@ const Sales = () => {
       {/* ─── Ticket History Modal ─── */}
       {showTicketHistory && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-3xl max-h-[90vh] overflow-hidden relative rounded-2xl shadow-2xl flex flex-col">
-            <div className="sticky top-0 bg-white z-10 px-6 py-4 border-b border-gray-100 rounded-t-2xl">
+          <div className="bg-card w-full max-w-3xl max-h-[90vh] overflow-hidden relative rounded-2xl shadow-2xl flex flex-col">
+            <div className="sticky top-0 bg-card z-10 px-6 py-4 border-b border-border rounded-t-2xl">
               <div className="flex items-center justify-between">
                 <div>
-                  <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900">
-                    <History className="w-5 h-5 text-indigo-500" />
+                  <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
+                    <History className="w-5 h-5 text-primary-text" />
                     Historique des ventes
                   </h2>
-                  <p className="text-sm text-gray-500 mt-0.5">{salesHistoryTotal} vente(s) trouvée(s)</p>
+                  <p className="text-sm text-muted-foreground mt-0.5">{salesHistoryTotal} vente(s) trouvée(s)</p>
                 </div>
-                <button onClick={() => { setShowTicketHistory(false); setSelectedSaleDetail(null); setShowSaleDetail(false); }} className="p-2 rounded-xl hover:bg-gray-100 transition-colors">
-                  <X className="w-5 h-5 text-gray-400" />
+                <button onClick={() => { setShowTicketHistory(false); setSelectedSaleDetail(null); setShowSaleDetail(false); }} className="p-2 rounded-xl hover:bg-muted transition-colors">
+                  <X className="w-5 h-5 text-muted-foreground" />
                 </button>
               </div>
               <div className="mt-3 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Rechercher par n° reçu, client ou méthode..."
                   value={salesHistorySearch}
                   onChange={(e) => { setSalesHistorySearch(e.target.value); loadSalesHistory(0, e.target.value); }}
-                  className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
+                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-primary/30"
                   autoFocus
                 />
               </div>
             </div>
             <div className="flex-1 overflow-y-auto px-6 py-3 min-h-0">
               {loadingHistory ? (
-                <div className="flex items-center justify-center py-16"><RefreshCw className="w-6 h-6 text-gray-300 animate-spin" /></div>
+                <div className="flex items-center justify-center py-16"><RefreshCw className="w-6 h-6 text-muted-foreground animate-spin" /></div>
               ) : salesHistory.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <Receipt className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-gray-500">Aucune vente trouvée</p>
+                  <p className="text-lg font-medium text-muted-foreground">Aucune vente trouvée</p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   {salesHistory.map((sale) => (
-                    <div key={sale.id} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:border-gray-200 hover:bg-gray-50 transition-colors">
-                      <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0">
-                        <Receipt className="w-5 h-5 text-indigo-500" />
+                    <div key={sale.id} className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-border hover:bg-muted transition-colors">
+                      <div className="w-10 h-10 rounded-lg bg-primary-soft flex items-center justify-center flex-shrink-0">
+                        <Receipt className="w-5 h-5 text-primary-text" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm text-gray-900">{sale.receipt_number || `#${String(sale.id).padStart(6, '0')}`}</span>
-                           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${sale.status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                          <span className="font-semibold text-sm text-foreground">{sale.receipt_number || `#${String(sale.id).padStart(6, '0')}`}</span>
+                           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${sale.status === 'pending' ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
                              {sale.status === 'pending' ? 'En attente' : 'Payé'}
                            </span>
                            {sale.kitchen_status && sale.kitchen_status !== 'completed' && sale.kitchen_status !== 'cancelled' && (
                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
-                               sale.kitchen_status === 'order_received' ? 'bg-amber-50 text-amber-700 border-amber-200' :
-                               sale.kitchen_status === 'preparing' ? 'bg-blue-50 text-blue-700 border-blue-200' :
-                               sale.kitchen_status === 'ready' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
-                               sale.kitchen_status === 'served' ? 'bg-green-50 text-green-700 border-green-200' :
-                               'bg-gray-50 text-gray-500 border-gray-200'
+                               sale.kitchen_status === 'order_received' ? 'bg-warning-soft text-warning border-warning/30' :
+                               sale.kitchen_status === 'preparing' ? 'bg-primary-soft text-primary-text border-primary/30' :
+                               sale.kitchen_status === 'ready' ? 'bg-success-soft text-success border-success/30' :
+                               sale.kitchen_status === 'served' ? 'bg-success-soft text-success border-success/30' :
+                               'bg-muted text-muted-foreground border-border'
                              }`}>
                                {sale.kitchen_status === 'order_received' ? '🟡 En attente' :
                                 sale.kitchen_status === 'preparing' ? '🔵 En cours' :
@@ -1690,21 +1708,21 @@ const Sales = () => {
                                 sale.kitchen_status === 'served' ? '✅ Servi' : sale.kitchen_status}
                              </span>
                            )}
-                          <span className="text-[10px] font-medium bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{sale.payment_method}</span>
+                          <span className="text-[10px] font-medium bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{sale.payment_method}</span>
                         </div>
-                        <div className="flex items-center gap-3 text-xs text-gray-500 mt-0.5">
-                          <span>{new Date(sale.created_at).toLocaleString('fr-FR')}</span>
-                          {sale.customer_name && <span className="text-purple-600">{sale.customer_name}</span>}
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
+                          <span>{fromDb(sale.created_at).toLocaleString('fr-FR')}</span>
+                          {sale.customer_name && <span className="text-purple-600 dark:text-purple-300">{sale.customer_name}</span>}
                           <span>{sale.user_name}</span>
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0">
-                        <p className="font-bold text-sm text-gray-900">{formatPrice(sale.total)}</p>
+                        <p className="font-bold text-sm text-foreground">{formatPrice(sale.total)}</p>
                         <div className="flex items-center gap-1 mt-1">
-                          <button onClick={() => viewSaleDetail(sale)} className="p-1 rounded-lg hover:bg-indigo-100 text-indigo-600 transition-colors" title="Voir"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => handleReprintReceipt(sale)} className="p-1 rounded-lg hover:bg-gray-200 text-gray-600 transition-colors" title="Réimprimer"><Printer className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => viewSaleDetail(sale)} className="p-1 rounded-lg hover:bg-primary-soft text-primary-text transition-colors" title="Voir"><Eye className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => handleReprintReceipt(sale)} className="p-1 rounded-lg hover:bg-muted text-muted-foreground transition-colors" title="Réimprimer"><Printer className="w-3.5 h-3.5" /></button>
                           {sale.status === 'pending' && (
-                            <button onClick={() => handleCompletePending(sale)} className="p-1 rounded-lg hover:bg-emerald-100 text-emerald-600 transition-colors" title="Encaisser"><CircleDollarSign className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => handleCompletePending(sale)} className="p-1 rounded-lg hover:bg-success-soft text-success transition-colors" title="Encaisser"><CircleDollarSign className="w-3.5 h-3.5" /></button>
                           )}
                         </div>
                       </div>
@@ -1714,10 +1732,10 @@ const Sales = () => {
               )}
             </div>
             {salesHistoryTotal > 30 && (
-              <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between flex-shrink-0">
-                <button onClick={() => loadSalesHistory(Math.max(0, salesHistoryPage - 1))} disabled={salesHistoryPage === 0} className="px-3 py-1.5 text-sm rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40 transition-colors">← Précédent</button>
-                <span className="text-xs text-gray-500">Page {salesHistoryPage + 1} / {Math.ceil(salesHistoryTotal / 30)}</span>
-                <button onClick={() => loadSalesHistory(salesHistoryPage + 1)} disabled={(salesHistoryPage + 1) * 30 >= salesHistoryTotal} className="px-3 py-1.5 text-sm rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-40 transition-colors">Suivant →</button>
+              <div className="px-6 py-3 border-t border-border flex items-center justify-between flex-shrink-0">
+                <button onClick={() => loadSalesHistory(Math.max(0, salesHistoryPage - 1))} disabled={salesHistoryPage === 0} className="px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted disabled:opacity-40 transition-colors">← Précédent</button>
+                <span className="text-xs text-muted-foreground">Page {salesHistoryPage + 1} / {Math.ceil(salesHistoryTotal / 30)}</span>
+                <button onClick={() => loadSalesHistory(salesHistoryPage + 1)} disabled={(salesHistoryPage + 1) * 30 >= salesHistoryTotal} className="px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted disabled:opacity-40 transition-colors">Suivant →</button>
               </div>
             )}
           </div>
@@ -1727,29 +1745,29 @@ const Sales = () => {
       {/* ─── Sale Detail Modal ─── */}
       {showSaleDetail && selectedSaleDetail && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md max-h-[85vh] overflow-auto relative rounded-2xl shadow-2xl">
-            <div className="sticky top-0 bg-white z-10 px-6 py-4 border-b border-gray-100 rounded-t-2xl flex items-center justify-between">
+          <div className="bg-card w-full max-w-md max-h-[85vh] overflow-auto relative rounded-2xl shadow-2xl">
+            <div className="sticky top-0 bg-card z-10 px-6 py-4 border-b border-border rounded-t-2xl flex items-center justify-between">
               <div>
-                <h2 className="font-bold text-gray-900">{selectedSaleDetail.receipt_number || `Vente #${selectedSaleDetail.id}`}</h2>
-                <p className="text-xs text-gray-500 mt-0.5">{new Date(selectedSaleDetail.created_at).toLocaleString('fr-FR')}</p>
+                <h2 className="font-bold text-foreground">{selectedSaleDetail.receipt_number || `Vente #${selectedSaleDetail.id}`}</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">{fromDb(selectedSaleDetail.created_at).toLocaleString('fr-FR')}</p>
               </div>
-              <button onClick={() => { setShowSaleDetail(false); setSelectedSaleDetail(null); }} className="p-2 rounded-xl hover:bg-gray-100 transition-colors">
-                <X className="w-5 h-5 text-gray-400" />
+              <button onClick={() => { setShowSaleDetail(false); setSelectedSaleDetail(null); }} className="p-2 rounded-xl hover:bg-muted transition-colors">
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
             <div className="px-6 py-4 space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-gray-500">Client</span><p className="font-medium">{selectedSaleDetail.customer_name || 'Client comptoir'}</p></div>
-                <div><span className="text-gray-500">Caissier</span><p className="font-medium">{selectedSaleDetail.user_name}</p></div>
-                <div><span className="text-gray-500">Paiement</span><p className="font-medium capitalize">{selectedSaleDetail.payment_method}</p></div>
-                <div><span className="text-gray-500">Statut</span><p className={`font-medium ${selectedSaleDetail.status === 'pending' ? 'text-amber-600' : 'text-emerald-600'}`}>{selectedSaleDetail.status === 'pending' ? 'En attente' : 'Payé'}</p></div>
+                <div><span className="text-muted-foreground">Client</span><p className="font-medium">{selectedSaleDetail.customer_name || 'Client comptoir'}</p></div>
+                <div><span className="text-muted-foreground">Caissier</span><p className="font-medium">{selectedSaleDetail.user_name}</p></div>
+                <div><span className="text-muted-foreground">Paiement</span><p className="font-medium capitalize">{selectedSaleDetail.payment_method}</p></div>
+                <div><span className="text-muted-foreground">Statut</span><p className={`font-medium ${selectedSaleDetail.status === 'pending' ? 'text-warning' : 'text-success'}`}>{selectedSaleDetail.status === 'pending' ? 'En attente' : 'Payé'}</p></div>
                 {selectedSaleDetail.kitchen_status && (
-                  <div><span className="text-gray-500">Cuisine</span><p className={`font-medium ${
-                    selectedSaleDetail.kitchen_status === 'preparing' ? 'text-blue-600' :
-                    selectedSaleDetail.kitchen_status === 'ready' ? 'text-emerald-600' :
-                    selectedSaleDetail.kitchen_status === 'served' ? 'text-green-600' :
-                    selectedSaleDetail.kitchen_status === 'order_received' ? 'text-amber-600' :
-                    selectedSaleDetail.kitchen_status === 'cancelled' ? 'text-red-600' : 'text-gray-600'
+                  <div><span className="text-muted-foreground">Cuisine</span><p className={`font-medium ${
+                    selectedSaleDetail.kitchen_status === 'preparing' ? 'text-primary-text' :
+                    selectedSaleDetail.kitchen_status === 'ready' ? 'text-success' :
+                    selectedSaleDetail.kitchen_status === 'served' ? 'text-success' :
+                    selectedSaleDetail.kitchen_status === 'order_received' ? 'text-warning' :
+                    selectedSaleDetail.kitchen_status === 'cancelled' ? 'text-destructive' : 'text-muted-foreground'
                   }`}>{
                     selectedSaleDetail.kitchen_status === 'order_received' ? '🟡 En attente' :
                     selectedSaleDetail.kitchen_status === 'preparing' ? '🔵 En cours' :
@@ -1761,28 +1779,28 @@ const Sales = () => {
                 )}
               </div>
               <div className="border-t pt-3">
-                <p className="text-xs text-gray-500 mb-2">Articles</p>
+                <p className="text-xs text-muted-foreground mb-2">Articles</p>
                 <div className="space-y-1.5">
                   {(selectedSaleDetail.items || []).map((item, idx) => (
-                    <div key={idx} className="flex justify-between text-sm py-1.5 border-b border-gray-50 last:border-0">
-                      <span className="text-gray-700">{item.product_name || `Produit #${item.product_id}`} ×{item.quantity}</span>
+                    <div key={idx} className="flex justify-between text-sm py-1.5 border-b border-border last:border-0">
+                      <span className="text-foreground">{item.product_name || `Produit #${item.product_id}`} ×{item.quantity}</span>
                       <span className="font-medium">{formatPrice(item.price * item.quantity)}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div className="border-t pt-3 space-y-1">
-                <div className="flex justify-between text-sm text-gray-600"><span>Sous-total</span><span>{formatPrice(selectedSaleDetail.subtotal)}</span></div>
-                {selectedSaleDetail.discount > 0 && <div className="flex justify-between text-sm text-amber-600"><span>Réduction</span><span>-{formatPrice(selectedSaleDetail.discount)}</span></div>}
-                {selectedSaleDetail.tax > 0 && <div className="flex justify-between text-sm text-gray-600"><span>TVA</span><span>{formatPrice(selectedSaleDetail.tax)}</span></div>}
+                <div className="flex justify-between text-sm text-muted-foreground"><span>Sous-total</span><span>{formatPrice(selectedSaleDetail.subtotal)}</span></div>
+                {selectedSaleDetail.discount > 0 && <div className="flex justify-between text-sm text-warning"><span>Réduction</span><span>-{formatPrice(selectedSaleDetail.discount)}</span></div>}
+                {selectedSaleDetail.tax > 0 && <div className="flex justify-between text-sm text-muted-foreground"><span>TVA</span><span>{formatPrice(selectedSaleDetail.tax)}</span></div>}
                 <div className="flex justify-between text-lg font-bold pt-1"><span>Total</span><span>{formatPrice(selectedSaleDetail.total)}</span></div>
               </div>
               <div className="flex gap-2 pt-2">
-                <button onClick={() => handleReprintReceipt(selectedSaleDetail)} className="flex-1 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium flex items-center justify-center gap-1.5 transition-colors">
+                <button onClick={() => handleReprintReceipt(selectedSaleDetail)} className="flex-1 py-2.5 rounded-xl bg-primary-soft hover:bg-primary-soft text-primary-text text-sm font-medium flex items-center justify-center gap-1.5 transition-colors">
                   <Printer className="w-4 h-4" /> Réimprimer
                 </button>
                 {selectedSaleDetail.status === 'pending' && (
-                  <button onClick={() => { setShowSaleDetail(false); handleCompletePending(selectedSaleDetail); }} className="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-medium flex items-center justify-center gap-1.5 transition-colors">
+                  <button onClick={() => { setShowSaleDetail(false); handleCompletePending(selectedSaleDetail); }} className="flex-1 py-2.5 rounded-xl bg-success hover:bg-success/90 text-success-foreground text-sm font-medium flex items-center justify-center gap-1.5 transition-colors">
                     <CircleDollarSign className="w-4 h-4" /> Encaisser
                   </button>
                 )}
@@ -1795,17 +1813,17 @@ const Sales = () => {
       {/* ─── Print Receipt Dialog ─── */}
       {showPrintDialog && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <div className="w-14 h-14 bg-indigo-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <Receipt className="w-7 h-7 text-indigo-600" />
+              <div className="w-14 h-14 bg-primary-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <Receipt className="w-7 h-7 text-primary-text" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Imprimer le reçu ?</h3>
-              <p className="text-sm text-gray-500 mt-1">Voulez-vous imprimer le reçu de cette vente ?</p>
+              <h3 className="text-lg font-bold text-foreground">Imprimer le reçu ?</h3>
+              <p className="text-sm text-muted-foreground mt-1">Voulez-vous imprimer le reçu de cette vente ?</p>
             </div>
             <div className="flex gap-3">
-              <button onClick={() => handlePrintChoice(false)} className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-medium transition-all">Passer</button>
-              <button onClick={() => handlePrintChoice(true)} className="flex-1 py-2.5 bg-indigo-500 hover:bg-indigo-600 text-white rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5">
+              <button onClick={() => handlePrintChoice(false)} className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all">Passer</button>
+              <button onClick={() => handlePrintChoice(true)} className="flex-1 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5">
                 <Printer className="w-4 h-4" /> Imprimer
               </button>
             </div>
@@ -1816,17 +1834,17 @@ const Sales = () => {
       {/* ─── Complete Pending Payment Dialog ─── */}
       {showPendingComplete && pendingSaleToComplete && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <div className="w-14 h-14 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <CircleDollarSign className="w-7 h-7 text-emerald-600" />
+              <div className="w-14 h-14 bg-success-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <CircleDollarSign className="w-7 h-7 text-success" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Encaisser la vente</h3>
-              <p className="text-sm text-gray-500 mt-1">{pendingSaleToComplete.receipt_number || `Vente #${pendingSaleToComplete.id}`} — {formatPrice(pendingSaleToComplete.total)}</p>
+              <h3 className="text-lg font-bold text-foreground">Encaisser la vente</h3>
+              <p className="text-sm text-muted-foreground mt-1">{pendingSaleToComplete.receipt_number || `Vente #${pendingSaleToComplete.id}`} — {formatPrice(pendingSaleToComplete.total)}</p>
             </div>
             <div className="space-y-3">
               <div>
-                <Label className="text-xs text-gray-500 uppercase tracking-wide">Méthode de paiement</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Méthode de paiement</Label>
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {['Espèces', 'Carte', 'Chèque', 'Mobile'].map(method => (
                     <button
@@ -1834,8 +1852,8 @@ const Sales = () => {
                       onClick={() => setPendingPaymentMethod(method)}
                       className={`py-2.5 rounded-xl text-sm font-medium transition-all border-2 ${
                         pendingPaymentMethod === method
-                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                          : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                          ? 'border-success bg-success-soft text-success'
+                          : 'border-border bg-card text-muted-foreground hover:border-border'
                       }`}
                     >
                       {method}
@@ -1844,8 +1862,8 @@ const Sales = () => {
                 </div>
               </div>
               <div className="flex gap-3 pt-2">
-                <button onClick={() => { setShowPendingComplete(false); setPendingSaleToComplete(null); }} className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-medium transition-all">Annuler</button>
-                <button onClick={confirmCompletePending} className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5">
+                <button onClick={() => { setShowPendingComplete(false); setPendingSaleToComplete(null); }} className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all">Annuler</button>
+                <button onClick={confirmCompletePending} className="flex-1 py-2.5 bg-success hover:bg-success/90 text-success-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5">
                   <Check className="w-4 h-4" /> Confirmer
                 </button>
               </div>
@@ -1855,18 +1873,18 @@ const Sales = () => {
       )}
 
               {/* Total */}
-              <div className="flex justify-between items-center bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl px-4 py-3 shadow-sm">
+              <div className="flex justify-between items-center bg-gradient-to-r from-primary to-primary rounded-xl px-4 py-3 shadow-sm">
                 <span className="text-white font-semibold text-sm">TOTAL</span>
                 <span className="text-white font-bold text-lg">{formatPrice(finalTotal)}</span>
               </div>
 
               {/* Auto-Print Toggle */}
-              <div className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 ${autoPrint ? 'bg-blue-50 border border-blue-100' : 'bg-gray-50 border border-transparent'}`}>
+              <div className={`flex items-center justify-between px-3 py-2 rounded-xl transition-all duration-200 ${autoPrint ? 'bg-primary-soft border border-primary/30' : 'bg-muted border border-transparent'}`}>
                 <div className="flex items-center gap-2">
-                  <div className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${autoPrint ? 'bg-blue-100' : 'bg-gray-100'}`}>
-                    <Printer className={`w-3.5 h-3.5 ${autoPrint ? 'text-blue-600' : 'text-gray-400'}`} />
+                  <div className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${autoPrint ? 'bg-primary-soft' : 'bg-muted'}`}>
+                    <Printer className={`w-3.5 h-3.5 ${autoPrint ? 'text-primary-text' : 'text-muted-foreground'}`} />
                   </div>
-                  <span className={`text-xs font-medium transition-colors ${autoPrint ? 'text-blue-700' : 'text-gray-600'}`}>Impression auto</span>
+                  <span className={`text-xs font-medium transition-colors ${autoPrint ? 'text-primary-text' : 'text-muted-foreground'}`}>Impression auto</span>
                 </div>
                 <Switch
                   checked={autoPrint}
@@ -1901,7 +1919,7 @@ const Sales = () => {
                 </button>
                 <button
                   onClick={clearCart}
-                  className="py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-red-100 text-gray-600 hover:text-red-600 font-semibold text-sm transition-all"
+                  className="py-2.5 px-3 rounded-xl bg-muted hover:bg-destructive-soft text-muted-foreground hover:text-destructive font-semibold text-sm transition-all"
                 >
                   VIDER
                 </button>
@@ -1913,14 +1931,14 @@ const Sales = () => {
 
         {/* Numeric Keypad - Middle */}
         <div className="w-[220px] min-w-[200px] flex flex-col h-full">
-          <div className="h-full bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-            <div className="px-3 py-2.5 border-b border-gray-100">
-              <span className="flex items-center gap-2 font-semibold text-gray-800 text-sm">
-                <Calculator className="w-4 h-4 text-gray-400" />
+          <div className="h-full bg-card rounded-2xl shadow-sm border border-border flex flex-col">
+            <div className="px-3 py-2.5 border-b border-border">
+              <span className="flex items-center gap-2 font-semibold text-foreground text-sm">
+                <Calculator className="w-4 h-4 text-muted-foreground" />
                 {editingQuantityId !== null ? 'Modifier quantité' : 'Pavé numérique'}
               </span>
               {editingQuantityId !== null && (
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {cart.find(i => i.id === editingQuantityId)?.name || ''}
                 </p>
               )}
@@ -1930,7 +1948,7 @@ const Sales = () => {
               {isTablesEnabled && (
                 <button
                   onClick={() => setShowTableSelector(true)}
-                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
+                  className="bg-success-soft hover:bg-success-soft text-success rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
                   title="Sélectionner Table"
                 >
                   <Utensils className="w-4 h-4" />
@@ -1942,8 +1960,8 @@ const Sales = () => {
                   onClick={() => { loadCustomersList(); setShowCustomerSelector(true); }}
                   className={`rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all ${
                     selectedCustomer
-                      ? 'bg-purple-100 hover:bg-purple-200 text-purple-800 ring-2 ring-purple-300'
-                      : 'bg-purple-50 hover:bg-purple-100 text-purple-700'
+                      ? 'bg-purple-500/15 hover:bg-purple-200 text-purple-600 dark:text-purple-300 ring-2 ring-purple-500/40'
+                      : 'bg-purple-500/15 hover:bg-purple-100 text-purple-600 dark:text-purple-300'
                   }`}
                   title="Sélectionner Client"
                 >
@@ -1953,7 +1971,7 @@ const Sales = () => {
               )}
               <button
                 onClick={() => { loadSalesHistory(0); setShowTicketHistory(true); }}
-                className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
+                className="bg-primary-soft hover:bg-primary-soft text-primary-text rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
                 title="Historique des ventes"
               >
                 <History className="w-4 h-4" />
@@ -1961,7 +1979,7 @@ const Sales = () => {
               </button>
               <button
                 onClick={() => setShowCalculator(true)}
-                className="bg-gray-50 hover:bg-gray-100 text-gray-600 rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
+                className="bg-muted hover:bg-muted text-muted-foreground rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
                 title="Calculatrice"
               >
                 <Calculator className="w-4 h-4" />
@@ -1972,10 +1990,10 @@ const Sales = () => {
                 disabled={isOpeningDrawer}
                 className={`rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all ${
                   isOpeningDrawer
-                    ? 'bg-emerald-100 text-emerald-700 animate-pulse'
+                    ? 'bg-success-soft text-success animate-pulse'
                     : drawerStatus === 'open'
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-gray-50 hover:bg-gray-100 text-gray-600'
+                    ? 'bg-success-soft text-success'
+                    : 'bg-muted hover:bg-muted text-muted-foreground'
                 }`}
                 title="Ouvrir le tiroir-caisse"
               >
@@ -1984,7 +2002,7 @@ const Sales = () => {
               </button>
               <button
                 onClick={() => setShowSessionOrders(true)}
-                className="relative bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
+                className="relative bg-teal-500/15 hover:bg-teal-100 text-teal-600 dark:text-teal-300 rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
                 title="Commandes"
               >
                 <ListOrdered className="w-4 h-4" />
@@ -1999,8 +2017,8 @@ const Sales = () => {
                 onClick={() => setNavHidden(prev => !prev)}
                 className={`rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all ${
                   navHidden
-                    ? 'bg-violet-100 hover:bg-violet-200 text-violet-600'
-                    : 'bg-gray-50 hover:bg-gray-100 text-gray-600'
+                    ? 'bg-violet-500/15 hover:bg-violet-200 text-violet-600 dark:text-violet-300'
+                    : 'bg-muted hover:bg-muted text-muted-foreground'
                 }`}
                 title={navHidden ? 'Afficher la navigation' : 'Masquer la navigation'}
               >
@@ -2012,8 +2030,8 @@ const Sales = () => {
                 disabled={!activeShift}
                 className={`rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all ${
                   activeShift
-                    ? 'bg-red-50 hover:bg-red-100 text-red-600'
-                    : 'bg-gray-50 text-gray-300 cursor-not-allowed'
+                    ? 'bg-destructive-soft hover:bg-destructive-soft text-destructive'
+                    : 'bg-muted text-muted-foreground cursor-not-allowed'
                 }`}
                 title={activeShift ? 'Fermer la caisse' : 'Aucun shift actif'}
               >
@@ -2036,20 +2054,20 @@ const Sales = () => {
 
         {/* Products Panel - Right */}
         <div className="flex-1 h-full min-w-0">
-          <div className="h-full bg-white rounded-2xl shadow-sm border border-gray-100 flex flex-col">
+          <div className="h-full bg-card rounded-2xl shadow-sm border border-border flex flex-col">
             {/* Search & Categories */}
-            <div className="px-4 py-3 flex-shrink-0 border-b border-gray-100 space-y-3">
+            <div className="px-4 py-3 flex-shrink-0 border-b border-border space-y-3">
               {/* Search */}
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Rechercher un produit..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-sm bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-all"
+                  className="w-full pl-9 pr-3 py-2.5 text-sm bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-blue-600 bg-blue-50 px-2 py-0.5 rounded-lg">
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-primary-text bg-primary-soft px-2 py-0.5 rounded-lg">
                   {filteredProducts.length}
                 </span>
               </div>
@@ -2066,7 +2084,7 @@ const Sales = () => {
                       className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium transition-all whitespace-nowrap min-w-[60px] ${
                         isActive
                           ? 'text-white shadow-sm'
-                          : 'bg-gray-50 text-gray-500 hover:bg-gray-100 hover:text-gray-700 border border-gray-100'
+                          : 'bg-muted text-muted-foreground hover:bg-muted hover:text-foreground border border-border'
                       }`}
                       style={isActive ? { backgroundColor: config.primaryColor } : {}}
                     >
@@ -2086,18 +2104,18 @@ const Sales = () => {
             <div className="flex-1 p-3 overflow-auto">
               {filteredProducts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center py-16">
-                  <div className="w-20 h-20 bg-gray-100 rounded-2xl flex items-center justify-center mb-4">
-                    <Package className="w-10 h-10 text-gray-300" />
+                  <div className="w-20 h-20 bg-muted rounded-2xl flex items-center justify-center mb-4">
+                    <Package className="w-10 h-10 text-muted-foreground" />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-700 mb-1">
+                  <h3 className="text-lg font-semibold text-foreground mb-1">
                     Aucun produit disponible
                   </h3>
-                  <p className="text-sm text-gray-400 mb-6 max-w-md">
+                  <p className="text-sm text-muted-foreground mb-6 max-w-md">
                     Ajoutez des produits dans la section Produits pour commencer les ventes
                   </p>
                   <button
                     onClick={() => window.location.hash = '#/products'}
-                    className="px-6 py-2.5 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                    className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all shadow-sm hover:shadow-md text-sm font-medium"
                   >
                     Aller aux produits
                   </button>
@@ -2110,48 +2128,48 @@ const Sales = () => {
                       <div
                         key={product.id}
                         onClick={() => addToCart(product)}
-                        className={`flex flex-col justify-between p-3 rounded-xl border cursor-pointer transition-all hover:shadow-md hover:border-blue-200 active:scale-[0.97] min-h-[90px] ${
+                        className={`flex flex-col justify-between p-3 rounded-xl border cursor-pointer transition-all hover:shadow-md hover:border-primary/30 active:scale-[0.97] min-h-[90px] ${
                           selectedCard === product.id
-                            ? 'ring-2 ring-blue-500 border-blue-300 shadow-md bg-blue-50/30'
-                            : 'border-gray-100 bg-white hover:bg-gray-50'
+                            ? 'ring-2 ring-ring border-primary/30 shadow-md bg-primary-soft'
+                            : 'border-border bg-card hover:bg-muted'
                         } ${
                           animatingCard === product.id && 'animate-pulse'
                         }`}
                       >
                         <div className="space-y-1">
                           {product.image && (
-                            <div className="-mx-3 -mt-3 mb-2 overflow-hidden bg-gray-50 h-[72px]">
+                            <div className="-mx-3 -mt-3 mb-2 overflow-hidden bg-muted h-[72px]">
                                <img src={product.image} alt={product.name} className="w-full h-full" style={getImageStyle(product.image_settings)} />
                             </div>
                           )}
                           <div className="flex items-start justify-between gap-1">
-                            <span className="font-semibold text-sm text-gray-800 leading-tight line-clamp-2">
+                            <span className="font-semibold text-sm text-foreground leading-tight line-clamp-2">
                               {product.name}
                             </span>
                           </div>
                           <div className="flex items-center gap-1">
-                            {iconName && <FamilyIcon iconName={iconName} className="w-3.5 h-3.5 text-gray-400" />}
-                            <span className="text-[10px] text-gray-400 truncate">
+                            {iconName && <FamilyIcon iconName={iconName} className="w-3.5 h-3.5 text-muted-foreground" />}
+                            <span className="text-[10px] text-muted-foreground truncate">
                               {product.family || product.category}
                             </span>
                           </div>
                         </div>
                         <div className="flex items-center justify-between mt-1">
-                          <span className="font-bold text-sm text-blue-600">
+                          <span className="font-bold text-sm text-primary-text">
                             {formatPrice(product.price)}
                           </span>
                           {product.stock !== undefined && product.stock > 0 && (product.min_stock > 0 ? product.stock <= product.min_stock : product.stock <= 5) && (
-                            <span className="text-[9px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-lg font-medium">
+                            <span className="text-[9px] text-warning bg-warning-soft px-1.5 py-0.5 rounded-lg font-medium">
                               +{product.stock}
                             </span>
                           )}
                           {product.stock === 0 && (
-                            <span className="text-[9px] text-red-500 bg-red-50 px-1.5 py-0.5 rounded-lg font-medium">
+                            <span className="text-[9px] text-destructive bg-destructive-soft px-1.5 py-0.5 rounded-lg font-medium">
                               Rupture
                             </span>
                           )}
                           {product.stock < 0 && (
-                            <span className="text-[9px] text-red-600 bg-red-100 px-1.5 py-0.5 rounded-lg font-bold">
+                            <span className="text-[9px] text-destructive bg-destructive-soft px-1.5 py-0.5 rounded-lg font-bold">
                               {product.stock}
                             </span>
                           )}
@@ -2169,61 +2187,61 @@ const Sales = () => {
       {/* Held Orders Modal */}
       {showHeldOrders && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-2xl max-h-[90vh] overflow-auto relative rounded-2xl shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="sticky top-0 bg-white z-10 px-6 py-5 border-b border-gray-100 rounded-t-2xl flex items-center justify-between">
+          <div className="bg-card w-full max-w-2xl max-h-[90vh] overflow-auto relative rounded-2xl shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="sticky top-0 bg-card z-10 px-6 py-5 border-b border-border rounded-t-2xl flex items-center justify-between">
               <div>
-                <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900">
-                  <Clock className="w-5 h-5 text-amber-500" />
+                <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
+                  <Clock className="w-5 h-5 text-warning" />
                   Commandes en attente
                 </h2>
-                <p className="text-sm text-gray-500 mt-0.5">
+                <p className="text-sm text-muted-foreground mt-0.5">
                   {heldOrders.length} commande(s) en attente
                 </p>
               </div>
               <button
                 onClick={() => setShowHeldOrders(false)}
-                className="p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                className="p-2 rounded-xl hover:bg-muted transition-colors"
               >
-                <X className="w-5 h-5 text-gray-400" />
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
             <div className="p-6">
               {heldOrders.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <Clock className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-gray-500">Aucune commande en attente</p>
+                  <p className="text-lg font-medium text-muted-foreground">Aucune commande en attente</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {heldOrders.map((order) => (
-                    <div key={order.id} className="border rounded-xl p-4 hover:border-gray-300 transition-colors">
+                    <div key={order.id} className="border rounded-xl p-4 hover:border-border transition-colors">
                         <div className="flex items-start justify-between mb-3">
                           <div>
                             <div className="flex items-center gap-2">
-                              <h3 className="font-semibold text-gray-900">
+                              <h3 className="font-semibold text-foreground">
                                 Commande #{order.id.toString().slice(-6)}
                               </h3>
                               {order.table_number && (
-                                <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg">
+                                <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg">
                                   Table {order.table_number}
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-gray-400 mt-0.5">{new Date(order.created_at).toLocaleString('fr-FR')}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{fromDb(order.created_at).toLocaleString('fr-FR')}</p>
                           </div>
-                        <span className="text-lg font-bold text-blue-600">
+                        <span className="text-lg font-bold text-primary-text">
                           {formatPrice(order.total)}
                         </span>
                       </div>
 
-                      <div className="bg-gray-50 rounded-lg p-3 mb-3 space-y-1">
+                      <div className="bg-muted rounded-lg p-3 mb-3 space-y-1">
                         {order.items.map((item) => (
                           <div key={item.id} className="flex justify-between text-sm">
-                            <span className="text-gray-700">
+                            <span className="text-foreground">
                               {item.name}
-                              <span className="text-gray-400 ml-1">×{item.quantity}</span>
+                              <span className="text-muted-foreground ml-1">×{item.quantity}</span>
                             </span>
-                            <span className="font-medium text-gray-700">
+                            <span className="font-medium text-foreground">
                               {formatPrice(item.price * item.quantity)}
                             </span>
                           </div>
@@ -2233,14 +2251,14 @@ const Sales = () => {
                       <div className="flex gap-2">
                         <button
                           onClick={() => restoreOrder(order)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-blue-500 hover:bg-blue-600 text-white text-sm font-medium transition-all flex items-center justify-center gap-1.5"
+                          className="flex-1 py-2 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all flex items-center justify-center gap-1.5"
                         >
                           <Play className="w-4 h-4" />
                           Reprendre
                         </button>
                         <button
                           onClick={() => removeHeldOrder(order.id)}
-                          className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-medium transition-all"
+                          className="py-2 px-3 rounded-xl bg-destructive-soft hover:bg-destructive-soft text-destructive text-sm font-medium transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -2257,65 +2275,65 @@ const Sales = () => {
       {/* Session Orders Modal */}
       {showSessionOrders && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-2xl max-h-[90vh] overflow-auto relative rounded-2xl shadow-2xl animate-in zoom-in-95 duration-200">
-            <div className="sticky top-0 bg-white z-10 px-6 py-5 border-b border-gray-100 rounded-t-2xl flex items-center justify-between">
+          <div className="bg-card w-full max-w-2xl max-h-[90vh] overflow-auto relative rounded-2xl shadow-2xl animate-in zoom-in-95 duration-200">
+            <div className="sticky top-0 bg-card z-10 px-6 py-5 border-b border-border rounded-t-2xl flex items-center justify-between">
               <div>
-                <h2 className="flex items-center gap-2.5 text-xl font-bold text-gray-900">
-                  <ListOrdered className="w-5 h-5 text-teal-500" />
+                <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
+                  <ListOrdered className="w-5 h-5 text-teal-600 dark:text-teal-300" />
                   Commandes
                 </h2>
-                <p className="text-sm text-gray-500 mt-0.5">
+                <p className="text-sm text-muted-foreground mt-0.5">
                   {sessionOrders.length} commande(s) cette session
                 </p>
               </div>
               <button
                 onClick={() => setShowSessionOrders(false)}
-                className="p-2 rounded-xl hover:bg-gray-100 transition-colors"
+                className="p-2 rounded-xl hover:bg-muted transition-colors"
               >
-                <X className="w-5 h-5 text-gray-400" />
+                <X className="w-5 h-5 text-muted-foreground" />
               </button>
             </div>
             <div className="p-6">
               {sessionOrders.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <ListOrdered className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-gray-500">Aucune commande</p>
+                  <p className="text-lg font-medium text-muted-foreground">Aucune commande</p>
                   <p className="text-sm mt-1">Les commandes validées apparaîtront ici</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {sessionOrders.map((order) => (
-                    <div key={order.id} className="border rounded-xl p-4 hover:border-gray-300 transition-colors">
+                    <div key={order.id} className="border rounded-xl p-4 hover:border-border transition-colors">
                       <div className="flex items-start justify-between mb-3">
                         <div>
                           <div className="flex items-center gap-2">
-                            <h3 className="font-semibold text-gray-900">
+                            <h3 className="font-semibold text-foreground">
                               Commande #{String(sessionOrders.indexOf(order) + 1).padStart(3, '0')}
                             </h3>
                             {order.table_number && (
-                              <span className="text-xs font-medium bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg">
+                              <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg">
                                 Table {order.table_number}
                               </span>
                             )}
-                            <span className="text-xs font-medium bg-gray-100 text-gray-500 px-2 py-0.5 rounded-lg">
+                            <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-lg">
                               {order.payment_method}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-400 mt-0.5">{new Date(order.created_at).toLocaleString('fr-FR')}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{fromDb(order.created_at).toLocaleString('fr-FR')}</p>
                         </div>
-                        <span className="text-lg font-bold text-gray-900">
+                        <span className="text-lg font-bold text-foreground">
                           {formatPrice(order.total)}
                         </span>
                       </div>
 
-                      <div className="bg-gray-50 rounded-lg p-3 mb-3 space-y-1">
+                      <div className="bg-muted rounded-lg p-3 mb-3 space-y-1">
                         {(order.items || []).map((item, idx) => (
                           <div key={idx} className="flex justify-between text-sm">
-                            <span className="text-gray-700">
+                            <span className="text-foreground">
                               {item.name}
-                              <span className="text-gray-400 ml-1">×{item.quantity}</span>
+                              <span className="text-muted-foreground ml-1">×{item.quantity}</span>
                             </span>
-                            <span className="font-medium text-gray-700">
+                            <span className="font-medium text-foreground">
                               {formatPrice(item.price * item.quantity)}
                             </span>
                           </div>
@@ -2325,14 +2343,14 @@ const Sales = () => {
                       <div className="flex gap-2">
                         <button
                           onClick={() => modifySessionOrder(order)}
-                          className="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium transition-all flex items-center justify-center gap-1.5"
+                          className="flex-1 py-2 px-3 rounded-xl bg-warning hover:bg-warning/90 text-warning-foreground text-sm font-medium transition-all flex items-center justify-center gap-1.5"
                         >
                           <RotateCcw className="w-4 h-4" />
                           Modifier
                         </button>
                         <button
                           onClick={() => deleteSessionOrder(order.id)}
-                          className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-medium transition-all"
+                          className="py-2 px-3 rounded-xl bg-destructive-soft hover:bg-destructive-soft text-destructive text-sm font-medium transition-all"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -2353,16 +2371,16 @@ const Sales = () => {
         const insufficient = paymentAmountReceived && received > 0 && received < finalTotal;
         return (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <p className="text-sm text-gray-500">Total à payer</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">{formatPrice(finalTotal)}</p>
+              <p className="text-sm text-muted-foreground">Total à payer</p>
+              <p className="text-3xl font-bold text-foreground mt-1">{formatPrice(finalTotal)}</p>
             </div>
 
             {/* Amount Received */}
             <div className="mb-5 space-y-3">
               <div>
-                <Label className="text-xs text-gray-500 uppercase tracking-wide">Montant reçu</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Montant reçu</Label>
                 <div className="relative mt-1">
                   <input
                     type="number"
@@ -2373,10 +2391,10 @@ const Sales = () => {
                     placeholder={`Ex: ${finalTotal.toFixed(2)}`}
                     className={`w-full px-4 py-3 text-lg font-mono text-right border-2 rounded-xl focus:outline-none focus:ring-0 transition-colors ${
                       insufficient
-                        ? 'border-red-300 bg-red-50 focus:border-red-400'
+                        ? 'border-destructive/30 bg-destructive-soft focus:border-destructive'
                         : change > 0
-                        ? 'border-emerald-300 bg-emerald-50 focus:border-emerald-400'
-                        : 'border-gray-200 focus:border-blue-400'
+                        ? 'border-success/30 bg-success-soft focus:border-success'
+                        : 'border-border focus:border-primary'
                     }`}
                   />
                 </div>
@@ -2384,20 +2402,20 @@ const Sales = () => {
 
               {paymentAmountReceived && (
                 <div className={`text-center py-2 px-3 rounded-xl ${
-                  insufficient ? 'bg-red-50' : 'bg-emerald-50'
+                  insufficient ? 'bg-destructive-soft' : 'bg-success-soft'
                 }`}>
                   {insufficient ? (
                     <div>
-                      <p className="text-xs text-red-400 uppercase tracking-wide">Insuffisant</p>
-                      <p className="text-lg font-bold text-red-600">{formatPrice(finalTotal - received)} restant</p>
+                      <p className="text-xs text-destructive uppercase tracking-wide">Insuffisant</p>
+                      <p className="text-lg font-bold text-destructive">{formatPrice(finalTotal - received)} restant</p>
                     </div>
                   ) : change > 0 ? (
                     <div>
-                      <p className="text-xs text-emerald-400 uppercase tracking-wide">Monnaie à rendre</p>
-                      <p className="text-lg font-bold text-emerald-600">{formatPrice(change)}</p>
+                      <p className="text-xs text-success uppercase tracking-wide">Monnaie à rendre</p>
+                      <p className="text-lg font-bold text-success">{formatPrice(change)}</p>
                     </div>
                   ) : received === finalTotal ? (
-                    <p className="text-sm font-medium text-emerald-600">Montant exact ✓</p>
+                    <p className="text-sm font-medium text-success">Montant exact ✓</p>
                   ) : null}
                 </div>
               )}
@@ -2405,11 +2423,11 @@ const Sales = () => {
 
             <div className="space-y-2">
               {[
-                { label: 'Espèces', color: 'bg-emerald-500 hover:bg-emerald-600', icon: '💵' },
-                { label: 'Carte', color: 'bg-blue-500 hover:bg-blue-600', icon: '💳' },
+                { label: 'Espèces', color: 'bg-success hover:bg-success/90', icon: '💵' },
+                { label: 'Carte', color: 'bg-primary hover:bg-primary/90', icon: '💳' },
                 { label: 'Chèque', color: 'bg-purple-500 hover:bg-purple-600', icon: '📝' },
-                { label: 'Mobile', color: 'bg-orange-500 hover:bg-orange-600', icon: '📱' },
-                { label: 'À payer', color: 'bg-gray-600 hover:bg-gray-700', icon: '🕐', small: true }
+                { label: 'Mobile', color: 'bg-warning hover:bg-warning/90', icon: '📱' },
+                { label: 'À payer', color: 'bg-muted-foreground hover:bg-foreground', icon: '🕐', small: true }
               ].map(method => (
                 <button
                   key={method.label}
@@ -2428,7 +2446,7 @@ const Sales = () => {
 
             <button
               onClick={() => { setShowPaymentMethods(false); setPaymentAmountReceived(''); }}
-              className="w-full py-2.5 mt-3 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-medium transition-all"
+              className="w-full py-2.5 mt-3 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all"
             >
               Annuler
             </button>
@@ -2440,17 +2458,17 @@ const Sales = () => {
       {/* Open Cash Register Dialog */}
       {showOpenShiftDialog && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[210]">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <div className="w-14 h-14 bg-emerald-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <Unlock className="w-7 h-7 text-emerald-600" />
+              <div className="w-14 h-14 bg-success-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <Unlock className="w-7 h-7 text-success" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Ouvrir la caisse</h3>
-              <p className="text-sm text-gray-500 mt-1">Entrez le montant d'ouverture</p>
+              <h3 className="text-lg font-bold text-foreground">Ouvrir la caisse</h3>
+              <p className="text-sm text-muted-foreground mt-1">Entrez le montant d'ouverture</p>
             </div>
             <div className="space-y-4">
               <div>
-                <Label className="text-xs text-gray-500 uppercase tracking-wide">Montant d'ouverture (Fond)</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Montant d'ouverture (Fond)</Label>
                 <div className="relative mt-1.5">
                   <input
                     type="number"
@@ -2458,7 +2476,7 @@ const Sales = () => {
                     min="0"
                     value={openingFloat}
                     onChange={(e) => setOpeningFloat(e.target.value)}
-                    className="w-full px-4 py-3 text-lg font-mono text-right border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-400 transition-colors"
+                    className="w-full px-4 py-3 text-lg font-mono text-right border-2 border-border rounded-xl focus:outline-none focus:border-primary transition-colors"
                     autoFocus
                     onKeyDown={(e) => e.key === 'Enter' && handleOpenShift()}
                   />
@@ -2467,13 +2485,13 @@ const Sales = () => {
               <div className="flex gap-3">
                 <button
                   onClick={() => setShowOpenShiftDialog(false)}
-                  className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-medium transition-all"
+                  className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all"
                 >
                   Annuler
                 </button>
                 <button
                   onClick={handleOpenShift}
-                  className="flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
+                  className="flex-1 py-2.5 bg-success hover:bg-success/90 text-success-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
                 >
                   Ouvrir la caisse
                 </button>
@@ -2486,29 +2504,29 @@ const Sales = () => {
       {/* Close Cash Register Dialog */}
       {showCloseShiftDialog && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <div className="w-14 h-14 bg-red-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <Lock className="w-7 h-7 text-red-600" />
+              <div className="w-14 h-14 bg-destructive-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <Lock className="w-7 h-7 text-destructive" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Fermer la caisse</h3>
-              <p className="text-sm text-gray-500 mt-1">Comptez le montant réel en caisse</p>
+              <h3 className="text-lg font-bold text-foreground">Fermer la caisse</h3>
+              <p className="text-sm text-muted-foreground mt-1">Comptez le montant réel en caisse</p>
             </div>
             <div className="space-y-4">
               {activeShift && (
-                <div className="bg-gray-50 rounded-xl p-3 text-sm">
-                  <div className="flex justify-between text-gray-600">
+                <div className="bg-muted rounded-xl p-3 text-sm">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Fond d'ouverture</span>
                     <span className="font-mono font-medium">{formatPrice(activeShift.opening_float)}</span>
                   </div>
-                  <div className="flex justify-between text-gray-600 mt-1">
+                  <div className="flex justify-between text-muted-foreground mt-1">
                     <span>Shift ouvert depuis</span>
-                    <span className="text-xs">{new Date(activeShift.opened_at).toLocaleString('fr-FR')}</span>
+                    <span className="text-xs">{fromDb(activeShift.opened_at).toLocaleString('fr-FR')}</span>
                   </div>
                 </div>
               )}
               <div>
-                <Label className="text-xs text-gray-500 uppercase tracking-wide">Montant réel compté</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Montant réel compté</Label>
                 <div className="relative mt-1.5">
                   <input
                     type="number"
@@ -2517,7 +2535,7 @@ const Sales = () => {
                     value={closingActual}
                     onChange={(e) => setClosingActual(e.target.value)}
                     placeholder="Montant compté"
-                    className="w-full px-4 py-3 text-lg font-mono text-right border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-400 transition-colors"
+                    className="w-full px-4 py-3 text-lg font-mono text-right border-2 border-border rounded-xl focus:outline-none focus:border-primary transition-colors"
                     autoFocus
                     onKeyDown={(e) => e.key === 'Enter' && handleCloseShift()}
                   />
@@ -2526,14 +2544,14 @@ const Sales = () => {
               <div className="flex gap-3">
                 <button
                   onClick={() => { setShowCloseShiftDialog(false); setClosingActual(''); }}
-                  className="flex-1 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl text-sm font-medium transition-all"
+                  className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all"
                 >
                   Annuler
                 </button>
                 <button
                   onClick={handleCloseShift}
                   disabled={!closingActual}
-                  className="flex-1 py-2.5 bg-red-500 hover:bg-red-600 disabled:bg-gray-200 disabled:text-gray-400 text-white rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
+                  className="flex-1 py-2.5 bg-destructive hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground text-destructive-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
                 >
                   Fermer le shift
                 </button>
@@ -2546,32 +2564,32 @@ const Sales = () => {
       {/* Shift Summary Dialog */}
       {showShiftSummary && shiftSummary && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
+          <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <div className="w-14 h-14 bg-blue-100 rounded-2xl flex items-center justify-center mx-auto mb-3">
-                <Receipt className="w-7 h-7 text-blue-600" />
+              <div className="w-14 h-14 bg-primary-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
+                <Receipt className="w-7 h-7 text-primary-text" />
               </div>
-              <h3 className="text-lg font-bold text-gray-900">Résumé du shift</h3>
+              <h3 className="text-lg font-bold text-foreground">Résumé du shift</h3>
             </div>
-            <div className="space-y-2 bg-gray-50 rounded-xl p-4 text-sm">
-              <div className="flex justify-between text-gray-600">
+            <div className="space-y-2 bg-muted rounded-xl p-4 text-sm">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Fond d'ouverture</span>
                 <span className="font-mono font-medium">{formatPrice(shiftSummary.opening_float)}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Ventes totales</span>
                 <span className="font-mono font-medium">{formatPrice(shiftSummary.total_sales || 0)}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Nombre de ventes</span>
                 <span className="font-mono font-medium">{shiftSummary.sales_count || 0}</span>
               </div>
               <Separator />
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Montant attendu</span>
                 <span className="font-mono font-medium">{formatPrice((shiftSummary.opening_float || 0) + (shiftSummary.total_sales || 0))}</span>
               </div>
-              <div className="flex justify-between text-gray-600">
+              <div className="flex justify-between text-muted-foreground">
                 <span>Montant réel</span>
                 <span className="font-mono font-medium">{formatPrice(shiftSummary.closing_amount)}</span>
               </div>
@@ -2580,8 +2598,8 @@ const Sales = () => {
                 <span>Écart</span>
                 <span className={`font-mono ${
                   (shiftSummary.closing_amount - (shiftSummary.opening_float || 0) - (shiftSummary.total_sales || 0)) === 0
-                    ? 'text-emerald-600'
-                    : 'text-red-600'
+                    ? 'text-success'
+                    : 'text-destructive'
                 }`}>
                   {formatPrice(shiftSummary.closing_amount - (shiftSummary.opening_float || 0) - (shiftSummary.total_sales || 0))}
                 </span>
@@ -2589,7 +2607,7 @@ const Sales = () => {
             </div>
             <button
               onClick={() => { setShowShiftSummary(false); setShiftSummary(null); }}
-              className="w-full py-2.5 mt-4 bg-blue-500 hover:bg-blue-600 text-white rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
+              className="w-full py-2.5 mt-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
             >
               Fermer
             </button>
@@ -2600,7 +2618,7 @@ const Sales = () => {
       {/* Draggable Calculator */}
       {showCalculator && (
         <div
-          className="fixed bg-white border border-gray-200 rounded-2xl shadow-2xl z-50 select-none overflow-hidden"
+          className="fixed bg-card border border-border rounded-2xl shadow-2xl z-50 select-none overflow-hidden"
           style={{
             left: `${calculatorPosition.x}px`,
             top: `${calculatorPosition.y}px`,
@@ -2617,7 +2635,7 @@ const Sales = () => {
           }}
         >
           {/* Header */}
-          <div className="bg-blue-500 text-white px-3 py-2.5 flex items-center justify-between">
+          <div className="bg-primary text-primary-foreground px-3 py-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Calculator className="w-4 h-4" />
               <span className="font-semibold text-sm">Calculatrice</span>
@@ -2631,8 +2649,8 @@ const Sales = () => {
           </div>
 
           {/* Display */}
-          <div className="p-3 bg-gray-50">
-            <div className="bg-gray-900 text-emerald-400 px-3 py-2.5 rounded-xl font-mono text-right text-lg min-h-[42px] flex items-center justify-end">
+          <div className="p-3 bg-muted">
+            <div className="bg-foreground text-success px-3 py-2.5 rounded-xl font-mono text-right text-lg min-h-[42px] flex items-center justify-end">
               {keypadValue || "0"}
             </div>
           </div>
@@ -2658,14 +2676,14 @@ const Sales = () => {
                   }}
                   className={`calculator-button h-11 rounded-xl font-semibold text-sm transition-all active:scale-95 ${
                     btn === 'C'
-                      ? 'bg-red-100 hover:bg-red-200 text-red-600'
+                      ? 'bg-destructive-soft hover:bg-destructive-soft text-destructive'
                       : btn === '='
-                        ? 'bg-blue-500 hover:bg-blue-600 text-white col-span-1'
+                        ? 'bg-primary hover:bg-primary/90 text-primary-foreground col-span-1'
                         : ['÷', '×', '-', '+', '%', '←'].includes(btn)
-                          ? 'bg-blue-50 hover:bg-blue-100 text-blue-600'
+                          ? 'bg-primary-soft hover:bg-primary-soft text-primary-text'
                           : btn === '0'
-                            ? 'bg-gray-100 hover:bg-gray-200 col-span-2 text-gray-700'
-                            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                            ? 'bg-muted hover:bg-muted col-span-2 text-foreground'
+                            : 'bg-muted hover:bg-muted text-foreground'
                   } ${index === 19 ? 'hidden' : ''}`}
                 >
                   {btn}

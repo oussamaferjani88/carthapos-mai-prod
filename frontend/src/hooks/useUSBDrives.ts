@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { usbService } from '../services';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 export const useUSBDrives = () => {
   const [usbDrives, setUsbDrives] = useState<any[]>([]);

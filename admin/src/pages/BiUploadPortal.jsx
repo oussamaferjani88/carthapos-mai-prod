@@ -1016,10 +1016,11 @@ function AdminQuickApproveButton({ uploadId, onComplete }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="restaurant">Restaurant</SelectItem>
-                    <SelectItem value="cafe">Café</SelectItem>
+                    <SelectItem value="cafe">Café / Bar</SelectItem>
+                    <SelectItem value="bakery">Boulangerie</SelectItem>
                     <SelectItem value="retail">Commerce</SelectItem>
                     <SelectItem value="pharmacy">Pharmacie</SelectItem>
-                    <SelectItem value="salon">Salon</SelectItem>
+                    <SelectItem value="beauty">Salon de beauté</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

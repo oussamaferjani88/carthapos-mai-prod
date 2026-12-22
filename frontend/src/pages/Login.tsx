@@ -1,25 +1,28 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, Lock, Mail, ArrowLeft, Building, LogIn, Github, Chrome } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, ArrowLeft, Building, LogIn } from "lucide-react";
 import AuthSkeleton from "@/components/skeletons/AuthSkeleton";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-import { apiLogin, saveAuthSession, clearAccessModeIdentity } from "@/lib/auth";
+import { AuthError, apiLogin, apiResendVerification, authErrorText, saveAuthSession, clearAccessModeIdentity } from "@/lib/auth";
 
 const Login = () => {
   const { t } = useTranslation();
-  const { theme } = useTheme();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // Where the visitor comes from: a sign-up, a new password, the link confirming an e-mail.
+  const from = useLocation().state?.notice as string | undefined;
+  const verified = useSearchParams()[0].get("verified");
+  const [notice, setNotice] = useState(from ?? (verified === "1" ? "noticeVerified" : verified === "0" ? "noticeNotVerified" : ""));
+  const [unverified, setUnverified] = useState(false);
   const [isPageLoading, setIsPageLoading] = useState(true);
   const [rememberMe, setRememberMe] = useState(false);
   const [formData, setFormData] = useState({
@@ -48,17 +51,31 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     setError("");
+    setNotice("");
+    setUnverified(false);
 
     try {
-      const session = await apiLogin(formData.email.trim(), formData.password);
+      const session = await apiLogin(formData.email.trim().toLowerCase(), formData.password);
       saveAuthSession(session);
       clearAccessModeIdentity();
 
       navigate("/dashboard");
-    } catch (err: any) {
-      setError(err?.message || t("auth.loginError") || "Failed to login. Please try again.");
+    } catch (err) {
+      setError(authErrorText(t, err));
+      setUnverified(err instanceof AuthError && err.code === "EMAIL_NOT_VERIFIED");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const resend = async () => {
+    try {
+      await apiResendVerification(formData.email.trim());
+      setError("");
+      setUnverified(false);
+      setNotice("resent");
+    } catch (err) {
+      setError(authErrorText(t, err));
     }
   };
 
@@ -81,9 +98,9 @@ const Login = () => {
       {/* Content */}
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-7xl shadow-2xl overflow-hidden">
-          <div className="grid md:grid-cols-[45%_55%] min-h-[700px]">
+          <div className="grid md:grid-cols-[45%_55%] md:min-h-[700px]">
             {/* Left Side - Gradient */}
-            <div className="relative p-12 flex flex-col justify-between bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500">
+            <div className="relative hidden md:flex p-12 flex-col justify-between bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500">
               <div>
                 <div className="flex items-center gap-2 text-white mb-8">
                   <Building className="w-6 h-6" />
@@ -104,7 +121,7 @@ const Login = () => {
             </div>
 
             {/* Right Side - Form */}
-            <div className="p-16 flex flex-col justify-center">
+            <div className="px-5 pb-10 pt-16 md:p-16 flex flex-col justify-center">
               <div className="mb-8 text-center">
                 <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-4">
                   <LogIn className="w-6 h-6 text-primary" />
@@ -118,44 +135,20 @@ const Login = () => {
               <form onSubmit={handleSubmit} className="space-y-5">
                 {error && (
                   <Alert variant="destructive">
-                    <AlertDescription>{error}</AlertDescription>
+                    <AlertDescription>
+                      {error}
+                      {unverified && (
+                        <button type="button" onClick={resend} className="mt-1 block font-medium underline">{t("auth.resend")}</button>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {notice && !error && (
+                  <Alert>
+                    <AlertDescription>{t(`auth.${notice}`)}</AlertDescription>
                   </Alert>
                 )}
 
-                {/* Social Login Options */}
-                <div className="space-y-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => console.log("Google login")}
-                  >
-                    <Chrome className="w-4 h-4 mr-2" />
-                    {t("auth.continueWithGoogle")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => console.log("GitHub login")}
-                  >
-                    <Github className="w-4 h-4 mr-2" />
-                    {t("auth.continueWithGithub")}
-                  </Button>
-                </div>
-
-                {/* Divider */}
-                <div className="relative">
-                  <div className="absolute inset-0 flex items-center">
-                    <span className="w-full border-t" />
-                  </div>
-                  <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
-                      {t("auth.orContinueWith")}
-                    </span>
-                  </div>
-                </div>
-                
                 <div className="space-y-2">
                   <Label htmlFor="email">{t("auth.yourEmail")}</Label>
                   <div className="relative">

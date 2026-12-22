@@ -7,8 +7,18 @@ const fs = require('fs');
 const path = require('path');
 const { createLogger } = require('../common/logger');
 const { getPublicKey } = require('../../src/services/license/keys');
+const { validateLayoutDocument } = require('../config/layout-document-validator');
 
 const logger = createLogger('ThemeCustomizer');
+
+const DEFAULT_TAX_RATE = 19;
+
+/** The client's VAT rate as a number in 0–100; a missing or malformed value → 19. */
+function normalizeTaxRate(value) {
+  if (value === null || value === undefined || value === '') return DEFAULT_TAX_RATE;
+  const rate = Number(value);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : DEFAULT_TAX_RATE;
+}
 
 class ThemeCustomizer {
   constructor(projectPath, license) {
@@ -35,6 +45,23 @@ class ThemeCustomizer {
   }
 
   /**
+   * Write the licence public key into the generated app's main-process code
+   * (src/electron/license/embeddedPublicKey.cjs), the key LicenseVerifier trusts in
+   * a packaged build. app-config.json still carries it for dev builds, but that file
+   * ships unpacked and editable, so a packaged POS never trusts a key from it.
+   */
+  writeEmbeddedPublicKey() {
+    const keyPath = path.join(this.projectPath, 'src', 'electron', 'license', 'embeddedPublicKey.cjs');
+    fs.mkdirSync(path.dirname(keyPath), { recursive: true });
+    fs.writeFileSync(
+      keyPath,
+      `// Written by the CarthaPOS generator: the licence-signing public key this POS trusts.\nmodule.exports = ${JSON.stringify(getPublicKey())};\n`,
+      'utf8'
+    );
+    logger.info('Licence public key embedded in src/electron/license/embeddedPublicKey.cjs');
+  }
+
+  /**
    * Update application configuration
    */
   async updateAppConfig() {
@@ -49,8 +76,45 @@ class ThemeCustomizer {
       fs.mkdirSync(path.dirname(publicConfigPath), { recursive: true });
     }
 
-    const config = this.license.configuration || {};
-    
+    const { appConfig, databaseFilename } = this.buildAppConfig();
+
+    const configContent = JSON.stringify(appConfig, null, 2);
+    fs.writeFileSync(publicConfigPath, configContent);
+
+    logger.debug('App configuration updated');
+    logger.info(`🗄️ Database filename configured: ${databaseFilename}`);
+    logger.debug('Configuration preview:', JSON.stringify({
+      businessName: appConfig.theme.businessName,
+      databaseFilename: appConfig.database.filename,
+      primaryColor: appConfig.theme.primaryColor,
+      modules: appConfig.modules.length
+    }, null, 2));
+  }
+
+  /**
+   * The client's app-config object (design, modules, business info), without writing it.
+   * The generator writes it into a per-client build (updateAppConfig); the activation
+   * endpoint serves the same object, signed, to a generic installer
+   * (src/services/activationService.js), so both paths deliver an identical config.
+   * @returns {{ appConfig: Object, databaseFilename: string }}
+   */
+  buildAppConfig() {
+    // `this.license.configuration` is the Prisma row: ~40 known columns plus a
+    // `rawConfig` JSON blob holding the FULL builder payload (every key the
+    // builder emits, including ones with no column of their own — see
+    // `backend/src/repositories/licenseRepository.js`'s `CONFIG_MODEL_FIELDS`
+    // allowlist and `BACKEND_DEPENDENCIES.md` (b)/(d)/(e)). Without this merge,
+    // `config.welcomeText`, `config.sector`, `config.businessAddress` and dozens
+    // of other fields read below were silently undefined in production: the
+    // generate route fetches the license with a raw Prisma query
+    // (`backend/routes/pos.js`), which never applied the rawConfig-merge the
+    // way `posRepository.js` does for a different read path. `rawConfig`
+    // spreads FIRST, the typed columns LAST — mirrors `posRepository.js:27-34`
+    // — so an allowlisted column always wins when both exist (e.g. the
+    // coerced numeric `taxRate` beats whatever string the browser once sent).
+    const rawConfig = this.license.configuration?.rawConfig || {};
+    const config = { ...rawConfig, ...(this.license.configuration || {}) };
+
     // ⚡ Generate database filename from business name
     const businessName = config.businessName || this.license.client?.name || 'Mon Commerce';
     const sanitizedBusinessName = businessName
@@ -85,6 +149,7 @@ class ThemeCustomizer {
     ];
 
     const normalizedModules = normalizeModules(this.license.selectedModules || this.license.modules, defaultModules);
+    const licensedModule = (name) => normalizedModules.some((m) => m.name === name && m.isEnabled);
 
     const appConfig = {
       license: {
@@ -102,6 +167,20 @@ class ThemeCustomizer {
         welcomeText: config.welcomeText || `Bienvenue chez ${businessName}`,
         logo: config.businessLogo || config.logo || null,
         favicon: config.favicon || null,
+        // Every page reads its config via `POSConfiguration.createConfig(electronConfig.theme)`
+        // (pos-template/src/lib/POSConfiguration.js), which only ever sees FLAT keys off
+        // `theme`. These are ALSO written below into `businessInfo`/`receipt` for the one
+        // consumer that reads those sections directly (POSWithAuth.jsx's licence screen),
+        // but without this duplication here the Brand panel's address/phone/receipt fields
+        // never render anywhere in the generated app.
+        businessAddress: config.businessAddress || '',
+        businessPhone: config.businessPhone || '',
+        businessEmail: config.businessEmail || '',
+        businessWebsite: config.businessWebsite || '',
+        businessTaxId: config.businessTaxId || '',
+        receiptHeader: config.receiptHeader || '',
+        receiptFooter: config.receiptFooter || '',
+        printReceiptAuto: config.printReceiptAuto || false,
         colors: {
           primary: config.primaryColor || '#3B82F6',
           secondary: config.secondaryColor || '#f8fafc',
@@ -114,9 +193,11 @@ class ThemeCustomizer {
         },
         currency: config.currency || 'TND',
         currencyPosition: config.currencyPosition || 'after',
-        taxRate: config.taxRate || 20,
+        // 0 is a real rate (a VAT-exempt shop); only a missing or malformed value takes
+        // the Tunisian standard rate, the editor's own default (designTokens.ts).
+        taxRate: normalizeTaxRate(config.taxRate),
         language: config.language || 'fr',
-        timezone: config.timezone || 'Europe/Paris',
+        timezone: config.timezone || 'Africa/Tunis',
         dateFormat: config.dateFormat || 'DD/MM/YYYY',
         timeFormat: config.timeFormat || '24h',
         // All POSConfiguration-compatible properties
@@ -128,7 +209,10 @@ class ThemeCustomizer {
         textMutedColor: config.textMutedColor || '#6b7280',
         cardBorderColor: config.cardBorderColor || '#e5e7eb',
         cardBackgroundColor: config.cardBackgroundColor || '#FFFFFF',
-        fontFamily: config.customFont || 'Inter',
+        // The portal emits `fontFamily` (also a typed column); `customFont` is the
+        // legacy spelling and is always 'Inter' after `processConfiguration`'s
+        // defaults (utils/config/license-validator.js), so it must lose.
+        fontFamily: config.fontFamily || config.customFont || 'Inter',
         fontSize: config.fontSize || '14px',
         fontWeight: config.fontWeight || '400',
         animations: config.animations !== false,
@@ -237,29 +321,48 @@ class ThemeCustomizer {
         autoprint: config.printReceiptAuto || false,
         paperWidth: config.receiptPaperWidth || 80
       },
+      // The default flags follow the licence's modules (MODULES_AUDIT.md item 5): barcode
+      // and customers are on only when their module is licensed. The POS gates on the
+      // signed modules anyway; these flags are display hints.
       features: config.features || {
-        barcode: true,
+        barcode: licensedModule('barcode'),
         multiplePaymentMethods: true,
         discounts: true,
         returns: true,
         inventory: true,
-        customers: true,
+        customers: licensedModule('customer-management'),
         reporting: true,
         multiLocation: false
       }
     };
 
-    const configContent = JSON.stringify(appConfig, null, 2);
-    fs.writeFileSync(publicConfigPath, configContent);
+    const layout = this.buildLayout(config.layoutDocument);
+    if (layout) appConfig.layout = layout;
 
-    logger.debug('App configuration updated');
-    logger.info(`🗄️ Database filename configured: ${databaseFilename}`);
-    logger.debug('Configuration preview:', JSON.stringify({
-      businessName: appConfig.theme.businessName,
-      databaseFilename: appConfig.database.filename,
-      primaryColor: appConfig.theme.primaryColor,
-      modules: appConfig.modules.length
-    }, null, 2));
+    return { appConfig, databaseFilename };
+  }
+
+  /**
+   * The pos-builder layout document for app-config.json's `layout` key, or null.
+   * An absent or invalid document never fails generation: it is left out (with a
+   * warning when invalid) and the POS keeps its built-in pages.
+   * EMIT_LAYOUT_DOCUMENT=false turns it off (SHIP_PLAN.md section 5, rollback).
+   * @param {*} layoutDocument - `configuration.layoutDocument` (stored in rawConfig)
+   * @returns {{schemaVersion: number, document: Object} | null}
+   */
+  buildLayout(layoutDocument) {
+    if (layoutDocument === undefined || layoutDocument === null) return null;
+    if (process.env.EMIT_LAYOUT_DOCUMENT === 'false') {
+      logger.info('Layout document not emitted (EMIT_LAYOUT_DOCUMENT=false)');
+      return null;
+    }
+    const result = validateLayoutDocument(layoutDocument);
+    if (!result.ok) {
+      logger.warn(`Layout document left out of app-config.json: ${result.error}`);
+      return null;
+    }
+    logger.info(`Layout document v${result.schemaVersion} written to app-config.json (${result.bytes} bytes)`);
+    return { schemaVersion: result.schemaVersion, document: layoutDocument };
   }
 
   /**
@@ -271,7 +374,7 @@ class ThemeCustomizer {
       businessName: config.businessName || this.license.client.name,
       primaryColor: config.primaryColor || '#3B82F6',
       secondaryColor: config.secondaryColor || '#10B981',
-      customFont: config.customFont || 'Inter',
+      fontFamily: config.fontFamily || config.customFont || 'Inter',
       featuresCount: Object.keys(config.features || {}).length
     };
   }

@@ -31,7 +31,9 @@ const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 
-const CACHE_DIR = path.join(__dirname, '..', 'analytics-cache');
+const CACHE_DIR = process.env.BI_ANALYTICS_CACHE_DIR
+  ? path.resolve(process.env.BI_ANALYTICS_CACHE_DIR)
+  : path.join(__dirname, '..', 'analytics-cache');
 const META_FILE = path.join(CACHE_DIR, 'meta.json');
 const LOG = (msg) => console.log(`[ANALYTICS-CACHE] ${msg}`);
 

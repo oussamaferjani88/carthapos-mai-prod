@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getCurrencySymbol } from '../utils/currency';
 import { Stethoscope, Plus, FileText, User, Calendar, Clock, Search, Filter } from 'lucide-react';
+import { PageHeader, StatStrip } from '../components/PageKit';
 import { usePermissions } from '../contexts/PermissionsContext';
 
 const Prescription = () => {
@@ -79,10 +80,10 @@ const Prescription = () => {
   const [showNewForm, setShowNewForm] = useState(false);
 
   const statusColors = {
-    pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300',
-    partial: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300',
-    completed: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300',
-    cancelled: 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+    pending: 'bg-warning-soft text-warning dark:bg-warning dark:text-warning',
+    partial: 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text',
+    completed: 'bg-success-soft text-success dark:bg-success dark:text-success',
+    cancelled: 'bg-destructive-soft text-destructive dark:bg-destructive dark:text-destructive'
   };
 
   const statusLabels = {
@@ -146,73 +147,20 @@ const Prescription = () => {
   const stats = getStats();
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Gestion des Ordonnances</h1>
-          <p className="text-muted-foreground mt-2">
-            Gérez les ordonnances médicales et prescriptions
-          </p>
-        </div>
-        {canCreate && (
-          <button
-            onClick={() => setShowNewForm(true)}
-            className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            Nouvelle Ordonnance
-          </button>
-        )}
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Ordonnances" subtitle="Les ordonnances reçues et leur avancement">
+        {canCreate ? <button type="button" onClick={() => setShowNewForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" /> Nouvelle ordonnance</button> : null}
+      </PageHeader>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Total</p>
-              <p className="text-2xl font-bold text-foreground">{stats.total}</p>
-            </div>
-            <FileText className="w-8 h-8 text-primary" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">En Attente</p>
-              <p className="text-2xl font-bold text-foreground">{stats.pending}</p>
-            </div>
-            <Clock className="w-8 h-8 text-yellow-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Partielles</p>
-              <p className="text-2xl font-bold text-foreground">{stats.partial}</p>
-            </div>
-            <Calendar className="w-8 h-8 text-blue-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Terminées</p>
-              <p className="text-2xl font-bold text-foreground">{stats.completed}</p>
-            </div>
-            <Stethoscope className="w-8 h-8 text-green-500" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">Valeur Totale</p>
-              <p className="text-2xl font-bold text-foreground">{formatCurrency(stats.totalValue)}</p>
-            </div>
-            <Stethoscope className="w-8 h-8 text-purple-500" />
-          </div>
-        </div>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Total', value: stats.total },
+          { label: 'En attente', value: stats.pending, tone: 'warning' },
+          { label: 'Partielles', value: stats.partial },
+          { label: 'Terminées', value: stats.completed, tone: 'success' },
+          { label: 'Valeur totale', value: formatCurrency(stats.totalValue) },
+        ]}
+      />
 
       {/* Filters */}
       <div className="flex gap-4">
@@ -223,13 +171,13 @@ const Prescription = () => {
             placeholder="Rechercher par patient, médecin ou numéro d'ordonnance..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+            className="w-full h-11 pl-10 pr-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+          className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
         >
           <option value="all">Tous les statuts</option>
           <option value="pending">En attente</option>
@@ -241,8 +189,8 @@ const Prescription = () => {
 
       {/* New Prescription Form Modal */}
       {showNewForm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-card border border-border rounded-lg p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-card border border-border rounded-xl p-5 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-semibold mb-4">Nouvelle Ordonnance</h3>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
@@ -251,14 +199,14 @@ const Prescription = () => {
                   placeholder="Nom du patient"
                   value={newPrescription.patientName}
                   onChange={(e) => setNewPrescription({...newPrescription, patientName: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="text"
                   placeholder="ID Patient"
                   value={newPrescription.patientId}
                   onChange={(e) => setNewPrescription({...newPrescription, patientId: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -267,14 +215,14 @@ const Prescription = () => {
                   placeholder="Nom du médecin"
                   value={newPrescription.doctorName}
                   onChange={(e) => setNewPrescription({...newPrescription, doctorName: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="text"
                   placeholder="ID Médecin"
                   value={newPrescription.doctorId}
                   onChange={(e) => setNewPrescription({...newPrescription, doctorId: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -283,21 +231,21 @@ const Prescription = () => {
                   placeholder="Assurance"
                   value={newPrescription.insurance}
                   onChange={(e) => setNewPrescription({...newPrescription, insurance: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="text"
                   placeholder="Numéro d'assurance"
                   value={newPrescription.insuranceNumber}
                   onChange={(e) => setNewPrescription({...newPrescription, insuranceNumber: e.target.value})}
-                  className="px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                  className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
               </div>
               <textarea
                 placeholder="Notes médicales"
                 value={newPrescription.notes}
                 onChange={(e) => setNewPrescription({...newPrescription, notes: e.target.value})}
-                className="w-full px-3 py-2 border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary bg-background"
+                className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 rows="3"
               />
               <div className="flex gap-2 pt-4">
@@ -326,7 +274,7 @@ const Prescription = () => {
       {/* Prescriptions List */}
       <div className="space-y-4">
         {filteredPrescriptions.map((prescription) => (
-          <div key={prescription.id} className="bg-card border border-border rounded-lg p-6">
+          <div key={prescription.id} className="bg-card border border-border rounded-xl p-5">
             <div className="flex justify-between items-start mb-4">
               <div>
                 <h4 className="font-semibold text-foreground flex items-center gap-2">
@@ -386,7 +334,7 @@ const Prescription = () => {
                           disabled={medication.fulfilled}
                           className={`mt-1 px-3 py-1 rounded text-xs ${
                             medication.fulfilled
-                              ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
+                              ? 'bg-success-soft text-success dark:bg-success dark:text-success'
                               : 'bg-primary text-primary-foreground hover:bg-primary/90'
                           }`}
                         >
@@ -415,13 +363,13 @@ const Prescription = () => {
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleStatusChange(prescription.id, 'completed')}
-                    className="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 text-sm"
+                    className="px-4 py-2 bg-success text-success-foreground rounded-md hover:bg-success/90 text-sm"
                   >
                     Marquer Terminée
                   </button>
                   <button
                     onClick={() => handleStatusChange(prescription.id, 'cancelled')}
-                    className="px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm"
+                    className="px-4 py-2 bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90 text-sm"
                   >
                     Annuler
                   </button>

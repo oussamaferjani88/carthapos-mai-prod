@@ -1,138 +1,133 @@
-/**
- * usePOSModules Hook
- * Manages module selection and state
- */
-
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { moduleService } from '../services';
 import toast from 'react-hot-toast';
+import {
+  deselectAllIn,
+  flattenModules,
+  isRequiredRow,
+  normalizeSelection,
+  requiredIds,
+  sectorPresetIds,
+  selectAllIn,
+  selectionCount,
+  selectionSlugs,
+  toggleModule as toggleSelection,
+} from '../services/moduleSelection';
 
+/**
+ * Step 2's module selection. The selection holds database row ids only
+ * (services/moduleSelection.js); presets and restored projects are resolved to them, the
+ * mandatory set is always in it, and dependencies are added or protected.
+ */
 export const usePOSModules = (initialModules = []) => {
   const [modulesByCategory, setModulesByCategory] = useState({});
-  const [selectedModules, setSelectedModules] = useState(initialModules);
+  const [selectedModules, setSelectedModulesRaw] = useState(initialModules);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  /** The sector whose preset was applied last: re-choosing it keeps the selection. */
+  const presetSectorRef = useRef(null);
+  /** The preset applied last (row ids); null when the selection is not a preset (restored). */
+  const presetIdsRef = useRef(null);
 
-  /**
-   * Load modules by category
-   */
+  const rows = useMemo(() => flattenModules(modulesByCategory), [modulesByCategory]);
+
+  // Whatever arrives (ids, names, old names) is kept as clean row ids once rows exist.
+  useEffect(() => {
+    if (rows.length === 0) return;
+    setSelectedModulesRaw((prev) => {
+      const next = normalizeSelection(prev, rows);
+      return next.length === prev.length && next.every((id, i) => id === prev[i]) ? prev : next;
+    });
+  }, [rows]);
+
+  const setSelectedModules = (selection) => {
+    setSelectedModulesRaw(rows.length ? normalizeSelection(selection, rows) : selection);
+  };
+
   const loadModules = async () => {
     try {
       setLoading(true);
       setError(null);
       const data = await moduleService.getModulesByCategory();
-      // Ensure modulesByCategory is always an object
       setModulesByCategory(data && typeof data === 'object' ? data : {});
-
-      // Auto-select required modules if no modules selected
-      if (selectedModules.length === 0) {
-        const requiredIds = moduleService.getRequiredModuleIds(data || {});
-        setSelectedModules(requiredIds);
-      }
     } catch (err) {
       setError(err.message);
       toast.error(err.message);
-      console.error('Error loading modules:', err);
-      // Set empty object on error
       setModulesByCategory({});
     } finally {
       setLoading(false);
     }
   };
 
-  /**
-   * Toggle module selection
-   */
   const toggleModule = (moduleId) => {
-    // Find the module to check if it's required
-    const module = Object.values(modulesByCategory)
-      .flat()
-      .find(m => m.id === moduleId);
-
-    // Prevent deselecting required modules
-    if (module && moduleService.isModuleRequired(module.name)) {
-      if (selectedModules.includes(moduleId)) {
-        toast.warning('Ce module est obligatoire et ne peut pas être désélectionné');
-        return;
-      }
+    const result = toggleSelection(selectedModules, moduleId, rows);
+    if (result.refusal) {
+      toast.error(result.refusal);
+      return;
     }
-
-    setSelectedModules(prev => {
-      const isSelected = prev.includes(moduleId);
-      if (isSelected) {
-        return prev.filter(id => id !== moduleId);
-      } else {
-        return [...prev, moduleId];
-      }
-    });
+    setSelectedModulesRaw(result.selection);
   };
 
   /**
-   * Set modules based on sector
+   * Applies a sector's preset (mandatory set + the sector's modules + dependencies).
+   * Re-choosing the sector already applied keeps the current selection.
    */
   const setModulesForSector = (sector) => {
-    if (!sector) return;
+    if (!sector || rows.length === 0) return;
+    if (presetSectorRef.current === sector.id) return;
+    presetSectorRef.current = sector.id;
+    const preset = sectorPresetIds(sector, rows);
+    presetIdsRef.current = preset;
+    setSelectedModulesRaw(preset);
+  };
 
-    const defaultModules = moduleService.getDefaultModulesForSector(
-      sector,
-      modulesByCategory
-    );
-    setSelectedModules(defaultModules);
+  /** Marks a sector as applied without changing the selection (a restored project). */
+  const markSectorApplied = (sectorId) => {
+    presetSectorRef.current = sectorId;
+    presetIdsRef.current = null;
   };
 
   /**
-   * Select all modules in a category
+   * True when the selection is not the preset applied last (or, with none applied, not
+   * just the mandatory set): a new sector's preset would replace the user's own choice.
    */
+  const hasHandMadeSelection = () => {
+    if (rows.length === 0) return false;
+    const current = new Set(normalizeSelection(selectedModules, rows));
+    const reference = new Set(presetIdsRef.current ?? requiredIds(rows));
+    return current.size !== reference.size || [...current].some((id) => !reference.has(id));
+  };
+
   const selectCategoryModules = (category) => {
-    const categoryModules = modulesByCategory[category] || [];
-    const categoryIds = categoryModules.map(m => m.id);
-    setSelectedModules(prev => [...new Set([...prev, ...categoryIds])]);
+    setSelectedModulesRaw((prev) => selectAllIn(prev, (modulesByCategory[category] || []), rows));
   };
 
-  /**
-   * Deselect all modules in a category (except required)
-   */
   const deselectCategoryModules = (category) => {
-    const categoryModules = modulesByCategory[category] || [];
-    const categoryIds = categoryModules
-      .filter(m => !moduleService.isModuleRequired(m.name))
-      .map(m => m.id);
-    
-    setSelectedModules(prev => prev.filter(id => !categoryIds.includes(id)));
+    setSelectedModulesRaw((prev) => deselectAllIn(prev, (modulesByCategory[category] || []), rows));
   };
 
-  /**
-   * Get selected module display names
-   */
-  const getSelectedModuleNames = () => {
-    return moduleService.getSelectedModuleDisplayNames(selectedModules, modulesByCategory);
-  };
+  const selectModules = (group) => setSelectedModulesRaw((prev) => selectAllIn(prev, group, rows));
+  const deselectModules = (group) => setSelectedModulesRaw((prev) => deselectAllIn(prev, group, rows));
 
-  /**
-   * Check if module is selected
-   */
-  const isModuleSelected = (moduleId) => {
-    return selectedModules.includes(moduleId);
-  };
+  const getSelectedModuleNames = () =>
+    moduleService.getSelectedModuleDisplayNames(normalizeSelection(selectedModules, rows), modulesByCategory);
 
-  /**
-   * Check if module is required
-   */
+  const getSelectedModuleSlugs = () => selectionSlugs(selectedModules, rows);
+
+  const isModuleSelected = (moduleId) => selectedModules.includes(moduleId);
   const isModuleRequired = (moduleName) => {
-    return moduleService.isModuleRequired(moduleName);
+    const row = rows.find((r) => r.name === moduleName);
+    return row ? isRequiredRow(row) : moduleService.isModuleRequired(moduleName);
   };
 
-  /**
-   * Get module count by category
-   */
   const getModuleCountByCategory = (category) => {
     const categoryModules = modulesByCategory[category] || [];
-    const selectedCount = categoryModules.filter(m => selectedModules.includes(m.id)).length;
-    const totalCount = categoryModules.length;
-    return { selected: selectedCount, total: totalCount };
+    const selectedCount = categoryModules.filter((m) => selectedModules.includes(m.id)).length;
+    return { selected: selectedCount, total: categoryModules.length };
   };
 
-  // Load modules on mount
+  const counts = selectionCount(selectedModules, rows);
+
   useEffect(() => {
     loadModules();
   }, []);
@@ -145,12 +140,18 @@ export const usePOSModules = (initialModules = []) => {
     loadModules,
     toggleModule,
     setModulesForSector,
+    markSectorApplied,
+    hasHandMadeSelection,
     selectCategoryModules,
     deselectCategoryModules,
+    selectModules,
+    deselectModules,
     getSelectedModuleNames,
+    getSelectedModuleSlugs,
     isModuleSelected,
     isModuleRequired,
     getModuleCountByCategory,
-    setSelectedModules
+    counts,
+    setSelectedModules,
   };
 };

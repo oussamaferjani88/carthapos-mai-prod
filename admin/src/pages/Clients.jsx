@@ -16,15 +16,21 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "../components/ui/dialog";
 import { Badge } from "../components/ui/badge";
 import PageHeader from "../components/shared/PageHeader";
-import { Plus, Edit, Trash2, Mail, Phone, MapPin, Users } from "lucide-react";
+import { Plus, Edit, Trash2, Mail, Phone, MapPin, Users, Send, Copy } from "lucide-react";
 import { clientsApi } from "../lib/api";
 import toast from "react-hot-toast";
 
 export default function Clients() {
+  // Deletion: the admin types the client's name; the server revokes licences, disables the
+  // account and purges everything after the retention period.
+  const [deleting, setDeleting] = useState(null);
+  const [confirmName, setConfirmName] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  // Invitation link of a client created by an admin (no account yet).
+  const [invite, setInvite] = useState(null);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -93,22 +99,51 @@ export default function Clients() {
     setDialogOpen(true);
   };
 
-  const handleDelete = async (client) => {
-    if (
-      !confirm(
-        `Êtes-vous sûr de vouloir supprimer le client "${client.name}" ?`,
-      )
-    ) {
-      return;
-    }
+  const openDelete = (client) => {
+    setConfirmName("");
+    setDeleting(client);
+  };
 
+  const handleDelete = async (e) => {
+    e.preventDefault();
+    setDeleteBusy(true);
     try {
-      await clientsApi.delete(client.id);
-      toast.success("Client supprimé avec succès");
+      await clientsApi.delete(deleting.id, confirmName.trim());
+      toast.success("Client supprimé");
+      setDeleting(null);
       loadClients();
     } catch (error) {
       console.error("Error deleting client:", error);
-      toast.error("Erreur lors de la suppression");
+      toast.error(
+        error.response?.status === 400
+          ? "Le nom saisi ne correspond pas au client."
+          : "Le client n'a pas été supprimé.",
+      );
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
+  const handleInvite = async (client) => {
+    try {
+      const { data } = await clientsApi.invite(client.id);
+      setInvite({ client, url: data.inviteUrl, emailed: data.emailed });
+    } catch (error) {
+      console.error("Error inviting client:", error);
+      toast.error(
+        error.response?.status === 409
+          ? "Ce client a déjà un compte."
+          : "L'invitation n'a pas été créée.",
+      );
+    }
+  };
+
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(invite.url);
+      toast.success("Lien copié");
+    } catch {
+      toast.error("Copiez le lien à la main.");
     }
   };
 
@@ -215,9 +250,20 @@ export default function Clients() {
                 </div>
 
                 <div className="mt-4 flex justify-end space-x-2">
+                  {!client.userId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleInvite(client)}
+                    >
+                      <Send className="mr-1.5 h-3 w-3" />
+                      Inviter
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
+                    aria-label={`Modifier ${client.name}`}
                     onClick={() => handleEdit(client)}
                   >
                     <Edit className="h-3 w-3" />
@@ -225,7 +271,8 @@ export default function Clients() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => handleDelete(client)}
+                    aria-label={`Supprimer ${client.name}`}
+                    onClick={() => openDelete(client)}
                     className="text-destructive hover:text-destructive"
                   >
                     <Trash2 className="h-3 w-3" />
@@ -288,7 +335,7 @@ export default function Clients() {
                   onChange={(e) =>
                     setFormData({ ...formData, phone: e.target.value })
                   }
-                  placeholder="+33 1 23 45 67 89"
+                  placeholder="+216 20 123 456"
                 />
               </div>
 
@@ -318,6 +365,64 @@ export default function Clients() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Deletion: the client's name typed as confirmation */}
+      <Dialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Supprimer {deleting?.name}</DialogTitle>
+            <DialogDescription>
+              Ses licences sont révoquées et son compte est désactivé tout de suite. Ses données
+              sont effacées définitivement après le délai de conservation.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleDelete}>
+            <div className="grid gap-2 py-4">
+              <Label htmlFor="confirm-name">Saisissez « {deleting?.name} » pour confirmer</Label>
+              <Input
+                id="confirm-name"
+                autoComplete="off"
+                value={confirmName}
+                onChange={(e) => setConfirmName(e.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDeleting(null)}>
+                Annuler
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={deleteBusy || confirmName.trim() !== deleting?.name?.trim()}
+              >
+                Supprimer
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Invitation link: single use, 7 days */}
+      <Dialog open={!!invite} onOpenChange={(open) => !open && setInvite(null)}>
+        <DialogContent className="sm:max-w-[480px]">
+          <DialogHeader>
+            <DialogTitle>Invitation pour {invite?.client.name}</DialogTitle>
+            <DialogDescription>
+              {invite?.emailed
+                ? `Le lien a été envoyé à ${invite.client.email}. Vous pouvez aussi le copier.`
+                : "L'e-mail n'est pas parti : copiez le lien et envoyez-le au client."}{" "}
+              Il sert une seule fois et expire dans 7 jours.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2">
+            <Input readOnly value={invite?.url || ""} aria-label="Lien d'invitation" onFocus={(e) => e.target.select()} />
+            <Button type="button" onClick={copyInvite}>
+              <Copy className="mr-2 h-4 w-4" />
+              Copier
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

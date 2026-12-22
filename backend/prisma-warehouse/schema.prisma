@@ -36,10 +36,16 @@ model DimProduct {
   family        String?
   barcode       String?
   manageStock   Int?
+  /// Selling price and purchase cost at the export (cost null when not entered)
+  price         Float?
+  costPrice     Float?
+  supplier      String?
   createdAt     DateTime        @default(now())
   factSales     FactSale[]
   factInventory FactInventory[]
   factSaleItems FactSaleItem[]
+  factStockMovements FactStockMovement[]
+  factPurchaseItems FactPurchaseItem[]
 
   @@map("dim_products")
 }
@@ -64,6 +70,8 @@ model DimCustomer {
   exportId     String?
   customerId   String?
   name         String
+  // Contact details stay out of the warehouse (2026-12): always null. The columns are
+  // kept only because the deploy's `db push` never drops a column.
   email        String?
   phone        String?
   address      String?
@@ -95,6 +103,13 @@ model DimTime {
   factKitchenOrders FactKitchenOrder[]
   factSaleItems     FactSaleItem[]
   factKitchenOrderItems FactKitchenOrderItem[]
+  factShifts        FactShift[]
+  factZReports      FactZReport[]
+  factStockMovements FactStockMovement[]
+  factCashEvents    FactCashEvent[]
+  factPurchases     FactPurchase[]
+  factPurchaseItems FactPurchaseItem[]
+  factSupplierPayments FactSupplierPayment[]
 
   @@map("dim_time")
 }
@@ -118,6 +133,15 @@ model FactSale {
   discount      Float?
   paymentMethod String?
   transactionHour Int?
+  /// Who rang the sale up, on which shift, at which table (null when the POS has none)
+  userId        String?
+  cashierName   String?
+  shiftId       String?
+  tableId       String?
+  /// The table number the staff see (from the tables export); tableId is the POS row id
+  tableNumber   String?
+  /// dine_in | takeaway | delivery; null when the shop does not ask (no takeaway module)
+  orderType     String?
   createdAt     DateTime @default(now())
 
   dimClient   DimClient?   @relation(fields: [dimClientId], references: [id])
@@ -140,6 +164,11 @@ model FactInventory {
   stock        Int
   price        Float?
   timesSold    Int?
+  minStock     Int?
+  costPrice    Float?
+  // The day the stock was counted: the export's local day (dimTimeId is that day too).
+  // Stock over time comes from FactStockMovement (stockBefore / stockAfter per change).
+  snapshotDate DateTime?
   createdAt    DateTime @default(now())
 
   dimProduct DimProduct? @relation(fields: [dimProductId], references: [id])
@@ -156,8 +185,10 @@ model FactAppointment {
   rowIndex      Int
   dimTimeId     Int?
   customerName  String
-  customerPhone String?
+  customerPhone String? // always null: contact details stay out of the warehouse
   serviceId     String?
+  serviceName   String?
+  servicePrice  Float?
   duration      Int?
   status        String
   createdAt     DateTime @default(now())
@@ -210,6 +241,10 @@ model FactSaleItem {
   productName   String?
   category      String?
   family        String?
+  /// The item a size or colour belongs to (else the product's own name), and which one
+  itemName      String?
+  size          String?
+  color         String?
   transactionHour Int?
   createdAt     DateTime @default(now())
 
@@ -245,4 +280,200 @@ model FactKitchenOrderItem {
 
   @@unique([exportId, kitchenOrderItemId])
   @@map("fact_kitchen_order_items")
+}
+
+// ─── Cash desk and stock (loaded since 2026-12) ─────────────────
+// Times: opened/closed/period/occurred are instants (UTC); dimTimeId and the *Hour
+// columns are the shop's local day and hour (services/bi-business-time.js).
+
+/// One cash-register shift (opening float, sales by payment type, counted cash).
+model FactShift {
+  id              String    @id @default(cuid())
+  tenantId        String
+  exportId        String
+  shiftId         String
+  dimTimeId       Int?      // local day the shift opened
+  userId          String?
+  userName        String?   // the cashier
+  status          String?   // open | closed
+  openedAt        DateTime?
+  closedAt        DateTime?
+  openHour        Int?
+  durationMinutes Int?
+  openingFloat    Float?
+  cashSales       Float?
+  cardSales       Float?
+  otherSales      Float?
+  closingExpected Float?
+  closingActual   Float?
+  difference      Float?    // counted minus expected: negative = cash missing
+  createdAt       DateTime  @default(now())
+
+  dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, shiftId])
+  @@index([tenantId])
+  @@map("fact_shifts")
+}
+
+/// An end-of-shift Z report, as printed.
+model FactZReport {
+  id               String    @id @default(cuid())
+  tenantId         String
+  exportId         String
+  zReportId        String
+  shiftId          String?
+  dimTimeId        Int?      // local day the period ended
+  reportNumber     String?
+  userId           String?
+  userName         String?
+  periodStart      DateTime?
+  periodEnd        DateTime?
+  salesCount       Int?      // number of sales
+  revenue          Float?
+  tax              Float?
+  discounts        Float?
+  cashSales        Float?
+  cardSales        Float?
+  otherSales       Float?
+  refundCount      Int?
+  refundTotal      Float?
+  openingFloat     Float?
+  closingExpected  Float?
+  closingActual    Float?
+  difference       Float?
+  transactionCount Int?
+  itemsSold        Int?
+  createdAt        DateTime  @default(now())
+
+  dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, zReportId])
+  @@index([tenantId])
+  @@map("fact_z_reports")
+}
+
+/// Every stock change of a product: its stock before and after, so stock over time.
+model FactStockMovement {
+  id           String    @id @default(cuid())
+  tenantId     String
+  exportId     String
+  movementId   String
+  dimTimeId    Int?
+  dimProductId String?
+  productId    String?
+  productName  String?
+  movementType String?   // sale | in | out | adjustment | initial | correction | purchase | waste | return
+  quantity     Int?
+  stockBefore  Int?
+  stockAfter   Int?
+  stockChange  Int?      // stockAfter - stockBefore (signed)
+  reason       String?
+  userName     String?
+  occurredAt   DateTime?
+  occurredHour Int?
+  createdAt    DateTime  @default(now())
+
+  dimTime    DimTime?    @relation(fields: [dimTimeId], references: [id])
+  dimProduct DimProduct? @relation(fields: [dimProductId], references: [id])
+
+  @@unique([exportId, movementId])
+  @@index([tenantId])
+  @@map("fact_stock_movements")
+}
+
+/// A cash-drawer event: shift open/close, drawer opened, cash count, adjustment.
+model FactCashEvent {
+  id             String    @id @default(cuid())
+  tenantId       String
+  exportId       String
+  eventId        String
+  dimTimeId      Int?
+  action         String?
+  reason         String?
+  userId         String?
+  userName       String?
+  amountExpected Float?
+  amountActual   Float?
+  difference     Float?
+  occurredAt     DateTime?
+  occurredHour   Int?
+  createdAt      DateTime  @default(now())
+
+  dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, eventId])
+  @@index([tenantId])
+  @@map("fact_cash_events")
+}
+
+// ─── Supplier purchases (the suppliers module, export 2.3) ──────
+// Cancelled deliveries are never loaded. What a supplier is owed is never stored:
+// their deliveries less their payments (a payment outlives a cancelled delivery as a credit).
+
+/// One delivery received from a supplier.
+model FactPurchase {
+  id           String   @id @default(cuid())
+  tenantId     String
+  exportId     String
+  purchaseId   String
+  dimTimeId    Int?     // the delivery's day
+  supplierId   String?
+  supplierName String?
+  reference    String?
+  total        Float
+  createdAt    DateTime @default(now())
+
+  dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, purchaseId])
+  @@index([tenantId])
+  @@map("fact_purchases")
+}
+
+/// One product of a delivery, with its cost price before and after.
+model FactPurchaseItem {
+  id             String   @id @default(cuid())
+  tenantId       String
+  exportId       String
+  purchaseItemId String
+  purchaseId     String?
+  dimTimeId      Int?
+  dimProductId   String?
+  productId      String?
+  productName    String?
+  supplierId     String?
+  supplierName   String?
+  quantity       Int
+  unitCost       Float?
+  previousCost   Float?
+  lineTotal      Float?
+  createdAt      DateTime @default(now())
+
+  dimTime    DimTime?    @relation(fields: [dimTimeId], references: [id])
+  dimProduct DimProduct? @relation(fields: [dimProductId], references: [id])
+
+  @@unique([exportId, purchaseItemId])
+  @@index([tenantId])
+  @@map("fact_purchase_items")
+}
+
+/// Money paid to a supplier.
+model FactSupplierPayment {
+  id           String   @id @default(cuid())
+  tenantId     String
+  exportId     String
+  paymentId    String
+  dimTimeId    Int?
+  supplierId   String?
+  supplierName String?
+  amount       Float
+  method       String?  // till | cash | card | transfer | cheque
+  createdAt    DateTime @default(now())
+
+  dimTime DimTime? @relation(fields: [dimTimeId], references: [id])
+
+  @@unique([exportId, paymentId])
+  @@index([tenantId])
+  @@map("fact_supplier_payments")
 }

@@ -1052,7 +1052,7 @@ export default function BIRequests() {
       mutate(
         () =>
           api.patch(`/bi-requests/${request.id}/approve`, { adminNotes: "" }),
-        "Demande approuvée",
+        "Demande approuvée : le chargement des données démarre dès que le fichier est valide",
       ).finally(() => setUpdatingId(null));
     },
     etl: (request) => {

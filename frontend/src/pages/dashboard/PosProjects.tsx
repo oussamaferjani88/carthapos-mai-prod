@@ -13,6 +13,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useOnPc } from "@/hooks/useOnPc";
 import { posStatusMeta } from "@/lib/posStatus";
 import {
   Dialog,
@@ -22,11 +23,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { getAuthUser, getAuthClient } from "@/lib/auth";
+import { getAuthUser, getAuthClient, authFetch, signedDownloadUrl } from "@/lib/auth";
 import posService from "@/services/posService";
 import licenseService from "@/services/licenseService";
 import POSGenerationProgress from "@/components/pos/generation/POSGenerationProgress";
-import toast from "react-hot-toast";
+import { toast } from "sonner";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 
@@ -119,6 +120,7 @@ const getStatusLabel = (license: License) => {
 
 const PosProjects = () => {
   const { t } = useTranslation();
+  const onPc = useOnPc();
   const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation({ threshold: 0.2 });
   const [projects, setProjects] = useState<PosSystem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -145,7 +147,7 @@ const PosProjects = () => {
       params.set("userId", user.id);
       if (user.email) params.set("userEmail", user.email);
 
-      const response = await fetch(`${API_BASE_URL}/licenses?${params.toString()}`, {
+      const response = await authFetch(`${API_BASE_URL}/licenses?${params.toString()}`, {
         headers: {
           "Content-Type": "application/json",
           "X-User-Id": user.id,
@@ -199,10 +201,14 @@ const PosProjects = () => {
     }
   };
 
-  const downloadUrlFor = (buildProjectPath: string | null) =>
-    buildProjectPath
-      ? `${API_BASE_URL}/pos/download?path=${encodeURIComponent(buildProjectPath)}`
-      : null;
+  // A signed 5-minute link to the licence's installer (a navigation cannot carry the token).
+  const downloadUrlFor = async (licenseId: string): Promise<string | null> => {
+    try {
+      return await signedDownloadUrl(`/pos/download-url?licenseId=${encodeURIComponent(licenseId)}`);
+    } catch {
+      return null;
+    }
+  };
 
   // Verify an installer really exists behind the download endpoint. The build
   // can report "completed" even when no .exe was produced, so a plain
@@ -212,7 +218,7 @@ const PosProjects = () => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      const res = await fetch(url, { method: "HEAD", signal: controller.signal });
+      const res = await authFetch(url, { method: "HEAD", signal: controller.signal });
       return res.ok;
     } catch {
       return false;
@@ -240,8 +246,8 @@ const PosProjects = () => {
     // Fast path: the project claims a ready build. Verify an installer really
     // exists first; a build can be marked "completed" without an .exe (the
     // backend would otherwise return a raw JSON error on download).
-    if (project.buildProjectPath && project.status === "ready") {
-      const fastUrl = downloadUrlFor(project.buildProjectPath);
+    if (project.status === "ready") {
+      const fastUrl = await downloadUrlFor(project.licenseId);
       if (fastUrl && (await checkInstaller(fastUrl))) {
         triggerDownload(fastUrl);
         return;
@@ -278,8 +284,8 @@ const PosProjects = () => {
       // Confirm the freshly built installer is actually available before
       // triggering the download. If the build did not produce an .exe, surface
       // a clear error instead of a raw backend JSON response.
-      const url = downloadUrlFor(path)!;
-      const available = await checkInstaller(url);
+      const url = await downloadUrlFor(project.licenseId);
+      const available = !!url && (await checkInstaller(url));
       if (!available) {
         setDlError(
           "La génération est terminée mais l'exécutable est introuvable (le build a échoué côté serveur). Réessayez dans quelques instants."
@@ -293,7 +299,7 @@ const PosProjects = () => {
       setDlProgress(100);
       setDlAction(DL_STEPS[4].label);
       setTimeout(() => {
-        triggerDownload(url);
+        triggerDownload(url as string);
         toast.success("Téléchargement démarré");
         setDownloadFlow(null);
         loadProjects();
@@ -358,10 +364,12 @@ const PosProjects = () => {
             projets à tout moment.
           </p>
         </div>
-        <Button className="gap-2" onClick={createNewProject}>
-          <Plus className="w-4 h-4" />
-          Nouveau POS
-        </Button>
+        {onPc && (
+          <Button className="gap-2" onClick={createNewProject}>
+            <Plus className="w-4 h-4" />
+            Nouveau POS
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -378,12 +386,16 @@ const PosProjects = () => {
               <p className="text-muted-foreground mb-6">
                 Générez votre premier POS pour le retrouver ici en permanence.
               </p>
-              <Link to="/pos-generator">
-                <Button className="gap-2">
-                  <Plus className="w-4 h-4" />
-                  Créer mon premier POS
-                </Button>
-              </Link>
+              {onPc ? (
+                <Link to="/pos-generator">
+                  <Button className="gap-2">
+                    <Plus className="w-4 h-4" />
+                    Créer mon premier POS
+                  </Button>
+                </Link>
+              ) : (
+                <p className="text-sm font-medium">{t("needsPc.short")}</p>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -436,16 +448,18 @@ const PosProjects = () => {
                       <Download className="w-4 h-4" />
                       Télécharger
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="gap-2"
-                      disabled={actionLoadingId === project.licenseId}
-                      onClick={() => modifyProject(project.licenseId)}
-                    >
-                      <Settings2 className="w-4 h-4" />
-                      Modifier
-                    </Button>
+                    {onPc && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        disabled={actionLoadingId === project.licenseId}
+                        onClick={() => modifyProject(project.licenseId)}
+                      >
+                        <Settings2 className="w-4 h-4" />
+                        Modifier
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
@@ -537,18 +551,20 @@ const PosProjects = () => {
                   <Download className="w-4 h-4" />
                   Télécharger
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  onClick={() => {
-                    setDetailsOpen(false);
-                    modifyProject(selectedLicense.id);
-                  }}
-                >
-                  <Settings2 className="w-4 h-4" />
-                  Modifier la configuration
-                </Button>
+                {onPc && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => {
+                      setDetailsOpen(false);
+                      modifyProject(selectedLicense.id);
+                    }}
+                  >
+                    <Settings2 className="w-4 h-4" />
+                    Modifier la configuration
+                  </Button>
+                )}
               </div>
             </div>
           )}

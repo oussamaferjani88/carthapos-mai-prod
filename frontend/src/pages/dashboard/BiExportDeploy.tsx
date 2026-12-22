@@ -4,6 +4,8 @@ import { Upload, FileArchive, RefreshCw, CheckCircle2, XCircle, Clock, AlertTria
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { biFetch, businessTypeLabel } from "@/lib/bi-client";
+import { getToken, authFetch } from "@/lib/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 
@@ -54,7 +56,7 @@ export default function BiExportDeploy() {
   // Load licenses to detect clientId and business type
   useEffect(() => {
     if (!user?.id) return;
-    fetch(`${API_BASE_URL}/licenses?userId=${user.id}`)
+    authFetch(`${API_BASE_URL}/licenses?userId=${user.id}`)
       .then(r => r.json())
       .then((licenses: License[]) => {
         if (Array.isArray(licenses) && licenses.length > 0) {
@@ -70,7 +72,7 @@ export default function BiExportDeploy() {
     if (!detectedClientId) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/bi-uploads?clientId=${encodeURIComponent(detectedClientId)}`);
+      const res = await biFetch(`/bi-uploads`);
       if (!res.ok) throw new Error("Failed to load");
       const json = await res.json();
       setUploads(Array.isArray(json?.data?.items) ? json.data.items : []);
@@ -98,7 +100,6 @@ export default function BiExportDeploy() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      formData.append("clientId", detectedClientId);
       formData.append("businessType", businessType);
 
       const xhr = new XMLHttpRequest();
@@ -109,6 +110,9 @@ export default function BiExportDeploy() {
         xhr.addEventListener("load", () => resolve());
         xhr.addEventListener("error", () => reject(new Error("Upload failed")));
         xhr.open("POST", `${API_BASE_URL}/bi-uploads`);
+        // The backend takes the upload's owner from this token, never from the form.
+        const token = getToken();
+        if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
         xhr.send(formData);
       });
       setProgress(100);
@@ -159,7 +163,7 @@ export default function BiExportDeploy() {
             <div className="mb-4 p-3 bg-muted/30 rounded text-sm flex items-center gap-2">
               <span className="text-muted-foreground">Client détecté :</span>
               <span className="font-medium">{detectedClientId || "Chargement..."}</span>
-              <span className="text-muted-foreground">· {businessType}</span>
+              <span className="text-muted-foreground">· {businessTypeLabel(businessType)}</span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
@@ -171,9 +175,11 @@ export default function BiExportDeploy() {
                   onChange={(e) => setBusinessType(e.target.value)}
                 >
                   <option value="restaurant">Restaurant</option>
-                  <option value="cafe">Café</option>
-                  <option value="pharmacy">Pharmacie</option>
+                  <option value="cafe">Café / Bar</option>
+                  <option value="bakery">Boulangerie</option>
                   <option value="retail">Commerce</option>
+                  <option value="pharmacy">Pharmacie</option>
+                  <option value="beauty">Salon de beauté</option>
                 </select>
               </div>
               <div>
@@ -250,7 +256,7 @@ export default function BiExportDeploy() {
                         >
                           <td className="py-3 pr-4 max-w-[200px] truncate">{u.fileName}</td>
                           <td className="py-3 pr-4">{u.clientId}</td>
-                          <td className="py-3 pr-4">{u.businessType}</td>
+                          <td className="py-3 pr-4">{businessTypeLabel(u.businessType)}</td>
                           <td className="py-3 pr-4">{Math.round(u.fileSize / 1024)} KB</td>
                           <td className="py-3 pr-4">
                             <span className={`inline-flex items-center gap-1 text-xs font-medium ${statusColor(u.status)}`}>
@@ -280,7 +286,7 @@ export default function BiExportDeploy() {
             upload={selectedUpload}
             onClose={() => setSelectedUpload(null)}
             onRefresh={() => {
-              fetch(`${API_BASE_URL}/bi-uploads/${selectedUpload.id}`)
+              biFetch(`/bi-uploads/${selectedUpload.id}`)
                 .then(r => r.json())
                 .then(j => setSelectedUpload(j?.data || j))
                 .catch(() => {});
@@ -297,7 +303,7 @@ function DetailModal({ upload, onClose, onRefresh }: { upload: BiUpload; onClose
   const job = (upload as any).processingJob;
 
   useEffect(() => {
-    fetch(`${API_BASE_URL}/bi-uploads/${upload.id}/logs`)
+    biFetch(`/bi-uploads/${upload.id}/logs`)
       .then(r => r.json())
       .then(j => setLogs(Array.isArray(j?.data) ? j.data : []))
       .catch(() => {});
@@ -318,7 +324,7 @@ function DetailModal({ upload, onClose, onRefresh }: { upload: BiUpload; onClose
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div><span className="text-muted-foreground">Fichier :</span> {upload.fileName}</div>
             <div><span className="text-muted-foreground">Client :</span> {upload.clientId}</div>
-            <div><span className="text-muted-foreground">Type :</span> {upload.businessType}</div>
+            <div><span className="text-muted-foreground">Type :</span> {businessTypeLabel(upload.businessType)}</div>
             <div><span className="text-muted-foreground">Taille :</span> {Math.round(upload.fileSize / 1024)} KB</div>
             <div><span className="text-muted-foreground">Statut :</span> {upload.status}</div>
             <div><span className="text-muted-foreground">Lignes :</span> {upload.totalRows || "—"}</div>

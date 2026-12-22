@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, LogOut, ChevronDown, UserCheck, Lock } from 'lucide-react';
+import { Menu, LogOut, ChevronDown, UserCheck, Lock, Undo2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { usePermissions } from '../contexts/PermissionsContext';
+import { openRefund } from '../lib/refund';
 import { useAppConfig } from '../hooks/useAppConfig';
 
 export const POSHeader = ({ 
@@ -8,6 +10,7 @@ export const POSHeader = ({
   className = ''
 }) => {
   const { user, logout } = useAuth();
+  const { canUpdate: canRefund } = usePermissions('sales');
   const { config, loading } = useAppConfig();
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
@@ -26,11 +29,11 @@ export const POSHeader = ({
   };
 
   const ROLE_BADGE = {
-    superadmin: 'bg-purple-500/10 text-purple-600',
-    admin: 'bg-red-500/10 text-red-600',
-    manager: 'bg-orange-500/10 text-orange-600',
-    cashier: 'bg-emerald-500/10 text-emerald-600',
-    server: 'bg-teal-500/10 text-teal-600',
+    superadmin: 'bg-purple-500/10 text-purple-600 dark:text-purple-300',
+    admin: 'bg-destructive/10 text-destructive',
+    manager: 'bg-warning/10 text-warning',
+    cashier: 'bg-success/10 text-success',
+    server: 'bg-teal-500/10 text-teal-600 dark:text-teal-300',
   };
 
   const ROLE_LABEL = {
@@ -90,7 +93,7 @@ export const POSHeader = ({
         <div className="flex items-center space-x-3">
           {/* Mobile menu button */}
           <button
-            className="lg:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors"
+            className="lg:hidden p-2 rounded-lg hover:bg-muted transition-colors"
             onClick={onMobileMenuToggle}
           >
             <Menu className="w-5 h-5" />
@@ -134,7 +137,7 @@ export const POSHeader = ({
           </div>
           
           {/* Statut système */}
-          <div className="text-sm bg-green-500/10 text-green-700 px-3 py-1.5 rounded-full font-medium">
+          <div className="text-sm bg-success/10 text-success px-3 py-1.5 rounded-full font-medium">
             🟢 Système en ligne
           </div>
         </div>
@@ -173,6 +176,15 @@ export const POSHeader = ({
                   <p className="text-sm font-semibold">{user.fullName || user.full_name || user.username}</p>
                   <p className="text-[11px] text-muted-foreground">{user.email || user.username}</p>
                 </div>
+                {canRefund && (
+                  <button
+                    onClick={() => { setShowMenu(false); openRefund(); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
+                  >
+                    <Undo2 size={15} />
+                    Retour client
+                  </button>
+                )}
                 <button
                   onClick={() => { setShowMenu(false); logout(); }}
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"

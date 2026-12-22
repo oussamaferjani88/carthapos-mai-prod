@@ -4,7 +4,7 @@ import { Eye, History, LayoutDashboard, RefreshCw, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { biFetch, resolveClientId, statusBadgeClass, timeAgo, type BiDashboard } from "@/lib/bi-client";
+import { biFetch, businessTypeLabel, resolveClientId, statusBadgeClass, timeAgo, type BiDashboard } from "@/lib/bi-client";
 import { BIEmptyState } from "@/components/bi/BIEmptyState";
 import { BIErrorState } from "@/components/bi/BIErrorState";
 import { BISkeletonList } from "@/components/bi/BISkeleton";
@@ -67,11 +67,11 @@ export default function MyDashboards({ refreshKey = 0 }: Props) {
             {isActive ? "Actif" : "Ancienne version"}
           </Badge>
         </div>
-        <CardDescription>{dashboard.description || dashboard.businessType}</CardDescription>
+        <CardDescription>{dashboard.description || businessTypeLabel(dashboard.businessType)}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-          <Badge variant="secondary">{dashboard.businessType}</Badge>
+          <Badge variant="secondary">{businessTypeLabel(dashboard.businessType)}</Badge>
           {isActive && <span className="flex items-center gap-1 text-green-600"><Rocket className="w-3 h-3" /> Publié</span>}
           {dashboard.generatedAt && <span>Généré {timeAgo(dashboard.generatedAt)}</span>}
         </div>

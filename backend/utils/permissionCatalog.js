@@ -15,6 +15,10 @@ const PERMISSION_CATALOG = [
   { key: 'clients.update', module: 'clients', name: 'Modifier les clients', description: 'Mettre à jour les informations clients' },
   { key: 'clients.delete', module: 'clients', name: 'Supprimer des clients', description: 'Supprimer définitivement un client' },
 
+  // Sales of CarthaPOS and the affiliate programme
+  { key: 'sales.view', module: 'sales', name: 'Voir les ventes et le parrainage', description: 'Consulter les ventes, les parrains et les commissions' },
+  { key: 'sales.manage', module: 'sales', name: 'Gérer les ventes et le parrainage', description: 'Enregistrer ou annuler une vente, régler les taux, marquer une commission payée' },
+
   // Licenses
   { key: 'licenses.view', module: 'licenses', name: 'Voir les licences', description: 'Consulter la liste et le détail des licences' },
   { key: 'licenses.create', module: 'licenses', name: 'Créer des licences', description: 'Générer de nouvelles licences' },
@@ -60,6 +64,9 @@ const PERMISSION_CATALOG = [
   { key: 'bi.notifications', module: 'bi', name: 'Notifications BI', description: 'Consulter les notifications BI' },
   { key: 'bi.import', module: 'bi', name: 'Import BI', description: 'Importer et préparer des jeux de données BI' },
   { key: 'bi.history', module: 'bi', name: 'Historique BI', description: 'Consulter l’historique des imports BI' },
+
+  // Audit
+  { key: 'audit.view', module: 'audit', name: "Voir le journal d'audit", description: 'Consulter le journal des actions des administrateurs' },
 ];
 
 module.exports = { PERMISSION_CATALOG };

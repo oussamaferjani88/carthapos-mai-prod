@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from './ui/button';
 import { Progress } from './ui/progress';
 import { Badge } from './ui/badge';
-import { Download, FileArchive, FileSpreadsheet, CheckCircle2, AlertCircle, Loader2, FileText } from 'lucide-react';
+import { Download, FileArchive, CheckCircle2, AlertCircle, Loader2, FileText } from 'lucide-react';
 import { Card, CardContent } from './ui/card';
 
 const EXPORT_STEPS = {
@@ -83,29 +83,21 @@ export default function BiExportModal({ open, onOpenChange }) {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <FileArchive className="h-5 w-5 text-primary" />
-                Export BI — Données pour analyse
+                Mes ventes pour le tableau de bord
               </DialogTitle>
               <DialogDescription>
-                Génère un fichier ZIP contenant les données structurées de votre POS,
-                prêt pour ingestion dans un système BI (ETL).
+                Un fichier avec l'activité de votre boutique, à déposer dans votre portail CarthaPOS.
+                Votre tableau de bord se met à jour avec.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 py-2">
-              <p className="text-sm font-medium">Fichiers inclus dans l'export :</p>
-              <div className="grid grid-cols-2 gap-2">
-                {['sales.csv', 'products.csv', 'customers.csv', 'inventory.csv', 'tables.csv (si activé)', 'kitchen_orders.csv (si activé)', 'suppliers.csv (si activé)', 'metadata.json'].map((f) => (
-                  <div key={f} className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{f}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="rounded-lg bg-muted p-3 text-xs text-muted-foreground space-y-1">
-                <p className="font-medium text-foreground"> Confidentialité</p>
-                <p>Toutes les données restent sur votre machine. Aucun transfert externe.</p>
-                <p>Filtrage automatique selon les modules activés dans votre licence.</p>
+              <p className="text-sm">
+                Il contient vos ventes, retours, produits, stock et caisses, et ce que vos autres modules ont enregistré.
+              </p>
+              <div className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+                <p className="font-medium text-foreground">Vos clients restent chez vous</p>
+                <p>Leurs numéros, e-mails et adresses ne sont pas dans ce fichier. Rien n'est envoyé tout seul : c'est vous qui déposez le fichier.</p>
               </div>
             </div>
 
@@ -115,7 +107,7 @@ export default function BiExportModal({ open, onOpenChange }) {
               </Button>
               <Button onClick={handleExport}>
                 <Download className="mr-2 h-4 w-4" />
-                Générer l'export
+                Créer le fichier
               </Button>
             </DialogFooter>
           </>
@@ -124,33 +116,33 @@ export default function BiExportModal({ open, onOpenChange }) {
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                Export en cours...
+                Création du fichier...
               </DialogTitle>
               <DialogDescription>
-                Collecte des données et génération du fichier ZIP.
+                Cela prend quelques secondes.
               </DialogDescription>
             </DialogHeader>
 
             <div className="py-6 space-y-4">
               <Progress value={progress} className="w-full" />
               <p className="text-center text-sm text-muted-foreground">
-                {progress < 50 ? 'Extraction des données...' : 'Génération du fichier ZIP...'}
+                {progress < 50 ? 'Lecture de vos ventes...' : 'Écriture du fichier...'}
               </p>
             </div>
           </>
         ) : step === EXPORT_STEPS.DONE ? (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-green-600">
+              <DialogTitle className="flex items-center gap-2 text-success">
                 <CheckCircle2 className="h-5 w-5" />
-                Export terminé
+                Fichier prêt
               </DialogTitle>
               <DialogDescription>
-                Le fichier BI est prêt pour l'ingestion.
+                Il reste à le déposer dans votre portail.
               </DialogDescription>
             </DialogHeader>
 
-            <Card className="border-green-200 bg-green-50">
+            <Card className="border-success/30 bg-success-soft">
               <CardContent className="pt-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">Fichier</span>
@@ -163,15 +155,7 @@ export default function BiExportModal({ open, onOpenChange }) {
                   <span className="text-sm">{formatSize(result?.fileSize)}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Lignes exportées</span>
-                  <span className="text-sm">{result?.stats?.total_rows ?? 0}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Fichiers</span>
-                  <span className="text-sm">{result?.stats?.files?.length ?? 0}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Emplacement</span>
+                  <span className="text-sm font-medium">Dossier</span>
                   <span className="text-xs text-muted-foreground truncate max-w-[200px]">
                     {result?.filePath || ''}
                   </span>
@@ -179,14 +163,14 @@ export default function BiExportModal({ open, onOpenChange }) {
               </CardContent>
             </Card>
 
-            <div className="rounded-lg bg-blue-50 border border-blue-200 p-3 text-xs text-blue-700 space-y-1">
+            <div className="rounded-lg bg-primary-soft border border-primary/30 p-3 text-xs text-primary-text space-y-1">
               <p className="font-medium"> Prochaine étape</p>
-              <p>Importez ce fichier ZIP dans votre portail BI pour générer des tableaux de bord.</p>
+              <p>Ouvrez votre portail CarthaPOS, rubrique « Mon espace BI », et déposez-y ce fichier.</p>
             </div>
 
             <DialogFooter className="gap-2">
               <Button variant="outline" onClick={reset}>
-                Nouvel export
+                Recommencer
               </Button>
               <Button onClick={openFileLocation}>
                 <FileText className="mr-2 h-4 w-4" />
@@ -197,18 +181,18 @@ export default function BiExportModal({ open, onOpenChange }) {
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-red-600">
+              <DialogTitle className="flex items-center gap-2 text-destructive">
                 <AlertCircle className="h-5 w-5" />
-                Erreur d'export
+                Le fichier n'a pas été créé
               </DialogTitle>
               <DialogDescription>
-                L'export BI n'a pas pu être généré.
+                Vos données sont intactes. Réessayez.
               </DialogDescription>
             </DialogHeader>
 
-            <Card className="border-red-200 bg-red-50">
+            <Card className="border-destructive/30 bg-destructive-soft">
               <CardContent className="pt-4">
-                <p className="text-sm text-red-700">{error || 'Erreur inconnue'}</p>
+                <p className="text-sm text-destructive">{error || 'Erreur inconnue'}</p>
               </CardContent>
             </Card>
 

@@ -4,8 +4,44 @@ const path = require('path');
 const crypto = require('crypto');
 const { exec } = require('child_process');
 const { promisify } = require('util');
-const { requirePermissionForAdmin } = require('../middleware/permissions');
+const { requireUser } = require('../middleware/session');
+const { hasPermission } = require('../utils/access');
 const router = express.Router();
+
+// USB tooling acts on the SERVER's own drives (the admin's machine when LOCAL_BUILD runs
+// there). Staff only, by permission. The target of a read or write is never a path from the
+// request: it must be the root of a removable drive the server detects itself, and the file
+// written is always `license.key` with content the server signs for that licence.
+function staffPermission(key) {
+  return [requireUser, async (req, res, next) => {
+    try {
+      if (await hasPermission(req.user, key)) return next();
+      return res.status(403).json({ error: 'Access denied. Insufficient permissions.', code: 'INSUFFICIENT_PERMISSIONS', requiredPermission: key });
+    } catch (err) { return next(err); }
+  }];
+}
+
+// Tests replace the detector (NODE_ENV=test only); production always asks the OS.
+let driveDetector = null;
+function setDriveDetectorForTests(fn) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('setDriveDetectorForTests is for tests only');
+  driveDetector = fn;
+}
+async function detectedDrives() {
+  return driveDetector ? driveDetector() : detectUSBDrives();
+}
+const normRoot = (p) => {
+  const r = path.resolve(String(p));
+  const withSep = r.endsWith(path.sep) ? r : r + path.sep;
+  return process.platform === 'win32' ? withSep.toLowerCase() : withSep;
+};
+/** The detected drive whose root equals `requested` exactly, or null. */
+async function allowedDrive(requested) {
+  if (!requested || typeof requested !== 'string' || requested.includes('\0')) return null;
+  const want = normRoot(requested);
+  const drives = await detectedDrives();
+  return drives.find((d) => d && d.type === 'removable' && normRoot(d.path) === want) || null;
+}
 
 const execAsync = promisify(exec);
 
@@ -17,9 +53,9 @@ function deviceIdOf(pnpDeviceId, serial) {
 
 // GET /api/usb/drives - Détecter les clés USB disponibles
 // (admin sessions need `usb.view`)
-router.get('/drives', requirePermissionForAdmin('usb.view'), async (req, res) => {
+router.get('/drives', ...staffPermission('usb.view'), async (req, res) => {
   try {
-    const drives = await detectUSBDrives();
+    const drives = await detectedDrives();
     res.json({ drives });
   } catch (error) {
     console.error('Error detecting USB drives:', error);
@@ -29,42 +65,40 @@ router.get('/drives', requirePermissionForAdmin('usb.view'), async (req, res) =>
 
 // POST /api/usb/write-license - Écrire le fichier de licence sur la clé USB
 // (admin sessions need `usb.write`)
-router.post('/write-license', requirePermissionForAdmin('usb.write'), async (req, res) => {
+router.post('/write-license', ...staffPermission('usb.write'), async (req, res) => {
   try {
-    const { drivePath, licenseContent, licenseKey } = req.body;
+    const { drivePath, licenseKey, licenseId } = req.body || {};
 
-    if (!drivePath || !licenseContent || !licenseKey) {
-      return res.status(400).json({ 
-        error: 'Drive path, license content, and license key are required' 
+    if (!drivePath || (!licenseKey && !licenseId)) {
+      return res.status(400).json({
+        error: 'Drive path and licence (licenseKey or licenseId) are required'
       });
     }
 
-    // Vérifier que le chemin existe et est accessible
-    if (!fs.existsSync(drivePath)) {
+    const drive = await allowedDrive(drivePath);
+    if (!drive) {
       return res.status(404).json({ error: 'USB drive not found' });
     }
 
-    // Créer le fichier license.key sur la clé USB
-    const licenseFilePath = path.join(drivePath, 'license.key');
-    
+    // The content is signed here for that licence; a body licenseContent is ignored.
+    const { PrismaClient } = require('@prisma/client');
+    const db = new PrismaClient();
+    const licence = await db.license.findFirst({
+      where: licenseId ? { id: String(licenseId) } : { licenseKey: String(licenseKey) },
+      select: { id: true },
+    });
+    await db.$disconnect();
+    if (!licence) return res.status(404).json({ error: 'License not found' });
+    const licenseService = require('../src/services/licenseService');
+    const file = await licenseService.generateLicenseFile(licence.id, {});
+
+    const licenseFilePath = path.join(drive.path, 'license.key');
     try {
-      fs.writeFileSync(licenseFilePath, licenseContent, 'utf8');
-      
-      // Vérifier que le fichier a été écrit correctement
-      if (fs.existsSync(licenseFilePath)) {
-        res.json({ 
-          message: 'License file written successfully',
-          path: licenseFilePath
-        });
-      } else {
-        throw new Error('File was not created');
-      }
+      fs.writeFileSync(licenseFilePath, file.content, 'utf8');
+      return res.json({ message: 'License file written successfully', path: licenseFilePath });
     } catch (writeError) {
       console.error('Error writing license file:', writeError);
-      res.status(500).json({ 
-        error: 'Failed to write license file to USB drive',
-        details: writeError.message
-      });
+      return res.status(500).json({ error: 'Failed to write license file to USB drive' });
     }
   } catch (error) {
     console.error('Error writing license to USB:', error);
@@ -74,10 +108,13 @@ router.post('/write-license', requirePermissionForAdmin('usb.write'), async (req
 
 // GET /api/usb/verify-license/:drivePath - Vérifier la licence sur une clé USB
 // (admin sessions need `usb.view`)
-router.get('/verify-license/:drivePath(*)', requirePermissionForAdmin('usb.view'), async (req, res) => {
+router.get('/verify-license/:drivePath(*)', ...staffPermission('usb.view'), async (req, res) => {
   try {
-    const drivePath = req.params.drivePath;
-    const licenseFilePath = path.join(drivePath, 'license.key');
+    const drive = await allowedDrive(req.params.drivePath);
+    if (!drive) {
+      return res.status(404).json({ error: 'License file not found on USB drive' });
+    }
+    const licenseFilePath = path.join(drive.path, 'license.key');
 
     if (!fs.existsSync(licenseFilePath)) {
       return res.status(404).json({ error: 'License file not found on USB drive' });
@@ -216,4 +253,6 @@ async function detectUSBDrives() {
 }
 
 module.exports = router;
+module.exports.setDriveDetectorForTests = setDriveDetectorForTests;
+module.exports.allowedDrive = allowedDrive;
 

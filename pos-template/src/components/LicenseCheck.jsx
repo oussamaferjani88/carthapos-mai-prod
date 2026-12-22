@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/
 import { Alert, AlertDescription } from './ui/alert';
 import { Shield, Usb, RefreshCw, AlertTriangle } from 'lucide-react';
 import { useLicense } from '../hooks/useLicense';
+import ActivationKeyForm from './ActivationKeyForm';
 
 export default function LicenseCheck() {
   const { loading, error, retry } = useLicense(); // license, isValid unused for now
@@ -45,6 +46,35 @@ export default function LicenseCheck() {
       window.close();
     }
   };
+
+  // No licence on this machine and none expected on a USB key: the generic installer's
+  // first launch. The client activates with the key from the portal.
+  const needsActivationKey = !loading && error === 'NO_LICENSE' && requireUSB === false
+    && typeof window.electronAPI?.activateWithKey === 'function';
+
+  if (needsActivationKey) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-6">
+        <Card className="w-full max-w-md">
+          <CardHeader className="text-center">
+            <div className="mx-auto mb-4 p-3 bg-primary/10 rounded-full w-fit">
+              <Shield className="h-8 w-8 text-primary" />
+            </div>
+            <CardTitle className="text-xl">Activez votre caisse</CardTitle>
+            <CardDescription>
+              Saisissez votre clé d'activation : votre caisse sera liée à ce poste et chargera votre design.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <ActivationKeyForm />
+            <Button variant="ghost" className="w-full" onClick={handleQuit}>
+              Quitter
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-6">

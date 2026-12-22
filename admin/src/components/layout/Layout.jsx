@@ -21,6 +21,8 @@ import {
   Store,
   LogOut,
   ExternalLink,
+  ScrollText,
+  HandCoins,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -178,6 +180,7 @@ const navigationGroups = [
     items: [
       { name: 'Tableau de bord', href: '/', icon: LayoutDashboard, userAccess: true },
       { name: 'Clients', href: '/clients', icon: Users, userAccess: false },
+      { name: 'Ventes et parrainage', href: '/sales', icon: HandCoins, userAccess: false },
       { name: 'Licences', href: '/licenses', icon: FileText, userAccess: false },
       { name: 'Modules', href: '/modules', icon: Package, userAccess: false },
     ],
@@ -203,6 +206,7 @@ const navigationGroups = [
     label: 'Administration',
     items: [
       { name: 'Gestion Utilisateurs', href: '/user-management', icon: Shield, userAccess: false },
+      { name: "Journal d'audit", href: '/audit-log', icon: ScrollText, userAccess: false },
       { name: 'Gestion USB', href: '/usb-manager', icon: Usb, userAccess: false },
     ],
   },
@@ -285,7 +289,7 @@ export default function Layout({ children }) {
         .map((g) => ({ ...g, items: g.items.filter((item) => item.userAccess) }))
         .filter((g) => g.items.length > 0)
     : permissionManager
-      ? filterAdminNavigation(navigationGroups, permissionManager, { isSuperAdmin: user?.role === 'SUPER_ADMIN' })
+      ? filterAdminNavigation(navigationGroups, permissionManager, { role: user?.role })
       : navigationGroups;
 
   // If in user mode AND in iframe, hide chrome completely

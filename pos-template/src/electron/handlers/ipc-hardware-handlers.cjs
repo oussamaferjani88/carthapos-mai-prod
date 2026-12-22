@@ -2,12 +2,13 @@
  * IPC Hardware Handlers
  * Single source of truth for all hardware management IPC.
  *
- * Covers: printers, cash drawer, backup, notifications, kiosk, keyboard.
+ * Covers: printers, cash drawer, notifications, kiosk, keyboard.
  * Authorization: admin/manager for writes, all authenticated for reads.
  */
 
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
+const { openDrawer } = require('../sales/drawerKick.cjs');
 
 const SETTINGS_WRITE_ROLES = ['admin', 'superadmin', 'manager'];
 const CASHIER_OPERABLE_ROLES = ['admin', 'superadmin', 'manager', 'cashier'];
@@ -280,12 +281,16 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
     try {
       const session = activeSessions.get(event.sender.id);
       const user = session?.userData;
+      // The pulse goes through the receipt printer (sales/drawerKick.cjs); the event is
+      // logged only when the drawer was (or will be, by the driver) opened.
+      const result = await openDrawer((sql) => runGet(sql));
+      if (!result.success) return { success: false, message: result.message, error: result.message, method: result.method };
       await runRun(
         `INSERT INTO cash_drawer_events (user_id, user_name, action, amount_expected, amount_actual, notes)
          VALUES (?, ?, 'drawer_open', NULL, NULL, ?)`,
-        [user?.id || 0, user?.username || user?.fullName || 'Inconnu', 'Ouverture manuelle']
+        [user?.id || 0, user?.username || user?.fullName || 'Inconnu', `Ouverture (${result.method})`]
       );
-      return { success: true, message: 'Tiroir ouvert' };
+      return { success: true, message: result.message, method: result.method };
     } catch (err) {
       return { success: false, message: err.message };
     }
@@ -314,96 +319,6 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
        LIMIT ?`,
       [limit]
     );
-  });
-
-  // ═══════════════════════════════════════════════════════════
-  // BACKUP MANAGER
-  // ═══════════════════════════════════════════════════════════
-
-  ipcMain.handle('hardware:createBackup', async (event, options = {}) => {
-    requireWriteRole(event);
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const settingsRow = await runGet("SELECT value FROM settings WHERE key = 'backupFolder'");
-      const backupFolder = settingsRow?.value || path.join(require('electron').app.getPath('userData'), 'backups');
-      if (!fs.existsSync(backupFolder)) fs.mkdirSync(backupFolder, { recursive: true });
-      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-      const filename = `backup_${timestamp}.json`;
-      const backupPath = path.join(backupFolder, filename);
-      const allTables = ['products', 'categories', 'sales', 'sale_items', 'customers', 'users', 'settings', 'stock_movements', 'shifts', 'vat_rates', 'suppliers', 'printer_configs', 'department_printer_routes'];
-      const data = { version: '1.0', timestamp: new Date().toISOString(), tables: {} };
-      for (const table of allTables) {
-        try { data.tables[table] = await runQuery(`SELECT * FROM ${table}`); } catch { data.tables[table] = []; }
-      }
-      fs.writeFileSync(backupPath, JSON.stringify(data, null, 2), 'utf-8');
-      const stats = fs.statSync(backupPath);
-      const session = activeSessions.get(event.sender.id);
-      await runRun(
-        'INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, notes) VALUES (?, ?, ?, ?, ?)',
-        [session?.userData?.id || 0, 'backup_create', 'backup', 0, `${filename} (${(stats.size / 1024).toFixed(1)} Ko)`]
-      );
-      return { success: true, path: backupPath, filename, size: stats.size };
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
-  });
-
-  ipcMain.handle('hardware:getBackupHistory', async (event) => {
-    try {
-      const fs = require('fs');
-      const path = require('path');
-      const settingsRow = await runGet("SELECT value FROM settings WHERE key = 'backupFolder'");
-      const backupFolder = settingsRow?.value || path.join(require('electron').app.getPath('userData'), 'backups');
-      if (!fs.existsSync(backupFolder)) return [];
-      const files = fs.readdirSync(backupFolder).filter(f => f.endsWith('.json')).sort().reverse().slice(0, 50);
-      return files.map(f => {
-        const stats = fs.statSync(path.join(backupFolder, f));
-        return { filename: f, size: stats.size, created_at: stats.mtime.toISOString() };
-      });
-    } catch { return []; }
-  });
-
-  ipcMain.handle('hardware:restoreBackup', async (event, backupData) => {
-    requireWriteRole(event);
-    try {
-      let data;
-      if (typeof backupData === 'string') data = JSON.parse(backupData);
-      else data = backupData;
-      if (!data.tables) throw new Error('Format de sauvegarde invalide');
-      let count = 0;
-      for (const [table, rows] of Object.entries(data.tables)) {
-        if (!Array.isArray(rows) || rows.length === 0) continue;
-        await runRun(`DELETE FROM ${table}`);
-        for (const row of rows) {
-          const keys = Object.keys(row);
-          const placeholders = keys.map(() => '?').join(', ');
-          try {
-            await runRun(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${placeholders})`, keys.map(k => row[k]));
-            count++;
-          } catch { /* skip row */ }
-        }
-      }
-      const session = activeSessions.get(event.sender.id);
-      await runRun(
-        'INSERT INTO audit_logs (user_id, action_type, entity_type, entity_id, notes) VALUES (?, ?, ?, ?, ?)',
-        [session?.userData?.id || 0, 'backup_restore', 'backup', 0, `${count} lignes restaurées`]
-      );
-      return { success: true, count };
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
-  });
-
-  ipcMain.handle('hardware:getBackupStatus', async (event) => {
-    const settingsRow = await runGet("SELECT value FROM settings WHERE key = 'autoBackup'");
-    const intervalRow = await runGet("SELECT value FROM settings WHERE key = 'backupInterval'");
-    const maxRow = await runGet("SELECT value FROM settings WHERE key = 'backupMaxBackups'");
-    return {
-      autoBackup: settingsRow?.value === 'true',
-      interval: parseInt(intervalRow?.value) || 300000,
-      maxBackups: parseInt(maxRow?.value) || 50
-    };
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -473,14 +388,11 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
     const connectedCount = printers.filter(p => p.status === 'connected' && p.is_enabled).length;
     const enabledCount = printers.filter(p => p.is_enabled).length;
     const kitchenCount = printers.filter(p => p.printer_type === 'kitchen' && p.is_enabled).length;
-    const lastBackup = await runQuery("SELECT value FROM settings WHERE key = 'lastBackupDate'").catch(() => null);
-    const autoBackup = await runGet("SELECT value FROM settings WHERE key = 'autoBackup'");
     const kiosk = await runGet("SELECT value FROM settings WHERE key = 'kioskEnabled'");
     const notifications = await runGet("SELECT value FROM settings WHERE key = 'notificationEnabled'");
     return {
       printers: { total: printers.length, connected: connectedCount, enabled: enabledCount, kitchen: kitchenCount, list: printers },
       cashDrawer: { status: 'connected', lastOpened: null },
-      backup: { lastBackup: lastBackup?.[0]?.value || null, autoBackup: autoBackup?.value === 'true' },
       kiosk: { enabled: kiosk?.value === 'true' },
       notifications: { enabled: notifications?.value === 'true' }
     };

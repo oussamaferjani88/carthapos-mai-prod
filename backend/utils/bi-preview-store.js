@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const PREVIEW_DIR = path.join(__dirname, '..', 'uploads', 'bi-previews');
+const PREVIEW_DIR = require('./bi-storage').biStorageDir('bi-previews');
 if (!fs.existsSync(PREVIEW_DIR)) {
   fs.mkdirSync(PREVIEW_DIR, { recursive: true });
 }

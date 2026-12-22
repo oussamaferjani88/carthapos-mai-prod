@@ -1,5 +1,5 @@
 const moduleRepository = require('../repositories/moduleRepository');
-const { NotFoundError, ConflictError } = require('../utils/errors');
+const { NotFoundError, ConflictError, ValidationError } = require('../utils/errors');
 
 class ModuleService {
   async getAllModules() {

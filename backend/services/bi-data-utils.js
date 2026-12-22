@@ -182,8 +182,9 @@ const ENUM_MAPS = {
   },
   sale_status: {
     pending: 'pending', paid: 'paid', completed: 'completed', cancelled: 'cancelled',
-    canceled: 'cancelled', refunded: 'refunded', voided: 'voided',
+    canceled: 'cancelled', refunded: 'refunded', refund: 'refund', voided: 'voided',
   },
+  order_type: { dine_in: 'dine_in', takeaway: 'takeaway', delivery: 'delivery' },
   kitchen_status: {
     pending: 'pending', preparing: 'preparing', cooking: 'cooking', ready: 'ready',
     served: 'served', completed: 'completed', cancelled: 'cancelled', canceled: 'cancelled',

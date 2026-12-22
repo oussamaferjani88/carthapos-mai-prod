@@ -33,8 +33,8 @@ function formatCurrency(amount, currency, currencyPosition) {
   const position = currencyPosition || 'after';
 
   return position === 'before'
-    ? `${symbol}${val.toFixed(3)}`
-    : `${val.toFixed(3)} ${symbol}`;
+    ? `${symbol}${val.toFixed(2)}`
+    : `${val.toFixed(2)} ${symbol}`;
 }
 
 function formatCurrencyShort(amount, currency, currencyPosition) {

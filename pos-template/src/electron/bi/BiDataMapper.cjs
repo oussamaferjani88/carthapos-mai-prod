@@ -50,9 +50,10 @@ function mapSaleRow(row) {
     status:           row.status ?? 'paid',
     receipt_number:   row.receipt_number ?? null,
     kitchen_status:   row.kitchen_status ?? null,
+    order_type:       row.order_type ?? null,
     notes:            row.notes ?? null,
     customer_name:    row.customer_name ?? null,
-    customer_email:   row.customer_email ?? null,
+    customer_email:   null, // contact details never leave the POS (BI export, 2026-12)
     cashier_name:     row.cashier_name ?? null,
     cashier_full_name:row.cashier_full_name ?? null,
     created_at:       row.created_at ?? null,
@@ -80,6 +81,9 @@ function mapSaleItemRow(row) {
     category:       row.category ?? null,
     family:         row.family ?? null,
     sale_date:      row.sale_date ?? row.created_at ?? null,
+    item_name:      row.item_name ?? row.product_name ?? null,
+    size:           row.size || null,
+    color:          row.color || null,
   };
 }
 
@@ -154,6 +158,58 @@ function mapStockMovementRow(row) {
 
 function mapStockMovementRows(rows) {
   return rows.map(mapStockMovementRow);
+}
+
+function mapPurchaseRow(row) {
+  return {
+    purchase_id:   row.id ?? null,
+    supplier_id:   row.supplier_id ?? null,
+    supplier_name: row.supplier_name ?? null,
+    reference:     row.reference || null,
+    purchase_date: row.purchase_date ?? null,
+    total:         row.total ?? 0,
+    status:        row.status ?? 'received',
+    created_at:    row.created_at ?? null,
+  };
+}
+
+function mapPurchaseRows(rows) {
+  return rows.map(mapPurchaseRow);
+}
+
+function mapPurchaseItemRow(row) {
+  const qty = row.quantity ?? 0;
+  const cost = row.unit_cost ?? 0;
+  return {
+    purchase_item_id: row.id ?? null,
+    purchase_id:      row.purchase_id ?? null,
+    product_id:       row.product_id ?? null,
+    product_name:     row.product_name ?? null,
+    quantity:         qty,
+    unit_cost:        cost,
+    previous_cost:    row.previous_cost ?? null,
+    line_total:       Math.round(qty * cost * 100) / 100,
+  };
+}
+
+function mapPurchaseItemRows(rows) {
+  return rows.map(mapPurchaseItemRow);
+}
+
+function mapSupplierPaymentRow(row) {
+  return {
+    payment_id:    row.id ?? null,
+    supplier_id:   row.supplier_id ?? null,
+    supplier_name: row.supplier_name ?? null,
+    purchase_id:   row.purchase_id ?? null,
+    amount:        row.amount ?? 0,
+    method:        row.method ?? null,
+    created_at:    row.created_at ?? null,
+  };
+}
+
+function mapSupplierPaymentRows(rows) {
+  return rows.map(mapSupplierPaymentRow);
 }
 
 function mapShiftRow(row) {
@@ -236,7 +292,7 @@ function mapAppointmentRow(row) {
   return {
     appointment_id:   row.id ?? null,
     customer_name:    row.customer_name ?? '',
-    customer_phone:   row.customer_phone ?? null,
+    customer_phone:   null, // contact details never leave the POS (BI export, 2026-12)
     service_id:       row.service_id ?? null,
     appointment_date: row.appointment_date ?? null,
     notes:            row.notes ?? null,
@@ -289,9 +345,9 @@ function mapCustomerRow(row) {
   return {
     customer_id:     row.id ?? null,
     name:            row.name ?? '',
-    email:           row.email ?? null,
-    phone:           row.phone ?? null,
-    address:         row.address ?? null,
+    email:           null, // contact details never leave the POS (BI export, 2026-12)
+    phone:           null,
+    address:         null,
     loyalty_points:  row.loyalty_points ?? 0,
     total_spent:     row.total_spent ?? 0,
     visit_count:     row.visit_count ?? 0,
@@ -388,7 +444,7 @@ function mapTableReservationRow(row) {
     table_id:          row.table_id ?? null,
     table_number:      row.table_number ?? null,
     customer_name:     row.customer_name ?? '',
-    customer_phone:    row.customer_phone ?? null,
+    customer_phone:    null, // contact details never leave the POS (BI export, 2026-12)
     guests:            row.guests ?? 2,
     reservation_date:  row.reservation_date ?? null,
     reservation_time:  row.reservation_time ?? null,
@@ -501,6 +557,9 @@ const MAPPER_DISPATCH = {
   mapServiceRows,
   mapAppointmentRows,
   mapStockMovementRows,
+  mapPurchaseRows,
+  mapPurchaseItemRows,
+  mapSupplierPaymentRows,
   mapShiftRows,
   mapCashDrawerEventRows,
   mapZReportRows,
@@ -532,6 +591,9 @@ module.exports = {
   mapServiceRow, mapServiceRows,
   mapAppointmentRow, mapAppointmentRows,
   mapStockMovementRow, mapStockMovementRows,
+  mapPurchaseRow, mapPurchaseRows,
+  mapPurchaseItemRow, mapPurchaseItemRows,
+  mapSupplierPaymentRow, mapSupplierPaymentRows,
   mapShiftRow, mapShiftRows,
   mapCashDrawerEventRow, mapCashDrawerEventRows,
   mapZReportRow, mapZReportRows,

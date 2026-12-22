@@ -207,24 +207,24 @@ const POSWithAuth = ({ config, children }) => {
             {/* STEP 1: Role Selection */}
             {previewMode && loginStep === 1 && (
               <div className="space-y-3">
-                <p className="text-sm text-gray-600 text-center mb-4">
+                <p className="text-sm text-muted-foreground text-center mb-4">
                   Choisissez votre rôle pour vous connecter
                 </p>
                 
                 {/* Admin Button */}
                 <button
                   onClick={() => handleRoleSelect('admin')}
-                  className="w-full p-5 border-2 border-gray-200 rounded-xl hover:border-blue-500 hover:bg-blue-50 transition-all duration-200 group"
+                  className="w-full p-5 border-2 border-border rounded-xl hover:border-primary hover:bg-primary-soft transition-all duration-200 group"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Settings className="w-6 h-6 text-white" />
                     </div>
                     <div className="text-left flex-1">
-                      <h3 className="font-semibold text-lg text-gray-900">Administrateur</h3>
-                      <p className="text-sm text-gray-500">Accès complet au système</p>
+                      <h3 className="font-semibold text-lg text-foreground">Administrateur</h3>
+                      <p className="text-sm text-muted-foreground">Accès complet au système</p>
                     </div>
-                    <div className="text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="text-primary-text opacity-0 group-hover:opacity-100 transition-opacity">
                       <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
@@ -235,17 +235,17 @@ const POSWithAuth = ({ config, children }) => {
                 {/* Caissier Button */}
                 <button
                   onClick={() => handleRoleSelect('caissier')}
-                  className="w-full p-5 border-2 border-gray-200 rounded-xl hover:border-green-500 hover:bg-green-50 transition-all duration-200 group"
+                  className="w-full p-5 border-2 border-border rounded-xl hover:border-success hover:bg-success-soft transition-all duration-200 group"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-success to-success flex items-center justify-center group-hover:scale-110 transition-transform">
                       <User className="w-6 h-6 text-white" />
                     </div>
                     <div className="text-left flex-1">
-                      <h3 className="font-semibold text-lg text-gray-900">Caissier</h3>
-                      <p className="text-sm text-gray-500">Gestion des ventes</p>
+                      <h3 className="font-semibold text-lg text-foreground">Caissier</h3>
+                      <p className="text-sm text-muted-foreground">Gestion des ventes</p>
                     </div>
-                    <div className="text-green-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="text-success opacity-0 group-hover:opacity-100 transition-opacity">
                       <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                       </svg>
@@ -281,12 +281,12 @@ const POSWithAuth = ({ config, children }) => {
               <form ref={formRef} onSubmit={handleLogin} className="space-y-4">
                 {/* Selected Role Display (preview mode only) */}
                 {previewMode ? (
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4">
+                  <div className="bg-gradient-to-r from-primary-soft to-primary-soft border border-primary/30 rounded-lg p-4">
                     <div className="flex items-center gap-3">
                       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
                         selectedRole === 'admin'
-                          ? 'bg-gradient-to-br from-blue-500 to-indigo-600'
-                          : 'bg-gradient-to-br from-green-500 to-emerald-600'
+                          ? 'bg-gradient-to-br from-primary to-primary'
+                          : 'bg-gradient-to-br from-success to-success'
                       }`}>
                         {selectedRole === 'admin' ? (
                           <Settings className="w-5 h-5 text-white" />
@@ -295,24 +295,24 @@ const POSWithAuth = ({ config, children }) => {
                         )}
                       </div>
                       <div className="flex-1">
-                        <p className="text-xs text-gray-600">Connexion en tant que</p>
-                        <p className="font-semibold text-gray-900">
+                        <p className="text-xs text-muted-foreground">Connexion en tant que</p>
+                        <p className="font-semibold text-foreground">
                           {selectedRole === 'admin' ? 'Administrateur' : 'Caissier'}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={handleBack}
-                        className="text-sm text-blue-600 hover:text-blue-800 font-medium"
+                        className="text-sm text-primary-text hover:text-primary-text font-medium"
                       >
                         Changer
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg p-4">
-                    <p className="text-sm text-blue-900 font-medium">Connexion sécurisée POS</p>
-                    <p className="text-xs text-blue-700 mt-1">
+                  <div className="bg-gradient-to-r from-primary-soft to-primary-soft border border-primary/30 rounded-lg p-4">
+                    <p className="text-sm text-primary-text font-medium">Connexion sécurisée POS</p>
+                    <p className="text-xs text-primary-text mt-1">
                       Entrez vos identifiants administrateur ou caissier.
                     </p>
                   </div>
@@ -356,7 +356,7 @@ const POSWithAuth = ({ config, children }) => {
                     />
                     <button
                       type="button"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       onClick={() => setShowPassword((v) => !v)}
                       tabIndex={-1}
                       aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
@@ -368,7 +368,7 @@ const POSWithAuth = ({ config, children }) => {
 
                 {/* Error Message */}
                 {error && (
-                  <div className="text-sm text-red-600 bg-red-50 p-3 rounded-lg border border-red-200">
+                  <div className="text-sm text-destructive bg-destructive-soft p-3 rounded-lg border border-destructive/30">
                     {error}
                   </div>
                 )}
@@ -385,7 +385,7 @@ const POSWithAuth = ({ config, children }) => {
                 >
                   {loading ? (
                     <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent mr-2"></div>
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-border border-t-transparent mr-2"></div>
                       Connexion...
                     </div>
                   ) : 'Se connecter'}
@@ -396,7 +396,7 @@ const POSWithAuth = ({ config, children }) => {
                   <button
                     type="button"
                     onClick={handleBack}
-                    className="w-full text-sm text-gray-600 hover:text-gray-800 py-2"
+                    className="w-full text-sm text-muted-foreground hover:text-foreground py-2"
                   >
                     ← Retour à la sélection de rôle
                   </button>

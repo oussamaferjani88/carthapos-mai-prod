@@ -19,7 +19,6 @@
  *   BiValidator        -> validates before export
  */
 
-const { ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
@@ -30,15 +29,16 @@ const BiValidator = require('../bi/BiValidator.cjs');
 const BiDatasetRegistry = require('../bi/BiDatasetRegistry.cjs');
 
 class IPCBiExportHandler {
-  constructor(logger, dbManager) {
+  constructor(logger, dbManager, ipcMain) {
     this.logger = logger;
     this.dbManager = dbManager;
+    this.ipcMain = ipcMain || require('electron').ipcMain;
   }
 
   registerHandlers() {
     this.logger.info('Registering BI export IPC handlers (v2)...');
 
-    ipcMain.handle('bi:export', async (_event, options = {}) => {
+    this.ipcMain.handle('bi:export', async (_event, options = {}) => {
       try {
         this.logger.info('Starting BI export v2...');
         const result = await this.runExport(options);
@@ -68,7 +68,6 @@ class IPCBiExportHandler {
     const businessType = options.businessType || theme.sector || theme.businessType || 'retail';
     const clientId = this._getClientId(appConfig);
     const currency = theme.currency || 'TND';
-    const timezone = theme.timezone || 'Europe/Paris';
     const language = theme.language || 'fr';
 
     const enabledModules = (appConfig.modules || [])
@@ -82,6 +81,10 @@ class IPCBiExportHandler {
     // 3. Get database handle
     const db = this.dbManager.getDatabase();
     if (!db) throw new Error('Database not initialized');
+
+    // The shop's timezone: the one chosen in Settings, else the app's, else Tunisia.
+    // The server turns the UTC timestamps into this local time for the dashboards.
+    const timezone = (await this._savedSetting(db, 'timezone')) || theme.timezone || 'Africa/Tunis';
 
     // 4. Collect data — parallelize independent queries
     const datasets = {};
@@ -200,6 +203,17 @@ class IPCBiExportHandler {
   // REGISTRY-DRIVEN DATA COLLECTION
   // ═══════════════════════════════════════════════════════════════════════════
 
+  /** A value saved in the settings table, or null (missing table or key). */
+  async _savedSetting(db, key) {
+    try {
+      const rows = await this._queryAll(db, 'SELECT value FROM settings WHERE key = ?', [key]);
+      const value = rows && rows[0] && rows[0].value;
+      return typeof value === 'string' && value.trim() ? value.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+
   async _collectDataset(db, datasetKey) {
     const entry = BiDatasetRegistry.getRegistryEntry(datasetKey);
     if (!entry) throw new Error(`No registry entry for dataset "${datasetKey}"`);
@@ -287,14 +301,9 @@ class IPCBiExportHandler {
 
   _loadAppConfig() {
     try {
-      const { app } = require('electron');
-      const isDev = !app.isPackaged;
-      const appConfigPath = isDev
-        ? path.join(app.getAppPath(), 'public', 'app-config.json')
-        : path.join(app.getAppPath(), 'dist', 'app-config.json');
-      if (fs.existsSync(appConfigPath)) {
-        return JSON.parse(fs.readFileSync(appConfigPath, 'utf8'));
-      }
+      // The activated client config, else the bundled app-config.json.
+      const { getAppConfigSource } = require('../config/appConfigSource.cjs');
+      return getAppConfigSource().load();
     } catch (e) {
       this.logger.warn('Could not load app-config.json for BI export:', e.message);
     }
@@ -444,11 +453,11 @@ class IPCBiExportHandler {
   }
 }
 
-function registerBiExportHandlers(databaseManager) {
+function registerBiExportHandlers(databaseManager, ipcMain) {
   const { LoggerService } = require('../services/LoggerService.cjs');
   const logger = new LoggerService();
 
-  const handler = new IPCBiExportHandler(logger, databaseManager);
+  const handler = new IPCBiExportHandler(logger, databaseManager, ipcMain);
   handler.registerHandlers();
 }
 

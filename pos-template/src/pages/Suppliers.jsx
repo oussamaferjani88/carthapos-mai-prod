@@ -1,524 +1,207 @@
-import { useState, useEffect, useRef } from 'react';
-import { usePermissions } from '../contexts/PermissionsContext';
-import {
-  Truck,
-  Plus, 
-  Edit2, 
-  Trash2, 
-  Mail,
-  Phone,
-  MapPin,
-  Search,
-  MoreHorizontal,
-  Building,
-  User
-} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MoreHorizontal, PackageCheck, Plus, Truck } from 'lucide-react';
+import { toast } from 'sonner';
 
-// Components
+import { ListFrame, PageHeader, SearchField, StatStrip } from '../components/PageKit';
+import PaySupplierDialog from '../components/PaySupplierDialog';
 import { Button } from '../components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Label } from '../components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 import { Textarea } from '../components/ui/textarea';
-import { Badge } from '../components/ui/badge';
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from '../components/ui/table';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu';
+import { usePermissions } from '../contexts/PermissionsContext';
+import { useMoney } from '../hooks/useMoney';
+import { dayLabel, fold, reasonOf } from '../lib/stockWork';
+import { cn } from '../lib/utils';
 
+const EMPTY = { name: '', contact: '', phone: '', email: '', address: '', notes: '' };
+const NO_ACCOUNT = { owedCents: 0, boughtCents: 0, deliveries: 0, lastDate: null };
+
+/** The suppliers, what was bought from each and what is still owed. */
 export default function Suppliers() {
   const { canCreate, canUpdate, canDelete } = usePermissions('suppliers');
-  const permsRef = useRef({ canCreate, canUpdate, canDelete });
-  permsRef.current = { canCreate, canUpdate, canDelete };
-  const permGuard = (action) => {
-    const p = permsRef.current;
-    const ok = action === 'create' ? p.canCreate : action === 'delete' ? p.canDelete : p.canUpdate;
-    if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur les fournisseurs.");
-    return ok;
-  };
-  const [suppliers, setSuppliers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingSupplier, setEditingSupplier] = useState(null);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [formData, setFormData] = useState({
-    name: '',
-    contact_person: '',
-    email: '',
-    phone: '',
-    address: '',
-    notes: ''
-  });
+  const { canRead: seesStock, canUpdate: canReceive } = usePermissions('inventory');
+  const { moneyCents } = useMoney();
+  const navigate = useNavigate();
+  const [suppliers, setSuppliers] = useState(null);
+  const [accounts, setAccounts] = useState({});
+  const [query, setQuery] = useState('');
+  const [form, setForm] = useState(null);
+  const [debt, setDebt] = useState(null);
+  const [deleting, setDeleting] = useState(null);
 
-  useEffect(() => {
-    loadSuppliers();
+  const load = useCallback(async () => {
+    try {
+      const [list, owed] = await Promise.all([window.electronAPI.getSuppliers(), window.electronAPI.posSupplierAccounts()]);
+      setSuppliers(list);
+      setAccounts(owed);
+    } catch (error) {
+      setSuppliers((now) => now ?? []);
+      toast.error('Les fournisseurs ne se chargent pas', { description: reasonOf(error) });
+    }
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const loadSuppliers = async () => {
+  /** Runs a change, says what happened and reads the list again. */
+  const change = async (work, done) => {
     try {
-      setLoading(true);
-      
-      if (window.electronAPI) {
-        const suppliersData = await window.electronAPI.getSuppliers();
-        setSuppliers(suppliersData);
-      } else {
-        // Fallback pour le développement web
-        setSuppliers([
-          {
-            id: 1,
-            name: 'Café Excellence',
-            contact_person: 'Jean Dupont',
-            email: 'contact@cafe-excellence.fr',
-            phone: '01 23 45 67 89',
-            address: '123 Rue du Commerce, 75001 Paris',
-            is_active: 1,
-            created_at: new Date().toISOString()
-          },
-          {
-            id: 2,
-            name: 'Boulangerie Centrale',
-            contact_person: 'Marie Martin',
-            email: 'marie@boulangerie-centrale.fr',
-            phone: '01 98 76 54 32',
-            address: '456 Avenue des Artisans, 69000 Lyon',
-            is_active: 1,
-            created_at: new Date().toISOString()
-          },
-          {
-            id: 3,
-            name: 'Distribution Fruits & Légumes',
-            contact_person: 'Pierre Moreau',
-            email: 'pierre@dfl.com',
-            phone: '04 56 78 90 12',
-            address: '789 Zone Industrielle, 13000 Marseille',
-            is_active: 1,
-            created_at: new Date().toISOString()
-          },
-          {
-            id: 4,
-            name: 'Équipement Pro',
-            contact_person: 'Sophie Bernard',
-            email: 'sophie@equipement-pro.fr',
-            phone: '02 34 56 78 90',
-            address: '321 Rue de l\'Industrie, 44000 Nantes',
-            is_active: 0,
-            created_at: new Date().toISOString()
-          }
-        ]);
-      }
+      const result = await work();
+      if (result?.success === false) { toast.error(result.error); return; }
+      toast.success(done);
+      setForm(null);
+      setDeleting(null);
+      load();
     } catch (error) {
-      console.error('Error loading suppliers:', error);
-    } finally {
-      setLoading(false);
+      toast.error('Modification non enregistrée', { description: reasonOf(error) });
     }
   };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    if (!formData.name) {
-      alert('Veuillez remplir au moins le nom du fournisseur');
-      return;
-    }
-    if (!permGuard(editingSupplier ? 'update' : 'create')) return;
-
-    try {
-      if (editingSupplier) {
-        // Pour la mise à jour, on utiliserait updateSupplier si disponible
-        console.log('Update supplier:', formData);
-      } else {
-        if (window.electronAPI) {
-          await window.electronAPI.addSupplier(formData);
-        }
-      }
-      
-      setDialogOpen(false);
-      setEditingSupplier(null);
-      setFormData({ name: '', contact_person: '', email: '', phone: '', address: '', notes: '' });
-      loadSuppliers();
-    } catch (error) {
-      console.error('Error saving supplier:', error);
-      alert('Erreur lors de la sauvegarde');
-    }
+  const save = (event) => {
+    event.preventDefault();
+    const { id, ...values } = form;
+    if (!values.name.trim()) return;
+    change(() => (id ? window.electronAPI.updateSupplier(id, values) : window.electronAPI.addSupplier(values)), id ? 'Fournisseur modifié' : 'Fournisseur ajouté');
   };
+  const edit = (supplier) => setForm({ id: supplier.id, ...Object.fromEntries(Object.keys(EMPTY).map((key) => [key, supplier[key] || ''])) });
+  const receive = (supplierId) => navigate('/inventory', { state: { view: 'deliveries', startNew: true, supplierId } });
 
-  const openCreateDialog = () => {
-    setEditingSupplier(null);
-    setFormData({ name: '', contact_person: '', email: '', phone: '', address: '', notes: '' });
-    setDialogOpen(true);
-  };
-
-  const openEditDialog = (supplier) => {
-    setEditingSupplier(supplier);
-    setFormData({
-      name: supplier.name,
-      contact_person: supplier.contact_person || '',
-      email: supplier.email || '',
-      phone: supplier.phone || '',
-      address: supplier.address || '',
-      notes: supplier.notes || ''
-    });
-    setDialogOpen(true);
-  };
-
-  const deleteSupplier = async (supplierId) => {
-    if (!permGuard('delete')) return;
-    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce fournisseur ?')) {
-      try {
-        if (window.electronAPI) {
-          await window.electronAPI.deleteSupplier(supplierId);
-        }
-        loadSuppliers();
-      } catch (error) {
-        console.error('Error deleting supplier:', error);
-        alert('Erreur lors de la suppression');
-      }
-    }
-  };
-
-  const toggleSupplierStatus = async (supplierId, currentStatus) => {
-    if (!permGuard('update')) return;
-    try {
-      if (window.electronAPI) {
-        await window.electronAPI.updateSupplierStatus(supplierId, !currentStatus);
-      }
-      loadSuppliers();
-    } catch (error) {
-      console.error('Error updating supplier status:', error);
-      alert('Erreur lors de la mise à jour');
-    }
-  };
-
-  // Filter suppliers based on search
-  const filteredSuppliers = suppliers.filter(supplier => 
-    supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    supplier.contact_person?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    supplier.email?.toLowerCase().includes(searchTerm.toLowerCase())
+  const all = suppliers ?? [];
+  const accountOf = (supplier) => accounts[supplier.id] ?? NO_ACCOUNT;
+  const needle = fold(query);
+  const shown = all.filter((supplier) => needle === '' || fold(`${supplier.name} ${supplier.contact} ${supplier.phone} ${supplier.email}`).includes(needle));
+  const owed = all.reduce((sum, supplier) => sum + Math.max(0, accountOf(supplier).owedCents), 0);
+  const field = (id, label, props = {}) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`supplier-${id}`}>{label}</Label>
+      <Input id={`supplier-${id}`} className="h-11" value={form[id]} onChange={(event) => setForm({ ...form, [id]: event.target.value })} {...props} />
+    </div>
   );
 
-  // Calculate stats
-  const stats = {
-    total: suppliers.length,
-    active: suppliers.filter(s => s.is_active).length,
-    inactive: suppliers.filter(s => !s.is_active).length
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center">
-            <Truck className="mr-3 h-8 w-8" />
-            Fournisseurs
-          </h1>
-          <p className="text-muted-foreground">
-            Gestion des fournisseurs et partenaires commerciaux
-          </p>
+    <div className="space-y-4" data-testid="suppliers">
+      <PageHeader title="Fournisseurs" subtitle="Ce que vous achetez et ce que vous devez">
+        {seesStock ? <Button variant="outline" className="h-11" onClick={() => navigate('/inventory', { state: { view: 'deliveries' } })}><PackageCheck className="mr-1.5 h-4 w-4" /> Réceptions</Button> : null}
+        {canCreate ? <Button className="h-11" onClick={() => setForm(EMPTY)}><Plus className="mr-1.5 h-4 w-4" /> Nouveau fournisseur</Button> : null}
+      </PageHeader>
+
+      <StatStrip
+        items={[
+          { label: 'Reste à payer', value: moneyCents(owed) },
+          { label: 'À payer', value: all.filter((supplier) => accountOf(supplier).owedCents > 0).length },
+          { label: 'Fournisseurs actifs', value: all.filter((supplier) => supplier.is_active).length },
+        ]}
+      />
+
+      {all.length > 0 ? <SearchField value={query} onChange={setQuery} placeholder="Rechercher un fournisseur…" /> : null}
+
+      {suppliers && shown.length === 0 ? (
+        <div className="rounded-xl border bg-card px-6 py-14 text-center">
+          <Truck className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
+          <p className="text-lg font-semibold">{all.length === 0 ? 'Aucun fournisseur' : 'Aucun fournisseur ne correspond'}</p>
+          {all.length === 0 ? <p className="mt-1 text-muted-foreground">Ajoutez ceux qui vous livrent, puis enregistrez leurs réceptions.</p> : null}
         </div>
-        {canCreate && (
-          <Button onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nouveau fournisseur
-          </Button>
-        )}
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Building className="h-4 w-4 text-blue-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Total fournisseurs</p>
-                <p className="text-2xl font-bold">{stats.total}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Truck className="h-4 w-4 text-green-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Actifs</p>
-                <p className="text-2xl font-bold">{stats.active}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Building className="h-4 w-4 text-gray-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Inactifs</p>
-                <p className="text-2xl font-bold">{stats.inactive}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Search */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="relative">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Rechercher un fournisseur..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-8"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Suppliers Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Fournisseurs ({filteredSuppliers.length})</CardTitle>
-          <CardDescription>
-            Liste des fournisseurs et partenaires commerciaux
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {filteredSuppliers.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fournisseur</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Coordonnées</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredSuppliers.map((supplier) => (
-                  <TableRow key={supplier.id}>
+      ) : (
+        <ListFrame>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fournisseur</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Dernière réception</TableHead>
+                <TableHead className="text-right">Acheté</TableHead>
+                <TableHead className="text-right">Reste à payer</TableHead>
+                <TableHead className="w-[190px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((supplier) => {
+                const account = accountOf(supplier);
+                return (
+                  <TableRow key={supplier.id} className={cn('h-16', !supplier.is_active && 'opacity-60')} data-testid="supplier-row">
                     <TableCell>
-                      <div className="flex items-center space-x-2">
-                        <Building className="h-4 w-4 text-muted-foreground" />
-                        <div>
-                          <div className="font-medium">{supplier.name}</div>
-                          {supplier.address && (
-                            <div className="text-sm text-muted-foreground flex items-center mt-1">
-                              <MapPin className="h-3 w-3 mr-1" />
-                              {supplier.address}
-                            </div>
-                          )}
-                        </div>
+                      <p className="font-semibold">{supplier.name}</p>
+                      {supplier.is_active ? null : <p className="text-[13px] text-muted-foreground">Désactivé</p>}
+                    </TableCell>
+                    <TableCell>
+                      <p>{supplier.phone || supplier.email || '—'}</p>
+                      {supplier.contact ? <p className="text-[13px] text-muted-foreground">{supplier.contact}</p> : null}
+                    </TableCell>
+                    <TableCell className="tabular-nums">{dayLabel(account.lastDate) || '—'}</TableCell>
+                    <TableCell className="text-right tabular-nums">{moneyCents(account.boughtCents)}</TableCell>
+                    <TableCell className={cn('text-right font-semibold tabular-nums', account.owedCents > 0 && 'text-warning')}>
+                      {account.owedCents < 0 ? `Crédit ${moneyCents(-account.owedCents)}` : moneyCents(account.owedCents)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-1">
+                        {canUpdate && account.owedCents > 0 ? <Button variant="outline" className="h-10" onClick={() => setDebt({ supplierId: supplier.id, supplierName: supplier.name, dueCents: account.owedCents })}>Payer</Button> : null}
+                        {canUpdate || canDelete || canReceive ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild><Button variant="ghost" className="h-10 w-10 p-0" aria-label={`Actions pour ${supplier.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {canReceive && supplier.is_active ? <DropdownMenuItem className="h-10" onClick={() => receive(supplier.id)}>Nouvelle réception</DropdownMenuItem> : null}
+                              {canUpdate ? <DropdownMenuItem className="h-10" onClick={() => edit(supplier)}>Modifier</DropdownMenuItem> : null}
+                              {canUpdate ? (
+                                <DropdownMenuItem className="h-10" onClick={() => change(() => window.electronAPI.updateSupplierStatus(supplier.id, !supplier.is_active), supplier.is_active ? 'Fournisseur désactivé' : 'Fournisseur réactivé')}>
+                                  {supplier.is_active ? 'Désactiver' : 'Réactiver'}
+                                </DropdownMenuItem>
+                              ) : null}
+                              {canDelete && account.deliveries === 0 ? <DropdownMenuItem className="h-10 text-destructive" onClick={() => setDeleting(supplier)}>Supprimer</DropdownMenuItem> : null}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      {supplier.contact_person ? (
-                        <div className="flex items-center space-x-1">
-                          <User className="h-3 w-3 text-muted-foreground" />
-                          <span className="text-sm">{supplier.contact_person}</span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground text-sm">Non défini</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="space-y-1">
-                        {supplier.email && (
-                          <div className="text-sm flex items-center">
-                            <Mail className="h-3 w-3 mr-1 text-muted-foreground" />
-                            <a href={`mailto:${supplier.email}`} className="text-blue-600 hover:underline">
-                              {supplier.email}
-                            </a>
-                          </div>
-                        )}
-                        {supplier.phone && (
-                          <div className="text-sm flex items-center">
-                            <Phone className="h-3 w-3 mr-1 text-muted-foreground" />
-                            <a href={`tel:${supplier.phone}`} className="text-blue-600 hover:underline">
-                              {supplier.phone}
-                            </a>
-                          </div>
-                        )}
-                        {!supplier.email && !supplier.phone && (
-                          <span className="text-muted-foreground text-sm">Non renseigné</span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={supplier.is_active ? "default" : "secondary"}>
-                        {supplier.is_active ? 'Actif' : 'Inactif'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {canUpdate && (
-                            <DropdownMenuItem onClick={() => openEditDialog(supplier)}>
-                              <Edit2 className="mr-2 h-4 w-4" />
-                              Modifier
-                            </DropdownMenuItem>
-                          )}
-                          {canUpdate && (
-                            <DropdownMenuItem
-                              onClick={() => toggleSupplierStatus(supplier.id, supplier.is_active)}
-                            >
-                              {supplier.is_active ? 'Désactiver' : 'Activer'}
-                            </DropdownMenuItem>
-                          )}
-                          {canDelete && (
-                            <DropdownMenuItem
-                              onClick={() => deleteSupplier(supplier.id)}
-                              className="text-red-600"
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Supprimer
-                            </DropdownMenuItem>
-                          )}
-                          {!canUpdate && !canDelete && (
-                            <DropdownMenuItem disabled>Lecture seule</DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="text-center py-12">
-              <Truck className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">Aucun fournisseur</h3>
-              <p className="text-muted-foreground mb-4">
-                {searchTerm 
-                  ? 'Aucun fournisseur ne correspond à votre recherche'
-                  : 'Commencez par ajouter votre premier fournisseur'
-                }
-              </p>
-              {!searchTerm && canCreate && (
-                <Button onClick={openCreateDialog}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Ajouter un fournisseur
-                </Button>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </ListFrame>
+      )}
 
-      {/* Add/Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
+      <Dialog open={form !== null} onOpenChange={(open) => { if (!open) setForm(null); }}>
+        <DialogContent className="sm:max-w-md" data-testid="supplier-form">
           <DialogHeader>
-            <DialogTitle>
-              {editingSupplier ? 'Modifier le fournisseur' : 'Nouveau fournisseur'}
-            </DialogTitle>
+            <DialogTitle>{form?.id ? 'Modifier le fournisseur' : 'Nouveau fournisseur'}</DialogTitle>
+            <DialogDescription>Seul le nom est obligatoire.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-2">
-              <Label htmlFor="name">Nom du fournisseur *</Label>
-              <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Nom de l'entreprise"
-                required
-              />
-            </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="contact_person">Personne de contact</Label>
-              <Input
-                id="contact_person"
-                value={formData.contact_person}
-                onChange={(e) => setFormData({ ...formData, contact_person: e.target.value })}
-                placeholder="Nom du contact principal"
-              />
-            </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="contact@fournisseur.com"
-              />
-            </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="phone">Téléphone</Label>
-              <Input
-                id="phone"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="01 23 45 67 89"
-              />
-            </div>
-            
-            <div className="grid gap-2">
-              <Label htmlFor="address">Adresse</Label>
-              <Textarea
-                id="address"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                placeholder="Adresse complète du fournisseur"
-                rows={3}
-              />
-            </div>
-
-            <div className="grid gap-2">
-              <Label htmlFor="notes">Notes</Label>
-              <Textarea
-                id="notes"
-                value={formData.notes}
-                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                placeholder="Notes internes..."
-                rows={2}
-              />
-            </div>
-            
-            <div className="flex justify-end space-x-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setDialogOpen(false)}
-              >
-                Annuler
-              </Button>
-              <Button type="submit">
-                {editingSupplier ? 'Modifier' : 'Créer'}
-              </Button>
-            </div>
-          </form>
+          {form ? (
+            <form className="space-y-4" onSubmit={save}>
+              {field('name', 'Nom', { autoFocus: true, maxLength: 80, required: true })}
+              <div className="grid grid-cols-2 gap-3">
+                {field('phone', 'Téléphone', { inputMode: 'tel' })}
+                {field('contact', 'Personne à contacter')}
+              </div>
+              {field('email', 'E-mail', { type: 'email' })}
+              {field('address', 'Adresse')}
+              <div className="space-y-1.5">
+                <Label htmlFor="supplier-notes">Notes</Label>
+                <Textarea id="supplier-notes" rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" variant="outline" className="h-12" onClick={() => setForm(null)}>Annuler</Button>
+                <Button type="submit" className="h-12">Enregistrer</Button>
+              </div>
+            </form>
+          ) : null}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={deleting !== null} onOpenChange={(open) => { if (!open) setDeleting(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Supprimer {deleting?.name} ?</DialogTitle>
+            <DialogDescription>Ce fournisseur disparaît de la liste. Vos produits ne changent pas.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" className="h-12" onClick={() => setDeleting(null)}>Garder</Button>
+            <Button variant="destructive" className="h-12" onClick={() => change(() => window.electronAPI.deleteSupplier(deleting.id), 'Fournisseur supprimé')}>Supprimer</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <PaySupplierDialog debt={debt} onClose={() => setDebt(null)} onPaid={() => { setDebt(null); load(); }} />
     </div>
   );
 }

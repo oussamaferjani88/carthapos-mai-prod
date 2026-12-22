@@ -14,9 +14,9 @@ import {
 } from 'lucide-react';
 
 // Components
+import { ListFrame, PageHeader, StatStrip } from '../components/PageKit';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
@@ -37,6 +37,13 @@ import {
   TableRow 
 } from '../components/ui/table';
 import { getCurrencySymbol } from '../utils/currency';
+
+/** A day as the date fields write it, in the shop's own time. */
+const dayFromToday = (days) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
 
 export default function Appointments() {
   const { canCreate, canUpdate, canDelete } = usePermissions('appointments');
@@ -229,19 +236,19 @@ export default function Appointments() {
   const getStatusColor = (status) => {
     switch (status) {
       case 'scheduled':
-        return 'bg-blue-500 text-white';
+        return 'bg-primary text-primary-foreground';
       case 'confirmed':
-        return 'bg-green-500 text-white';
+        return 'bg-success text-success-foreground';
       case 'in_progress':
-        return 'bg-yellow-500 text-white';
+        return 'bg-warning text-warning-foreground';
       case 'completed':
-        return 'bg-gray-500 text-white';
+        return 'bg-muted-foreground text-white';
       case 'cancelled':
-        return 'bg-red-500 text-white';
+        return 'bg-destructive text-destructive-foreground';
       case 'no_show':
-        return 'bg-orange-500 text-white';
+        return 'bg-warning text-warning-foreground';
       default:
-        return 'bg-gray-500 text-white';
+        return 'bg-muted-foreground text-white';
     }
   };
 
@@ -303,124 +310,34 @@ export default function Appointments() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold flex items-center">
-            <Calendar className="mr-3 h-8 w-8" />
-            Rendez-vous
-          </h1>
-          <p className="text-muted-foreground">
-            Gestion du planning et des rendez-vous clients
-          </p>
+    <div className="space-y-4">
+      <PageHeader
+        title="Rendez-vous"
+        subtitle={new Date(`${selectedDate}T12:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+      >
+        <div className="flex items-center gap-1 rounded-xl border bg-card p-1">
+          {[['Aujourd\'hui', 0], ['Demain', 1]].map(([label, days]) => {
+            const day = dayFromToday(days);
+            return (
+              <button key={label} type="button" onClick={() => setSelectedDate(day)} aria-pressed={selectedDate === day} className={`h-9 rounded-lg px-3 text-sm font-medium ${selectedDate === day ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{label}</button>
+            );
+          })}
+          <Input type="date" aria-label="Date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="h-9 w-auto border-0 shadow-none" />
         </div>
-        {canCreate && (
-          <Button onClick={openCreateDialog}>
-            <Plus className="mr-2 h-4 w-4" />
-            Nouveau rendez-vous
-          </Button>
-        )}
-      </div>
+        {canCreate ? <Button className="h-11" onClick={openCreateDialog}><Plus className="mr-1.5 h-4 w-4" /> Nouveau rendez-vous</Button> : null}
+      </PageHeader>
 
-      {/* Date Selector */}
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center space-x-4">
-            <Label htmlFor="selected-date">Date sélectionnée:</Label>
-            <Input
-              id="selected-date"
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-auto"
-            />
-            <div className="flex space-x-2">
-              <Button
-                variant="outline"
-                onClick={() => setSelectedDate(new Date().toISOString().split('T')[0])}
-              >
-                Aujourd'hui
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  const tomorrow = new Date();
-                  tomorrow.setDate(tomorrow.getDate() + 1);
-                  setSelectedDate(tomorrow.toISOString().split('T')[0]);
-                }}
-              >
-                Demain
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Calendar className="h-4 w-4 text-blue-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Programmés</p>
-                <p className="text-2xl font-bold">{statusStats.scheduled}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <CheckCircle className="h-4 w-4 text-green-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Confirmés</p>
-                <p className="text-2xl font-bold">{statusStats.confirmed}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <CheckCircle className="h-4 w-4 text-gray-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Terminés</p>
-                <p className="text-2xl font-bold">{statusStats.completed}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <XCircle className="h-4 w-4 text-red-500" />
-              <div className="ml-2">
-                <p className="text-sm font-medium text-muted-foreground">Annulés</p>
-                <p className="text-2xl font-bold">{statusStats.cancelled}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Programmés', value: statusStats.scheduled },
+          { label: 'Confirmés', value: statusStats.confirmed, tone: 'success' },
+          { label: 'Terminés', value: statusStats.completed },
+          { label: 'Annulés', value: statusStats.cancelled, tone: 'danger' },
+        ]}
+      />
 
       {/* Appointments Table */}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            Rendez-vous du {new Date(selectedDate).toLocaleDateString('fr-FR', { 
-              weekday: 'long', 
-              year: 'numeric', 
-              month: 'long', 
-              day: 'numeric' 
-            })}
-          </CardTitle>
-          <CardDescription>
-            {todayAppointments.length} rendez-vous programmé(s)
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <ListFrame>
           {todayAppointments.length > 0 ? (
             <Table>
               <TableHeader>
@@ -543,8 +460,7 @@ export default function Appointments() {
               </Button>
             </div>
           )}
-        </CardContent>
-      </Card>
+      </ListFrame>
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

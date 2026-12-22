@@ -8,6 +8,15 @@
 
 const express = require('express');
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
+
+// Every route in this file is BI-admin only, and in production the whole router is off
+// unless BI_DEBUG_ROUTES=true: /retry re-runs the ETL without the approval gate.
+router.use(requireBiAdmin);
+router.use((req, res, next) => {
+  if (process.env.NODE_ENV === 'production' && process.env.BI_DEBUG_ROUTES !== 'true') return res.status(404).json({ error: 'Route not found' });
+  return next();
+});
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -20,7 +29,7 @@ const BiSchemaRegistry = require('../services/bi-schema-registry');
 
 const prisma = new PrismaClient();
 
-const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'bi-zips');
+const UPLOAD_DIR = require('../utils/bi-storage').biStorageDir('bi-zips');
 
 // ─── POST /api/bi/debug/retry/:uploadId ───────────────────────
 

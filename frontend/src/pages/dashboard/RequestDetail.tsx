@@ -24,6 +24,7 @@ import {
   UPLOAD_STATUS_LABELS,
   PROCESSING_JOB_STATUS_LABELS,
   DASHBOARD_STATUS_LABELS,
+  businessTypeLabel,
   formatBytes,
   formatDate,
   timeAgo,
@@ -199,20 +200,20 @@ export default function RequestDetail() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard/bi")}>
           <ArrowLeft className="w-4 h-4" /> Retour
         </Button>
-        <div className="flex-1 min-w-0">
+        <div className="order-last w-full min-w-0 sm:order-none sm:w-auto sm:flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl font-semibold tracking-tight sm:text-[22px] truncate">{request.businessName || request.businessType}</h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-[22px] sm:truncate">{request.businessName || businessTypeLabel(request.businessType)}</h1>
             <StatusBadge status={request.status} label={STATUS_LABELS[request.status] || request.status} />
           </div>
           <p className="text-sm text-muted-foreground">
-            {request.businessType} · Créée le {formatDate(request.createdAt)}
+            {businessTypeLabel(request.businessType)} · Créée le {formatDate(request.createdAt)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => { setRefreshing(true); load(); }} disabled={refreshing}>
             <RefreshCw className={`w-3.5 h-3.5 mr-1 ${refreshing ? "animate-spin" : ""}`} /> Actualiser
           </Button>
@@ -254,11 +255,11 @@ export default function RequestDetail() {
             <CardContent className="space-y-2 text-sm">
               <div className="flex justify-between gap-3">
                 <span className="text-muted-foreground">Modèle</span>
-                <span className="font-medium">{request.dashboardTemplate || request.businessType}</span>
+                <span className="font-medium">{businessTypeLabel(request.dashboardTemplate || request.businessType)}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-muted-foreground">Type d'activité</span>
-                <span className="font-medium">{request.businessType}</span>
+                <span className="font-medium">{businessTypeLabel(request.businessType)}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-muted-foreground">Paiement</span>
@@ -275,7 +276,7 @@ export default function RequestDetail() {
 
           {/* Uploads */}
           <Card id="section-uploads">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-col items-start justify-between gap-3 space-y-0 sm:flex-row sm:items-center">
               <CardTitle className="text-base">Fichiers de données</CardTitle>
               {request.status !== "PUBLISHED" && !["COMPLETED", "REJECTED", "CANCELLED"].includes(request.status) && (
                 <div className="flex items-center gap-2 flex-wrap">
@@ -284,7 +285,7 @@ export default function RequestDetail() {
                     id="zip-upload"
                     type="file"
                     accept=".zip"
-                    className="w-40 h-8 text-xs"
+                    className="w-full h-10 text-xs sm:h-8 sm:w-40"
                     aria-label="Fichier ZIP des données"
                     onChange={(e) => setZipFile(e.target.files?.[0] || null)}
                   />

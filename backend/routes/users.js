@@ -1,15 +1,19 @@
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcrypt');
-const { generateToken } = require('../middleware/auth');
-const { requireSuperAdmin, isCanonicalUsername } = require('../middleware/permissions');
+const { enforcePassword } = require('../utils/passwordPolicy');
+const { isCanonicalUsername } = require('../middleware/permissions');
+// Access: security/routeRules.js (the route guard runs before this router).
 const { PERMISSION_CATALOG } = require('../utils/permissionCatalog');
 const router = express.Router();
 const prisma = new PrismaClient();
 
 // ---------------------------------------------------------------------------
 // RBAC policy for user management:
-//  - ALL management endpoints require SUPER_ADMIN (routes are SUPER_ADMIN-only).
+//  - The routes are open to SUPER_ADMIN and ADMIN (security/routeRules.js: userAdmin).
+//  - An ADMIN manages every staff account EXCEPT a SUPER_ADMIN: it cannot edit, deactivate,
+//    delete or change the permissions of a SUPER_ADMIN (403 SUPER_ADMIN_PROTECTED), and no
+//    one can create or promote to SUPER_ADMIN through the API.
 //  - ADMIN/MANAGER accounts get explicitly-assigned permissions via the
 //    permission catalog; SUPER_ADMIN is role-based and always bypasses checks.
 //  - The canonical SUPER_ADMIN (env ADMIN_INITIAL_USERNAME) can never be
@@ -17,7 +21,6 @@ const prisma = new PrismaClient();
 //  - No self-demotion, self-deactivation, or self-deletion.
 //  - The legacy create endpoint accepts only ADMIN/MANAGER/BI_SPECIALIST
 //    roles; SUPER_ADMIN cannot be created through the API.
-// POST /api/users/login stays public.
 // ---------------------------------------------------------------------------
 
 const CREATABLE_ROLES = ['ADMIN', 'MANAGER', 'BI_SPECIALIST'];
@@ -39,6 +42,16 @@ async function fetchPermissionsByUser() {
   return map;
 }
 
+/** An ADMIN never acts on a SUPER_ADMIN account. Sends the 403 and returns false. */
+function mayManage(req, res, target) {
+  if (req.user.role === 'SUPER_ADMIN') return true;
+  if (target.role === 'SUPER_ADMIN') {
+    res.status(403).json({ error: 'Only a SUPER_ADMIN can change a SUPER_ADMIN account.', code: 'SUPER_ADMIN_PROTECTED' });
+    return false;
+  }
+  return true;
+}
+
 const USER_SELECT = {
   id: true,
   username: true,
@@ -49,8 +62,8 @@ const USER_SELECT = {
   lastLogin: true,
 };
 
-// GET /api/users/permissions - Permission catalog (SUPER_ADMIN only)
-router.get('/permissions', requireSuperAdmin, async (req, res) => {
+// GET /api/users/permissions - Permission catalog (SUPER_ADMIN or ADMIN)
+router.get('/permissions', async (req, res) => {
   try {
     const permissions = await prisma.permission.findMany({
       orderBy: [{ module: 'asc' }, { key: 'asc' }],
@@ -62,10 +75,10 @@ router.get('/permissions', requireSuperAdmin, async (req, res) => {
   }
 });
 
-// GET /api/users - All users with their granted permissions (SUPER_ADMIN only).
+// GET /api/users - All users with their granted permissions (SUPER_ADMIN or ADMIN).
 // Only CarthaPos staff accounts are returned; client-portal accounts (CLIENT)
 // are excluded — they are managed through the client's own interface.
-router.get('/', requireSuperAdmin, async (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const [users, permissionMap] = await Promise.all([
       prisma.user.findMany({
@@ -82,8 +95,8 @@ router.get('/', requireSuperAdmin, async (req, res) => {
   }
 });
 
-// GET /api/users/stats - User statistics (SUPER_ADMIN only)
-router.get('/stats', requireSuperAdmin, async (req, res) => {
+// GET /api/users/stats - User statistics (SUPER_ADMIN or ADMIN)
+router.get('/stats', async (req, res) => {
   try {
     const [totalUsers, activeUsers, usersByRole] = await Promise.all([
       prisma.user.count({ where: { role: { in: ADMIN_USER_ROLES } } }),
@@ -104,13 +117,14 @@ router.get('/stats', requireSuperAdmin, async (req, res) => {
 });
 
 // POST /api/users - Create an ADMIN/MANAGER account with explicit permissions
-router.post('/', requireSuperAdmin, async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const { username, email, password, role, isActive, permissions } = req.body;
 
     if (!username || !email || !password) {
       return res.status(400).json({ error: 'Username, email, and password are required' });
     }
+    if (!enforcePassword(res, password, { username, email })) return undefined;
 
     if (role === 'SUPER_ADMIN') {
       return res.status(400).json({
@@ -136,6 +150,8 @@ router.post('/', requireSuperAdmin, async (req, res) => {
         password: hashedPassword,
         role: finalRole,
         isActive: isActive !== undefined ? isActive : true,
+        // Staff accounts are created by an administrator who knows the address.
+        emailVerifiedAt: new Date(),
       },
       select: USER_SELECT,
     });
@@ -159,8 +175,21 @@ router.post('/', requireSuperAdmin, async (req, res) => {
   }
 });
 
+// GET /api/users/:id - One staff account with its permissions
+router.get('/:id', async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: USER_SELECT });
+    if (!user || !ADMIN_USER_ROLES.includes(user.role)) return res.status(404).json({ error: 'User not found' });
+    const rows = await prisma.userPermission.findMany({ where: { userId: user.id }, select: { permission: { select: { key: true } } } });
+    return res.json({ ...user, permissions: user.role === 'SUPER_ADMIN' ? PERMISSION_CATALOG.map((p) => p.key) : rows.map((r) => r.permission.key) });
+  } catch (error) {
+    console.error('Error fetching user:', error);
+    return res.status(500).json({ error: 'Failed to fetch user' });
+  }
+});
+
 // PUT /api/users/:id/permissions - Replace the granted permissions of a user
-router.put('/:id/permissions', requireSuperAdmin, async (req, res) => {
+router.put('/:id/permissions', async (req, res) => {
   try {
     const { id } = req.params;
     const { permissions } = req.body;
@@ -207,8 +236,8 @@ router.put('/:id/permissions', requireSuperAdmin, async (req, res) => {
   }
 });
 
-// PUT /api/users/:id - Update a user (SUPER_ADMIN only)
-router.put('/:id', requireSuperAdmin, async (req, res) => {
+// PUT /api/users/:id - Update a user (SUPER_ADMIN or ADMIN)
+router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const { username, email, role, isActive, password } = req.body;
@@ -223,6 +252,7 @@ router.put('/:id', requireSuperAdmin, async (req, res) => {
     if (!ADMIN_USER_ROLES.includes(existingUser.role)) {
       return res.status(403).json({ error: 'Client accounts cannot be managed from the admin panel.', code: 'CLIENT_ACCOUNT_NOT_MANAGEABLE' });
     }
+    if (!mayManage(req, res, existingUser)) return undefined;
 
     const isCanonical = isCanonicalUsername(existingUser.username);
     const isSelf = existingUser.id === req.user.id;
@@ -244,10 +274,12 @@ router.put('/:id', requireSuperAdmin, async (req, res) => {
             code: 'CANONICAL_PROTECTED',
           });
         }
+        if (!enforcePassword(res, password, { username: existingUser.username, email: existingUser.email })) return undefined;
         const hashed = await bcrypt.hash(password, 10);
         const updated = await prisma.user.update({
           where: { id },
-          data: { password: hashed },
+          // A new password ends every session of the account.
+          data: { password: hashed, passwordChangedAt: new Date(), tokenVersion: { increment: 1 } },
           select: USER_SELECT,
         });
         return res.json({ ...updated, permissions: PERMISSION_CATALOG.map((p) => p.key) });
@@ -278,7 +310,15 @@ router.put('/:id', requireSuperAdmin, async (req, res) => {
     if (email && email !== existingUser.email) updateData.email = email;
     if (role && role !== existingUser.role) updateData.role = role;
     if (isActive !== undefined && isActive !== existingUser.isActive) updateData.isActive = isActive;
-    if (password) updateData.password = await bcrypt.hash(password, 10);
+    if (password) {
+      if (!enforcePassword(res, password, { username: username || existingUser.username, email: email || existingUser.email })) return undefined;
+      updateData.password = await bcrypt.hash(password, 10);
+      updateData.passwordChangedAt = new Date();
+    }
+    // A new password, role or deactivation ends every session of the account.
+    if (updateData.password || updateData.role || updateData.isActive === false) {
+      updateData.tokenVersion = { increment: 1 };
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id },
@@ -298,8 +338,8 @@ router.put('/:id', requireSuperAdmin, async (req, res) => {
   }
 });
 
-// DELETE /api/users/:id - Delete a user (SUPER_ADMIN only)
-router.delete('/:id', requireSuperAdmin, async (req, res) => {
+// DELETE /api/users/:id - Delete a user (SUPER_ADMIN or ADMIN)
+router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
 
@@ -314,6 +354,7 @@ router.delete('/:id', requireSuperAdmin, async (req, res) => {
       return res.status(403).json({ error: 'Client accounts cannot be managed from the admin panel.', code: 'CLIENT_ACCOUNT_NOT_MANAGEABLE' });
     }
 
+    if (!mayManage(req, res, existingUser)) return undefined;
     if (isCanonicalUsername(existingUser.username)) {
       return res.status(400).json({
         error: 'The canonical SUPER_ADMIN account cannot be deleted.',
@@ -342,57 +383,6 @@ router.delete('/:id', requireSuperAdmin, async (req, res) => {
   } catch (error) {
     console.error('Error deleting user:', error);
     res.status(500).json({ error: 'Failed to delete user' });
-  }
-});
-
-// POST /api/users/login - Connexion utilisateur (public)
-router.post('/login', async (req, res) => {
-  try {
-    const { username, password } = req.body;
-
-    if (!username || !password) {
-      return res.status(400).json({ error: 'Username and password are required' });
-    }
-
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { username },
-          { email: username }
-        ]
-      }
-    });
-
-    if (!user || !user.isActive) {
-      return res.status(401).json({ error: 'Invalid credentials or inactive account' });
-    }
-
-    const isValidPassword = await bcrypt.compare(password, user.password);
-
-    if (!isValidPassword) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { lastLogin: new Date() }
-    });
-
-    const token = generateToken(user);
-
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        role: user.role,
-        isActive: user.isActive
-      }
-    });
-  } catch (error) {
-    console.error('Error during login:', error);
-    res.status(500).json({ error: 'Login failed' });
   }
 });
 

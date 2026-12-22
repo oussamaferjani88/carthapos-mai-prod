@@ -90,7 +90,7 @@ async function generateInsights(clientId, businessType, timezone = 'UTC') {
       }
     }
 
-    if (businessType === 'salon') {
+    if (businessType === 'beauty' || businessType === 'salon') {
       if (summary.appointmentSummary && summary.appointmentSummary.length > 0) {
         const total = summary.appointmentSummary.length;
         const completed = summary.appointmentSummary.filter(a => a.status === 'COMPLETED' || a.status === 'DONE').length;

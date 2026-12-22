@@ -84,7 +84,7 @@ const DATASETS = new Map([
       sql: `SELECT s.id, s.total, s.tax, s.discount, s.payment_method,
                     s.customer_id, s.table_id, s.user_id, s.shift_id,
                     s.status, s.subtotal, s.notes, s.receipt_number,
-                    s.kitchen_status,
+                    s.kitchen_status, s.order_type,
                     strftime('%Y-%m-%d %H:%M:%S', s.created_at) AS created_at,
                     c.name AS customer_name, c.email AS customer_email,
                     u.username AS cashier_name, u.full_name AS cashier_full_name
@@ -108,10 +108,12 @@ const DATASETS = new Map([
                     si.price, si.vat_rate, si.vat_amount,
                     s.payment_method,
                     strftime('%Y-%m-%d %H:%M:%S', s.created_at) AS sale_date,
-                    p.name AS product_name, p.category, p.family
+                    p.name AS product_name, p.category, p.family,
+                    COALESCE(item.name, p.name) AS item_name, p.size, p.color
              FROM sale_items si
              JOIN sales s ON si.sale_id = s.id
              LEFT JOIN products p ON si.product_id = p.id
+             LEFT JOIN products item ON item.id = p.parent_id
              ORDER BY s.created_at DESC, si.id ASC`,
       module: null,
       businessTypes: 'all',
@@ -176,6 +178,8 @@ const DATASETS = new Map([
               GROUP BY si.product_id
             ) sold ON p.id = sold.product_id
             WHERE p.manage_stock = 1
+              -- A size taken off sale is no longer on the shelf.
+              AND NOT (p.parent_id IS NOT NULL AND COALESCE(p.on_sale, 1) = 0)
             ORDER BY p.name ASC`,
       module: null,
       businessTypes: 'all',
@@ -311,12 +315,62 @@ const DATASETS = new Map([
                     strftime('%Y-%m-%d %H:%M:%S', created_at) AS created_at
              FROM suppliers ORDER BY name ASC`,
       module: 'suppliers',
-      businessTypes: ['retail', 'bakery', 'pharmacy', 'clothing',
-                       'electronics', 'supermarket', 'restaurant', 'cafe'],
+      businessTypes: 'all',
       category: 'dimension',
       description: 'Supplier contact information and status',
       required: false,
       mapper: 'mapSupplierRows',
+    },
+  ],
+  [
+    'purchases',
+    {
+      key: 'purchases',
+      sql: `SELECT pu.id, pu.supplier_id, pu.supplier_name, pu.reference,
+                    pu.purchase_date, pu.total, pu.status,
+                    strftime('%Y-%m-%d %H:%M:%S', pu.created_at) AS created_at
+             FROM purchases pu
+             ORDER BY pu.purchase_date DESC, pu.id DESC`,
+      module: 'suppliers',
+      businessTypes: 'all',
+      category: 'fact',
+      description: 'Supplier deliveries (received or cancelled)',
+      required: false,
+      mapper: 'mapPurchaseRows',
+    },
+  ],
+  [
+    'purchase_items',
+    {
+      key: 'purchase_items',
+      sql: `SELECT pi.id, pi.purchase_id, pi.product_id, pi.product_name,
+                    pi.quantity, pi.unit_cost, pi.previous_cost
+             FROM purchase_items pi
+             ORDER BY pi.purchase_id DESC, pi.id ASC`,
+      module: 'suppliers',
+      businessTypes: 'all',
+      category: 'fact',
+      description: 'Products of each supplier delivery, with their cost price',
+      required: false,
+      mapper: 'mapPurchaseItemRows',
+    },
+  ],
+  [
+    'supplier_payments',
+    {
+      key: 'supplier_payments',
+      sql: `SELECT sp.id, sp.supplier_id, sp.purchase_id, sp.amount, sp.method,
+                    COALESCE(su.name, (SELECT pu.supplier_name FROM purchases pu WHERE pu.supplier_id = sp.supplier_id ORDER BY pu.id DESC LIMIT 1)) AS supplier_name,
+                    strftime('%Y-%m-%d %H:%M:%S', sp.created_at) AS created_at
+             FROM supplier_payments sp
+             LEFT JOIN suppliers su ON su.id = sp.supplier_id
+             ORDER BY sp.id DESC`,
+      module: 'suppliers',
+      businessTypes: 'all',
+      category: 'fact',
+      description: 'Money paid to suppliers; what is owed is deliveries less payments',
+      required: false,
+      mapper: 'mapSupplierPaymentRows',
     },
   ],
   [
@@ -327,7 +381,7 @@ const DATASETS = new Map([
                     strftime('%Y-%m-%d %H:%M:%S', created_at) AS created_at
              FROM services ORDER BY name ASC`,
       module: null,
-      businessTypes: ['salon', 'hotel', 'clinic'],
+      businessTypes: ['beauty', 'salon', 'hotel', 'clinic'],
       category: 'dimension',
       description: 'Service catalog with pricing and duration',
       required: false,
@@ -347,7 +401,7 @@ const DATASETS = new Map([
              LEFT JOIN services s ON a.service_id = s.id
              ORDER BY a.appointment_date DESC`,
       module: null,
-      businessTypes: ['salon', 'clinic', 'hotel'],
+      businessTypes: ['beauty', 'salon', 'clinic', 'hotel'],
       category: 'fact',
       description: 'Scheduled appointments with service details',
       required: false,
@@ -366,8 +420,8 @@ const DATASETS = new Map([
              FROM stock_movements sm
              ORDER BY sm.created_at DESC`,
       module: 'inventory',
-      businessTypes: ['retail', 'bakery', 'pharmacy', 'clothing',
-                       'electronics', 'supermarket'],
+      // Every business that manages stock: a sale records a movement too (restaurants included).
+      businessTypes: 'all',
       category: 'fact',
       description: 'Inventory movement audit trail (in/out/adjustments)',
       required: false,

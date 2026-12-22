@@ -3,9 +3,22 @@
  * Handles products, tables, categories, families, settings, and generic DB operations.
  */
 
-// Functional export for electron-modular.cjs
-function registerDatabaseHandlers(getDatabase) {
-  const { ipcMain } = require('electron');
+const { runNamedQuery } = require('../security/namedQueries.cjs');
+const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
+const { followItem } = require('../stock/variants.cjs');
+
+/** { get, run } promises over a raw sqlite3 handle. */
+function promisedDb(db) {
+  return {
+    get: (sql, params = []) => new Promise((resolve, reject) => db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)))),
+    all: (sql, params = []) => new Promise((resolve, reject) => db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])))),
+    run: (sql, params = []) => new Promise((resolve, reject) => db.run(sql, params, function onRun(err) { return err ? reject(err) : resolve({ lastID: this.lastID, changes: this.changes }); })),
+  };
+}
+
+// Functional export for electron-modular.cjs (ipcMainOverride: tests only).
+function registerDatabaseHandlers(getDatabase, ipcMainOverride) {
+  const ipcMain = ipcMainOverride || require('electron').ipcMain;
   
   // Get products
   ipcMain.handle('get-products', async () => {
@@ -45,13 +58,15 @@ function registerDatabaseHandlers(getDatabase) {
 const { name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock } = product;
         // Default to managed stock unless explicitly disabled (imports/barcode/etc. don't set it).
         const manageStockEnabled = manage_stock === false || manage_stock === 0 ? 0 : 1;
+        // No VAT field sent (imports, barcode screen): the shop's default rate; null = no VAT.
+        const vatRateId = await vatRateIdForNewProduct(promisedDb(db), vat_rate_id);
         
         console.log(`⏱️ [ADD-PRODUCT START] Adding: "${name}" - Family: "${family}"`);
         
          return new Promise((resolve, reject) => {
            db.run(
              'INSERT INTO products (name, price, cost_price, category, family, barcode, stock, min_stock, unit, supplier, image, description, vat_rate_id, price_type, requires_kitchen, preparation_department, preparation_time, image_settings, manage_stock) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-             [name, price, cost_price || 0, category || family, family, barcode || null, stock || 0, min_stock || 0, unit || 'unit', supplier || '', image || null, description || '', vat_rate_id || null, price_type || 'ttc', requires_kitchen ? 1 : 0, preparation_department || null, preparation_time || null, image_settings || null, manageStockEnabled],
+             [name, price, cost_price || 0, category || family, family, barcode || null, stock || 0, min_stock || 0, unit || 'unit', supplier || '', image || null, description || '', vatRateId, price_type || 'ttc', requires_kitchen ? 1 : 0, preparation_department || null, preparation_time || null, image_settings || null, manageStockEnabled],
             function(err) {
               const duration = Date.now() - startTime;
               if (err) {
@@ -84,6 +99,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
         const manageStockEnabled = manage_stock === false || manage_stock === 0 ? 0 : 1;
         
         console.log(`⏱️ [UPDATE-PRODUCT START] ID: ${id} - "${name}"`);
+        const before = await promisedDb(db).get('SELECT * FROM products WHERE id = ?', [id]);
         
          return new Promise((resolve, reject) => {
            db.run(
@@ -97,7 +113,8 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
                return;
              }
              console.log(`✅ [UPDATE-PRODUCT OK] ID: ${id} - ${duration}ms`);
-             resolve({ id, ...product });
+             // Its sizes and colours keep its name, family, VAT and price.
+             Promise.resolve(before && followItem(promisedDb(db), before)).then(() => resolve({ id, ...product }), reject);
            }
          );
        });
@@ -118,20 +135,16 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
        
        console.log(`⏱️ [DELETE-PRODUCT START] ID: ${id}`);
 
-       // Referential integrity: check dependent records
-       const checks = await new Promise((resolve, reject) => {
-         db.all(
-           `SELECT
-             (SELECT COUNT(*) FROM sale_items WHERE product_id = ?) as sale_items,
-             (SELECT COUNT(*) FROM stock_movements WHERE product_id = ?) as stock_movements,
-             (SELECT COUNT(*) FROM kitchen_orders WHERE product_id = ?) as kitchen_orders`,
-           [id, id, id],
-           (err, rows) => {
-             if (err) reject(err);
-             else resolve(rows?.[0] || {});
-           }
-         );
-       });
+       // Referential integrity: check dependent records, its sizes' and colours' included
+       const { all } = promisedDb(db);
+       const ids = (await all('SELECT id FROM products WHERE id = ? OR parent_id = ?', [id, id])).map((row) => row.id);
+       const marks = ids.map(() => '?').join(',') || 'NULL';
+       const [checks] = await all(
+         `SELECT
+           (SELECT COUNT(*) FROM sale_items WHERE product_id IN (${marks})) as sale_items,
+           (SELECT COUNT(*) FROM stock_movements WHERE product_id IN (${marks})) as stock_movements,
+           (SELECT COUNT(*) FROM kitchen_orders WHERE product_id IN (${marks})) as kitchen_orders`,
+         [...ids, ...ids, ...ids]);
 
        const deps = [];
        if (checks.sale_items > 0) deps.push(`${checks.sale_items} vente(s)`);
@@ -143,7 +156,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
        }
        
        return new Promise((resolve, reject) => {
-         db.run('DELETE FROM products WHERE id = ?', [id], function(err) {
+         db.run('DELETE FROM products WHERE id = ? OR parent_id = ?', [id, id], function(err) {
            const duration = Date.now() - startTime;
            if (err) {
              console.error(`❌ [DELETE-PRODUCT FAILED] ID: ${id} - ${duration}ms - Error:`, err.message);
@@ -650,36 +663,10 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
     }
   });
   
-  // ── Security: Whitelist of dangerous SQL keywords blocked in renderer queries ──
-  const FORBIDDEN_SQL_KEYWORDS = /\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|GRANT|REVOKE|EXEC|EXECUTE)\b/i;
-
-  // Database query — SELECT only, no DML/DDL from renderer
-  ipcMain.handle('database:query', async (event, sql, params = []) => {
-    try {
-      const db = getDatabase();
-      if (!db) throw new Error('Database not initialized');
-
-      const trimmed = (sql || '').trim();
-      if (!trimmed.toUpperCase().startsWith('SELECT')) {
-        console.error('❌ [SECURITY] database:query rejected non-SELECT SQL:', trimmed.substring(0, 120));
-        throw new Error('Accès refusé: seules les requêtes SELECT sont autorisées');
-      }
-      if (FORBIDDEN_SQL_KEYWORDS.test(trimmed)) {
-        console.error('❌ [SECURITY] database:query contains forbidden keywords:', trimmed.substring(0, 120));
-        throw new Error('Accès refusé: requête SQL interdite');
-      }
-
-      return new Promise((resolve, reject) => {
-        db.all(sql, params, (err, rows) => {
-          if (err) reject(err);
-          else resolve(rows);
-        });
-      });
-    } catch (error) {
-      console.error('❌ Database query error:', error.message);
-      throw error;
-    }
-  });
+  // Database query — NAMED statements only (security/namedQueries.cjs): the renderer
+  // sends a statement name and its parameters, never SQL. Needs a session with Lecture
+  // on the statement's module; unknown names (free SQL included) are refused and logged.
+  ipcMain.handle('database:query', async (event, name, params = []) => runNamedQuery(getDatabase(), event, name, params));
 
   // Database execute — BLOCKED from renderer, all writes must use named IPC handlers
   ipcMain.handle('database:execute', async (event, sql, params = []) => {

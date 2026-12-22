@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
-import { biFetch, API_BASE_URL, formatDate } from "@/lib/bi-client";
+import { biFetch, API_BASE_URL, businessTypeLabel, formatDate } from "@/lib/bi-client";
+import { authFetch } from "@/lib/auth";
 import { getAuthUser, getAuthClient } from "@/lib/auth";
 
 const STEPS = [
@@ -64,13 +65,7 @@ export default function RequestWizard() {
         const params = new URLSearchParams();
         params.set("userId", user.id);
         if (user.email) params.set("userEmail", user.email);
-        const res = await fetch(`${API_BASE_URL}/licenses?${params.toString()}`, {
-          headers: {
-            "Content-Type": "application/json",
-            "X-User-Id": user.id,
-            ...(user.email ? { "X-User-Email": user.email } : {}),
-          },
-        });
+        const res = await authFetch(`${API_BASE_URL}/licenses?${params.toString()}`);
         if (!res.ok) throw new Error("Failed to load POS");
         const data = await res.json();
         if (!mounted) return;
@@ -207,7 +202,7 @@ export default function RequestWizard() {
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="font-medium truncate">{pos.businessName}</div>
-                          <div className="text-sm text-muted-foreground capitalize">{pos.sector}</div>
+                          <div className="text-sm text-muted-foreground">{businessTypeLabel(pos.sector)}</div>
                           {pos.createdAt && <div className="text-xs text-muted-foreground mt-1">Créé le {formatDate(pos.createdAt)}</div>}
                         </div>
                         {selectedLicenseId === pos.licenseId && (
@@ -249,7 +244,7 @@ export default function RequestWizard() {
                       POS : <span className="font-medium">{selectedPos.businessName}</span>
                     </div>
                     <div>
-                      Activité : <span className="font-medium capitalize">{selectedPos.sector}</span>
+                      Activité : <span className="font-medium">{businessTypeLabel(selectedPos.sector)}</span>
                     </div>
                   </>
                 )}

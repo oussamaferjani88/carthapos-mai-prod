@@ -1,16 +1,19 @@
+import { fromDb } from '../lib/dbTime';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Plus, Search, User, Phone, Mail, MapPin, Star, Edit2, Trash2, Gift,
   ShoppingBag, TrendingUp, Award, Heart, Clock, DollarSign, Receipt, X,
   ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Tag, FileText,
   Users, BarChart3, Activity, Eye, Power, Check, Loader2, AlertTriangle, CalendarDays,
-  Download, Upload, Settings
+  Download, Upload
 } from 'lucide-react';
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { getCurrencySymbol } from '../utils/currency';
+import { DEFAULT_LEVELS, levelOf, levelPoints } from '../lib/loyalty';
 
+import { PageHeader, SearchField, StatStrip } from '../components/PageKit';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Card, CardContent } from '../components/ui/card';
@@ -25,12 +28,6 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
 
-const LEVELS = [
-  { name: 'Bronze', min: 0, color: 'bg-orange-100 text-orange-700', ring: 'ring-orange-200' },
-  { name: 'Silver', min: 200, color: 'bg-gray-100 text-gray-700', ring: 'ring-gray-200' },
-  { name: 'Gold', min: 500, color: 'bg-yellow-100 text-yellow-700', ring: 'ring-yellow-200' },
-  { name: 'Platinum', min: 1000, color: 'bg-purple-100 text-purple-700', ring: 'ring-purple-200' },
-];
 const PAGE_SIZE = 25;
 
 const STATUS_FILTERS = [
@@ -42,6 +39,8 @@ const STATUS_FILTERS = [
   { value: 'recently_added', label: 'Récemment ajoutés' },
   { value: 'recently_active', label: 'Récemment actifs' },
 ];
+
+const NO_MODULES = [];
 
 const SORT_OPTIONS = [
   { value: 'name-asc', label: 'Nom A→Z' },
@@ -58,7 +57,9 @@ const SORT_OPTIONS = [
   { value: 'last_visit_date-asc', label: 'Dernière visite ↓' },
 ];
 
-export default function Customers() {
+export default function Customers({ enabledModules = NO_MODULES }) {
+  // Points and levels exist only in shops that chose the loyalty module.
+  const hasLoyalty = enabledModules.includes('loyalty');
   const { config: electronConfig } = useAppConfig();
   const { canCreate, canUpdate, canDelete, canManage } = usePermissions('customers');
   const permsRef = useRef({ canCreate, canUpdate, canDelete });
@@ -80,8 +81,8 @@ export default function Customers() {
   const formatCurrency = (v) => {
     const val = parseFloat(v) || 0;
     return config.currencyPosition === 'before'
-      ? `${config.currency}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${config.currency}`;
+      ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
   };
 
   const formatPrice = (v) => {
@@ -251,9 +252,9 @@ export default function Customers() {
   };
 
   const handleExportCSV = () => {
-    const headers = ['Nom', 'Email', 'Téléphone', 'Adresse', 'Points fidélité', 'Total dépensé', 'Visites', 'Dernière visite', 'Actif', 'Notes', 'Tags', 'Date inscription'];
+    const headers = ['Nom', 'Email', 'Téléphone', 'Adresse', ...(hasLoyalty ? ['Points fidélité'] : []), 'Total dépensé', 'Visites', 'Dernière visite', 'Actif', 'Notes', 'Tags', 'Date inscription'];
     const rows = filteredAndSorted.map(c => [
-      c.name, c.email || '', c.phone || '', c.address || '', c.loyalty_points || 0,
+      c.name, c.email || '', c.phone || '', c.address || '', ...(hasLoyalty ? [c.loyalty_points || 0] : []),
       c.total_spent || 0, c.visit_count || 0, c.last_visit_date || '',
       c.is_active ? 'Oui' : 'Non', c.notes || '', c.tags || '', c.created_at || ''
     ]);
@@ -303,49 +304,13 @@ export default function Customers() {
 
   const [importResult, setImportResult] = useState('');
 
-  const [loyaltyDialogOpen, setLoyaltyDialogOpen] = useState(false);
-  const [loyaltyLevels, setLoyaltyLevels] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pos_loyalty_levels');
-      return saved ? JSON.parse(saved) : [...LEVELS];
-    } catch { return [...LEVELS]; }
-  });
-  const [editingLevel, setEditingLevel] = useState(null);
-  const [levelForm, setLevelForm] = useState({ name: '', min: 0, color: '', ring: '' });
-
-  const saveLoyaltyLevels = (newLevels) => {
-    setLoyaltyLevels(newLevels);
-    localStorage.setItem('pos_loyalty_levels', JSON.stringify(newLevels));
-  };
-
-  const handleSaveLevel = () => {
-    if (!permGuard('update')) return;
-    if (!levelForm.name.trim() || levelForm.min < 0) return;
-    let updated;
-    if (editingLevel !== null) {
-      updated = loyaltyLevels.map((l, i) => i === editingLevel ? { ...l, ...levelForm } : l);
-    } else {
-      updated = [...loyaltyLevels, { ...levelForm, color: levelForm.color || 'bg-blue-100 text-blue-700', ring: levelForm.ring || 'ring-blue-200' }];
-    }
-    updated.sort((a, b) => b.min - a.min);
-    saveLoyaltyLevels(updated);
-    setEditingLevel(null);
-    setLevelForm({ name: '', min: 0, color: '', ring: '' });
-  };
-
-  const handleDeleteLevel = (idx) => {
-    if (!permGuard('update')) return;
-    saveLoyaltyLevels(loyaltyLevels.filter((_, i) => i !== idx));
-    setEditingLevel(null);
-  };
-
-  const getActiveLevel = (points) => {
-    let level = loyaltyLevels[loyaltyLevels.length - 1] || LEVELS[0];
-    for (const l of loyaltyLevels) {
-      if (points >= l.min) { level = l; break; }
-    }
-    return level;
-  };
+  // The levels are set on the Fidélité page.
+  const [loyaltyLevels, setLoyaltyLevels] = useState(DEFAULT_LEVELS);
+  useEffect(() => {
+    if (!hasLoyalty || !window.electronAPI?.posLoyalty) return;
+    window.electronAPI.posLoyalty().then((result) => { if (result.ok) setLoyaltyLevels(result.program.levels); }, () => {});
+  }, [hasLoyalty]);
+  const getActiveLevel = (customer) => levelOf(levelPoints(customer), loyaltyLevels);
 
   const openDetailView = async (customer) => {
     setDetailCustomer(customer);
@@ -397,7 +362,7 @@ export default function Customers() {
         case 'with_purchases': result = result.filter(c => (c.visit_count || 0) > 0); break;
         case 'without_purchases': result = result.filter(c => !c.visit_count || c.visit_count === 0); break;
         case 'recently_added':
-          result = result.filter(c => c.created_at && new Date(c.created_at) >= thirtyDaysAgo);
+          result = result.filter(c => c.created_at && fromDb(c.created_at) >= thirtyDaysAgo);
           break;
         case 'recently_active':
           result = result.filter(c => c.last_visit_date && new Date(c.last_visit_date) >= thirtyDaysAgo);
@@ -406,16 +371,7 @@ export default function Customers() {
     }
 
     if (filterLevel !== 'all') {
-      const level = loyaltyLevels.find(l => l.name === filterLevel);
-      if (level) {
-        const levelIndex = loyaltyLevels.indexOf(level);
-        const minPoints = level.min;
-        const maxPoints = levelIndex < loyaltyLevels.length - 1 ? loyaltyLevels[levelIndex + 1].min - 1 : Infinity;
-        result = result.filter(c => {
-          const pts = c.loyalty_points || 0;
-          return pts >= minPoints && pts <= maxPoints;
-        });
-      }
+      result = result.filter(c => getActiveLevel(c).name === filterLevel);
     }
 
     const [key, dir] = sortBy.split('-');
@@ -424,7 +380,7 @@ export default function Customers() {
       switch (key) {
         case 'name': cmp = (a.name || '').localeCompare(b.name || ''); break;
         case 'created_at':
-          cmp = new Date(a.created_at || 0) - new Date(b.created_at || 0); break;
+          cmp = fromDb(a.created_at || 0) - fromDb(b.created_at || 0); break;
         case 'loyalty_points':
           cmp = (a.loyalty_points || 0) - (b.loyalty_points || 0); break;
         case 'total_spent':
@@ -452,7 +408,7 @@ export default function Customers() {
   const stats = useMemo(() => {
     const total = customers.length;
     const active = customers.filter(c => c.is_active !== false).length;
-    const vip = customers.filter(c => (c.loyalty_points || 0) >= 500).length;
+    const vip = customers.filter(c => levelPoints(c) >= loyaltyLevels[0].min).length;
     const totalPoints = customers.reduce((sum, c) => sum + (c.loyalty_points || 0), 0);
     const totalRevenue = customers.reduce((sum, c) => sum + (c.total_spent || 0), 0);
     const withVisits = customers.filter(c => (c.visit_count || 0) > 0);
@@ -463,7 +419,7 @@ export default function Customers() {
       ? customers.reduce((sum, c) => sum + (c.visit_count || 0), 0) / total
       : 0;
     return { total, active, vip, totalPoints, totalRevenue, avgTicket, avgVisits };
-  }, [customers]);
+  }, [customers, loyaltyLevels]);
 
   const detailPurchasesFiltered = useMemo(() => {
     if (purchasesFilter === 'all') return detailPurchases;
@@ -494,81 +450,43 @@ export default function Customers() {
 
   return (
     <TooltipProvider>
-      <div className="space-y-4 p-6">
+      <div className="space-y-4">
         {/* HEADER */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <Users className="h-6 w-6" /> Gestion des clients
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {stats.total} client{stats.total > 1 ? 's' : ''} enregistré{stats.total > 1 ? 's' : ''}
-              {importResult && <span className="ml-2 text-green-600 font-medium">{importResult}</span>}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleImportCSV} disabled={!canCreate}>
+        <PageHeader
+          title="Clients"
+          subtitle={<>{stats.total} client{stats.total > 1 ? 's' : ''} enregistré{stats.total > 1 ? 's' : ''}{importResult ? <span className="ml-2 font-medium text-success">{importResult}</span> : null}</>}
+        >
+            <Button variant="outline" className="h-11" onClick={handleImportCSV} disabled={!canCreate}>
               <Upload className="h-4 w-4 mr-1" /> Importer
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={!canManage || filteredAndSorted.length === 0}>
+            <Button variant="outline" className="h-11" onClick={handleExportCSV} disabled={!canManage || filteredAndSorted.length === 0}>
               <Download className="h-4 w-4 mr-1" /> Exporter
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setLoyaltyDialogOpen(true)} disabled={!canManage}>
-              <Settings className="h-4 w-4 mr-1" /> Niveaux
-            </Button>
             {canCreate && (
-              <Button onClick={openCreateDialog}>
+              <Button className="h-11" onClick={openCreateDialog}>
                 <Plus className="h-4 w-4 mr-1" /> Nouveau client
               </Button>
             )}
-          </div>
-        </div>
+        </PageHeader>
 
-        {/* KPI CARDS */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-          {[
-            { label: 'Total clients', value: stats.total, icon: Users, color: '#3b82f6', bg: '#eff6ff' },
-            { label: 'Actifs', value: stats.active, icon: User, color: '#22c55e', bg: '#f0fdf4' },
-            { label: 'VIP (500+)', value: stats.vip, icon: Star, color: '#f59e0b', bg: '#fffbeb' },
-            { label: 'Points totaux', value: stats.totalPoints.toLocaleString(), icon: Gift, color: '#8b5cf6', bg: '#f5f3ff' },
-            { label: 'CA total', value: formatPrice(stats.totalRevenue), icon: DollarSign, color: '#14b8a6', bg: '#f0fdfa' },
-            { label: 'Panier moyen', value: formatPrice(stats.avgTicket), icon: ShoppingBag, color: '#ec4899', bg: '#fdf2f8' },
-            { label: 'Visites moy.', value: stats.avgVisits.toFixed(1), icon: BarChart3, color: '#f97316', bg: '#fff7ed' },
-          ].map((stat, i) => (
-            <Card key={i} className="transition-all hover:shadow-md hover:scale-[1.02]">
-              <CardContent className="p-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: stat.bg }}>
-                    <stat.icon className="h-4 w-4" style={{ color: stat.color }} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-muted-foreground truncate">{stat.label}</p>
-                    <p className="text-sm font-bold tabular-nums truncate">{stat.value}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <StatStrip
+          items={[
+            { label: 'Actifs', value: stats.active },
+            ...(hasLoyalty ? [
+              { label: `Niveau ${loyaltyLevels[0].name}`, value: stats.vip },
+              { label: 'Points en circulation', value: stats.totalPoints.toLocaleString('fr-FR') },
+            ] : []),
+            { label: 'Chiffre d\'affaires', value: formatPrice(stats.totalRevenue) },
+            { label: 'Panier moyen', value: formatPrice(stats.avgTicket) },
+            { label: 'Visites par client', value: stats.avgVisits.toFixed(1) },
+          ]}
+        />
 
         {/* SEARCH + FILTERS */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Rechercher par nom, email, téléphone, adresse, tags..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 h-9"
-            />
-            {searchTerm && (
-              <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Nom, téléphone, email, adresse…" />
           <Select value={filterStatus} onValueChange={setFilterStatus}>
-            <SelectTrigger className="w-[160px] h-9">
+            <SelectTrigger className="w-[160px] h-11 bg-card">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -577,31 +495,33 @@ export default function Customers() {
               ))}
             </SelectContent>
           </Select>
-          <Select value={filterLevel} onValueChange={setFilterLevel}>
-            <SelectTrigger className="w-[140px] h-9">
-              <Award className="h-3.5 w-3.5 mr-1 text-muted-foreground" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tous niveaux</SelectItem>
-              {loyaltyLevels.map(l => (
-                <SelectItem key={l.name} value={l.name}>{l.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {hasLoyalty && (
+            <Select value={filterLevel} onValueChange={setFilterLevel}>
+              <SelectTrigger className="w-[140px] h-11 bg-card">
+                <Award className="h-3.5 w-3.5 mr-1 text-muted-foreground" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Tous niveaux</SelectItem>
+                {loyaltyLevels.map(l => (
+                  <SelectItem key={l.name} value={l.name}>{l.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
           <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="w-[180px] h-9">
+            <SelectTrigger className="w-[180px] h-11 bg-card">
               <ArrowUpDown className="h-3.5 w-3.5 mr-1 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {SORT_OPTIONS.map(o => (
+              {SORT_OPTIONS.filter(o => hasLoyalty || !o.value.startsWith('loyalty_points')).map(o => (
                 <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
           {(searchTerm || filterStatus !== 'all' || filterLevel !== 'all') && (
-            <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setSearchTerm(''); setFilterStatus('all'); setFilterLevel('all'); }}>
+            <Button variant="ghost" size="sm" className="h-11" onClick={() => { setSearchTerm(''); setFilterStatus('all'); setFilterLevel('all'); }}>
               <X className="h-3.5 w-3.5 mr-1" /> Réinitialiser
             </Button>
           )}
@@ -621,7 +541,7 @@ export default function Customers() {
                     <TableHead className="w-10"></TableHead>
                     <TableHead>Nom</TableHead>
                     <TableHead>Contact</TableHead>
-                    <TableHead>Fidélité</TableHead>
+                    {hasLoyalty && <TableHead>Fidélité</TableHead>}
                     <TableHead className="text-right">Visites</TableHead>
                     <TableHead className="text-right">Total dépensé</TableHead>
                     <TableHead>Dernière visite</TableHead>
@@ -632,7 +552,7 @@ export default function Customers() {
                 <TableBody>
                   {paginatedCustomers.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                      <TableCell colSpan={hasLoyalty ? 9 : 8} className="text-center py-12 text-muted-foreground">
                         <Users className="h-8 w-8 mx-auto mb-2 opacity-30" />
                         <p>{searchTerm || filterStatus !== 'all' || filterLevel !== 'all'
                           ? 'Aucun client trouvé pour cette recherche'
@@ -640,7 +560,7 @@ export default function Customers() {
                       </TableCell>
                     </TableRow>
                   ) : paginatedCustomers.map((customer) => {
-                    const level = getActiveLevel(customer.loyalty_points || 0);
+                    const level = getActiveLevel(customer);
                     const isActive = customer.is_active !== false;
                     const tagsList = Array.isArray(customer.tags) ? customer.tags : (customer.tags ? customer.tags.split(',').map(t => t.trim()).filter(Boolean) : []);
                     return (
@@ -680,12 +600,14 @@ export default function Customers() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Badge className={`${level.color} text-[10px]`}>{level.name}</Badge>
-                            <span className="text-xs text-muted-foreground tabular-nums">{customer.loyalty_points || 0} pts</span>
-                          </div>
-                        </TableCell>
+                        {hasLoyalty && (
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Badge className={`${level.color} text-[10px]`}>{level.name}</Badge>
+                              <span className="text-xs text-muted-foreground tabular-nums">{customer.loyalty_points || 0} pts</span>
+                            </div>
+                          </TableCell>
+                        )}
                         <TableCell className="text-right text-sm tabular-nums">{customer.visit_count || 0}</TableCell>
                         <TableCell className="text-right text-sm font-medium tabular-nums">{formatPrice(customer.total_spent)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatDate(customer.last_visit_date)}</TableCell>
@@ -726,7 +648,7 @@ export default function Customers() {
                                   >
                                     {togglingId === customer.id
                                       ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                      : <Power className={`h-3.5 w-3.5 ${isActive ? 'text-emerald-500' : 'text-muted-foreground'}`} />
+                                      : <Power className={`h-3.5 w-3.5 ${isActive ? 'text-success' : 'text-muted-foreground'}`} />
                                     }
                                   </Button>
                                 </TooltipTrigger>
@@ -818,19 +740,18 @@ export default function Customers() {
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <Label>Points de fidélité</Label>
-                    <Input
-                      type="number"
-                      value={formData.loyalty_points}
-                      onChange={(e) => setFormData({ ...formData, loyalty_points: parseInt(e.target.value) || 0 })}
-                      min="0"
-                    />
-                    <p className="text-[10px] text-muted-foreground">
-                      Niveau: {getActiveLevel(parseInt(formData.loyalty_points) || 0).name}
-                    </p>
-                  </div>
-                  <div className="grid gap-2">
+                  {hasLoyalty && (
+                    <div className="grid gap-2">
+                      <Label>Points de fidélité</Label>
+                      <Input
+                        type="number"
+                        value={formData.loyalty_points}
+                        onChange={(e) => setFormData({ ...formData, loyalty_points: parseInt(e.target.value) || 0 })}
+                        min="0"
+                      />
+                    </div>
+                  )}
+                  <div className={hasLoyalty ? 'grid gap-2' : 'col-span-2 grid gap-2'}>
                     <Label>Tags</Label>
                     <Input
                       value={formData.tags}
@@ -925,15 +846,17 @@ export default function Customers() {
                           </Badge>
                         </div>
                       </div>
-                      <div className="space-y-1">
-                        <Label className="text-muted-foreground text-xs">Fidélité</Label>
-                        <div className="flex items-center gap-3">
-                          <Badge className={`${getActiveLevel(detailCustomer.loyalty_points || 0).color} text-xs`}>
-                            {getActiveLevel(detailCustomer.loyalty_points || 0).name}
-                          </Badge>
-                          <span className="text-lg font-bold tabular-nums">{detailCustomer.loyalty_points || 0} pts</span>
+                      {hasLoyalty && (
+                        <div className="space-y-1">
+                          <Label className="text-muted-foreground text-xs">Fidélité</Label>
+                          <div className="flex items-center gap-3">
+                            <Badge className={`${getActiveLevel(detailCustomer).color} text-xs`}>
+                              {getActiveLevel(detailCustomer).name}
+                            </Badge>
+                            <span className="text-lg font-bold tabular-nums">{detailCustomer.loyalty_points || 0} pts</span>
+                          </div>
                         </div>
-                      </div>
+                      )}
                       {(() => {
                         const tagsList = Array.isArray(detailCustomer.tags) ? detailCustomer.tags : (detailCustomer.tags ? detailCustomer.tags.split(',').map(t => t.trim()).filter(Boolean) : []);
                         return tagsList.length > 0 ? (
@@ -1008,7 +931,7 @@ export default function Customers() {
                                   )}
                                 </div>
                                 {p.discount > 0 && (
-                                  <p className="text-[10px] text-emerald-600">-{formatPrice(p.discount)}</p>
+                                  <p className="text-[10px] text-success">-{formatPrice(p.discount)}</p>
                                 )}
                               </div>
                             </div>
@@ -1027,12 +950,12 @@ export default function Customers() {
                         </div>
                       ) : (
                         <>
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                          <div className={`grid grid-cols-2 gap-3 ${hasLoyalty ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
                             {[
-                              { label: 'Visites', value: detailStats?.visit_count || detailCustomer.visit_count || 0, icon: ShoppingBag, color: '#3b82f6', bg: '#eff6ff' },
-                              { label: 'Total dépensé', value: formatPrice(detailStats?.total_spent || detailCustomer.total_spent), icon: DollarSign, color: '#22c55e', bg: '#f0fdf4' },
-                              { label: 'Panier moyen', value: formatPrice(detailStats?.average_ticket), icon: TrendingUp, color: '#8b5cf6', bg: '#f5f3ff' },
-                              { label: 'Points fidélité', value: detailCustomer.loyalty_points || 0, icon: Award, color: '#f59e0b', bg: '#fffbeb' },
+                              { label: 'Visites', value: detailStats?.visit_count || detailCustomer.visit_count || 0, icon: ShoppingBag, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
+                              { label: 'Total dépensé', value: formatPrice(detailStats?.total_spent || detailCustomer.total_spent), icon: DollarSign, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
+                              { label: 'Panier moyen', value: formatPrice(detailStats?.average_ticket), icon: TrendingUp, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
+                              ...(hasLoyalty ? [{ label: 'Points fidélité', value: detailCustomer.loyalty_points || 0, icon: Award, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' }] : []),
                             ].map((s, i) => (
                               <Card key={i}>
                                 <CardContent className="p-3 text-center">
@@ -1112,8 +1035,8 @@ export default function Customers() {
                           {detailFavorites.map((f, i) => (
                             <div key={f.id || i} className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50">
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 rounded-lg bg-red-50 flex items-center justify-center">
-                                  <Heart className="h-4 w-4 text-red-400" />
+                                <div className="w-8 h-8 rounded-lg bg-destructive-soft flex items-center justify-center">
+                                  <Heart className="h-4 w-4 text-destructive" />
                                 </div>
                                 <div>
                                   <p className="text-sm font-medium">{f.name}</p>
@@ -1159,11 +1082,11 @@ export default function Customers() {
                           <div className="space-y-4">
                             {detailActivity.map((act, i) => {
                               const typeColors = {
-                                sale: { bg: 'bg-emerald-50', icon: ShoppingBag, color: 'text-emerald-600', label: 'Vente' },
-                                purchase: { bg: 'bg-blue-50', icon: ShoppingBag, color: 'text-blue-600', label: 'Achat' },
-                                loyalty: { bg: 'bg-purple-50', icon: Gift, color: 'text-purple-600', label: 'Fidélité' },
-                                appointment: { bg: 'bg-orange-50', icon: CalendarDays, color: 'text-orange-600', label: 'Rendez-vous' },
-                                note: { bg: 'bg-gray-50', icon: FileText, color: 'text-gray-600', label: 'Note' },
+                                sale: { bg: 'bg-success-soft', icon: ShoppingBag, color: 'text-success', label: 'Vente' },
+                                purchase: { bg: 'bg-primary-soft', icon: ShoppingBag, color: 'text-primary-text', label: 'Achat' },
+                                loyalty: { bg: 'bg-purple-500/15', icon: Gift, color: 'text-purple-600 dark:text-purple-300', label: 'Fidélité' },
+                                appointment: { bg: 'bg-warning-soft', icon: CalendarDays, color: 'text-warning', label: 'Rendez-vous' },
+                                note: { bg: 'bg-muted', icon: FileText, color: 'text-muted-foreground', label: 'Note' },
                               };
                               const style = typeColors[act.type] || typeColors.sale;
                               return (
@@ -1246,79 +1169,6 @@ export default function Customers() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-
-        {/* LOYALTY LEVELS DIALOG */}
-        <Dialog open={loyaltyDialogOpen} onOpenChange={setLoyaltyDialogOpen}>
-          <DialogContent className="max-w-lg">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Settings className="h-5 w-5" /> Configuration des niveaux de fidélité
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <p className="text-sm text-muted-foreground">
-                Configurez les seuils de points pour chaque niveau. Les niveaux sont classés du plus haut au plus bas.
-              </p>
-              <div className="space-y-2 max-h-[240px] overflow-y-auto">
-                {loyaltyLevels.map((l, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-2 rounded-lg border bg-card">
-                    <Badge className={`${l.color} text-xs whitespace-nowrap`}>{l.name}</Badge>
-                    <span className="text-sm tabular-nums min-w-[60px]">≥ {l.min} pts</span>
-                    <div className="flex-1" />
-                    <Button variant="ghost" size="sm" className="h-7 px-2"
-                      onClick={() => { setEditingLevel(idx); setLevelForm({ name: l.name, min: l.min, color: l.color, ring: l.ring }); }}>
-                      <Edit2 className="h-3 w-3" />
-                    </Button>
-                    {loyaltyLevels.length > 1 && (
-                      <Button variant="ghost" size="sm" className="h-7 px-2 text-destructive"
-                        onClick={() => handleDeleteLevel(idx)}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <div className="border-t pt-3 space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {editingLevel !== null ? `Éditer le niveau « ${levelForm.name} »` : 'Ajouter un niveau'}
-                </p>
-                <div className="flex gap-2">
-                  <Input placeholder="Nom" value={levelForm.name} onChange={e => setLevelForm(p => ({ ...p, name: e.target.value }))}
-                    className="flex-1" />
-                  <Input type="number" placeholder="Points min" value={levelForm.min}
-                    onChange={e => setLevelForm(p => ({ ...p, min: parseInt(e.target.value) || 0 }))} className="w-28" />
-                </div>
-                <div className="flex gap-2">
-                  <Select value={levelForm.color || ''} onValueChange={v => {
-                    const c = LEVELS.find(l => l.name === v);
-                    if (c) setLevelForm(p => ({ ...p, color: c.color, ring: c.ring, name: p.name || c.name }));
-                  }}>
-                    <SelectTrigger className="flex-1 h-9">
-                      <SelectValue placeholder="Style de badge" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {LEVELS.map(l => (
-                        <SelectItem key={l.name} value={l.name}>{l.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={handleSaveLevel}
-                    disabled={!levelForm.name.trim() || levelForm.min < 0}>
-                    <Check className="h-3.5 w-3.5 mr-1" />
-                    {editingLevel !== null ? 'Mettre à jour' : 'Ajouter'}
-                  </Button>
-                  {editingLevel !== null && (
-                    <Button size="sm" variant="outline" onClick={() => { setEditingLevel(null); setLevelForm({ name: '', min: 0, color: '', ring: '' }); }}>
-                      Annuler
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
       </div>
     </TooltipProvider>
   );

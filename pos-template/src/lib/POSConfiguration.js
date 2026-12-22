@@ -85,7 +85,7 @@ export class POSConfiguration {
       
       // Language & Localization
       language: configuration.language || 'fr',
-      timezone: configuration.timezone || 'Europe/Paris',
+      timezone: configuration.timezone || 'Africa/Tunis',
       
       // Advanced Features
       enableMultiLocation: configuration.enableMultiLocation || false,
@@ -443,10 +443,10 @@ export class POSConfiguration {
   static getInputClasses(config) {
     const formConfig = config.components?.forms || {};
     const styleMap = {
-      'default': 'border border-gray-300 rounded-md',
-      'rounded': 'border border-gray-300 rounded-full',
-      'underlined': 'border-0 border-b border-gray-300 rounded-none',
-      'filled': 'bg-gray-100 border border-gray-200 rounded-md',
+      'default': 'border border-border rounded-md',
+      'rounded': 'border border-border rounded-full',
+      'underlined': 'border-0 border-b border-border rounded-none',
+      'filled': 'bg-muted border border-border rounded-md',
       'outlined': 'border-2 border-primary rounded-md'
     };
     

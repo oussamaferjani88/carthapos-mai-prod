@@ -1,0 +1,1633 @@
+{
+  "chrome": {
+    "menu": "Menu",
+    "navLabel": "Navigation principale",
+    "nav": {
+      "dashboard": "Tableau de bord",
+      "sales": "Ventes",
+      "products": "Produits",
+      "inventory": "Stock",
+      "customers": "Clients",
+      "reports": "Rapports",
+      "settings": "Paramètres",
+      "users": "Utilisateurs",
+      "tables": "Tables",
+      "kitchen": "Cuisine",
+      "appointments": "Rendez-vous",
+      "services": "Services",
+      "caisse": "Caisse",
+      "suppliers": "Fournisseurs",
+      "loyalty": "Fidélité",
+      "takeaway": "À emporter",
+      "menu": "Menus"
+    },
+    "comingSoon": "Bientôt disponible",
+    "shield": "Licence active",
+    "systemOnline": "Système en ligne",
+    "userName": "Admin Principal",
+    "roleAdmin": "admin",
+    "poweredBy": "Propulsé par POS System",
+    "versionLabel": "Version {{version}}",
+    "online": "En ligne",
+    "systemOffline": "Hors ligne",
+    "userMenu": {
+      "lock": "Verrouiller",
+      "switchUser": "Changer d’utilisateur",
+      "logout": "Se déconnecter"
+    }
+  },
+  "demo": {
+    "clientNone": "Aucun client sélectionné",
+    "tillOpen": "Caisse ouverte",
+    "tillClosed": "Caisse fermée",
+    "tillOpening": "Fonds de caisse",
+    "tillCash": "Espèces",
+    "tillCard": "Carte",
+    "noticeOutOfStock": "Produit en rupture de stock",
+    "noticeStockLimit": "Stock insuffisant",
+    "noticeInvalidQuantity": "Quantité invalide",
+    "noticeEmptyCart": "Le panier est vide",
+    "noticeHoldLimit": "Trop de tickets en attente",
+    "noticeNoHeld": "Aucun ticket en attente",
+    "noticeSentToKitchen": "Commande envoyée en cuisine",
+    "noticeNothingToSend": "Tout est déjà parti en cuisine",
+    "noticeSplitPaid": "Addition divisée : deux paiements enregistrés"
+  },
+  "shell": {
+    "title": "Éditeur visuel",
+    "subtitle": "Composez la disposition de votre POS",
+    "loading": "Chargement de l’éditeur…",
+    "openLeftPanel": "Ouvrir le panneau",
+    "openRightPanel": "Ouvrir l’inspecteur",
+    "closePanel": "Fermer le panneau",
+    "drawersHint": "Écran étroit : les panneaux deviennent des tiroirs.",
+    "leftPanel": "Panneau gauche",
+    "rightPanel": "Inspecteur",
+    "cancel": "Annuler",
+    "confirm": "Confirmer",
+    "close": "Fermer",
+    "focusToggle": "Afficher ou masquer les panneaux"
+  },
+  "rail": {
+    "label": "Sections de l’éditeur",
+    "pages": "Pages",
+    "widgets": "Mise en page",
+    "templates": "Modèle et thème",
+    "brand": "Enseigne",
+    "theme": "Thème",
+    "pagesHint": "Les pages de la caisse et leurs réglages",
+    "widgetsHint": "Menu de la caisse et blocs à ajouter",
+    "templatesHint": "Le style, les couleurs, clair ou sombre",
+    "brandHint": "Nom, logo et coordonnées",
+    "themeHint": "Couleurs, typographie, effets",
+    "appearance": "Marque",
+    "appearanceHint": "Nom, logo, coordonnées et finitions",
+    "sale": "Écran de caisse",
+    "saleHint": "L’écran de vente et ses réglages",
+    "dashboard": "Tableau",
+    "dashboardHint": "Les cartes du tableau de bord"
+  },
+  "topbar": {
+    "undo": "Annuler",
+    "redo": "Rétablir",
+    "undoLabel": "Annuler : {{action}}",
+    "redoLabel": "Rétablir : {{action}}",
+    "preview": "Essayer la caisse",
+    "save": "Terminer le design",
+    "saving": "Enregistrement…",
+    "back": "Retour",
+    "device": "Appareil",
+    "deviceCompact": "Compact",
+    "deviceStandard": "Standard",
+    "deviceWide": "Large",
+    "edit": "Éditer",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "previewAs": "Voir en tant que",
+    "savedStatus": "Enregistré",
+    "unsavedStatus": "Modifications non enregistrées",
+    "projectName": "Nom du projet",
+    "more": "Plus d’actions",
+    "fit": "Ajuster",
+    "exitPreview": "Retour à l’édition",
+    "zoomLevel": "Niveau de zoom",
+    "previewAsUser": "Utilisateur"
+  },
+  "pageSettings": {
+    "title": "Paramètres de la page",
+    "name": "Nom de la page",
+    "deletePage": "Supprimer la page",
+    "deletePageConfirm": "Supprimer la page « {{name}} » ?",
+    "lastPageWarning": "Impossible de supprimer la dernière page.",
+    "gridGap": "Espace entre les blocs",
+    "background": "Arrière-plan de la page",
+    "pageIds": {
+      "dashboard": "Tableau de bord",
+      "sales": "Ventes",
+      "products": "Produits",
+      "inventory": "Inventaire",
+      "takeaway": "A emporter",
+      "customers": "Clients",
+      "loyalty": "Fidelite",
+      "tables": "Tables",
+      "kitchen": "Cuisine",
+      "menu": "Menu",
+      "appointments": "Rendez-vous",
+      "services": "Prestations",
+      "payment-advanced": "Paiement avance",
+      "gift-cards": "Cartes cadeaux",
+      "prescription": "Ordonnances",
+      "production": "Production",
+      "suppliers": "Fournisseurs",
+      "user-management": "Utilisateurs",
+      "reports": "Rapports",
+      "settings": "Parametres",
+      "hardware": "Equipement"
+    },
+    "nameError": "Le nom doit contenir entre 1 et 80 caractères.",
+    "gaps": {
+      "tight": "Serré",
+      "normal": "Normal",
+      "airy": "Aéré"
+    },
+    "exactGap": "Espace exact, en pixels",
+    "gapError": "Saisissez un nombre entier entre 0 et {{max}}."
+  },
+  "panels": {
+    "comingSoon": "{{name}} arrive dans une phase ultérieure.",
+    "widgetsTitle": "Bibliothèque de widgets",
+    "widgetsHint": "Cliquez sur un élément pour l’ajouter, ou glissez-le sur votre écran.",
+    "templatesTitle": "Modèles",
+    "templatesHint": "Remplacez cette page par une mise en page adaptée à votre métier.",
+    "brandTitle": "Enseigne",
+    "brandHint": "Nom commercial, logo, devise et langue.",
+    "themeTitle": "Thème",
+    "themeHint": "Couleurs, typographie, formes et effets."
+  },
+  "palette": {
+    "title": "Éléments",
+    "search": "Rechercher un élément",
+    "empty": "Aucun widget ne correspond",
+    "categories": {
+      "dashboard": "Tableau de bord",
+      "structure": "Structure",
+      "sales": "Vente",
+      "operations": "Exploitation",
+      "insight": "Pilotage",
+      "content": "Contenu"
+    },
+    "headerBar": {
+      "name": "Barre d’en-tête",
+      "description": "Logo, titre et actions principales"
+    },
+    "navBar": {
+      "name": "Barre de navigation",
+      "description": "Navigation principale du POS"
+    },
+    "productGrid": {
+      "name": "Grille de produits",
+      "description": "Grille des produits du catalogue"
+    },
+    "categoryBar": {
+      "name": "Barre de catégories",
+      "description": "Filtres de catégories de produits"
+    },
+    "searchBarcode": {
+      "name": "Recherche / code-barres",
+      "description": "Recherche texte et scan de code-barres"
+    },
+    "cart": {
+      "name": "Panier",
+      "description": "Lignes du panier et totaux"
+    },
+    "paymentPad": {
+      "name": "Pavé de paiement",
+      "description": "Grille des moyens de paiement"
+    },
+    "quickActions": {
+      "name": "Actions rapides",
+      "description": "Raccourcis de la caisse"
+    },
+    "orderQueue": {
+      "name": "File de commandes",
+      "description": "File d’attente de la cuisine"
+    },
+    "tableMap": {
+      "name": "Plan de tables",
+      "description": "Plan des tables de la salle"
+    },
+    "kpiTile": {
+      "name": "Indicateur",
+      "description": "Chiffre clé cliquable"
+    },
+    "customerPanel": {
+      "name": "Fiche client",
+      "description": "Recherche et résumé client"
+    },
+    "entityTable": {
+      "name": "Liste d'enregistrements",
+      "description": "Tableau des rendez-vous, services, fournisseurs, utilisateurs ou transactions"
+    },
+    "recordCards": {
+      "name": "Fiches détaillées",
+      "description": "Ordonnances ou ordres de production, chacun avec ses propres lignes"
+    },
+    "productCards": {
+      "name": "Fiches produits",
+      "description": "Catalogue en grille de fiches, avec stock et marge"
+    },
+    "pieChart": {
+      "name": "Graphique circulaire",
+      "description": "Un donut avec légende, par catégorie ou moyen de paiement"
+    },
+    "menuCards": {
+      "name": "Fiches de menu",
+      "description": "Grille d'accueil de fiches de section, icône, titre et description"
+    },
+    "clockDate": {
+      "name": "Horloge et date",
+      "description": "Heure et date actuelles"
+    },
+    "logoImage": {
+      "name": "Logo",
+      "description": "Logo de l’enseigne"
+    },
+    "textBlock": {
+      "name": "Bloc de texte",
+      "description": "Titre ou message libre"
+    },
+    "spacer": {
+      "name": "Espaceur",
+      "description": "Séparation visuelle"
+    },
+    "greetingHeader": {
+      "name": "Bandeau d’accueil",
+      "description": "Salutation, date et statut de caisse"
+    },
+    "keyValueCard": {
+      "name": "Résumé",
+      "description": "Résumé en lignes clé-valeur"
+    },
+    "rankedList": {
+      "name": "Palmarès",
+      "description": "Meilleures ventes classées"
+    },
+    "revenuePanel": {
+      "name": "Graphique de revenus",
+      "description": "Histogramme du chiffre d’affaires par période"
+    },
+    "recentTransactions": {
+      "name": "Transactions récentes",
+      "description": "Les dernières ventes enregistrées"
+    },
+    "blocked": {
+      "module": "Non inclus dans cette licence",
+      "singleton": "Déjà présent sur cette page"
+    },
+    "allCategories": "Tout",
+    "categoriesLabel": "Catégories",
+    "usersTable": {
+      "name": "Utilisateurs",
+      "description": "Les comptes du POS, leurs rôles et leurs permissions"
+    },
+    "stockTable": {
+      "name": "Gestion du stock",
+      "description": "Liste des produits avec leurs quantités, seuils et statut de stock"
+    }
+  },
+  "inspector": {
+    "title": "Propriétés",
+    "noSelection": "Sélectionnez un widget pour voir ses propriétés",
+    "tabsPlaceholder": "Les onglets de propriétés arrivent en phase 4.",
+    "locked": "Ce widget ne peut pas être déplacé",
+    "required": "Ce widget est obligatoire",
+    "suspended": "Module non activé sur cette licence",
+    "props": {
+      "align": "Alignement du texte",
+      "altText": "Texte alternatif",
+      "body": "Corps du texte",
+      "columns": "Produits par ligne",
+      "dataset": "Données affichées",
+      "defaultPeriod": "Période à l’ouverture",
+      "fit": "Ajustement de l’image",
+      "glyph": "Icône",
+      "greeting": "Formule de salutation",
+      "heading": "Titre",
+      "icon": "Icône",
+      "isCurrency": "Afficher la devise",
+      "item": "Libellé",
+      "items": "Actions rapides",
+      "label": "Nom",
+      "maxCards": "Fiches",
+      "maxItems": "Nombre à montrer",
+      "maxRows": "Nombre de lignes",
+      "metric": "Chiffre à montrer",
+      "placeholder": "Texte de la recherche",
+      "position": "Position",
+      "quickActions": "Boutons rapides",
+      "showAppTitle": "Afficher le titre de l’application",
+      "showAutoPrint": "Afficher l’impression auto",
+      "showBusinessName": "Afficher le nom de l’entreprise",
+      "showClock": "Afficher l’heure",
+      "showCurrency": "Afficher la devise",
+      "showDate": "Afficher la date",
+      "showDelta": "Comparer avec hier",
+      "showEmptyState": "Afficher l’état vide",
+      "showGlyphs": "Afficher les icônes",
+      "showGrid": "Afficher la grille",
+      "showLabels": "Afficher les libellés",
+      "showLoyalty": "Afficher les points de fidélité",
+      "showOperators": "Afficher les opérateurs",
+      "showOutOfStock": "Montrer les produits épuisés",
+      "showPaymentPills": "Afficher les pastilles de paiement",
+      "showPrices": "Afficher les prix",
+      "showRestock": "Afficher les boutons de réapprovisionnement",
+      "showScanButton": "Afficher le bouton de scan",
+      "showHeader": "Afficher le titre et les chiffres",
+      "showSearch": "Afficher la recherche",
+      "showSeats": "Afficher les places",
+      "showSeconds": "Afficher les secondes",
+      "showStatus": "Afficher le statut",
+      "showTimer": "Afficher le minuteur",
+      "showTotal": "Afficher le total",
+      "showTotals": "Afficher les totaux",
+      "showVisits": "Afficher le nombre de visites",
+      "source": "Ce qu’elle résume",
+      "statusChip": "Afficher le statut",
+      "statusLabel": "Texte du statut",
+      "subtitle": "Sous-titre",
+      "tint": "Couleur de l’icône",
+      "title": "Titre",
+      "tone": "Couleur du chiffre",
+      "value": "Valeur",
+      "variant": "Disposition",
+      "designVariant": "Apparence du bloc",
+      "photoSize": "Taille des photos",
+      "buttonShape": "Forme des boutons",
+      "showStock": "Afficher le stock restant"
+    },
+    "controls": {
+      "addItem": "Ajouter un élément",
+      "removeItem": "Supprimer l’élément",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "emptyList": "Aucun élément",
+      "itemNumber": "Élément {{number}}",
+      "chooseIcon": "Choisir une icône",
+      "currentValue": "Valeur actuelle",
+      "reset": "Réinitialiser",
+      "sliderFor": "Curseur pour {{label}}",
+      "moreIcons": "Plus d’icônes",
+      "fewerIcons": "Moins d’icônes",
+      "iconNumber": "Icône {{number}}"
+    },
+    "errors": {
+      "required": "Ce champ est obligatoire.",
+      "notANumber": "Saisissez un nombre.",
+      "notAnInteger": "Saisissez un nombre entier.",
+      "belowMinimum": "Le minimum est {{limit}}.",
+      "aboveMaximum": "Le maximum est {{limit}}.",
+      "tooLong": "Utilisez au maximum {{limit}} caractères.",
+      "notAnOption": "Choisissez parmi les options disponibles.",
+      "notARole": "Choisissez un rôle de couleur du thème.",
+      "notAnIcon": "Choisissez une icône dans la liste.",
+      "notAList": "Ce champ attend une liste de valeurs texte.",
+      "listTooLong": "Utilisez au maximum {{limit}} éléments.",
+      "listItemTooLong": "Chaque élément est limité à {{limit}} caractères.",
+      "unsupportedControl": "Cette propriété n’est pas encore modifiable."
+    },
+    "common": {
+      "edited": "{{field}} mis à jour",
+      "unchanged": "{{field}} inchangé"
+    },
+    "breakpoints": {
+      "desktop": "Ordinateur",
+      "tablet": "Tablette",
+      "mobile": "Mobile"
+    },
+    "alignment": {
+      "left": "Gauche",
+      "center": "Centre",
+      "right": "Droite"
+    },
+    "roles": {
+      "primary": "Couleur principale",
+      "secondary": "Couleur secondaire",
+      "accent": "Accent",
+      "background": "Fond de page",
+      "text": "Texte",
+      "muted": "Texte discret",
+      "cardBackground": "Fond de carte",
+      "cardBorder": "Bordure de carte"
+    },
+    "tints": {
+      "primary": "Primaire",
+      "green": "Vert",
+      "blue": "Bleu",
+      "purple": "Violet",
+      "teal": "Turquoise",
+      "yellow": "Jaune",
+      "red": "Rouge"
+    },
+    "close": "Fermer les propriétés",
+    "card": {
+      "style": "Style",
+      "size": "Taille",
+      "width": "Largeur",
+      "height": "Hauteur",
+      "shorter": "Moins haut",
+      "taller": "Plus haut",
+      "content": "Ce qu’elle montre",
+      "look": "Couleurs et forme",
+      "sizes": {
+        "small": "Petite",
+        "medium": "Moyenne",
+        "large": "Grande",
+        "larger": "Très grande",
+        "full": "Toute la largeur"
+      },
+      "hiddenForSome": "Cette carte est cachée à certains moments ou pour certaines personnes. Les droits de chacun se règlent maintenant dans la page Utilisateurs de la caisse.",
+      "showToAll": "La montrer tout le temps",
+      "allStyles": "Voir les {{count}} styles",
+      "fewerStyles": "Voir moins de styles"
+    },
+    "sizes": {
+      "small": "Petite",
+      "medium": "Moyenne",
+      "large": "Grande"
+    },
+    "buttonShapes": {
+      "theme": "Du style",
+      "square": "Carrés",
+      "rounded": "Arrondis",
+      "pill": "Ovales"
+    }
+  },
+  "tokens": {
+    "title": "Jetons de design",
+    "color": "Couleurs",
+    "typography": "Typographie",
+    "shape": "Formes",
+    "nav": "Navigation",
+    "shell": "Gabarit",
+    "motion": "Effets",
+    "controls": "Contrôles",
+    "surfaces": "Surfaces"
+  },
+  "canvas": {
+    "emptyPage": "Cette page est vide",
+    "emptyPageHint": "Ajoutez un widget depuis la bibliothèque pour commencer",
+    "addWidget": "Ajouter un widget",
+    "staysInSection": "Cette carte reste dans sa section"
+  },
+  "status": {
+    "unsaved": "Modifications non enregistrées",
+    "saved": "Enregistré",
+    "savedAt": "Enregistré à",
+    "draftRestored": "Brouillon local restauré",
+    "draftDiscarded": "Brouillon local ignoré",
+    "invalidDocument": "Document de disposition invalide, valeurs par défaut appliquées",
+    "importedVersions": "Document mis à niveau depuis la version"
+  },
+  "a11y": {
+    "canvas": "Zone de disposition",
+    "selected": "Widget sélectionné",
+    "dragHandle": "Poignée de déplacement",
+    "resizeHandle": "Poignée de redimensionnement"
+  },
+  "widgets": {
+    "error": {
+      "title": "Ce widget n’a pas pu s’afficher ({{widget}})",
+      "hint": "Son emplacement est conservé pour que le reste de la mise en page reste intact."
+    },
+    "headerBar": {
+      "name": "Barre d’en-tête"
+    },
+    "navBar": {
+      "name": "Barre de navigation"
+    },
+    "productGrid": {
+      "name": "Grille de produits",
+      "empty": "Aucun produit disponible",
+      "outOfStock": "Rupture de stock",
+      "lowStock": "Stock faible"
+    },
+    "categoryBar": {
+      "name": "Catégories"
+    },
+    "searchBarcode": {
+      "name": "Recherche / code-barres",
+      "placeholder": "Rechercher un produit ou scanner un code-barres",
+      "scan": "Scanner",
+      "hint": "Code-barres F2",
+      "status": "Caisse ouverte",
+      "statusClosed": "Caisse fermée"
+    },
+    "cart": {
+      "name": "Panier en cours",
+      "empty": "Le panier est vide",
+      "emptyHint": "Cliquez sur un produit",
+      "title": "Commande",
+      "waiting": "Attente",
+      "autoPrint": "Impression auto",
+      "clear": "Vider",
+      "subtotal": "Sous-total",
+      "tax": "TVA",
+      "total": "Total",
+      "pay": "Encaisser",
+      "discount": "Remise",
+      "hold": "Mettre le ticket en attente",
+      "recall": "Rappeler un ticket",
+      "removeLine": "Retirer",
+      "increase": "Augmenter la quantité",
+      "decrease": "Diminuer la quantité",
+      "receipt": {
+        "title": "Reçu",
+        "time": "Heure",
+        "cash": "Espèces",
+        "card": "Carte",
+        "total": "Total",
+        "other": "Autre",
+        "splitInto": "Payé en {{times}} fois : {{parts}}",
+        "number": "N°",
+        "received": "Reçu",
+        "change": "Rendu",
+        "tax": "dont TVA",
+        "discount": "Remise",
+        "cashier": "Caissier"
+      }
+    },
+    "paymentPad": {
+      "name": "Paiement",
+      "due": "Montant dû",
+      "title": "Pavé numérique",
+      "error": "Erreur",
+      "historyBody": "Les ventes de la journée",
+      "historyEmpty": "Aucune vente",
+      "refund": "Rembourser",
+      "quickClient": "Client",
+      "quickHistory": "Historique",
+      "quickCalc": "Calc",
+      "quickTill": "Caisse",
+      "quickOrder": "Commande",
+      "quickHide": "Masquer",
+      "quickClose": "Fermer"
+    },
+    "quickActions": {
+      "name": "Actions rapides"
+    },
+    "orderQueue": {
+      "name": "File des commandes",
+      "empty": "Aucune commande en attente",
+      "summary": "{{count}} tickets en file",
+      "title": "Cuisine",
+      "columns": {
+        "pending": "En attente",
+        "preparing": "En cours",
+        "ready": "Prêt"
+      },
+      "actions": {
+        "pending": "Commencer",
+        "preparing": "Prêt",
+        "ready": "Servi"
+      }
+    },
+    "tableMap": {
+      "name": "Tables",
+      "manage": "Gérer",
+      "views": {
+        "floor": "Plan",
+        "list": "Liste",
+        "reservations": "Réservations",
+        "stats": "Statistiques"
+      },
+      "table": "Table {{table}}",
+      "seats": "places",
+      "seatCount_one": "{{count}} place",
+      "seatCount_other": "{{count}} places",
+      "allZones": "Toutes",
+      "emptyZone": "Aucune table dans cette zone",
+      "total": "Total",
+      "roomTitle": "La salle",
+      "pickTable": "Touchez une table pour voir sa commande",
+      "currentOrder": "Commande en cours",
+      "noOrder": "Table libre, aucune commande",
+      "orderMeta_one": "{{count}} couvert · depuis {{time}} · {{waiter}}",
+      "orderMeta_other": "{{count}} couverts · depuis {{time}} · {{waiter}}",
+      "addItems": "Ajouter des articles",
+      "move": "Changer de table",
+      "split": "Diviser",
+      "pay": "Encaisser {{amount}}",
+      "reserve": "Réserver",
+      "openTable": "Prendre la commande",
+      "kitchen": {
+        "preparing": "En préparation",
+        "ready": "Prêt à servir"
+      },
+      "status": {
+        "free": "Libre",
+        "busy": "Occupée",
+        "bill": "Addition demandée",
+        "reserved": "Réservée",
+        "cleaning": "À nettoyer",
+        "out": "Hors service"
+      }
+    },
+    "kpiTile": {
+      "name": "Indicateur",
+      "trend": {
+        "up": "en hausse",
+        "down": "en baisse",
+        "flat": "inchangé"
+      }
+    },
+    "customerPanel": {
+      "name": "Clients",
+      "empty": "Aucun client associé",
+      "visits": "visites"
+    },
+    "clockDate": {
+      "name": "Heure"
+    },
+    "logoImage": {
+      "name": "Logo",
+      "fallbackAlt": "Logo de l’établissement"
+    },
+    "textBlock": {
+      "name": "Bloc de texte",
+      "previewHeading": "Suggestions du jour",
+      "previewBody": "Demandez l’équipe pour la carte du jour. Les allergènes sont affichés au comptoir et notre cuisine peut adapter la plupart des plats sur demande."
+    },
+    "spacer": {
+      "name": "Espace"
+    },
+    "greetingHeader": {
+      "name": "Bandeau d’accueil",
+      "greeting": "Bonjour !",
+      "tillOpen": "Caisse ouverte",
+      "tillClosed": "Caisse fermée"
+    },
+    "keyValueCard": {
+      "name": "Fiche clé-valeur",
+      "tillOpen": "Caisse ouverte",
+      "tillClosed": "Caisse fermée"
+    },
+    "rankedList": {
+      "name": "Palmarès",
+      "title": "Meilleures ventes",
+      "soldCount": "{{count}} vendus",
+      "empty": "Aucune vente aujourd’hui"
+    },
+    "revenuePanel": {
+      "name": "Graphique des revenus",
+      "title": "Revenus",
+      "subtitle": "Evolution du chiffre d’affaires",
+      "chartLabel": "Graphique du chiffre d’affaires"
+    },
+    "recentTransactions": {
+      "name": "Transactions récentes",
+      "title": "Transactions récentes",
+      "subtitle": "Les 5 dernières ventes",
+      "salesCount": "{{total}} vente(s)",
+      "itemsCount": "{{total}} article(s)",
+      "columns": {
+        "id": "#",
+        "time": "Heure",
+        "items": "Articles",
+        "payment": "Paiement",
+        "amount": "Montant"
+      },
+      "payment": {
+        "card": "Carte",
+        "cash": "Espèces",
+        "other": "Autre"
+      },
+      "empty": "Aucune vente pour l’instant"
+    },
+    "stockTable": {
+      "name": "Gestion du stock",
+      "description": "Liste des produits avec leurs quantités, seuils et statut de stock",
+      "searchPlaceholder": "Rechercher un produit",
+      "filterCategory": "Filtrer par catégorie",
+      "allCategories": "Toutes les catégories",
+      "setQuantity": "Définir la quantité",
+      "columnProduct": "Produit",
+      "columnCategory": "Famille",
+      "columnStock": "Stock",
+      "columnThreshold": "Min",
+      "columnValue": "Valeur",
+      "columnStatus": "Statut",
+      "statusOk": "Disponible",
+      "statusLow": "Stock faible",
+      "statusOut": "Rupture",
+      "restock": "Réapprovisionner",
+      "rupture": "Rupture",
+      "increase": "Augmenter le stock",
+      "decrease": "Réduire le stock"
+    },
+    "entityTable": {
+      "name": "Liste d'enregistrements",
+      "empty": "Aucun enregistrement",
+      "columnTime": "Heure",
+      "columnClient": "Client",
+      "columnService": "Service",
+      "columnDuration": "Durée",
+      "columnPrice": "Prix",
+      "columnStatus": "Statut",
+      "columnCategory": "Catégorie",
+      "columnSupplier": "Fournisseur",
+      "columnContact": "Contact",
+      "columnEmail": "Email",
+      "columnPhone": "Téléphone",
+      "columnUsername": "Identifiant",
+      "columnFullName": "Nom complet",
+      "columnRole": "Rôle",
+      "columnLastLogin": "Dernière connexion",
+      "columnReference": "Référence",
+      "columnAmount": "Montant",
+      "columnMethod": "Méthode",
+      "columnDate": "Date",
+      "columnCardCode": "Code carte",
+      "columnType": "Type",
+      "columnDescription": "Description",
+      "columnItem": "Article",
+      "columnProduct": "Produit",
+      "columnSales": "Ventes",
+      "columnRevenue": "Revenu",
+      "columnLevel": "Niveau",
+      "columnVisits": "Visites",
+      "columnSpent": "Total dépensé",
+      "columnPoints": "Points",
+      "columnBarcode": "Code-barres",
+      "columnStock": "Stock"
+    },
+    "recordCards": {
+      "name": "Fiches détaillées",
+      "empty": "Aucun enregistrement",
+      "linesHeadingPrescriptions": "Médicaments prescrits :",
+      "linesHeadingProduction": "Ingrédients :",
+      "total": "Total :"
+    },
+    "productCards": {
+      "name": "Fiches produits",
+      "empty": "Aucun produit",
+      "cost": "Coût",
+      "statusLow": "Stock faible",
+      "statusOut": "Rupture",
+      "sortBy": "Trier par"
+    },
+    "pieChart": {
+      "name": "Graphique circulaire",
+      "empty": "Aucune donnée"
+    },
+    "menuCards": {
+      "name": "Fiches de menu",
+      "empty": "Aucune section",
+      "searchPlaceholder": "Rechercher un paramètre..."
+    },
+    "disabled": "Le module « {{module}} » n’est pas activé pour cette licence",
+    "galleryName": "Galerie des widgets",
+    "galleryPalette": "Palette",
+    "gallerySize": "Taille",
+    "variants": {
+      "inStock": "En stock",
+      "orderNumber": "Commande n° {{number}}",
+      "dineIn": "Sur place",
+      "takeaway": "À emporter",
+      "chargeTotal": "Encaisser {{total}}",
+      "amount": "Montant",
+      "backToActions": "Actions",
+      "vsYesterday": "{{delta}} vs hier",
+      "tableCovers_one": "Table {{table}} · {{count}} couvert",
+      "tableCovers_other": "Table {{table}} · {{count}} couverts",
+      "courseStarters": "Entrées",
+      "courseMains": "Plats",
+      "courseDesserts": "Desserts",
+      "courseDrinks": "Boissons",
+      "sent": "Envoyé en cuisine",
+      "toSend_one": "{{count}} à envoyer",
+      "toSend_other": "{{count}} à envoyer",
+      "addNote": "Ajouter une note",
+      "note": "Note",
+      "notePlaceholder": "Sans oignons, bien cuit…",
+      "noteDialogTitle": "Note pour {{name}}",
+      "noteDialogBody": "La cuisine la verra sur le bon de commande. Laissez vide pour la retirer.",
+      "tableDialogTitle": "Table et couverts",
+      "tableDialogBody": "La table de cette commande et le nombre de convives.",
+      "tableNumber": "Numéro de table",
+      "covers": "Couverts",
+      "save": "Valider",
+      "sendToKitchen": "Envoyer en cuisine",
+      "allSent": "Tout est en cuisine",
+      "split": "Diviser",
+      "payTotal": "Payer {{total}}",
+      "discount": "Remise",
+      "discountOn": "Remise de {{percent}} % appliquée",
+      "discountOff": "Remise retirée",
+      "table": "Table",
+      "offer": "Offrir",
+      "offered": "Offert : {{name}}",
+      "cancelOrder": "Annuler",
+      "orderCancelled": "Commande annulée",
+      "keypad": "Pavé numérique",
+      "add": "Ajouter",
+      "more": "Plus",
+      "toCollect": "À encaisser",
+      "itemCount_one": "{{count}} article",
+      "itemCount_other": "{{count}} articles",
+      "notAvailable": "Non disponible sur cette caisse",
+      "inTicket_one": "{{count}} dans le ticket",
+      "inTicket_other": "{{count}} dans le ticket",
+      "comptoirCash": "Espèces",
+      "comptoirCard": "Carte",
+      "comptoirHold": "En attente",
+      "comptoirClear": "Vider",
+      "comptoirVatIncluded": "dont TVA",
+      "comptoirTable": "Table {{table}} · sur place",
+      "comptoirTakeaway": "Sans table",
+      "chooseTable": "Choisir une table",
+      "comptoirArticles_one": "{{count}} article",
+      "comptoirArticles_other": "{{count}} articles",
+      "comptoirOther": "Autre",
+      "stockLeft": "{{count}} en stock"
+    },
+    "usersTable": {
+      "name": "Utilisateurs",
+      "title": "Utilisateurs",
+      "searchPlaceholder": "Rechercher un utilisateur…",
+      "add": "Ajouter un utilisateur",
+      "roleCounts": "Nombre d’utilisateurs par rôle",
+      "columns": {
+        "user": "Utilisateur",
+        "email": "Email",
+        "role": "Rôle",
+        "status": "Statut",
+        "permissions": "Permissions",
+        "actions": "Actions"
+      },
+      "empty": "Aucun utilisateur ne correspond à la recherche",
+      "protected": "Protégé",
+      "you": "vous",
+      "active": "Actif",
+      "inactive": "Désactivé",
+      "allRights": "Tous les droits",
+      "permissionCount_one": "{{count}} permission",
+      "permissionCount_other": "{{count}} permissions",
+      "edit": "Modifier",
+      "deactivate": "Désactiver",
+      "reactivate": "Réactiver",
+      "delete": "Supprimer",
+      "deleteTitle": "Supprimer « {{name}} » ?",
+      "deleteBody": "Ce compte ne pourra plus se connecter à la caisse.",
+      "cancel": "Annuler",
+      "dialogAddTitle": "Ajouter un utilisateur",
+      "dialogEditTitle": "Modifier « {{name}} »",
+      "dialogBody": "Nom, email et rôle, puis les permissions par module. Le rôle applique ses permissions par défaut.",
+      "fieldName": "Nom",
+      "fieldEmail": "Email",
+      "fieldRole": "Rôle",
+      "permissionsTitle": "Permissions",
+      "adminAllRights": "Les administrateurs ont tous les droits.",
+      "selectAll": "Tout sélectionner",
+      "clearAll": "Tout désélectionner",
+      "read": "Lecture",
+      "write": "Écriture",
+      "save": "Enregistrer"
+    },
+    "sales": {
+      "notices": {
+        "registerClosed": "Caisse fermée : ouvrez la caisse avant d’encaisser",
+        "insufficientStock": "Stock insuffisant : {{products}}",
+        "totalMismatch": "Total refusé : les prix ont changé, le ticket a été recalculé",
+        "insufficientPayment": "Montant reçu insuffisant",
+        "splitUnavailable": "Le paiement en plusieurs fois n’est pas disponible sur cette caisse",
+        "stillCooking": "Déjà en préparation, prévenez la cuisine : {{dishes}}",
+        "notSignedIn": "Session expirée : reconnectez-vous",
+        "notAuthorised": "Action non autorisée : permission « Point de vente » requise",
+        "failed": "La vente n’a pas pu être enregistrée : {{reason}}",
+        "refused": "Vente refusée : {{reason}}",
+        "held": "Ticket mis en attente",
+        "recalled": "Ticket repris",
+        "tableSaved": "Commande enregistrée sur la table {{table}}",
+        "catalogUnavailable": "Catalogue indisponible : {{reason}}",
+        "lineDropped": "{{products}} n'est plus proposé : la ligne a été retirée du ticket"
+      },
+      "cash": {
+        "title": "Paiement en espèces",
+        "due": "À payer",
+        "received": "Montant reçu",
+        "change": "Rendu",
+        "exact": "Montant exact",
+        "confirm": "Encaisser",
+        "cancel": "Annuler",
+        "short": "Montant insuffisant"
+      }
+    },
+    "stock": {
+      "deliveries": "Réceptions",
+      "countStock": "Compter le stock",
+      "notices": {
+        "belowZero": "Le stock ne peut pas descendre sous zéro",
+        "noThreshold": "Définissez d’abord un seuil d’alerte pour réapprovisionner",
+        "unknownProduct": "Article introuvable",
+        "notAuthorised": "Action non autorisée : permission « Gestion de stock » requise",
+        "failed": "La modification du stock a échoué : {{reason}}"
+      }
+    },
+    "orderType": {
+      "label": "Type de commande",
+      "dineIn": "Sur place",
+      "takeaway": "À emporter",
+      "delivery": "Livraison",
+      "addCustomer": "Nom et téléphone"
+    },
+    "ticketCustomer": {
+      "choose": "Choisir un client",
+      "remove": "Retirer le client",
+      "removeReward": "Retirer la récompense",
+      "points_one": "{{count}} point",
+      "points_other": "{{count}} points",
+      "rewards_one": "{{count}} récompense",
+      "rewards_other": "{{count}} récompenses",
+      "receipt": "{{name}} : +{{gained}} points, solde {{balance}}"
+    }
+  },
+  "mock": {
+    "all": "Tout",
+    "drinks": "Boissons",
+    "bakery": "Boulangerie",
+    "dishes": "Plats",
+    "desserts": "Desserts",
+    "navPositionTop": "En haut",
+    "navPositionLeft": "À gauche",
+    "fitContain": "Contenir",
+    "fitCover": "Remplir",
+    "variantStatusIcon": "Statut avec icônes",
+    "variantKeyValue": "Clé-valeur",
+    "variantStatus": "Statut",
+    "metricRevenue": "Ventes du jour",
+    "metricOrders": "Nombre de tickets",
+    "metricAverageTicket": "Panier moyen",
+    "metricProfit": "Bénéfice",
+    "metricClients": "Clients",
+    "metricLowStock": "Stock faible",
+    "metricTotalProducts": "Total produits",
+    "metricOutOfStock": "Produits épuisés",
+    "metricStockValue": "Valeur du stock",
+    "metricManual": "Choisir un chiffre",
+    "sourceInventory": "Le stock",
+    "sourceHealth": "État de la caisse et du matériel",
+    "sourceRegister": "La caisse",
+    "sourceManual": "Choisir",
+    "periodToday": "Aujourd’hui",
+    "periodWeek": "Semaine",
+    "periodMonth": "Mois",
+    "periodYear": "Année",
+    "monthJan": "Jan",
+    "monthFeb": "Fév",
+    "monthMar": "Mar",
+    "monthApr": "Avr",
+    "monthMay": "Mai",
+    "monthJun": "Juin",
+    "monthJul": "Juil",
+    "monthAug": "Août",
+    "monthSep": "Sep",
+    "monthOct": "Oct",
+    "monthNov": "Nov",
+    "monthDec": "Déc",
+    "dayMon": "Lun",
+    "dayTue": "Mar",
+    "dayWed": "Mer",
+    "dayThu": "Jeu",
+    "dayFri": "Ven",
+    "daySat": "Sam",
+    "daySun": "Dim",
+    "hour8": "8h",
+    "hour10": "10h",
+    "hour12": "12h",
+    "hour14": "14h",
+    "hour16": "16h",
+    "hour18": "18h",
+    "actionNewSale": "Nouvelle vente",
+    "actionOpenTill": "Ouvrir la caisse",
+    "actionDiscount": "Remise",
+    "actionPark": "Mettre en attente",
+    "actionRecall": "Rappeler",
+    "actionReport": "Rapport",
+    "navDashboard": "Accueil",
+    "navSales": "Ventes",
+    "navProducts": "Produits",
+    "navInventory": "Stock",
+    "navCustomers": "Clients",
+    "navKitchen": "Cuisine",
+    "payCash": "Espèces",
+    "payCard": "Carte",
+    "payMobile": "Mobile",
+    "payVoucher": "Bon",
+    "kpiSales": "Ventes du jour",
+    "kpiOrders": "Commandes",
+    "kpiBasket": "Panier moyen",
+    "kpiStock": "Stock faible",
+    "stateNew": "Nouvelle",
+    "statePreparing": "En préparation",
+    "stateReady": "Prête",
+    "stateLate": "En retard",
+    "datasetAppointments": "Rendez-vous",
+    "datasetServices": "Services",
+    "datasetSuppliers": "Fournisseurs",
+    "datasetUsers": "Utilisateurs",
+    "datasetPaymentTransactions": "Transactions de paiement",
+    "datasetGiftCardTransactions": "Transactions de cartes cadeaux",
+    "datasetMenuItems": "Articles du menu",
+    "datasetCustomers": "Clients",
+    "datasetLoyalty": "Fidélité",
+    "datasetBarcodes": "Codes-barres",
+    "datasetTopProducts": "Meilleures ventes",
+    "cardsDatasetPrescriptions": "Ordonnances",
+    "cardsDatasetProduction": "Ordres de production",
+    "pieDatasetCategories": "Catégories",
+    "pieDatasetPaymentMethods": "Moyens de paiement",
+    "metricCovers": "Couverts",
+    "metricTablesOpen": "Tables ouvertes"
+  },
+  "templates": {
+    "title": "Modèles par secteur",
+    "hint": "Remplace la mise en page de la page courante. Vous pouvez annuler.",
+    "apply": "Appliquer ce modèle",
+    "confirmTitle": "Remplacer la mise en page de « {{page}} » ?",
+    "confirmBody": "Les widgets actuellement sur cette page seront remplacés. Vous pourrez annuler ensuite.",
+    "applied": "Modèle appliqué",
+    "requiresPage": "Créez d’abord une page",
+    "bySector": {
+      "restaurant": "Restaurant",
+      "cafe": "Café",
+      "retail": "Commerce",
+      "grocery": "Supérette",
+      "services": "Services",
+      "pharmacy": "Pharmacie"
+    },
+    "description": {
+      "cafe": "Vente rapide au comptoir avec un grand pavé de paiement",
+      "grocery": "Catalogue dense avec les indicateurs de stock",
+      "pharmacy": "Comptoir, paiement et indicateurs clés",
+      "restaurant": "Service au comptoir, file cuisine et plan de salle",
+      "retail": "Catalogue, panier et paiement sur un seul écran",
+      "services": "Rendez-vous et fiches clients"
+    }
+  },
+  "pages": {
+    "title": "Pages",
+    "hint": "Choisissez la page à régler.",
+    "switchTo": "Modifier « {{name}} »",
+    "current": "Page courante",
+    "pageCount": "{{count}} pages"
+  },
+  "layers": {
+    "suspended": "Module non inclus dans la licence"
+  },
+  "problems": {
+    "outOfBounds": "Ce widget ne rentre pas ici.",
+    "belowMinSize": "Ce widget ne peut pas être aussi petit.",
+    "aboveMaxSize": "Ce widget ne peut pas être aussi grand.",
+    "zeroSize": "Un widget occupe au moins une cellule.",
+    "notOnBreakpoint": "Ce widget n'a pas de mise en page pour cet écran.",
+    "notAllowedOnPage": "Ce widget ne peut pas aller sur cette page.",
+    "duplicateSingleton": "Ce widget ne peut figurer qu'une seule fois sur la page.",
+    "unresolvedOverlap": "Un autre élément occupe déjà cette place.",
+    "deleteRequired": "Ce widget est obligatoire et ne peut pas être supprimé.",
+    "lockRequired": "Cette page est verrouillée, ses widgets ne peuvent pas être verrouillés ou déverrouillés.",
+    "unlockRequired": "Déverrouillez la page avant de modifier les widgets.",
+    "copyFromEmpty": "Cet écran n'a pas encore de mise en page à copier."
+  },
+  "styleTab": {
+    "inherit": "Comme le thème",
+    "mixed": "Mixte",
+    "customHex": "Autre couleur",
+    "hexInput": "Couleur personnalisée hexadécimale",
+    "hexHint": "Hexadécimal strict uniquement : #rgb, #rgba, #rrggbb ou #rrggbbaa.",
+    "textColor": "Texte",
+    "backgroundColor": "Fond",
+    "radius": "Coins, en pixels",
+    "more": "Plus de réglages",
+    "moreSet": "{{count}} réglé(s)",
+    "shape": "Coins",
+    "shapes": {
+      "theme": "Thème",
+      "square": "Carré",
+      "rounded": "Arrondi",
+      "veryRounded": "Très arrondi"
+    },
+    "shadow": "Ombre",
+    "padding": "Marge intérieure",
+    "fontWeight": "Épaisseur du texte",
+    "textAlign": "Alignement du texte",
+    "align": {
+      "left": "Gauche",
+      "center": "Centre",
+      "right": "Droite"
+    },
+    "rejected": {
+      "hostile": "Couleur hexadécimale non valide. Rôle du thème ou hexadécimal strict uniquement."
+    },
+    "shadowLevel": {
+      "none": "Aucune",
+      "light": "Légère",
+      "medium": "Moyenne",
+      "large": "Grande",
+      "heavy": "Forte"
+    },
+    "hexOf": "{{field}}, code exact",
+    "weights": {
+      "300": "Fin",
+      "400": "Normal",
+      "500": "Moyen",
+      "600": "Demi-gras",
+      "700": "Gras",
+      "800": "Très gras"
+    }
+  },
+  "roles": {
+    "superadmin": "Super admin",
+    "admin": "Administrateur",
+    "manager": "Manager",
+    "cashier": "Caissier"
+  },
+  "orderTypes": {
+    "dine-in": "Sur place",
+    "takeaway": "À emporter",
+    "delivery": "Livraison"
+  },
+  "visibility": {
+    "hiddenBadge": "Masqué en aperçu"
+  },
+  "brand": {
+    "name": "Nom commercial",
+    "namePlaceholder": "ex. Chez Amine",
+    "nameError": "Un nom commercial est requis (80 caractères max).",
+    "appTitle": "Titre de l’application",
+    "appTitlePlaceholder": "ex. Chez Amine POS",
+    "appTitleHint": "Titre affiché dans la fenêtre et le lanceur du POS.",
+    "logo": "Logo",
+    "logoAdd": "Choisir un fichier",
+    "logoRemove": "Retirer",
+    "logoPreview": "Logo actuel",
+    "logoHint": "Accepté : {{formats}}. 600 Ko max.",
+    "errors": {
+      "empty": "Le fichier est vide.",
+      "type": "Type d’image non accepté (png, jpg, webp, svg).",
+      "size": "Le fichier dépasse 600 Ko.",
+      "header": "Le fichier ne correspond pas à son type d’image déclaré."
+    },
+    "currency": "Devise",
+    "language": "Langue du POS généré",
+    "appTitleError": "Un titre d’application est requis (80 caractères max).",
+    "contactSectionTitle": "Coordonnées et informations fiscales",
+    "address": "Adresse",
+    "addressPlaceholder": "ex. 123 Rue Principale, Tunis",
+    "phone": "Téléphone",
+    "phonePlaceholder": "ex. +216 71 000 000",
+    "phoneError": "Saisissez un numéro de téléphone valide (chiffres, espaces, +, -, parenthèses).",
+    "email": "Email",
+    "emailPlaceholder": "ex. contact@monentreprise.tn",
+    "emailError": "Saisissez une adresse email valide.",
+    "website": "Site web",
+    "websitePlaceholder": "ex. https://monentreprise.tn",
+    "websiteError": "Saisissez une URL valide, avec https://.",
+    "taxId": "N° fiscal / identifiant",
+    "taxIdPlaceholder": "ex. 12345678900000",
+    "taxRate": "Taux de TVA (%)",
+    "taxRateError": "Saisissez un taux entre 0 et 100.",
+    "languageHint": "La langue de la caisse livrée au client (écrans, tickets). La langue de cet éditeur se change dans le menu « … » en haut."
+  },
+  "theme": {
+    "previewLabel": "Aperçu de la palette",
+    "modes": {
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "colors": {
+      "primary": "Principale",
+      "secondary": "Secondaire",
+      "accent": "Accent",
+      "background": "Fond",
+      "text": "Texte",
+      "muted": "Atténué",
+      "cardBackground": "Surface",
+      "cardBorder": "Bordure"
+    },
+    "contrastTitle": "Contraste (texte AA normal ≥ 4,5:1)",
+    "contrastPass": "Conforme :",
+    "contrastFail": "Contraste faible :",
+    "pairs": {
+      "textOnBackground": "texte sur fond",
+      "mutedOnBackground": "atténué sur fond",
+      "onPrimary": "blanc sur primaire",
+      "textOnSurface": "texte sur surface"
+    },
+    "font": "Police",
+    "fontNames": {
+      "inter": "Inter",
+      "systemUi": "Système",
+      "segoeUi": "Segoe UI",
+      "helvetica": "Helvetica",
+      "georgia": "Georgia",
+      "courierNew": "Courier New"
+    },
+    "radius": "Coins",
+    "radiusOptions": {
+      "none": "Aucun",
+      "small": "Petits",
+      "medium": "Moyens",
+      "large": "Grands",
+      "xl": "Très grands",
+      "full": "Complets"
+    },
+    "compactMode": "Densité compacte",
+    "breadcrumbs": "Fil d’Ariane",
+    "shadows": "Ombres",
+    "animations": "Animations",
+    "presetsLabel": "Styles par secteur",
+    "presetsHint": "Survolez ou mettez le focus pour prévisualiser. Appliquer remplace l’aspect actuel en une seule annulation.",
+    "presets": {
+      "warmCafe": "Café chaleureux",
+      "warmCafeDesc": "Bruns espresso sur crème chaude.",
+      "minimalBoutique": "Boutique minimaliste",
+      "minimalBoutiqueDesc": "Neutres quasi noirs, espacement serré.",
+      "modernDark": "Sombre moderne",
+      "modernDarkDesc": "Surfaces sombres, accents indigo.",
+      "freshPharmacy": "Pharmacie fraîche",
+      "freshPharmacyDesc": "Sarcelle sur menthe fraîche, calme et clinique.",
+      "vibrantRestaurant": "Restaurant vibrant",
+      "vibrantRestaurantDesc": "Rouge vif, haute énergie.",
+      "classicBakery": "Boulangerie classique",
+      "classicBakeryDesc": "Bruns ambrés sur crème beurre.",
+      "oceanBlue": "Bleu océan",
+      "oceanBlueDesc": "Bleu profond sur un fond frais et aéré.",
+      "forestGreen": "Vert forêt",
+      "forestGreenDesc": "Verts apaisants, naturels et frais.",
+      "royalPlum": "Prune royale",
+      "royalPlumDesc": "Violet riche aux tons lilas doux.",
+      "sunsetOrange": "Orange couchant",
+      "sunsetOrangeDesc": "Orange chaleureux, accueillant et vivant.",
+      "monoStudio": "Studio mono",
+      "monoStudioDesc": "Noir et blanc, net et précis.",
+      "roseBoutique": "Boutique rose",
+      "roseBoutiqueDesc": "Rose élégant sur un fond poudré."
+    },
+    "reset": "Réinitialiser le thème",
+    "resetConfirmTitle": "Réinitialiser le thème ?",
+    "resetConfirmBody": "Couleurs, typographie, formes, mouvement et coquille reviennent aux valeurs par défaut. Annulable en une étape.",
+    "presetConfirmTitle": "Appliquer « {{name}} » ?",
+    "presetConfirmBody": "Le style remplace couleurs, typographie, formes, mouvement et densité par ses valeurs.",
+    "applyPreset": "Appliquer",
+    "hexField": "Valeur hexadécimale de {{role}}",
+    "resetRole": "Réinitialiser {{role}}"
+  },
+  "common": {
+    "ok": "OK",
+    "cancel": "Annuler",
+    "dismiss": "Ignorer"
+  },
+  "persistence": {
+    "historyTitle": "Historique",
+    "historyBody": "Chaque sauvegarde réussie est conservée pour pouvoir restaurer une mise en page précédente.",
+    "historyEmpty": "Aucune version sauvegardée — publiez au moins une fois.",
+    "historyNewest": "plus récente",
+    "historyRestore": "Restaurer",
+    "historyDelete": "Supprimer",
+    "historyRestored": "Version restaurée.",
+    "historyCorrupt": "Cette version sauvegardée est illisible et a été ignorée.",
+    "export": "Exporter",
+    "import": "Importer",
+    "draftFoundTitle": "Restaurer un brouillon non sauvegardé ?",
+    "draftFoundBody": "Un brouillon plus récent provient d'une session inachevée. Restaurez-le, ou ignorez-le et ouvrez la configuration sauvegardée.",
+    "draftRestore": "Restaurer le brouillon",
+    "draftDiscard": "Ignorer",
+    "draftQuota": "Le navigateur n'a pas pu enregistrer le brouillon (stockage saturé). Les modifications restent en mémoire pour cette session.",
+    "draftTooLarge": "Ce brouillon est trop volumineux pour être enregistré (limite de taille dépassée). Les modifications restent en mémoire pour cette session.",
+    "historyQuota": "Le navigateur n'a pas pu enregistrer l'archivage des versions (stockage saturé). La version enregistrée reste disponible en mémoire pour cette session.",
+    "publishSuccess": "Mise en page sauvegardée.",
+    "publishRefused": "Cette mise en page n'a pas pu être sauvegardée — corrigez d'abord les problèmes signalés.",
+    "importConfirmTitle": "Remplacer la mise en page actuelle ?",
+    "importConfirmBody": "Le fichier importé remplacera tout le document. C'est une seule étape d'annulation.",
+    "importReplace": "Remplacer",
+    "importApplied": "Mise en page importée.",
+    "importReadError": "Impossible de lire le fichier sélectionné.",
+    "importFailedTitle": "Le fichier ne peut pas être importé",
+    "importFailed": {
+      "too-large": "Le fichier dépasse la limite d'import de 10 Mo.",
+      "not-json": "Le fichier n'est pas un JSON valide.",
+      "invalid-document": "Le fichier n'est pas un document de mise en page accepté par le générateur."
+    },
+    "strippedLabel": "Clés incomprises et supprimées :",
+    "corruptTitle": "Une mise en page sauvegardée est illisible",
+    "corruptBody": "Le générateur a ouvert un repli pour vous laisser continuer. Vous pouvez consulter les détails ou télécharger le fichier d'origine.",
+    "problemsLabel": "Problèmes :",
+    "downloadBroken": "Télécharger l'original",
+    "layoutPending": "Mise en page enregistrée. Elle s'affichera sur votre caisse à sa prochaine mise à jour."
+  },
+  "appearance": {
+    "brand": "Nom et logo",
+    "colors": "Couleurs",
+    "style": "Style",
+    "advanced": "Avancé",
+    "advancedHint": "Réglages de la page que vous modifiez.",
+    "technical": "Réglages techniques",
+    "details": "Coordonnées, devise et taxes",
+    "themes": "Thèmes",
+    "themesHint": "Survolez un thème pour l’essayer sur votre écran, cliquez pour l’appliquer.",
+    "themeApplied": "appliqué",
+    "logoColor": "Utiliser la couleur du logo",
+    "logoColorFound": "Couleur trouvée : {{hex}}",
+    "logoColorNone": "Pas de couleur nette dans ce logo. Choisissez-en une dans Couleurs.",
+    "logoColorNeedsLogo": "Ajoutez d’abord un logo pour utiliser sa couleur.",
+    "swatchPresets": "Couleurs suggérées",
+    "hexLabel": "Code couleur",
+    "allColors": "Toutes les couleurs",
+    "corners": "Coins",
+    "cornersSquare": "Carré",
+    "cornersRounded": "Arrondi",
+    "cornersVeryRounded": "Très arrondi",
+    "density": "Densité",
+    "densityCompact": "Compact",
+    "densityComfortable": "Confortable",
+    "mode": "Clair / sombre",
+    "moreStyle": "Plus de réglages",
+    "navigation": "Navigation",
+    "nav": {
+      "rail": "Barre d'icônes",
+      "labeled": "Libellés",
+      "top": "Haut"
+    },
+    "side": "Côté de la barre",
+    "sides": {
+      "left": "Gauche",
+      "right": "Droite"
+    },
+    "tone": "Couleur de la barre",
+    "tones": {
+      "brand": "Marque",
+      "light": "Clair",
+      "ink": "Sombre"
+    },
+    "toneHint": "La barre de navigation du POS : à la couleur de la marque, claire ou sombre.",
+    "header": "Couleur de l’en-tête"
+  },
+  "selectionBar": {
+    "label": "Actions sur la sélection",
+    "duplicate": "Dupliquer",
+    "deleteKey": "Suppr",
+    "delete": "Supprimer",
+    "unlock": "Déverrouiller",
+    "count": "{{count}} sélectionné(s)",
+    "essential": "L’écran de vente en a besoin : il ne se supprime pas"
+  },
+  "command": {
+    "title": "Commandes",
+    "placeholder": "Tapez une commande ou cherchez…",
+    "empty": "Aucune commande ne correspond.",
+    "groupActions": "Actions",
+    "groupNavigation": "Navigation",
+    "addElement": "Ajouter : {{name}}",
+    "device": "Appareil : {{name}}",
+    "zoomFit": "Zoom : ajuster",
+    "goToPage": "Aller à la page : {{name}}",
+    "applyTheme": "Appliquer le thème : {{name}}"
+  },
+  "welcome": {
+    "title": "Bienvenue !",
+    "body": "Choisissez un thème, ajoutez votre logo, puis cliquez sur Essayer pour tester votre caisse.",
+    "chooseTheme": "Choisir un thème",
+    "addLogo": "Ajouter mon logo",
+    "dismiss": "Fermer"
+  },
+  "variants": {
+    "classic": "Classique",
+    "tiles": "Tuiles",
+    "chipsIcons": "Pastilles avec icônes",
+    "ticket": "Ticket de commande",
+    "compactTiles": "Grandes tuiles d’action",
+    "pill": "Champ arrondi",
+    "bold": "Chiffres en gras",
+    "compact": "Ligne compacte",
+    "buttons": "Boutons de menu",
+    "tabs": "Grands onglets",
+    "order": "Commande de salle",
+    "serviceActions": "Actions de service",
+    "bars": "Barres proportionnelles",
+    "list": "Liste épurée",
+    "underline": "Onglets soulignés",
+    "minimal": "Minimal",
+    "clean": "Liste numérotée",
+    "area": "Courbe en aire",
+    "sparkline": "Chiffre et tendance",
+    "comptoir": "Comptoir",
+    "menu": "Carte de restaurant",
+    "photo": "Vitrine de photos",
+    "dense": "Lignes serrées",
+    "glow": "Cartes éclairées",
+    "keys": "Grosses touches",
+    "column": "Colonne",
+    "carte": "Titres de carte",
+    "bill": "Addition en papier",
+    "ink": "Ticket sombre",
+    "denseTicket": "Ticket serré",
+    "line": "Sans cadre",
+    "podium": "Numéro 1 en avant",
+    "saleCards": "Petits tickets",
+    "bigFigures": "Grands chiffres",
+    "solid": "Fond en couleur",
+    "accentEdge": "Bord coloré",
+    "banner": "Bandeau coloré",
+    "filled": "Plein de couleur",
+    "oneLine": "Sur une ligne",
+    "round": "En cercle",
+    "rows": "Une ligne par produit",
+    "striped": "Lignes alternées"
+  },
+  "designs": {
+    "showAll": "Voir tous les modèles ({{total}})",
+    "showLess": "Réduire la liste",
+    "title": "Designs",
+    "applied": "appliqué",
+    "customised": "Personnalisé",
+    "confirmTitle": "Appliquer le design « {{name}} » ?",
+    "confirmBody": "Appliquer ce design remplacera la mise en page actuelle et prendra ses couleurs. Votre nom, votre logo et vos modules sont conservés.",
+    "confirmApply": "Appliquer le design",
+    "classique": {
+      "name": "Classique",
+      "description": "La caisse de référence : ticket à gauche, pavé numérique au centre, cartes compactes."
+    },
+    "tuiles": {
+      "name": "Tuiles",
+      "description": "Gai et tactile : chaque produit dans le pastel de sa famille, icônes rondes, menu violet."
+    },
+    "service": {
+      "name": "Service",
+      "description": "Le service en salle : boutons anthracite, commande par table et par plat, envoi en cuisine."
+    },
+    "epure": {
+      "name": "Épure",
+      "description": "Noir sur blanc : deux colonnes de lignes fines, ticket sans cadre, menu en haut. Boutique, concept store."
+    },
+    "analytique": {
+      "name": "Analytique",
+      "description": "Le plus d’articles à l’écran : trois colonnes serrées avec le stock, ticket étroit, courbes. Épicerie, pharmacie."
+    },
+    "comptoir": {
+      "name": "Comptoir",
+      "description": "Claire et calme : pastilles, tuiles blanches, ticket avec − / +, Espèces et Carte côte à côte."
+    },
+    "bistrot": {
+      "name": "Bistrot",
+      "description": "Une vraie carte : familles en titres, prix alignés par des pointillés, addition en papier."
+    },
+    "express": {
+      "name": "Express",
+      "description": "Le coup de feu : familles en colonne, très grosses touches de couleur, encaissement direct."
+    },
+    "keepColors": "Garder mes couleurs",
+    "galerie": {
+      "name": "Galerie",
+      "description": "La vitrine : vos photos de produits en grand, ticket à gauche, tons doux. Pâtisserie, beauté, cadeaux."
+    },
+    "nuit": {
+      "name": "Nuit",
+      "description": "Pour une salle tamisée : fond noir reposant, cartes éclairées, total cuivré. Bar, lounge, terrasse."
+    },
+    "advised": "Conseillé"
+  },
+  "rbac": {
+    "modules": {
+      "dashboard": "Tableau de bord",
+      "sales": "Point de vente",
+      "inventory": "Gestion de stock",
+      "customers": "Clients",
+      "reports": "Rapports",
+      "settings": "Paramètres",
+      "userManagement": "Gestion des utilisateurs",
+      "kitchen": "Cuisine",
+      "tables": "Tables",
+      "loyalty": "Fidélité",
+      "giftCards": "Cartes cadeaux",
+      "suppliers": "Fournisseurs",
+      "services": "Services",
+      "appointments": "Rendez-vous",
+      "production": "Production",
+      "prescription": "Ordonnances"
+    },
+    "notices": {
+      "notAuthorised": "Action non autorisée : accès en lecture seule",
+      "cannotManageUsers": "Vous n’avez pas le droit de gérer les utilisateurs",
+      "protectedUser": "Cet utilisateur est protégé",
+      "cannotChangeSelf": "Vous ne pouvez pas modifier ni supprimer votre propre compte",
+      "roleNotAllowed": "Vous ne pouvez pas attribuer ce rôle",
+      "invalidName": "Le nom est obligatoire (2 caractères minimum)",
+      "invalidEmail": "Format d’email invalide",
+      "emailTaken": "Cet email est déjà utilisé",
+      "userInactive": "Ce compte est désactivé",
+      "userCreated": "Utilisateur créé",
+      "userUpdated": "Utilisateur modifié",
+      "userDeleted": "Utilisateur supprimé",
+      "permissionsSaved": "Permissions enregistrées"
+    },
+    "accessDenied": {
+      "title": "Accès refusé",
+      "body": "Vous n’avez pas la permission d’accéder à cette section. Contactez un administrateur.",
+      "noPage": "Aucune section n’est autorisée pour ce compte. Contactez un administrateur.",
+      "back": "Retour à « {{page}} »"
+    },
+    "permissionRequired": "Autorisation requise",
+    "inactive": "désactivé"
+  },
+  "editorLanguage": {
+    "label": "Langue de l'éditeur",
+    "hint": "La langue de cet éditeur sur cet ordinateur. Elle ne change pas la caisse livrée au client.",
+    "fr": "Français",
+    "en": "English",
+    "command": "Éditeur en {{name}}"
+  },
+  "rightRail": {
+    "label": "Panneau de droite",
+    "block": "Bloc",
+    "blockHint": "Le bloc sélectionné : contenu, style, position, visibilité",
+    "history": "Historique",
+    "historyHint": "Revenir à une version précédente",
+    "shop": "Boutique",
+    "shopHint": "Devise, TVA, coordonnées et ticket",
+    "close": "Fermer le panneau",
+    "historyIntro": "Chaque enregistrement garde une version. Restaurer peut s’annuler (Ctrl+Z).",
+    "historyUnavailable": "L’historique n’est pas disponible ici.",
+    "shopIntro": "Pas du design : ce que la caisse calcule et imprime sur le ticket."
+  },
+  "sale": {
+    "title": "Écran de vente",
+    "hint": "L’écran utilisé toute la journée. Chaque réglage se voit dans l’aperçu.",
+    "missing": "Cette caisse n’a pas de page de vente. Ajoutez-la dans Pages."
+  },
+  "dashboardSection": {
+    "title": "Tableau de bord",
+    "hint": "Les cartes du tableau de bord et leurs réglages. Pour en ajouter, ouvrez Blocs.",
+    "missing": "Cette caisse n’a pas de tableau de bord. Ajoutez-le dans Pages."
+  },
+  "sectionBlock": {
+    "edit": "Modifier",
+    "editHint": "Sélectionner ce bloc : style, position et visibilité à droite",
+    "empty": "Aucun bloc sur cette page."
+  },
+  "pagesSection": {
+    "menuBar": "Menu de la caisse",
+    "readyMade": "Cette page est prête à l’emploi : elle prend vos couleurs, votre police et votre menu.",
+    "readyMadeGo": "Les pages à arranger carte par carte :",
+    "readyMadeHint": "Page prête à l’emploi. Elle suit votre modèle et votre thème."
+  },
+  "modelTheme": {
+    "model": "Modèle",
+    "modelHint": "Le style complet : disposition, produits, ticket, menu et couleurs de départ.",
+    "theme": "Thème",
+    "themeHint": "Les couleurs seulement. Survolez pour essayer, cliquez pour appliquer.",
+    "appearance": "Clair, sombre ou automatique",
+    "appearances": {
+      "light": "Clair",
+      "dark": "Sombre",
+      "auto": "Auto"
+    },
+    "colors": "Vos couleurs",
+    "colorsHint": "Ajustez chaque couleur du thème, une par une.",
+    "trade": "Repartir du modèle de votre métier",
+    "tradeHint": "Reconstruit les pages pour votre métier (café, boulangerie…).",
+    "darkTheme": "Ce thème est déjà sombre. Choisissez un thème clair pour passer en Clair ou Auto."
+  },
+  "frame": {
+    "morePages": "{{total}} autres pages",
+    "subtitle": "Design de la caisse",
+    "till": "Caisse 15″",
+    "tablet": "Tablette",
+    "large": "Grand écran",
+    "search": "Rechercher une action",
+    "pageTabs": "Pages de la caisse",
+    "hint": "Cliquez sur une partie de la caisse pour la régler. L’aperçu est la vraie caisse, avec des produits d’exemple.",
+    "selection": "Sélection",
+    "nothing": "Réglages",
+    "pick": "Cliquez sur une partie de la caisse, ou choisissez-la ici :",
+    "advanced": "Plus de réglages",
+    "side": "Position",
+    "left": "À gauche",
+    "right": "À droite",
+    "payments": "Moyens de paiement",
+    "cash": "Espèces",
+    "card": "Carte bancaire",
+    "other": "Autre (chèque, ticket resto)",
+    "lastPayment": "Gardez au moins un moyen de paiement.",
+    "buttons": "Boutons sous le total",
+    "discount": "Remise",
+    "hold": "En attente",
+    "clear": "Vider",
+    "vat": "Afficher la TVA incluse",
+    "print": "Impression automatique du ticket",
+    "layoutMenu": "Menu de la caisse",
+    "layoutBlocks": "Ajouter un bloc",
+    "ticket": "Ticket",
+    "table": "Table sur le ticket"
+  }
+}

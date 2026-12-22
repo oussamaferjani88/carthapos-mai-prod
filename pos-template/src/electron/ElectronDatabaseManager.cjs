@@ -5,6 +5,14 @@
 
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const { getAppConfigSource } = require('./config/appConfigSource.cjs');
+const { ensureDefaultVatRate } = require('./sales/defaultVat.cjs');
+const { PURCHASE_SCHEMA } = require('./stock/purchases.cjs');
+const { LOYALTY_SCHEMA } = require('./sales/loyalty.cjs');
+const { COUNT_SCHEMA } = require('./stock/stockCounts.cjs');
+const { VARIANT_SCHEMA } = require('./stock/variants.cjs');
+const { createBackups } = require('./backup/backups.cjs');
+const { applyPending, isDamage } = require('./backup/backupFiles.cjs');
 const fs = require('fs');
 const FileLockManager = require('./FileLockManager.cjs');
 const DatabaseQueryOptimizer = require('./DatabaseQueryOptimizer.cjs');
@@ -43,6 +51,7 @@ class ElectronDatabaseManager {
     this.dbPath = null;
     this.isInitialized = false;
     this.queryOptimizer = null;
+    this.backups = createBackups(this, { shopName: () => this.getBusinessNameFromConfig() });
   }
 
   /**
@@ -50,17 +59,9 @@ class ElectronDatabaseManager {
    * This ensures generated POS instances use the filename chosen during generation.
    */
   getConfiguredDatabaseFilename() {
-    const { app } = require('electron');
     try {
-      let configPath;
-      if (app.isPackaged) {
-        configPath = path.join(app.getAppPath(), 'dist', 'app-config.json');
-      } else {
-        configPath = path.join(__dirname, '..', 'config', 'app-config.json');
-      }
-
-      if (!fs.existsSync(configPath)) return null;
-      const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      // The activated client config, else the bundled app-config.json.
+      const config = getAppConfigSource().load();
       const configured = config?.database?.filename;
       if (!configured || typeof configured !== 'string') return null;
 
@@ -97,17 +98,10 @@ class ElectronDatabaseManager {
       );
     };
 
-    // 1) app-config.json (preferred)
+    // 1) the app config (activated client config, else the bundled app-config.json)
     try {
-      let configPath;
-      if (app.isPackaged) {
-        configPath = path.join(app.getAppPath(), 'dist', 'app-config.json');
-      } else {
-        configPath = path.join(__dirname, '..', 'config', 'app-config.json');
-      }
-
-      if (fs.existsSync(configPath)) {
-        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      const config = getAppConfigSource().load();
+      if (config) {
         const id = tryExtract(config);
         if (id && String(id).trim() !== '') return String(id).trim();
       }
@@ -248,14 +242,14 @@ class ElectronDatabaseManager {
       console.log('🏢 Business Name:', businessName);
       console.log('═══════════════════════════════════════════════════════════\n');
 
+      // A backup the owner asked to restore takes its place before anything opens.
+      if (applyPending(this.dbPath)) console.log('✅ Backup restored');
+
       // Create database connection
-      this.db = new sqlite3.Database(this.dbPath, (err) => {
-        if (err) {
-          console.error('❌ Error opening database:', err.message);
-          throw err;
-        }
-        console.log(`✅ Connected to SQLite database: ${dbName}.db`);
+      await new Promise((resolve, reject) => {
+        this.db = new sqlite3.Database(this.dbPath, (err) => (err ? reject(err) : resolve()));
       });
+      console.log(`✅ Connected to SQLite database: ${dbName}.db`);
 
        // ⚡ Configure SQLite for reliable writes
        console.log('⚙️ Configuring SQLite pragmas for data reliability...');
@@ -306,9 +300,6 @@ class ElectronDatabaseManager {
       
       console.log('✅ Database initialized successfully');
       
-      // Create initial backup
-      await this.createBackup('initial');
-      
       return this.db;
       
     } catch (error) {
@@ -317,44 +308,21 @@ class ElectronDatabaseManager {
       logToFile(`Database initialization failed: ${error.message}`);
       logToFile(`Stack: ${error.stack}`);
       
-      // Try to recover: close connection and attempt recovery
       if (this.db) {
-        try {
-          this.db.close();
-        } catch (closeErr) {
-          console.error('Could not close database:', closeErr.message);
-          logToFile(`Could not close database: ${closeErr.message}`);
-        }
+        await new Promise((resolve) => this.db.close(() => resolve()));
+        this.db = null;
       }
-      
-      // Check if database file is corrupted
-      if (fs.existsSync(this.dbPath)) {
-        console.log('🔧 Attempting database recovery...');
-        logToFile('Attempting database recovery...');
-        try {
-          // Move corrupted database to backup
-          const corruptedPath = this.dbPath + '.corrupted';
-          fs.renameSync(this.dbPath, corruptedPath);
-          console.log('📦 Moved corrupted database to:', corruptedPath);
-          logToFile(`Moved corrupted database to: ${corruptedPath}`);
-          
-          // Also remove WAL and SHM files
-          const walPath = this.dbPath + '-wal';
-          const shmPath = this.dbPath + '-shm';
-          if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
-          if (fs.existsSync(shmPath)) fs.unlinkSync(shmPath);
-          
-          // Try to reinitialize with a fresh database
-          console.log('🔄 Retrying with fresh database...');
-          logToFile('Retrying with fresh database...');
-          return await this.initializeDatabase();
-        } catch (recoveryErr) {
-          console.error('❌ Recovery failed:', recoveryErr.message);
-          logToFile(`Recovery failed: ${recoveryErr.message}`);
-          throw new Error(`Database initialization failed and recovery failed: ${error.message}`);
-        }
+
+      // Only a file SQLite itself calls damaged is replaced, by the newest good copy; the
+      // damaged one is kept. Any other failure (locked file, disk, migration) must never
+      // cost the shop its data: the till says so and stops.
+      if (isDamage(error) && !this.recovering) {
+        this.recovering = true;
+        const from = await this.backups.recover();
+        logToFile(`Damaged database set aside; restored from: ${from ?? 'nothing, new database'}`);
+        return await this.initializeDatabase();
       }
-      
+
       throw error;
     }
   }
@@ -368,19 +336,9 @@ class ElectronDatabaseManager {
 
     // 1) Primary source: POS generator app-config.json (per-tenant config)
     try {
-      let configPath;
-
-      if (app.isPackaged) {
-        // In packaged apps, app-config.json is emitted next to dist/index.html
-        const appPath = app.getAppPath();
-        configPath = path.join(appPath, 'dist', 'app-config.json');
-      } else {
-        // In development, use the template config
-        configPath = path.join(__dirname, '..', 'config', 'app-config.json');
-      }
-
-      if (fs.existsSync(configPath)) {
-        const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      // The activated client config, else the bundled app-config.json.
+      const config = getAppConfigSource().load();
+      if (config) {
 
         const fromTheme = config.theme && config.theme.businessName;
         const fromRoot = config.businessName || config.appTitle;
@@ -593,93 +551,6 @@ class ElectronDatabaseManager {
     const { app } = require('electron');
     // app.getPath('userData') returns %APPDATA%\Roaming\{app-name}
     return app.getPath('userData');
-  }
-
-  /**
-   * Get backup directory path (in installation folder)
-   * All backups stored in the same place as the database
-   * @returns {string} Backup directory path
-   */
-  getBackupPath() {
-    const dataFolder = this.getAppInstallPath();
-    const backupFolder = path.join(dataFolder, 'backups');
-    
-    // Create backup folder if it doesn't exist
-    if (!fs.existsSync(backupFolder)) {
-      fs.mkdirSync(backupFolder, { recursive: true });
-    }
-    
-    return backupFolder;
-  }
-
-  /**
-   * Create a backup of the database
-   * @param {string} reason - Reason for backup (initial, daily, manual, etc.)
-   * @returns {Promise<string>} Backup file path
-   */
-  async createBackup(reason = 'manual') {
-    return new Promise((resolve, reject) => {
-      try {
-        if (!this.dbPath || !fs.existsSync(this.dbPath)) {
-          console.warn('⚠️ No database to backup');
-          return resolve(null);
-        }
-
-        const backupDir = this.getBackupPath();
-        if (!fs.existsSync(backupDir)) {
-          fs.mkdirSync(backupDir, { recursive: true });
-          console.log('📁 Created backup directory:', backupDir);
-        }
-
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0] + '_' + 
-                         new Date().toTimeString().split(' ')[0].replace(/:/g, '-');
-        const businessName = this.sanitizeDbName(this.getBusinessNameFromConfig());
-        const backupFileName = `${businessName}_${reason}_${timestamp}.db`;
-        const backupPath = path.join(backupDir, backupFileName);
-
-        // Copy database file
-        fs.copyFileSync(this.dbPath, backupPath);
-        console.log(`✅ Database backup created: ${backupPath}`);
-
-        // Clean old backups (keep last 10)
-        this.cleanOldBackups(backupDir, 10);
-
-        resolve(backupPath);
-      } catch (error) {
-        console.error('❌ Error creating backup:', error);
-        reject(error);
-      }
-    });
-  }
-
-  /**
-   * Clean old backups, keeping only the most recent ones
-   * @param {string} backupDir - Backup directory path
-   * @param {number} keepCount - Number of backups to keep
-   */
-  cleanOldBackups(backupDir, keepCount = 10) {
-    try {
-      if (!fs.existsSync(backupDir)) return;
-
-      const files = fs.readdirSync(backupDir)
-        .filter(f => f.endsWith('.db'))
-        .map(f => ({
-          name: f,
-          path: path.join(backupDir, f),
-          time: fs.statSync(path.join(backupDir, f)).mtime.getTime()
-        }))
-        .sort((a, b) => b.time - a.time);
-
-      // Delete older backups
-      if (files.length > keepCount) {
-        files.slice(keepCount).forEach(file => {
-          fs.unlinkSync(file.path);
-          console.log(`🗑️ Deleted old backup: ${file.name}`);
-        });
-      }
-    } catch (error) {
-      console.error('❌ Error cleaning old backups:', error);
-    }
   }
 
   /**
@@ -1085,70 +956,6 @@ class ElectronDatabaseManager {
       }
     }
 
-    // Create indexes for better query performance
-    console.log('🔧 Creating database indexes...');
-    const indexes = [
-      'CREATE INDEX IF NOT EXISTS idx_families_name ON product_families(name)',
-      'CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp)',
-      'CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id)',
-      'CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_logs(action_type)',
-      'CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs(entity_type, entity_id)',
-      'CREATE INDEX IF NOT EXISTS idx_cash_drawer_timestamp ON cash_drawer_events(timestamp)',
-      'CREATE INDEX IF NOT EXISTS idx_cash_drawer_user ON cash_drawer_events(user_id)',
-      'CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id)',
-      'CREATE INDEX IF NOT EXISTS idx_user_modules_user ON user_modules(user_id)',
-      'CREATE INDEX IF NOT EXISTS idx_kitchen_status ON kitchen_orders(status)',
-      'CREATE INDEX IF NOT EXISTS idx_kitchen_created ON kitchen_orders(created_at)',
-      'CREATE INDEX IF NOT EXISTS idx_kitchen_priority ON kitchen_orders(priority)',
-      'CREATE INDEX IF NOT EXISTS idx_kitchen_department ON kitchen_orders(department)',
-      'CREATE INDEX IF NOT EXISTS idx_kitchen_server ON kitchen_orders(server_name)',
-      'CREATE INDEX IF NOT EXISTS idx_kitchen_sale ON kitchen_orders(sale_id)',
-      'CREATE INDEX IF NOT EXISTS idx_appointments_date ON appointments(appointment_date)',
-      'CREATE INDEX IF NOT EXISTS idx_appointments_status ON appointments(status)',
-      'CREATE INDEX IF NOT EXISTS idx_appointments_service ON appointments(service_id)',
-      'CREATE INDEX IF NOT EXISTS idx_suppliers_name ON suppliers(name)',
-      'CREATE INDEX IF NOT EXISTS idx_services_name ON services(name)',
-      'CREATE INDEX IF NOT EXISTS idx_held_orders_created ON held_orders(created_at)',
-      'CREATE INDEX IF NOT EXISTS idx_vat_rates_active ON vat_rates(is_active)',
-      'CREATE INDEX IF NOT EXISTS idx_stock_movements_product ON stock_movements(product_id)',
-      'CREATE INDEX IF NOT EXISTS idx_stock_movements_created ON stock_movements(created_at)',
-      'CREATE INDEX IF NOT EXISTS idx_stock_movements_type ON stock_movements(movement_type)',
-      'CREATE INDEX IF NOT EXISTS idx_products_family ON products(family)',
-      'CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier)',
-      'CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)',
-      'CREATE INDEX IF NOT EXISTS idx_products_stock ON products(stock)',
-      'CREATE INDEX IF NOT EXISTS idx_products_category ON products(category)',
-      'CREATE INDEX IF NOT EXISTS idx_tables_status ON restaurant_tables(status)',
-      'CREATE INDEX IF NOT EXISTS idx_tables_zone ON restaurant_tables(zone)',
-      'CREATE INDEX IF NOT EXISTS idx_tables_number ON restaurant_tables(table_number)',
-      'CREATE INDEX IF NOT EXISTS idx_reservations_date ON table_reservations(reservation_date)',
-      'CREATE INDEX IF NOT EXISTS idx_reservations_status ON table_reservations(status)',
-      'CREATE INDEX IF NOT EXISTS idx_reservations_table ON table_reservations(table_id)',
-      'CREATE INDEX IF NOT EXISTS idx_reservations_date_time ON table_reservations(reservation_date, reservation_time)',
-      'CREATE INDEX IF NOT EXISTS idx_zones_name ON table_zones(name)',
-      'CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(name)',
-      'CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email)',
-      'CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)',
-      'CREATE INDEX IF NOT EXISTS idx_customers_is_active ON customers(is_active)',
-      'CREATE INDEX IF NOT EXISTS idx_customers_loyalty ON customers(loyalty_points)',
-      'CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id)',
-      'CREATE INDEX IF NOT EXISTS idx_appointments_customer ON appointments(customer_id)',
-      'CREATE INDEX IF NOT EXISTS idx_printer_configs_type ON printer_configs(printer_type)',
-      'CREATE INDEX IF NOT EXISTS idx_printer_configs_enabled ON printer_configs(is_enabled)',
-      'CREATE INDEX IF NOT EXISTS idx_printer_configs_default ON printer_configs(is_default)',
-      'CREATE INDEX IF NOT EXISTS idx_dept_printer_routes_dept ON department_printer_routes(department)',
-      'CREATE INDEX IF NOT EXISTS idx_dept_printer_routes_printer ON department_printer_routes(printer_id)'
-    ];
-
-    for (const indexSql of indexes) {
-      try {
-        await this.runQuery(indexSql);
-      } catch (indexError) {
-        console.warn(`⚠️ Warning: Could not create index:`, indexError.message);
-        // Don't throw for indexes - they're optional
-      }
-    }
-    console.log('✅ Database indexes created');
 
     // Migration: Add icon column to product_families if not exists
     try {
@@ -1167,6 +974,17 @@ class ElectronDatabaseManager {
     } catch (migrateError) {
       if (!migrateError.message.includes('duplicate column')) {
         console.warn(`⚠️ Migration note: ${migrateError.message}`);
+      }
+    }
+
+    // Migration: a table's open order keeps its guest count and « addition demandée »
+    for (const column of ['guests INTEGER DEFAULT 0', 'bill_requested INTEGER DEFAULT 0']) {
+      try {
+        await this.runQuery(`ALTER TABLE held_orders ADD COLUMN ${column}`);
+      } catch (migrateError) {
+        if (!migrateError.message.includes('duplicate column')) {
+          console.warn(`⚠️ Migration note: ${migrateError.message}`);
+        }
       }
     }
 
@@ -1652,9 +1470,6 @@ class ElectronDatabaseManager {
       }
     }
 
-    // Insert default data
-    await this.insertDefaultData();
-
     // VAT migrations
     try {
       await this.runQuery("ALTER TABLE products ADD COLUMN vat_rate_id INTEGER DEFAULT NULL");
@@ -1698,6 +1513,69 @@ class ElectronDatabaseManager {
     } catch (migrateError) {
       if (!migrateError.message.includes('duplicate column')) {
         console.warn(`⚠️ Migration note: ${migrateError.message}`);
+      }
+    }
+
+    // Migration: returns (sales/refundSale.cjs): the sale and the line a return gives back
+    for (const sql of [
+      'ALTER TABLE sales ADD COLUMN refund_of INTEGER DEFAULT NULL',
+      'ALTER TABLE sales ADD COLUMN refund_reason TEXT DEFAULT NULL',
+      'ALTER TABLE sale_items ADD COLUMN refund_of_item INTEGER DEFAULT NULL',
+      'CREATE INDEX IF NOT EXISTS idx_sales_refund_of ON sales(refund_of)',
+      'CREATE INDEX IF NOT EXISTS idx_sale_items_refund_of ON sale_items(refund_of_item)',
+    ]) {
+      try {
+        await this.runQuery(sql);
+      } catch (migrateError) {
+        if (!migrateError.message.includes('duplicate column')) console.warn(`⚠️ Migration note: ${migrateError.message}`);
+      }
+    }
+
+    // Migration: supplements and set menus (sales/productOptions.cjs), takeaway and delivery (sales/takeaway.cjs)
+    for (const sql of [
+      `CREATE TABLE IF NOT EXISTS option_groups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        kind TEXT NOT NULL DEFAULT 'extra',
+        min_select INTEGER NOT NULL DEFAULT 0,
+        max_select INTEGER NOT NULL DEFAULT 1,
+        position INTEGER NOT NULL DEFAULT 0
+      )`,
+      `CREATE TABLE IF NOT EXISTS option_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        group_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        price DECIMAL(10,2) NOT NULL DEFAULT 0,
+        product_id INTEGER DEFAULT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1
+      )`,
+      `CREATE TABLE IF NOT EXISTS product_option_groups (
+        product_id INTEGER NOT NULL,
+        group_id INTEGER NOT NULL,
+        PRIMARY KEY (product_id, group_id)
+      )`,
+      'CREATE INDEX IF NOT EXISTS idx_option_items_group ON option_items(group_id)',
+      'ALTER TABLE products ADD COLUMN on_sale INTEGER DEFAULT 1',
+      'ALTER TABLE sale_items ADD COLUMN options TEXT DEFAULT NULL',
+      'ALTER TABLE sale_items ADD COLUMN detail TEXT DEFAULT NULL',
+      'ALTER TABLE sales ADD COLUMN handed_at DATETIME DEFAULT NULL',
+      // Written by the kitchen status, cancel and pay-pending updates, which failed without it.
+      'ALTER TABLE sales ADD COLUMN updated_at DATETIME DEFAULT NULL',
+      // What the kitchen already has of a saved order (sales/kitchenTickets.cjs).
+      'ALTER TABLE held_orders ADD COLUMN sent TEXT DEFAULT NULL',
+      'ALTER TABLE kitchen_orders ADD COLUMN held_order_id INTEGER DEFAULT NULL',
+      ...PURCHASE_SCHEMA,
+      ...LOYALTY_SCHEMA,
+      ...COUNT_SCHEMA,
+      ...VARIANT_SCHEMA,
+      ...['sales', 'held_orders'].flatMap((table) => ['order_type', 'contact_name', 'contact_phone', 'contact_address']
+        .map((column) => `ALTER TABLE ${table} ADD COLUMN ${column} TEXT DEFAULT NULL`)),
+    ]) {
+      try {
+        await this.runQuery(sql);
+      } catch (migrateError) {
+        if (!migrateError.message.includes('duplicate column')) console.warn(`⚠️ Migration note: ${migrateError.message}`);
       }
     }
 
@@ -1944,6 +1822,88 @@ class ElectronDatabaseManager {
       console.warn(`⚠️ Migration (backfill shift_id): ${e.message}`);
     }
 
+    // Indexes after the migrations: several cover columns a migration adds (kitchen_orders
+    // department/server_name/sale_id, appointments.customer_id); built earlier, they failed
+    // on every new database and were never created.
+    console.log('🔧 Creating database indexes...');
+    const indexes = [
+      'CREATE INDEX IF NOT EXISTS idx_families_name ON product_families(name)',
+      'CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp)',
+      'CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_logs(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_logs(action_type)',
+      'CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs(entity_type, entity_id)',
+      'CREATE INDEX IF NOT EXISTS idx_cash_drawer_timestamp ON cash_drawer_events(timestamp)',
+      'CREATE INDEX IF NOT EXISTS idx_cash_drawer_user ON cash_drawer_events(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_user_modules_user ON user_modules(user_id)',
+      'CREATE INDEX IF NOT EXISTS idx_kitchen_status ON kitchen_orders(status)',
+      'CREATE INDEX IF NOT EXISTS idx_kitchen_created ON kitchen_orders(created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_kitchen_priority ON kitchen_orders(priority)',
+      'CREATE INDEX IF NOT EXISTS idx_kitchen_department ON kitchen_orders(department)',
+      'CREATE INDEX IF NOT EXISTS idx_kitchen_server ON kitchen_orders(server_name)',
+      'CREATE INDEX IF NOT EXISTS idx_kitchen_sale ON kitchen_orders(sale_id)',
+      'CREATE INDEX IF NOT EXISTS idx_appointments_date ON appointments(appointment_date)',
+      'CREATE INDEX IF NOT EXISTS idx_appointments_status ON appointments(status)',
+      'CREATE INDEX IF NOT EXISTS idx_appointments_service ON appointments(service_id)',
+      'CREATE INDEX IF NOT EXISTS idx_suppliers_name ON suppliers(name)',
+      'CREATE INDEX IF NOT EXISTS idx_services_name ON services(name)',
+      'CREATE INDEX IF NOT EXISTS idx_held_orders_created ON held_orders(created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_vat_rates_active ON vat_rates(is_active)',
+      'CREATE INDEX IF NOT EXISTS idx_stock_movements_product ON stock_movements(product_id)',
+      'CREATE INDEX IF NOT EXISTS idx_stock_movements_created ON stock_movements(created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_stock_movements_type ON stock_movements(movement_type)',
+      'CREATE INDEX IF NOT EXISTS idx_products_family ON products(family)',
+      'CREATE INDEX IF NOT EXISTS idx_products_supplier ON products(supplier)',
+      'CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode)',
+      'CREATE INDEX IF NOT EXISTS idx_products_stock ON products(stock)',
+      'CREATE INDEX IF NOT EXISTS idx_products_category ON products(category)',
+      'CREATE INDEX IF NOT EXISTS idx_tables_status ON restaurant_tables(status)',
+      'CREATE INDEX IF NOT EXISTS idx_tables_zone ON restaurant_tables(zone)',
+      'CREATE INDEX IF NOT EXISTS idx_tables_number ON restaurant_tables(table_number)',
+      'CREATE INDEX IF NOT EXISTS idx_reservations_date ON table_reservations(reservation_date)',
+      'CREATE INDEX IF NOT EXISTS idx_reservations_status ON table_reservations(status)',
+      'CREATE INDEX IF NOT EXISTS idx_reservations_table ON table_reservations(table_id)',
+      'CREATE INDEX IF NOT EXISTS idx_reservations_date_time ON table_reservations(reservation_date, reservation_time)',
+      'CREATE INDEX IF NOT EXISTS idx_zones_name ON table_zones(name)',
+      'CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(name)',
+      'CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email)',
+      'CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)',
+      'CREATE INDEX IF NOT EXISTS idx_customers_is_active ON customers(is_active)',
+      'CREATE INDEX IF NOT EXISTS idx_customers_loyalty ON customers(loyalty_points)',
+      'CREATE INDEX IF NOT EXISTS idx_sales_customer ON sales(customer_id)',
+      'CREATE INDEX IF NOT EXISTS idx_appointments_customer ON appointments(customer_id)',
+      'CREATE INDEX IF NOT EXISTS idx_printer_configs_type ON printer_configs(printer_type)',
+      'CREATE INDEX IF NOT EXISTS idx_printer_configs_enabled ON printer_configs(is_enabled)',
+      'CREATE INDEX IF NOT EXISTS idx_printer_configs_default ON printer_configs(is_default)',
+      'CREATE INDEX IF NOT EXISTS idx_dept_printer_routes_dept ON department_printer_routes(department)',
+      'CREATE INDEX IF NOT EXISTS idx_dept_printer_routes_printer ON department_printer_routes(printer_id)'
+    ];
+
+    for (const indexSql of indexes) {
+      try {
+        await this.runQuery(indexSql);
+      } catch (indexError) {
+        console.warn(`⚠️ Warning: Could not create index:`, indexError.message);
+        // Don't throw for indexes - they're optional
+      }
+    }
+    console.log('✅ Database indexes created');
+
+    // Default data LAST: it fills tables some migrations above create (kitchen_departments).
+    // Inserted earlier, a new install had no kitchen departments at all.
+    await this.insertDefaultData();
+
+    // The client's VAT rate (editor "TVA") becomes the shop default, once (sales/defaultVat.cjs).
+    try {
+      const outcome = await ensureDefaultVatRate(
+        { get: (sql, params) => this.getRow(sql, params), run: (sql, params) => this.runQuery(sql, params) },
+        getAppConfigSource().load(),
+      );
+      if (outcome === 'created') console.log('✅ Default VAT rate created from the client config');
+    } catch (e) {
+      console.warn(`⚠️ Default VAT rate: ${e.message}`);
+    }
+
     console.log('✅ Database tables and indexes created successfully');
     } catch (error) {
       console.error('❌ Critical error during table creation:', error);
@@ -2009,9 +1969,13 @@ class ElectronDatabaseManager {
 
       this.db.run(sql, params, function(err) {
         if (err) {
-          console.error('❌ Database query error:', err.message);
-          console.error('📜 SQL that failed:', sql.substring(0, 200) + (sql.length > 200 ? '...' : ''));
-          console.error('📋 Error details:', err.code, err.errno);
+          // An ADD COLUMN for a column the table already has is the normal outcome of the
+          // start-up migrations on a new database (the caller ignores it): not an error.
+          if (!/duplicate column name/i.test(err.message || '')) {
+            console.error('❌ Database query error:', err.message);
+            console.error('📜 SQL that failed:', sql.substring(0, 200) + (sql.length > 200 ? '...' : ''));
+            console.error('📋 Error details:', err.code, err.errno);
+          }
           reject(err);
         } else {
           resolve({ lastID: this.lastID, changes: this.changes });

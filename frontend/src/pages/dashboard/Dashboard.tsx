@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useOnPc } from "@/hooks/useOnPc";
 import { posStatusMeta } from "@/lib/posStatus";
 import {
   Dialog,
@@ -15,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
-import { getAuthUser, getAuthClient } from "@/lib/auth";
+import { getAuthUser, getAuthClient, authFetch, openSignedDownload } from "@/lib/auth";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 
@@ -39,28 +40,12 @@ type License = {
   sector: string;
   buildStatus?: string | null;
   buildProjectPath?: string | null;
+  licenseKey?: string;
   createdAt: string;
   isActive: boolean;
   modules?: LicenseModule[];
   client?: { name?: string; email?: string };
   configuration?: { businessName?: string; currency?: string; language?: string };
-};
-
-type ModuleItem = {
-  id: string;
-  displayName: string;
-  category: string;
-  isCore: boolean;
-};
-
-type UpgradeQuote = {
-  newModules: Array<{
-    id: string;
-    displayName: string;
-    unitPrice: number;
-  }>;
-  amountDue: number;
-  currency: string;
 };
 
 type PosSystem = {
@@ -71,24 +56,7 @@ type PosSystem = {
   modules: number;
   createdAt: string;
   status: string;
-  buildProjectPath: string | null;
   raw: License;
-};
-
-type ModuleUpgradeTransaction = {
-  id: string;
-  method: string;
-  reference?: string | null;
-  amountDue: number;
-  paidAmount: number;
-  change: number;
-  createdAt: string;
-  modulesAdded?: Array<{
-    id: string;
-    displayName: string;
-    category: string;
-    unitPrice: number;
-  }>;
 };
 
 const getPortalUser = (): PortalUser | null => {
@@ -127,19 +95,13 @@ const getStatusLabel = (license: License) => {
 
 const Dashboard = () => {
   const { t } = useTranslation();
+  const onPc = useOnPc();
   const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation({ threshold: 0.2 });
   const [licenses, setLicenses] = useState<License[]>([]);
   const [loading, setLoading] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [selectedLicense, setSelectedLicense] = useState<License | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [availableModules, setAvailableModules] = useState<ModuleItem[]>([]);
-  const [selectedUpgradeModuleIds, setSelectedUpgradeModuleIds] = useState<string[]>([]);
-  const [quote, setQuote] = useState<UpgradeQuote | null>(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
-  const [upgradeLoading, setUpgradeLoading] = useState(false);
-  const [upgradeTransactions, setUpgradeTransactions] = useState<ModuleUpgradeTransaction[]>([]);
-  const [upgradeTransactionsLoading, setUpgradeTransactionsLoading] = useState(false);
 
   const loadHistory = async () => {
     const user = getPortalUser();
@@ -154,7 +116,7 @@ const Dashboard = () => {
       params.set("userId", user.id);
       if (user.email) params.set("userEmail", user.email);
 
-      const response = await fetch(`${API_BASE_URL}/licenses?${params.toString()}`, {
+      const response = await authFetch(`${API_BASE_URL}/licenses?${params.toString()}`, {
         headers: {
           "Content-Type": "application/json",
           "X-User-Id": user.id,
@@ -191,7 +153,7 @@ const Dashboard = () => {
       const updates = await Promise.all(
         pending.map(async (license) => {
           try {
-            const response = await fetch(`${API_BASE_URL}/pos/build-status/${license.id}`);
+            const response = await authFetch(`${API_BASE_URL}/pos/build-status/${license.id}`);
             if (!response.ok) return null;
             const data = await response.json();
             return { id: license.id, status: data.status as string };
@@ -230,7 +192,6 @@ const Dashboard = () => {
       modules: license.modules?.length || 0,
       createdAt: license.createdAt,
       status: getStatusLabel(license),
-      buildProjectPath: license.buildProjectPath || null,
       raw: license,
     }));
   }, [licenses]);
@@ -238,7 +199,7 @@ const Dashboard = () => {
   const regeneratePOS = async (licenseId: string) => {
     setActionLoadingId(licenseId);
     try {
-      const response = await fetch(`${API_BASE_URL}/pos/generate`, {
+      const response = await authFetch(`${API_BASE_URL}/pos/generate`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -258,150 +219,18 @@ const Dashboard = () => {
     }
   };
 
-  const downloadPOS = (buildProjectPath: string | null) => {
-    if (!buildProjectPath) {
-      return;
+  // A signed 5-minute link to this licence's installer: a new tab cannot carry the token.
+  const downloadPOS = async (licenseId: string) => {
+    try {
+      await openSignedDownload(`/pos/download-url?licenseId=${encodeURIComponent(licenseId)}`);
+    } catch (error) {
+      console.error(error);
     }
-
-    const downloadUrl = `${API_BASE_URL}/pos/download?path=${encodeURIComponent(buildProjectPath)}`;
-    window.open(downloadUrl, "_blank");
   };
 
   const openDetails = (license: License) => {
     setSelectedLicense(license);
-    setSelectedUpgradeModuleIds([]);
-    setQuote(null);
-    setBiForm({
-      businessName: license.configuration?.businessName || license.client?.name || "",
-      dashboardType: "sales-overview",
-      message: "",
-      csvFiles: [],
-    });
-    setUpgradeTransactions([]);
     setDetailsOpen(true);
-  };
-
-  const loadModules = async () => {
-    try {
-      const response = await fetch(`${API_BASE_URL}/modules`);
-      if (!response.ok) return;
-      const data = (await response.json()) as ModuleItem[];
-      setAvailableModules(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
-  useEffect(() => {
-    if (detailsOpen) {
-      loadModules();
-    }
-  }, [detailsOpen]);
-
-  const loadUpgradeTransactions = async (licenseId: string) => {
-    setUpgradeTransactionsLoading(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/licenses/${licenseId}/module-upgrade-transactions`);
-      if (!response.ok) {
-        throw new Error("Failed to load module upgrade transactions");
-      }
-
-      const data = (await response.json()) as {
-        transactions?: ModuleUpgradeTransaction[];
-      };
-      setUpgradeTransactions(Array.isArray(data.transactions) ? data.transactions : []);
-    } catch (error) {
-      console.error(error);
-      setUpgradeTransactions([]);
-    } finally {
-      setUpgradeTransactionsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!detailsOpen || !selectedLicense) return;
-    loadUpgradeTransactions(selectedLicense.id);
-  }, [detailsOpen, selectedLicense]);
-
-  useEffect(() => {
-    const runQuote = async () => {
-      if (!selectedLicense || selectedUpgradeModuleIds.length === 0) {
-        setQuote(null);
-        return;
-      }
-
-      setQuoteLoading(true);
-      try {
-        const response = await fetch(`${API_BASE_URL}/licenses/${selectedLicense.id}/module-upgrade-quote`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ moduleIds: selectedUpgradeModuleIds }),
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to calculate quote");
-        }
-
-        const data = (await response.json()) as UpgradeQuote;
-        setQuote(data);
-      } catch (error) {
-        console.error(error);
-        setQuote(null);
-      } finally {
-        setQuoteLoading(false);
-      }
-    };
-
-    runQuote();
-  }, [selectedLicense, selectedUpgradeModuleIds]);
-
-  const toggleUpgradeModule = (moduleId: string, checked: boolean) => {
-    setSelectedUpgradeModuleIds((prev) => {
-      if (checked) return Array.from(new Set([...prev, moduleId]));
-      return prev.filter((id) => id !== moduleId);
-    });
-  };
-
-  const purchaseAndRegenerate = async () => {
-    if (!selectedLicense || !quote) return;
-
-    setUpgradeLoading(true);
-    try {
-      const paymentReference = `UPG-${Date.now()}`;
-      const purchaseResponse = await fetch(`${API_BASE_URL}/licenses/${selectedLicense.id}/module-upgrade-purchase`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          moduleIds: selectedUpgradeModuleIds,
-          payment: {
-            method: "manual",
-            reference: paymentReference,
-            amount: quote.amountDue,
-          },
-        }),
-      });
-
-      if (!purchaseResponse.ok) {
-        throw new Error("Failed to purchase module upgrade");
-      }
-
-      await regeneratePOS(selectedLicense.id);
-      await loadHistory();
-      await loadUpgradeTransactions(selectedLicense.id);
-
-      setDetailsOpen(false);
-      setSelectedLicense(null);
-      setSelectedUpgradeModuleIds([]);
-      setQuote(null);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setUpgradeLoading(false);
-    }
   };
 
   const stats = [
@@ -434,12 +263,14 @@ const Dashboard = () => {
           <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">{t("dashboard.title")}</h1>
           <p className="mt-1 text-[13px] text-muted-foreground">{t("dashboard.subtitle")}</p>
         </div>
-        <Link to="/dashboard/generator">
-          <Button className="gap-2">
-            <Plus className="w-4 h-4" />
-            {t("dashboard.createNew")}
-          </Button>
-        </Link>
+        {onPc && (
+          <Link to="/pos-generator">
+            <Button className="gap-2">
+              <Plus className="w-4 h-4" />
+              {t("dashboard.createNew")}
+            </Button>
+          </Link>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -474,12 +305,16 @@ const Dashboard = () => {
                 <Package className="w-16 h-16 mx-auto text-muted-foreground/50 mb-4" />
                 <h3 className="text-lg font-semibold mb-2">{t("dashboard.noPOS")}</h3>
                 <p className="text-muted-foreground mb-6">{t("dashboard.noPOSDescription")}</p>
-                <Link to="/dashboard/generator">
-                  <Button className="gap-2">
-                    <Plus className="w-4 h-4" />
-                    {t("dashboard.createFirst")}
-                  </Button>
-                </Link>
+                {onPc ? (
+                  <Link to="/pos-generator">
+                    <Button className="gap-2">
+                      <Plus className="w-4 h-4" />
+                      {t("dashboard.createFirst")}
+                    </Button>
+                  </Link>
+                ) : (
+                  <p className="text-sm font-medium">{t("needsPc.short")}</p>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
@@ -511,7 +346,7 @@ const Dashboard = () => {
                         </span>
                       </div>
                     </div>
-                    <div className="flex gap-2 mt-4 md:mt-0">
+                    <div className="flex flex-wrap gap-2 mt-4 md:mt-0">
                       <Button variant="outline" size="sm" className="gap-2" onClick={() => openDetails(pos.raw)}>
                         <Eye className="w-4 h-4" />
                         {t("dashboard.view")}
@@ -520,8 +355,8 @@ const Dashboard = () => {
                         variant="outline"
                         size="sm"
                         className="gap-2"
-                        disabled={!pos.buildProjectPath || pos.status === "building"}
-                        onClick={() => downloadPOS(pos.buildProjectPath)}
+                        disabled={pos.status !== "ready"}
+                        onClick={() => downloadPOS(pos.licenseId)}
                       >
                         <Download className="w-4 h-4" />
                         {t("dashboard.download")}
@@ -536,7 +371,7 @@ const Dashboard = () => {
                         <RefreshCw
                           className={`w-4 h-4 ${actionLoadingId === pos.licenseId ? "animate-spin" : ""}`}
                         />
-                        Regenerate
+                        Régénérer
                       </Button>
                     </div>
                   </div>
@@ -549,29 +384,36 @@ const Dashboard = () => {
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>POS Details</DialogTitle>
-            <DialogDescription>Configuration and generation data for this POS.</DialogDescription>
+            <DialogTitle>Détails de la caisse</DialogTitle>
+            <DialogDescription>La clé, les modules et les informations de cette caisse.</DialogDescription>
           </DialogHeader>
           {selectedLicense && (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <div className="text-muted-foreground">Business</div>
+                  <div className="text-muted-foreground">Commerce</div>
                   <div className="font-medium">{selectedLicense.configuration?.businessName || selectedLicense.client?.name || "-"}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Sector</div>
+                  <div className="text-muted-foreground">Secteur</div>
                   <div className="font-medium capitalize">{selectedLicense.sector}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Status</div>
+                  <div className="text-muted-foreground">État</div>
                   <div className="font-medium">{posStatusMeta(getStatusLabel(selectedLicense)).label}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Created</div>
+                  <div className="text-muted-foreground">Créée le</div>
                   <div className="font-medium">{new Date(selectedLicense.createdAt).toLocaleString()}</div>
                 </div>
               </div>
+
+              {selectedLicense.licenseKey && (
+                <div>
+                  <div className="text-muted-foreground">Clé d’activation</div>
+                  <div className="font-mono font-medium break-all">{selectedLicense.licenseKey}</div>
+                </div>
+              )}
 
               <div>
                 <div className="text-muted-foreground mb-2">Modules ({selectedLicense.modules?.length || 0})</div>
@@ -579,89 +421,24 @@ const Dashboard = () => {
                   {(selectedLicense.modules || []).map((m) => (
                     <div key={m.id} className="p-2 border border-border rounded">
                       <div className="font-medium">{m.module?.displayName || "Module"}</div>
-                      <div className="text-xs text-muted-foreground">{m.module?.category || "-"}</div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div>
-                <div className="text-muted-foreground mb-2">Add more modules</div>
-                <div className="grid grid-cols-2 gap-2 max-h-48 overflow-auto border border-border rounded p-3">
-                  {availableModules
-                    .filter((m) => !selectedLicense.modules?.some((lm) => lm.module?.id === m.id))
-                    .map((module) => (
-                      <label key={module.id} className="flex items-center gap-2 cursor-pointer">
-                        <Checkbox
-                          checked={selectedUpgradeModuleIds.includes(module.id)}
-                          onCheckedChange={(checked) => toggleUpgradeModule(module.id, Boolean(checked))}
-                        />
-                        <span className="text-sm">{module.displayName}</span>
-                      </label>
-                    ))}
-                </div>
-              </div>
-
-              <div className="border border-border rounded p-3 bg-muted/30">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Amount due</span>
-                  <span className="font-semibold">
-                    {quoteLoading ? "Calculating..." : `${quote?.amountDue ?? 0} ${quote?.currency ?? "EUR"}`}
-                  </span>
-                </div>
-                <div className="mt-3 flex justify-end">
-                  <Button
-                    size="sm"
-                    disabled={!quote || quote.amountDue < 0 || upgradeLoading}
-                    onClick={purchaseAndRegenerate}
-                  >
-                    {upgradeLoading ? "Processing..." : "Pay & Regenerate"}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="border border-border rounded p-4 space-y-3">
-                <div className="font-medium">Module Upgrade Payment History</div>
-                {upgradeTransactionsLoading ? (
-                  <div className="text-xs text-muted-foreground">Loading payment history...</div>
-                ) : upgradeTransactions.length === 0 ? (
-                  <div className="text-xs text-muted-foreground">No module upgrade payments recorded yet.</div>
-                ) : (
-                  <div className="space-y-2 max-h-52 overflow-auto">
-                    {upgradeTransactions.map((tx) => (
-                      <div key={tx.id} className="rounded border border-border p-2">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <div className="text-xs font-medium uppercase tracking-wide">{tx.method}</div>
-                          <div className="text-[11px] text-muted-foreground">{new Date(tx.createdAt).toLocaleString()}</div>
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Paid {tx.paidAmount} EUR for {tx.modulesAdded?.length || 0} module(s)
-                          {tx.reference ? ` • Ref: ${tx.reference}` : ""}
-                        </div>
-                        {(tx.modulesAdded || []).length > 0 && (
-                          <div className="mt-1 text-[11px] text-muted-foreground">
-                            {(tx.modulesAdded || []).map((m) => m.displayName).join(", ")}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
               <div className="border border-border rounded p-4 space-y-3">
                 <div className="flex items-center gap-2">
                   <FileUp className="w-4 h-4" />
-                  <div className="font-medium">BI Dashboard Request</div>
+                  <div className="font-medium">Tableau de bord d’analyse</div>
                 </div>
 
                 <p className="text-sm text-muted-foreground">
-                  Create, track, and manage your BI dashboard requests in the dedicated workspace.
+                  Demandez et suivez vos tableaux de bord dans votre espace BI.
                 </p>
 
                 <div className="flex justify-end">
                   <Button asChild size="sm">
-                    <Link to="/dashboard/bi">Open BI workspace</Link>
+                    <Link to="/dashboard/bi">Ouvrir mon espace BI</Link>
                   </Button>
                 </div>
               </div>

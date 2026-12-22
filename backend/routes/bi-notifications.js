@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { requireBiAdmin, ownsClient, scopedClientId, notFound } = require('../middleware/bi-auth');
 const { PrismaClient } = require('@prisma/client');
 const { resolveClientId } = require('../utils/identity');
 
@@ -12,11 +13,15 @@ router.get('/', async (req, res) => {
     const where = {};
     // Identity-forced tenant scoping: an authenticated client is always
     // scoped to their own inbox, regardless of any clientId parameter.
-    const identityClientId = await resolveClientId(req);
-    const scopedClientId = identityClientId || clientId;
-    if (scopedClientId) where.clientId = scopedClientId;
+    // A client is always scoped to itself (its clientId parameter is ignored);
+    // an admin may filter by clientId or list everything.
+    const scopedId = scopedClientId(req, clientId);
+    if (scopedId) where.clientId = scopedId;
     if (dashboardId) where.dashboardId = dashboardId;
     if (role) where.role = role;
+    // A client's inbox holds only CLIENT notifications; admin-role notifications about
+    // that client (new request, uploads…) stay admin-only.
+    if (!req.bi.isAdmin) where.role = 'CLIENT';
     if (category) where.category = category;
     if (isRead !== undefined) where.isRead = isRead === 'true';
 
@@ -48,7 +53,7 @@ router.get('/', async (req, res) => {
 });
 
 // ─── GET /api/bi/notifications/admin — Admin inbox ──────────────
-router.get('/admin', async (req, res) => {
+router.get('/admin', requireBiAdmin, async (req, res) => {
   try {
     const { isRead, category, q, page = 1, pageSize = 50 } = req.query;
     const where = { role: 'ADMIN' };
@@ -83,7 +88,7 @@ router.get('/admin', async (req, res) => {
 });
 
 // ─── GET /api/bi/notifications/admin/unread-count ───────────────
-router.get('/admin/unread-count', async (req, res) => {
+router.get('/admin/unread-count', requireBiAdmin, async (req, res) => {
   try {
     const count = await prisma.biNotification.count({ where: { role: 'ADMIN', isRead: false } });
     res.json({ success: true, data: { count } });
@@ -98,15 +103,12 @@ router.patch('/:id/read', async (req, res) => {
   try {
     const existing = await prisma.biNotification.findUnique({
       where: { id: req.params.id },
-      select: { id: true, clientId: true },
+      select: { id: true, clientId: true, role: true },
     });
-    if (!existing) return res.status(404).json({ error: 'Notification not found' });
-
-    // Tenant isolation: a client-scoped caller may only read their own
-    // notifications (admin callers — no resolved client — pass through).
-    const identityClientId = await resolveClientId(req);
-    if (identityClientId && existing.clientId && existing.clientId !== identityClientId) {
-      return res.status(404).json({ error: 'Notification not found' });
+    // Ownership: a client only touches its own CLIENT notifications; anything else is
+    // reported exactly like a missing notification.
+    if (!existing || !ownsClient(req, existing.clientId) || (!req.bi.isAdmin && existing.role !== 'CLIENT')) {
+      return notFound(res, 'Notification not found');
     }
 
     const updated = await prisma.biNotification.update({
@@ -126,9 +128,10 @@ router.post('/read-all', async (req, res) => {
     const where = { isRead: false };
     // Identity-forced: an authenticated client is always scoped to their own
     // inbox; the body clientId is only used for admin/legacy callers.
-    const identityClientId = (await resolveClientId(req)) || clientId;
+    const identityClientId = scopedClientId(req, clientId);
     if (identityClientId) where.clientId = identityClientId;
     if (role) where.role = role;
+    if (!req.bi.isAdmin) where.role = 'CLIENT';
     if (!identityClientId && !role) return res.status(400).json({ error: 'clientId or role is required' });
 
     const result = await prisma.biNotification.updateMany({ where, data: { isRead: true } });
@@ -145,9 +148,10 @@ router.get('/unread-count', async (req, res) => {
     const where = { isRead: false };
     // Identity-forced: an authenticated client is always scoped to their own
     // inbox; the query clientId is only used for admin/legacy callers.
-    const identityClientId = (await resolveClientId(req)) || clientId;
+    const identityClientId = scopedClientId(req, clientId);
     if (identityClientId) where.clientId = identityClientId;
     if (role) where.role = role;
+    if (!req.bi.isAdmin) where.role = 'CLIENT';
     if (!identityClientId && !role) return res.status(400).json({ error: 'clientId or role is required' });
 
     const count = await prisma.biNotification.count({ where });
@@ -162,15 +166,10 @@ router.delete('/:id', async (req, res) => {
   try {
     const existing = await prisma.biNotification.findUnique({
       where: { id: req.params.id },
-      select: { id: true, clientId: true },
+      select: { id: true, clientId: true, role: true },
     });
-    if (!existing) return res.status(404).json({ error: 'Notification not found' });
-
-    // Tenant isolation: a client-scoped caller may only delete their own
-    // notifications (admin callers — no resolved client — pass through).
-    const identityClientId = await resolveClientId(req);
-    if (identityClientId && existing.clientId && existing.clientId !== identityClientId) {
-      return res.status(404).json({ error: 'Notification not found' });
+    if (!existing || !ownsClient(req, existing.clientId) || (!req.bi.isAdmin && existing.role !== 'CLIENT')) {
+      return notFound(res, 'Notification not found');
     }
 
     await prisma.biNotification.delete({ where: { id: req.params.id } });
@@ -191,6 +190,7 @@ router.post('/delete-many', async (req, res) => {
     const where = { id: { in: ids } };
     if (identityClientId) where.clientId = identityClientId;
     if (role) where.role = role;
+    if (!req.bi.isAdmin) where.role = 'CLIENT';
 
     const result = await prisma.biNotification.deleteMany({ where });
     res.json({ success: true, count: result.count });
@@ -204,9 +204,10 @@ router.post('/clear', async (req, res) => {
   try {
     const { clientId, role, category, isRead } = req.body;
     const where = {};
-    const identityClientId = clientId || (await resolveClientId(req));
+    const identityClientId = scopedClientId(req, clientId);
     if (identityClientId) where.clientId = identityClientId;
     if (role) where.role = role;
+    if (!req.bi.isAdmin) where.role = 'CLIENT';
     if (category) where.category = category;
     if (isRead !== undefined) where.isRead = isRead === 'true';
     if (!identityClientId && !role) return res.status(400).json({ error: 'clientId or role is required' });

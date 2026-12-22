@@ -9,8 +9,14 @@
  */
 
 const { createKitchenOrder } = require('./ipc-kitchen-handlers.cjs');
+const { sessionAuthor } = require('../security/session.cjs');
+const { recordSale } = require('../sales/recordSale.cjs');
+const { applySale, readProgram } = require('../sales/loyalty.cjs');
+const { checkLegacySale, stockCheck } = require('../sales/legacySaleCheck.cjs');
 
-function registerSalesHandlers(ipcMainInstance, databaseManager) {
+function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = async () => false) {
+  /** Points are earned only in a shop with the loyalty module. */
+  const loyaltyOf = async (customerId) => (customerId && await hasModule('loyalty') ? { program: await readProgram((...args) => databaseManager.getRow(...args)) } : null);
   console.log('💰 Registering sales IPC handlers...');
 
   const getDb = () => databaseManager.getDatabase();
@@ -24,8 +30,10 @@ function registerSalesHandlers(ipcMainInstance, databaseManager) {
   ipcMainInstance.handle('add-sale', async (event, sale) => {
     const {
       items, subtotal, total, tax, discount, discount_percentage,
-      payment_method, customer_id, user_id, table_id, notes, status
+      payment_method, customer_id, table_id, notes, status
     } = sale;
+    // The cashier of the sale is the session user, whatever the screen sent.
+    const user_id = sessionAuthor(event, 'add-sale', sale.user_id).id;
 
     if (!items || items.length === 0) {
       throw new Error('Sale must contain at least one item');
@@ -34,200 +42,16 @@ function registerSalesHandlers(ipcMainInstance, databaseManager) {
       throw new Error('user_id is required');
     }
 
-    const saleStatus = status || 'paid';
-    const isPending = saleStatus === 'pending';
+    // The screen's lines and money are checked against the database (prices, totals,
+    // stock: sales/legacySaleCheck.cjs) before anything is written.
+    const lines = await checkLegacySale(databaseManager, sale, { userId: user_id });
+    const isPaid = (status || 'paid') !== 'pending';
 
-    return databaseManager.runTransaction(async ({ run, get, all }) => {
-      // 0. Find active shift to link sale to it
-      const activeShift = await get(
-        `SELECT id, cash_sales, card_sales, other_sales FROM shifts
-         WHERE status = 'open' AND user_id = ? ORDER BY opened_at DESC LIMIT 1`,
-        [user_id]
-      );
-
-      // 1. Insert sale header (with shift_id if shift is active)
-      const saleResult = await run(
-        `INSERT INTO sales (subtotal, total, tax, discount, payment_method, customer_id, user_id, table_id, notes, shift_id, status, kitchen_status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          subtotal || 0,
-          total || 0,
-          tax || 0,
-          discount || 0,
-          isPending ? 'pending' : (payment_method || 'cash'),
-          customer_id || null,
-          user_id,
-          table_id || null,
-          notes || '',
-          activeShift ? activeShift.id : null,
-          saleStatus,
-          isPending ? 'not_started' : 'pending'
-        ]
-      );
-      const saleId = saleResult.lastID;
-
-      const receiptNumber = `R${String(saleId).padStart(6, '0')}`;
-      await run('UPDATE sales SET receipt_number = ? WHERE id = ?', [receiptNumber, saleId]);
-
-      // 2. Insert sale items + record inventory movements
-      const userRow = await get('SELECT full_name FROM users WHERE id = ?', [user_id]);
-      const userName = userRow?.full_name || `User #${user_id}`;
-
-      for (const item of items) {
-        const itemVatRate = item.vat_rate || 0;
-        const itemVatAmount = item.vat_amount || 0;
-        await run(
-          `INSERT INTO sale_items (sale_id, product_id, quantity, price, vat_rate, vat_amount) VALUES (?, ?, ?, ?, ?, ?)`,
-          [saleId, item.id, item.quantity, item.price, itemVatRate, itemVatAmount]
-        );
-
-        if (!isPending) {
-          // Stock deduction: allow zero/negative stock (warning only, never block sale).
-          // Non-stock-managed products (manage_stock = 0) are never decremented,
-          // but the sale is still recorded as a movement so sold quantities show up.
-          const prod = await get('SELECT stock, manage_stock FROM products WHERE id = ?', [item.id]);
-          const stockBefore = prod?.stock || 0;
-          const isStockManaged = !(prod && (prod.manage_stock === 0 || prod.manage_stock === false));
-          if (isStockManaged) {
-            await run(
-              'UPDATE products SET stock = stock - ? WHERE id = ?',
-              [item.quantity, item.id]
-            );
-          }
-          const stockAfter = isStockManaged ? stockBefore - item.quantity : stockBefore;
-
-          await run(
-             `INSERT INTO stock_movements (product_id, product_name, movement_type, quantity, stock_before, stock_after, reason, reference, user_name)
-              VALUES (?, ?, 'sale', ?, ?, ?, ?, ?, ?)`,
-            [item.id, item.name || `Product #${item.id}`, item.quantity, stockBefore, stockAfter,
-             `Vente #${saleId}`, `SALE-${saleId}`, userName]
-          );
-        }
-      }
-
-      // 3. Free the table if one was assigned
-      if (table_id) {
-        await run(
-          'UPDATE restaurant_tables SET status = ? WHERE id = ?',
-          ['available', table_id]
-        );
-      }
-
-      if (!isPending) {
-        // 4. Update customer stats if customer_id provided
-        if (customer_id) {
-          const custRow = await get(
-            'SELECT visit_count, total_spent, loyalty_points FROM customers WHERE id = ?',
-            [customer_id]
-          );
-
-          if (custRow) {
-            const earnedPoints = Math.floor(total || 0);
-            await run(
-              `UPDATE customers SET
-                visit_count = visit_count + 1,
-                total_spent = total_spent + ?,
-                loyalty_points = loyalty_points + ?,
-                last_visit_date = datetime('now'),
-                updated_at = datetime('now')
-               WHERE id = ?`,
-              [total || 0, earnedPoints, customer_id]
-            );
-          }
-        }
-
-        // 5. Update active shift totals
-        if (activeShift) {
-          const payMethod = (payment_method || 'cash').toLowerCase();
-          let cashInc = 0, cardInc = 0, otherInc = 0;
-          if (payMethod === 'cash' || payMethod === 'espèces' || payMethod === 'especes') {
-            cashInc = total || 0;
-          } else if (payMethod === 'card' || payMethod === 'carte') {
-            cardInc = total || 0;
-          } else {
-            otherInc = total || 0;
-          }
-
-          await run(
-            `UPDATE shifts SET
-              cash_sales  = COALESCE(cash_sales, 0) + ?,
-              card_sales  = COALESCE(card_sales, 0) + ?,
-              other_sales = COALESCE(other_sales, 0) + ?
-             WHERE id = ?`,
-            [cashInc, cardInc, otherInc, activeShift.id]
-          );
-        }
-      }
-
-      // 6. Create kitchen orders by department (ALWAYS — any payment method, pending or paid)
-      {
-        const tableNumber = table_id
-          ? ((await get('SELECT table_number FROM restaurant_tables WHERE id = ?', [table_id]))?.table_number || String(table_id))
-          : 'Comptoir';
-        const serverName = userRow?.full_name || `User #${user_id}`;
-
-        // Look up product kitchen settings
-        const productIds = items.map(i => i.id).filter(Boolean);
-        let productKitchenMap = {};
-        if (productIds.length > 0) {
-          const placeholders = productIds.map(() => '?').join(',');
-          const productRows = await all(
-            `SELECT id, requires_kitchen, preparation_department, preparation_time FROM products WHERE id IN (${placeholders})`,
-            productIds
-          );
-          for (const row of productRows) {
-            productKitchenMap[row.id] = row;
-          }
-        }
-
-        // Split items by department
-        const departmentGroups = {};
-        let maxPrepTime = null;
-
-        for (const item of items) {
-          const productInfo = productKitchenMap[item.id];
-          const isKitchen = productInfo?.requires_kitchen === 1 || productInfo?.requires_kitchen === true;
-          if (!isKitchen) continue;
-
-          const dept = productInfo?.preparation_department || 'Cuisine';
-          if (!departmentGroups[dept]) departmentGroups[dept] = [];
-          departmentGroups[dept].push({
-            id: item.id,
-            name: item.name,
-            product_name: item.name,
-            quantity: item.quantity,
-            price: item.price,
-            preparation_time: productInfo?.preparation_time || null
-          });
-
-          if (productInfo?.preparation_time) {
-            maxPrepTime = maxPrepTime ? Math.max(maxPrepTime, productInfo.preparation_time) : productInfo.preparation_time;
-          }
-        }
-
-        // Create one kitchen order per department
-        for (const [department, deptItems] of Object.entries(departmentGroups)) {
-          try {
-            await createKitchenOrder(databaseManager, {
-              table_number: tableNumber,
-              items: deptItems,
-              notes: notes || '',
-              priority: 'normal',
-              sale_id: saleId,
-              total: deptItems.reduce((sum, i) => sum + (i.price * i.quantity), 0),
-              server_name: serverName,
-              customer_name: '',
-              department,
-              estimated_minutes: maxPrepTime,
-            });
-          } catch (kitchenErr) {
-            console.error(`[Sales] Failed to create kitchen order for dept "${department}":`, kitchenErr.message);
-          }
-        }
-      }
-
-      console.log(`✅ Sale #${saleId} completed (atomic, user=${user_id})`);
-      return { id: saleId, receipt_number: receiptNumber };
+    // One place writes a sale (sales/recordSale.cjs); pos:checkout uses it too.
+    return recordSale(databaseManager, {
+      userId: user_id, items: lines, subtotal, total, tax, discount,
+      payment_method, customer_id, table_id, notes, status, loyalty: await loyaltyOf(customer_id),
+      check: isPaid ? stockCheck(lines) : undefined,
     });
   });
 
@@ -270,6 +94,8 @@ function registerSalesHandlers(ipcMainInstance, databaseManager) {
     const sale = await databaseManager.getRow('SELECT * FROM sales WHERE id = ?', [saleId]);
     if (!sale) throw new Error('Sale not found');
     if (sale.status === 'cancelled') throw new Error('Sale already cancelled');
+    // A paid ticket is never erased: the money and the stock come back through a return.
+    if (sale.status !== 'pending') throw new Error('Ticket payé: faites un retour (sales/refundSale.cjs)');
 
     await databaseManager.runTransaction(async ({ run, get, all }) => {
       // 1. Mark sale as cancelled
@@ -405,6 +231,7 @@ function registerSalesHandlers(ipcMainInstance, databaseManager) {
     if (!sale) throw new Error('Sale not found');
     if (sale.status !== 'pending') throw new Error('Sale is not pending');
 
+    const loyalty = await loyaltyOf(sale.customer_id);
     await databaseManager.runTransaction(async ({ run, get, all }) => {
       // 1. Mark sale as paid
       await run("UPDATE sales SET status = 'paid', kitchen_status = 'pending', payment_method = ?, updated_at = datetime('now') WHERE id = ?", [payment_method, sale_id]);
@@ -453,8 +280,9 @@ function registerSalesHandlers(ipcMainInstance, databaseManager) {
 
       // 5. Update customer stats
       if (sale.customer_id) {
-        await run(`UPDATE customers SET visit_count = visit_count + 1, total_spent = total_spent + ?, loyalty_points = loyalty_points + ?, last_visit_date = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
-          [sale.total, Math.floor(sale.total), sale.customer_id]);
+        await run(`UPDATE customers SET visit_count = visit_count + 1, total_spent = total_spent + ?, last_visit_date = datetime('now'), updated_at = datetime('now') WHERE id = ?`,
+          [sale.total, sale.customer_id]);
+        if (loyalty) await applySale({ run, get }, { customerId: sale.customer_id, saleId: sale.id, totalCents: Math.round((sale.total || 0) * 100), ...loyalty, userName });
       }
 
       // 6. Create kitchen orders by department (this is the ONLY place for pending→paid)

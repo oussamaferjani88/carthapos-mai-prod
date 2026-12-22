@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { getCurrencySymbol } from '../utils/currency';
+import { PageHeader, SearchField, StatStrip } from '../components/PageKit';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -13,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { useAuth } from '../contexts/AuthContext';
+import { useScanner } from '../hooks/useScanner';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { isPreviewMode } from '../utils/environment';
 import { activityLog } from '../utils/activityLog';
@@ -21,11 +24,16 @@ import ProductFormDialog from '../components/ProductFormDialog';
 import ProductQuickView from '../components/ProductQuickView';
 import ProductTableView from '../components/ProductTableView';
 import ProductBulkToolbar from '../components/ProductBulkToolbar';
+import CatalogueImportDialog from '../components/CatalogueImportDialog';
+import VariantsDialog from '../components/VariantsDialog';
+import { groupRows, newBarcode } from '../lib/productVariants';
+import { reasonOf } from '../lib/stockWork';
+import { toast } from 'sonner';
 import CategoryIconPicker, { getIconComponent } from '../components/CategoryIconPicker';
 import {
   Plus, Edit, Trash2, Package, Search, Barcode, Settings,
   LayoutGrid, List, ArrowUpDown, ChevronDown, Upload, Download, Copy,
-  Box, Truck, Percent, Tag, Eye, X, ShoppingCart, DollarSign, TrendingUp, ChefHat
+  Box, Truck, Percent, Tag, Eye, X, ShoppingCart, DollarSign, TrendingUp, ChefHat, Shirt
 } from 'lucide-react';
 
 const FamilyIcon = ({ iconName, className = 'w-4 h-4' }) => {
@@ -54,7 +62,9 @@ const DEMO_PRODUCTS = [
   { id: 6, name: 'Muffin Chocolat', family: 'Pâtisseries', price: 2.80, cost_price: 0.90, barcode: '1234567895678', image: null, stock: 3, min_stock: 10, unit: 'unit', supplier: '', description: 'Muffin moelleux aux pépites', price_type: 'ttc' }
 ];
 
-export default function Products() {
+const NO_MODULES = [];
+
+export default function Products({ enabledModules = NO_MODULES }) {
   const { config: electronConfig } = useAppConfig();
   const { user } = useAuth();
 
@@ -69,8 +79,8 @@ export default function Products() {
   const formatPrice = useCallback((price) => {
     const val = parseFloat(price) || 0;
     return config.currencyPosition === 'before'
-      ? `${config.currency}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${config.currency}`;
+      ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
   }, [config]);
 
   const isBarcodeEnabled = electronConfig?.modules
@@ -96,7 +106,12 @@ export default function Products() {
     return ok;
   }, []);
 
+  // The signed licence decides: no sizes anywhere without their module.
+  const hasVariants = enabledModules.includes('variants');
   const [products, setProducts] = useState([]);
+  const [importOpen, setImportOpen] = useState(false);
+  const [variantsOf, setVariantsOf] = useState(null);
+  const [copyOf, setCopyOf] = useState(null); // the product a new one starts from
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [familyDialogOpen, setFamilyDialogOpen] = useState(false);
@@ -107,6 +122,7 @@ export default function Products() {
   const [viewMode, setViewMode] = useState('cards');
   const [families, setFamilies] = useState([]);
   const [vatRates, setVatRates] = useState([]);
+  const [defaultVatRateId, setDefaultVatRateId] = useState(null);
   const [taxEnabled, setTaxEnabled] = useState(true);
   const [kitchenDepartments, setKitchenDepartments] = useState([]);
   const [kitchenFilter, setKitchenFilter] = useState('all');
@@ -137,15 +153,6 @@ export default function Products() {
     if (familyDialogOpen) requestAnimationFrame(() => familyInputRef.current?.focus());
   }, [familyDialogOpen]);
 
-  const generateLocalBarcode = () => {
-    const randomDigits = Math.floor(Math.random() * 1000000000000).toString().padStart(12, '0');
-    let sum = 0;
-    for (let i = 0; i < 12; i++) {
-      sum += (i % 2 === 0 ? 1 : 3) * parseInt(randomDigits[i]);
-    }
-    return randomDigits + ((10 - (sum % 10)) % 10);
-  };
-
   const loadData = useCallback(async () => {
     if (!window.electronAPI) return;
     try {
@@ -157,7 +164,7 @@ export default function Products() {
         isKitchenEnabled ? (window.electronAPI.getKitchenDepartments?.() || []) : []
       ]);
 
-      const prods = isPreviewMode() ? DEMO_PRODUCTS : (productsData || []);
+      const prods = isPreviewMode() ? DEMO_PRODUCTS : groupRows(productsData || []);
       const fams = (familiesData || []).map(f => ({ name: f.name, icon: f.icon || '', product_count: f.product_count || 0 })).filter(f => f.name);
 
       // Compute product counts per family from products if not provided by DB
@@ -177,7 +184,8 @@ export default function Products() {
       if (window.electronAPI.getAllSettings) {
         try {
           const settings = await window.electronAPI.getAllSettings();
-          if (settings?.taxEnabled !== undefined) setTaxEnabled(settings.taxEnabled);
+          if (settings?.taxEnabled !== undefined) setTaxEnabled(settings.taxEnabled !== 'false' && settings.taxEnabled !== false && settings.taxEnabled !== '0');
+          setDefaultVatRateId(settings?.defaultVatRateId ?? null);
         } catch { /* ignore */ }
       }
     } catch (error) {
@@ -191,7 +199,11 @@ export default function Products() {
     loadData();
     const handleSale = () => loadData();
     window.addEventListener('sale-completed', handleSale);
-    return () => window.removeEventListener('sale-completed', handleSale);
+    window.addEventListener('sale-refunded', handleSale); // a return moves money and stock too
+    return () => {
+      window.removeEventListener('sale-completed', handleSale);
+      window.removeEventListener('sale-refunded', handleSale);
+    };
   }, [loadData]);
 
   const handleAddFamily = useCallback(async () => {
@@ -222,12 +234,16 @@ export default function Products() {
     }
   }, [newFamily, newFamilyIcon, families]);
 
+  // From the product form: the error goes back to the form.
+  const addFamilyByName = useCallback(async (name) => {
+    await window.electronAPI?.addFamily?.(name, null, '');
+    setFamilies(prev => (prev.some(f => f.name === name) ? prev : [...prev, { name, icon: '', product_count: 0 }]));
+  }, []);
+
   const initiateDeleteFamily = useCallback(async (familyName) => {
     if (!window.electronAPI) return;
     try {
-      const count = await window.electronAPI.query?.(
-        'SELECT COUNT(*) as count FROM products WHERE family = ?', [familyName]
-      );
+      const count = await window.electronAPI.query?.('products.familyCount', [familyName]);
       setFamilyToDeleteInfo({ name: familyName, count: count?.[0]?.count || 0 });
       setConfirmDeleteFamily(true);
     } catch {
@@ -337,7 +353,8 @@ export default function Products() {
     const toDuplicate = products.filter(p => selectedIds.has(p.id));
     const newProducts = [];
     for (const p of toDuplicate) {
-      const dup = { ...p, id: undefined, name: `${p.name} (copie)`, barcode: '' };
+      const { variants, ...rest } = p;
+      const dup = { ...rest, stock: 0, id: undefined, name: `${p.name} (copie)`, barcode: '' };
       newProducts.push(dup);
     }
     setProducts(prev => [...prev, ...newProducts.map((p, i) => ({ ...p, id: `temp_dup_${Date.now()}_${i}` }))]);
@@ -374,7 +391,8 @@ export default function Products() {
         p.family?.toLowerCase().includes(search) ||
         p.category?.toLowerCase().includes(search) ||
         p.unit?.toLowerCase().includes(search) ||
-        (isBarcodeEnabled && p.barcode?.includes(searchTerm));
+        (isBarcodeEnabled && p.barcode?.includes(searchTerm)) ||
+        p.variants?.some(v => v.name?.toLowerCase().includes(search) || v.barcode?.includes(searchTerm));
       const matchesFamily = selectedFamily === 'all' || p.family === selectedFamily || p.category === selectedFamily;
       const isKitchen = p.requires_kitchen === 1 || p.requires_kitchen === true;
       const matchesKitchen = kitchenFilter === 'all' || (kitchenFilter === 'kitchen' && isKitchen) || (kitchenFilter === 'non-kitchen' && !isKitchen);
@@ -457,6 +475,8 @@ export default function Products() {
             if (saved && String(saved.id) !== String(tempId)) {
               setProducts(prev => prev.map(p => p.id === tempId ? { ...p, id: saved.id } : p));
             }
+            await loadData();
+            return saved;
           } catch (error) {
             setProducts(prev => prev.filter(p => p.id !== tempId));
             throw error;
@@ -480,12 +500,15 @@ export default function Products() {
       }
     } catch (error) {
       setProducts(prev => [...prev, product]);
+      toast.error(`« ${product.name} » n'est pas supprimé`, { description: reasonOf(error), duration: 8000 });
     }
   }, [user]);
 
   const handleDuplicate = useCallback((product) => {
     if (!permGuard('create')) return;
     setEditingProduct(null);
+    const { id, variants, ...rest } = product;
+    setCopyOf({ ...rest, stock: 0, name: `${product.name} (copie)`, barcode: '' });
     setDialogOpen(true);
   }, [permGuard]);
 
@@ -499,93 +522,83 @@ export default function Products() {
         if (window.electronAPI) await window.electronAPI.deleteProduct(p.id, permsRef.current);
       }
       setSelectedIds(new Set());
-    } catch { await loadData(); }
+    } catch (error) { toast.error('Certains produits ne sont pas supprimés', { description: reasonOf(error), duration: 8000 }); await loadData(); }
   }, [selectedIds, products, loadData]);
 
   const handleBulkGenerateBarcodes = useCallback(async () => {
     if (!permGuard('update')) return;
-    const toUpdate = products.filter(p => selectedIds.has(p.id) && !p.barcode);
+    const toUpdate = products.filter(p => selectedIds.has(p.id)).flatMap(p => p.variants ?? p).filter(p => !p.barcode);
     if (toUpdate.length === 0) return;
     for (const p of toUpdate) {
-      const barcode = generateLocalBarcode();
+      const barcode = newBarcode();
       setProducts(prev => prev.map(pr => pr.id === p.id ? { ...pr, barcode } : pr));
       if (window.electronAPI) {
         try { await window.electronAPI.updateProduct(p.id, { ...p, barcode }, permsRef.current); } catch { /* skip */ }
       }
     }
-  }, [selectedIds, products]);
+    await loadData();
+  }, [selectedIds, products, permGuard, loadData]);
 
   const generateBarcodeForProduct = useCallback(async (product) => {
     if (!permGuard('update')) return;
-    const barcode = generateLocalBarcode();
+    const barcode = newBarcode();
     setProducts(prev => prev.map(p => p.id === product.id ? { ...p, barcode } : p));
     if (window.electronAPI) {
       try { await window.electronAPI.updateProduct(product.id, { ...product, barcode }, permsRef.current); } catch { /* skip */ }
     }
   }, [permGuard, user]);
 
+  // An item with sizes needs no code of its own: each size has one.
+  const withoutBarcode = useMemo(() => products.flatMap(p => p.variants ?? p).filter(p => !p.barcode), [products]);
   const generateBulkBarcodes = useCallback(async () => {
     if (!permGuard('update')) return;
-    const withoutBarcode = products.filter(p => !p.barcode);
     if (withoutBarcode.length === 0) return;
     if (!confirm(`Générer des codes-barres pour ${withoutBarcode.length} produit(s) ?`)) return;
     for (const p of withoutBarcode) {
-      const barcode = generateLocalBarcode();
+      const barcode = newBarcode();
       setProducts(prev => prev.map(pr => pr.id === p.id ? { ...pr, barcode } : pr));
       if (window.electronAPI) {
         try { await window.electronAPI.updateProduct(p.id, { ...p, barcode }, permsRef.current); } catch { /* skip */ }
       }
     }
-  }, [products]);
+    await loadData();
+  }, [withoutBarcode, permGuard, loadData]);
 
-  const handleExportCSV = useCallback(() => {
-    const headers = ['Nom', 'Famille', 'Prix', 'Coût', 'Stock', 'Stock Min', 'Unité', 'Fournisseur', 'Code-barres', 'Description'];
-    const rows = sortedAndFiltered.map(p => [
-      p.name, p.family || '', p.price, p.cost_price || 0, p.stock || 0, p.min_stock || 0, p.unit || '', p.supplier || '', p.barcode || '', p.description || ''
-    ]);
-    const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+  /** The form of a new product that already has its code. */
+  const createWithBarcode = (code) => { setEditingProduct(null); setCopyOf({ barcode: code, vat_rate_id: defaultVatRateId }); setDialogOpen(true); };
+  // A scanned code shows its product, or starts the one that is missing.
+  useScanner((code) => {
+    if (!isBarcodeEnabled || loading) return;
+    const found = products.find(p => p.barcode === code || p.variants?.some(v => v.barcode === code));
+    if (found) {
+      const size = found.variants?.find(v => v.barcode === code);
+      if (size) toast.info(size.name, { id: 'product-scan' });
+      setQuickViewProduct(found);
+      setQuickViewOpen(true);
+    } else if (canCreate) createWithBarcode(code);
+    else toast.error(`Aucun produit avec le code ${code}`, { id: 'product-scan' });
+  });
+  // The same when the code was scanned, or typed, into the search field.
+  const searchedCode = isBarcodeEnabled && /^\d{6,14}$/.test(searchTerm.trim()) ? searchTerm.trim() : null;
+
+  /** `only`: the selected products. The file can be changed in Excel and imported again. */
+  const handleExportCSV = useCallback((only) => {
+    const listed = only ? products.filter(p => only.has(p.id)) : sortedAndFiltered;
+    const sized = listed.some(p => p.variants);
+    const headers = ['Nom', ...(sized ? ['Taille', 'Couleur'] : []), 'Famille', 'Prix', 'Coût', 'Stock', 'Stock Min', 'Unité', ...(isSupplierEnabled ? ['Fournisseur'] : []), 'Code-barres', 'Description'];
+    const followed = (p) => !(p.manage_stock === 0 || p.manage_stock === false);
+    const rows = listed.flatMap(p => (p.variants ?? [p]).map(row => [
+      p.name, ...(sized ? [row.size || '', row.color || ''] : []), p.family || '', row.price, row.cost_price || 0, followed(row) ? row.stock || 0 : '', row.min_stock || 0, p.unit || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), row.barcode ? `="${row.barcode}"` : '', p.description || ''
+    ]));
+    // « ; » and a decimal comma: how Excel reads a list in French. A code written ="619…" keeps all its digits there.
+    const cell = (value) => `"${(typeof value === 'number' ? String(value).replace('.', ',') : String(value)).replace(/"/g, '""')}"`;
+    const csv = [headers, ...rows].map(r => r.map(cell).join(';')).join('\r\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `produits_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click(); URL.revokeObjectURL(url);
-  }, [sortedAndFiltered]);
-
-  const handleImportCSV = useCallback(() => {
-    const input = document.createElement('input');
-    input.type = 'file'; input.accept = '.csv';
-    input.onchange = async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const text = await file.text();
-      const lines = text.split('\n').filter(Boolean);
-      if (lines.length < 2) return;
-      const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''));
-      let count = 0;
-      for (let i = 1; i < lines.length; i++) {
-        const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
-        const row = {};
-        headers.forEach((h, idx) => { row[h] = values[idx] || ''; });
-        const productData = {
-          name: row['Nom'] || '', family: row['Famille'] || '', price: parseFloat(row['Prix']) || 0,
-          cost_price: parseFloat(row['Coût'] || row['Cout'] || '0') || 0, stock: parseInt(row['Stock']) || 0,
-          min_stock: parseInt(row['Stock Min'] || '0'), unit: row['Unité'] || row['Unite'] || 'unit',
-          supplier: row['Fournisseur'] || '', barcode: row['Code-barres'] || row['Code-barres'] || '',
-          description: row['Description'] || '', price_type: 'ttc'
-        };
-        if (!productData.name || !productData.price) continue;
-        try {
-          if (window.electronAPI) await window.electronAPI.addProduct(productData, permsRef.current);
-          count++;
-        } catch { /* skip */ }
-      }
-      if (count > 0) {
-        await loadData();
-        alert(`${count} produit(s) importé(s)`);
-      }
-    };
-    input.click();
-  }, [loadData]);
+  }, [products, sortedAndFiltered, isSupplierEnabled]);
 
   if (loading) {
     return (
@@ -606,56 +619,46 @@ export default function Products() {
     );
   }
 
+  const withPictures = sortedAndFiltered.some((product) => product.image);
+
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-4">
       {/* TOOLBAR */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold">Produits</h1>
-            <p className="text-sm text-muted-foreground">
-              {stats.total} produit{stats.total > 1 ? 's' : ''} • {stats.families} famille{stats.families > 1 ? 's' : ''}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {isBarcodeEnabled && stats.total > 0 && products.some(p => !p.barcode) && (
-              <Button variant="outline" size="sm" onClick={generateBulkBarcodes} disabled={!canManage}>
-                <Barcode className="h-4 w-4 mr-1" /> Barcodes ({products.filter(p => !p.barcode).length})
+      <div className="flex flex-col gap-4">
+        <PageHeader title="Produits" subtitle={`${stats.total} produit${stats.total > 1 ? 's' : ''} dans ${stats.families} famille${stats.families > 1 ? 's' : ''}`}>
+            {isBarcodeEnabled && stats.total > 0 && withoutBarcode.length > 0 && (
+              <Button variant="outline" className="h-11" onClick={generateBulkBarcodes} disabled={!canManage}>
+                <Barcode className="h-4 w-4 mr-1" /> Créer les codes-barres ({withoutBarcode.length})
               </Button>
             )}
-            <Button variant="outline" size="sm" onClick={handleImportCSV} disabled={!canManage}>
+            <Button variant="outline" className="h-11" onClick={() => setImportOpen(true)} disabled={!canCreate}>
               <Upload className="h-4 w-4 mr-1" /> Importer
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportCSV} disabled={!canManage}>
+            <Button variant="outline" className="h-11" onClick={() => handleExportCSV()} disabled={!canManage}>
               <Download className="h-4 w-4 mr-1" /> Exporter
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setFamilyDialogOpen(true)} disabled={!canManage}>
+            <Button variant="outline" className="h-11" onClick={() => setFamilyDialogOpen(true)} disabled={!canManage}>
               <Settings className="h-4 w-4 mr-1" /> Familles
             </Button>
-            <Button size="sm" onClick={() => { setEditingProduct(null); setDialogOpen(true); }} disabled={!canCreate}>
+            <Button className="h-11" onClick={() => { setEditingProduct(null); setCopyOf(null); setDialogOpen(true); }} disabled={!canCreate}>
               <Plus className="h-4 w-4 mr-1" /> Nouveau produit
             </Button>
-          </div>
-        </div>
+        </PageHeader>
+
+        <StatStrip
+          items={[
+            { label: 'Produits', value: stats.total },
+            { label: 'Familles', value: stats.families },
+            { label: 'Prix moyen', value: formatPrice(stats.avgPrice) },
+            { label: 'Marge moyenne', value: `${stats.avgMargin.toFixed(0)} %` },
+          ]}
+        />
 
         {/* Search / Filter / Sort / View */}
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={isSupplierEnabled ? "Rechercher par nom, famille, fournisseur, code-barres..." : "Rechercher par nom, famille, code-barres..."}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 h-9"
-            />
-            {searchTerm && (
-              <button onClick={() => setSearchTerm('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder={isSupplierEnabled ? 'Nom, famille, fournisseur, code-barres…' : 'Nom, famille, code-barres…'} />
           <Select value={selectedFamily} onValueChange={setSelectedFamily}>
-            <SelectTrigger className="w-[180px] h-9">
+            <SelectTrigger className="w-[210px] h-11 bg-card">
               <Tag className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
@@ -666,7 +669,7 @@ export default function Products() {
           </Select>
           {isKitchenEnabled && (
           <Select value={kitchenFilter} onValueChange={setKitchenFilter}>
-            <SelectTrigger className="w-[170px] h-9">
+            <SelectTrigger className="w-[190px] h-11 bg-card">
               <ChefHat className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
@@ -678,7 +681,7 @@ export default function Products() {
           </Select>
           )}
           <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="w-[140px] h-9">
+            <SelectTrigger className="w-[165px] h-11 bg-card">
               <ArrowUpDown className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
@@ -686,37 +689,13 @@ export default function Products() {
               {SORT_OPTIONS.map(o => (<SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>))}
             </SelectContent>
           </Select>
-          <div className="h-6 w-px bg-border" />
           <Tabs value={viewMode} onValueChange={setViewMode}>
-            <TabsList className="h-9">
-              <TabsTrigger value="cards" className="h-7 px-3"><LayoutGrid className="h-3.5 w-3.5" /></TabsTrigger>
-              <TabsTrigger value="table" className="h-7 px-3"><List className="h-3.5 w-3.5" /></TabsTrigger>
+            <TabsList className="h-11">
+              <TabsTrigger value="cards" aria-label="Vignettes" className="h-9 px-3.5"><LayoutGrid className="h-3.5 w-3.5" /></TabsTrigger>
+              <TabsTrigger value="table" aria-label="Liste" className="h-9 px-3.5"><List className="h-3.5 w-3.5" /></TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
-      </div>
-
-      {/* STATS BAR */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {[
-          { label: 'Total', value: stats.total, icon: Package, color: '#3b82f6' },
-          { label: 'Familles', value: stats.families, icon: Tag, color: '#8b5cf6' },
-          { label: 'Marge moy.', value: `${stats.avgMargin.toFixed(0)}%`, icon: TrendingUp, color: '#14b8a6' },
-          { label: 'Prix moyen', value: formatPrice(stats.avgPrice), icon: DollarSign, color: '#22c55e' }
-        ].map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <div key={idx} className="flex items-center gap-3 p-3 rounded-lg border bg-card">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: stat.color + '15' }}>
-                <Icon className="h-4 w-4" style={{ color: stat.color }} />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">{stat.label}</p>
-                <p className="text-sm font-semibold tabular-nums">{stat.value}</p>
-              </div>
-            </div>
-          );
-        })}
       </div>
 
       {/* CONTENT */}
@@ -731,14 +710,19 @@ export default function Products() {
               ? 'Essayez de modifier vos critères de recherche'
               : 'Commencez par créer votre premier produit'}
           </p>
+          {searchedCode && canCreate && !products.some(p => p.barcode === searchedCode || p.variants?.some(v => v.barcode === searchedCode)) && (
+            <Button className="mt-4 h-11" onClick={() => createWithBarcode(searchedCode)}>
+              <Plus className="h-4 w-4 mr-1" /> Créer le produit {searchedCode}
+            </Button>
+          )}
           {!searchTerm && selectedFamily === 'all' && kitchenFilter === 'all' && canCreate && (
-            <Button onClick={() => { setEditingProduct(null); setDialogOpen(true); }}>
+            <Button onClick={() => { setEditingProduct(null); setCopyOf(null); setDialogOpen(true); }}>
               <Plus className="h-4 w-4 mr-1" /> Créer un produit
             </Button>
           )}
         </div>
       ) : viewMode === 'cards' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(224px, 1fr))' }}>
           {sortedAndFiltered.map((product) => {
             const isNonManaged = product.manage_stock === 0 || product.manage_stock === false;
             const stock = product.stock || 0;
@@ -752,7 +736,7 @@ export default function Products() {
             return (
               <Card
                 key={product.id}
-                className={`group relative overflow-hidden transition-all hover:shadow-md cursor-pointer ${isSelected ? 'ring-2 ring-primary' : ''}`}
+                className={`group relative gap-0 overflow-hidden py-0 transition-colors hover:border-primary cursor-pointer ${isSelected ? 'ring-2 ring-primary' : ''}`}
                 onClick={() => { setQuickViewProduct(product); setQuickViewOpen(true); }}
               >
                 {/* Selection checkbox */}
@@ -760,57 +744,60 @@ export default function Products() {
                   <Checkbox
                     checked={isSelected}
                     onCheckedChange={() => toggleSelect(product.id)}
-                    className="bg-white/80 backdrop-blur"
+                    className="h-5 w-5 bg-card"
                   />
                 </div>
 
                 {/* Image */}
-                <div className="relative h-36 bg-muted">
+                <div className={`relative bg-muted ${withPictures ? 'h-24' : 'h-11'}`}>
                   {product.image ? (
                     <img src={product.image} alt={product.name} className="w-full h-full" style={getImageStyle(product.image_settings)} loading="lazy" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Package className="h-10 w-10 text-muted-foreground/20" />
+                    <div className={`flex h-full w-full items-center justify-center ${withPictures ? '' : 'hidden'}`}>
+                      <Package className="h-8 w-8 text-muted-foreground/40" />
                     </div>
                   )}
                   {/* Stock badge */}
                   <div className="absolute top-2 right-2">
                     {!isNonManaged && (outOfStock ? (
-                      <Badge variant="destructive" className="text-[10px] shadow-sm">Rupture</Badge>
+                      <Badge variant="destructive" className="text-xs shadow-sm">Rupture</Badge>
                     ) : lowStock ? (
-                      <Badge variant="outline" className="text-[10px] bg-orange-50 text-orange-600 border-orange-200 shadow-sm">Stock faible</Badge>
+                      <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30 shadow-sm">Stock faible</Badge>
                     ) : null)}
                   </div>
 
                 </div>
 
-                <CardContent className="p-4">
+                <CardContent className="flex flex-1 flex-col p-3">
                   {/* Name + Family */}
-                  <div className="mb-3">
-                    <h3 className="font-semibold text-sm leading-tight mb-1 line-clamp-1">{product.name}</h3>
+                  <div className="mb-2">
+                    <h3 className="mb-1 line-clamp-1 text-[15px] font-semibold leading-tight">{product.name}</h3>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {product.family && (
-                        <Badge variant="secondary" className="text-[10px]">{product.family}</Badge>
+                        <Badge variant="secondary" className="text-xs">{product.family}</Badge>
                       )}
                       {isKitchenEnabled && (product.requires_kitchen === 1 || product.requires_kitchen === true) && (
-                        <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-600 border-amber-200">
-                          <ChefHat className="h-2.5 w-2.5 mr-0.5" />
+                        <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
+                          <ChefHat className="h-3 w-3 mr-0.5" />
                           {product.preparation_department || 'Cuisine'}
                         </Badge>
                       )}
-                      {product.unit && product.unit !== 'unit' && (
-                        <Badge variant="outline" className="text-[10px]">{product.unit}</Badge>
+                      {product.variants && (
+                        <Badge variant="outline" className="text-xs">{product.variants.length} {product.variants.length > 1 ? 'tailles / couleurs' : 'taille / couleur'}</Badge>
+                      )}
+                      {product.unit && product.unit !== 'unit' && product.unit !== 'pièce' && (
+                        <Badge variant="outline" className="text-xs">{product.unit}</Badge>
                       )}
                     </div>
                   </div>
 
                   {/* Supplier */}
                   {isSupplierEnabled && product.supplier && (
-                    <p className="text-xs text-muted-foreground mb-2 truncate">📦 {product.supplier}</p>
+                    <p className="text-xs text-muted-foreground mb-2 truncate">{product.supplier}</p>
                   )}
 
                   {/* Prices */}
-                  <div className="flex items-end justify-between mb-2">
+                  <div className="mb-2 flex items-end justify-between">
                     <div>
                       <p className="text-lg font-bold tabular-nums">{formatPrice(product.price)}</p>
                       {product.cost_price > 0 && (
@@ -818,8 +805,8 @@ export default function Products() {
                       )}
                     </div>
                     {margin !== null && (
-                      <Badge variant="outline" className={`text-[10px] ${parseFloat(margin) > 0 ? 'text-emerald-600 border-emerald-200' : 'text-red-600 border-red-200'}`}>
-                        +{margin}%
+                      <Badge variant="outline" className={`text-xs ${parseFloat(margin) > 0 ? 'text-success border-success/30' : 'text-destructive border-destructive/30'}`}>
+                        {parseFloat(margin) > 0 ? '+' : ''}{margin} %
                       </Badge>
                     )}
                   </div>
@@ -837,30 +824,35 @@ export default function Products() {
                         className="h-full rounded-full transition-all"
                         style={{
                           width: negativeStock ? '100%' : `${Math.min(100, minStock > 0 ? (stock / minStock) * 100 : stock > 0 ? 100 : 0)}%`,
-                          backgroundColor: negativeStock ? '#dc2626' : outOfStock ? '#ef4444' : lowStock ? '#f59e0b' : '#22c55e'
+                          backgroundColor: negativeStock || outOfStock ? 'var(--destructive)' : lowStock ? 'var(--warning)' : 'var(--success)'
                         }}
                       />
                     </div>
-                    <span className={`text-xs font-medium tabular-nums ${negativeStock ? 'text-red-600 font-bold' : 'text-muted-foreground'}`}>{stock}</span>
+                    <span className={`text-xs font-medium tabular-nums ${negativeStock ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{stock} en stock</span>
                   </div>
                   )}
 
                   {/* Quick actions - visible on hover */}
-                  <div className="flex items-center gap-1 mt-3 pt-3 border-t opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
-                    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs flex-1" onClick={() => { setEditingProduct(product); setDialogOpen(true); }} disabled={!canEdit}>
-                      <Edit className="h-3 w-3 mr-1" /> Modifier
+                  <div className="flex items-center gap-1 mt-auto border-t pt-2" onClick={(e) => e.stopPropagation()}>
+                    <Button variant="ghost" size="sm" className="h-9 flex-1 px-2" onClick={() => { setEditingProduct(product); setDialogOpen(true); }} disabled={!canEdit}>
+                      Modifier
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDuplicate(product)}>
-                      <Copy className="h-3 w-3" />
+                    {hasVariants && canEdit && (
+                      <Button variant="ghost" size="icon" className="h-9 w-9" title="Tailles et couleurs" aria-label={`Tailles et couleurs : ${product.name}`} onClick={() => setVariantsOf(product)}>
+                        <Shirt className="h-4 w-4" />
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon" className="h-9 w-9" title="Dupliquer" aria-label={`Dupliquer ${product.name}`} onClick={() => handleDuplicate(product)}>
+                      <Copy className="h-4 w-4" />
                     </Button>
-                    {isBarcodeEnabled && !product.barcode && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => generateBarcodeForProduct(product)}>
-                        <Barcode className="h-3 w-3" />
+                    {isBarcodeEnabled && !product.barcode && !product.variants && (
+                      <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => generateBarcodeForProduct(product)}>
+                        <Barcode className="h-4 w-4" />
                       </Button>
                     )}
                     {canDelete && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(product)}>
-                        <Trash2 className="h-3 w-3" />
+                      <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:text-destructive" onClick={() => handleDelete(product)}>
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
                   </div>
@@ -871,6 +863,7 @@ export default function Products() {
         </div>
       ) : (
         <ProductTableView
+          showSupplier={isSupplierEnabled}
           products={sortedAndFiltered}
           selectedIds={selectedIds}
           onToggleSelect={toggleSelect}
@@ -880,6 +873,7 @@ export default function Products() {
           onDuplicate={handleDuplicate}
           onView={(p) => { setQuickViewProduct(p); setQuickViewOpen(true); }}
           onGenerateBarcode={generateBarcodeForProduct}
+          onVariants={hasVariants ? setVariantsOf : undefined}
           formatPrice={formatPrice}
           config={config}
           showBarcode={isBarcodeEnabled}
@@ -895,24 +889,32 @@ export default function Products() {
         onOpenChange={setDialogOpen}
         editingProduct={editingProduct}
         families={families.map(f => f.name)}
+        onAddFamily={addFamilyByName}
         onSubmit={handleFormSubmit}
         showBarcode={isBarcodeEnabled}
         showSupplier={isSupplierEnabled}
         isKitchenEnabled={isKitchenEnabled}
         vatRates={vatRates}
+        defaultVatRateId={defaultVatRateId}
         taxEnabled={taxEnabled}
         kitchenDepartments={kitchenDepartments}
+        copyOf={copyOf}
+        onVariants={hasVariants ? setVariantsOf : undefined}
       />
+
+      <CatalogueImportDialog open={importOpen} modules={enabledModules} onImported={loadData} onClose={() => setImportOpen(false)} />
+      <VariantsDialog item={variantsOf} variants={variantsOf?.variants ?? NO_MODULES} showBarcode={isBarcodeEnabled} onSaved={loadData} onClose={() => setVariantsOf(null)} />
 
       {/* QUICK VIEW */}
       <ProductQuickView
+        showSupplier={isSupplierEnabled}
         open={quickViewOpen}
         onOpenChange={setQuickViewOpen}
         product={quickViewProduct}
         onEdit={(p) => { setEditingProduct(p); setDialogOpen(true); }}
         onDelete={handleDelete}
         onDuplicate={handleDuplicate}
-        onPrintBarcode={() => {}}
+        onVariants={hasVariants ? setVariantsOf : undefined}
         formatPrice={formatPrice}
         config={config}
         canCreate={canCreate}
@@ -929,7 +931,7 @@ export default function Products() {
         onAssignVat={() => { setBulkVatValue('none'); setBulkVatOpen(true); }}
         onGenerateBarcodes={handleBulkGenerateBarcodes}
         onDuplicateSelected={handleBulkDuplicate}
-        onExportSelected={handleExportCSV}
+        onExportSelected={() => handleExportCSV(selectedIds)}
         canCreate={canCreate}
         canUpdate={canUpdate}
         canDelete={canDelete}

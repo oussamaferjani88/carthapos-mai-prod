@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+const { safeRemove } = require('../backend/utils/safeRemove');
 
 /**
  * Script de génération d'application POS personnalisée
@@ -65,9 +66,7 @@ class POSBuilder {
   createTempDirectory() {
     console.log('📁 Création du dossier temporaire...');
     
-    if (fs.existsSync(this.tempDir)) {
-      fs.rmSync(this.tempDir, { recursive: true, force: true });
-    }
+    safeRemove(this.tempDir);
     fs.mkdirSync(this.tempDir, { recursive: true });
   }
 
@@ -234,9 +233,7 @@ class POSBuilder {
   cleanup() {
     console.log('🧹 Nettoyage des fichiers temporaires...');
     
-    if (fs.existsSync(this.tempDir)) {
-      fs.rmSync(this.tempDir, { recursive: true, force: true });
-    }
+    safeRemove(this.tempDir);
   }
 }
 

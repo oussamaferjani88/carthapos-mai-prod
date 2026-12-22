@@ -65,6 +65,18 @@ class LicenseRepository extends BaseRepository {
     });
   }
 
+  /**
+   * Apply a partial edit (admin `PUT /:id/configuration`) on top of the stored
+   * configuration instead of replacing it: keys the edit omits keep their stored
+   * value (layoutDocument included); a key sent as `null` is removed from rawConfig.
+   * A null for a typed column is skipped by sanitizeConfiguration, so the column
+   * keeps its value (most columns are non-nullable in the Prisma schema).
+   */
+  async mergeConfiguration(licenseId, changes) {
+    const existing = await prisma.licenseConfiguration.findUnique({ where: { licenseId } });
+    return await this.updateConfiguration(licenseId, mergeConfigurationData(existing, changes));
+  }
+
   async updateConfiguration(licenseId, configData) {
     const data = sanitizeConfiguration(configData || {});
     if (!data.businessName) data.businessName = 'Mon Entreprise';
@@ -190,6 +202,29 @@ const CONFIG_MODEL_FIELDS = {
   posConfigVersion: 'number'
 };
 
+/**
+ * The stored configuration as one flat object, with `changes` applied on top.
+ * Every write stores rawConfig and the columns from the same body, so a key present
+ * in rawConfig holds its latest written value (and keeps strings a column coerced
+ * away, e.g. shadowIntensity "medium"). The typed columns only fill keys rawConfig
+ * lacks: rows without rawConfig, or keys an earlier replace-style edit omitted.
+ */
+function mergeConfigurationData(existing, changes = {}) {
+  const stored = {};
+  if (existing) {
+    for (const field of Object.keys(CONFIG_MODEL_FIELDS)) {
+      if (existing[field] !== undefined && existing[field] !== null) stored[field] = existing[field];
+    }
+    const raw = existing.rawConfig;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) Object.assign(stored, raw);
+  }
+  const merged = { ...stored, ...changes };
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) delete merged[key];
+  }
+  return merged;
+}
+
 function sanitizeConfiguration(configData) {
   const result = {};
   for (const [field, type] of Object.entries(CONFIG_MODEL_FIELDS)) {
@@ -207,3 +242,4 @@ function sanitizeConfiguration(configData) {
 }
 
 module.exports = new LicenseRepository();
+module.exports.mergeConfigurationData = mergeConfigurationData;

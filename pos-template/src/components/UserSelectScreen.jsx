@@ -1,12 +1,13 @@
 import { useState, useEffect, useRef } from 'react'
+import { fromDb } from '../lib/dbTime'
 import { Search, Lock, Clock, Shield, User, ChefHat, Banknote, X } from 'lucide-react'
 
 const ROLE_COLORS = {
-  superadmin: 'bg-purple-500/10 text-purple-600 border-purple-500/20',
+  superadmin: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
   admin: 'bg-destructive/10 text-destructive border-destructive/20',
-  manager: 'bg-orange-500/10 text-orange-600 border-orange-500/20',
-  cashier: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20',
-  server: 'bg-teal-500/10 text-teal-600 border-teal-500/20',
+  manager: 'bg-warning/10 text-warning border-warning',
+  cashier: 'bg-success/10 text-success border-success',
+  server: 'bg-teal-500/10 text-teal-600 dark:text-teal-300 border-teal-500/20',
 }
 
 const ROLE_LABELS = {
@@ -27,11 +28,11 @@ const ROLE_ICONS = {
 
 const INITIALS_COLORS = [
   'bg-primary/15 text-primary',
-  'bg-blue-500/15 text-blue-600',
-  'bg-emerald-500/15 text-emerald-600',
-  'bg-orange-500/15 text-orange-600',
-  'bg-purple-500/15 text-purple-600',
-  'bg-rose-500/15 text-rose-600',
+  'bg-primary/15 text-primary-text',
+  'bg-success/15 text-success',
+  'bg-warning/15 text-warning',
+  'bg-purple-500/15 text-purple-600 dark:text-purple-300',
+  'bg-destructive/15 text-destructive',
 ]
 
 function getInitials(name) {
@@ -49,7 +50,7 @@ function getInitialsColor(name) {
 function timeAgo(dateStr) {
   if (!dateStr) return null
   const now = new Date()
-  const d = new Date(dateStr)
+  const d = fromDb(dateStr)
   const diff = Math.floor((now - d) / 1000)
   if (diff < 60) return "à l'instant"
   if (diff < 3600) return `il y a ${Math.floor(diff / 60)} min`
@@ -95,8 +96,8 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
   })
 
   const recentFiltered = recentUsers
-    .map((r) => ({ ...users.find((u) => u.id === r.user_id), last_login: r.login_at }))
-    .filter(Boolean)
+    .filter((r) => users.some((u) => u.id === r.id))
+    .map((r) => ({ ...users.find((u) => u.id === r.id), last_login: r.last_login_at }))
 
   const showSearch = users.length > 4
 
@@ -130,7 +131,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
           </div>
         )}
 
-        {user.use_pin && !locked && (
+        {Boolean(user.use_pin) && !locked && (
           <div className="absolute top-3 right-3 w-2 h-2 rounded-full bg-primary animate-pulse" />
         )}
 
@@ -169,7 +170,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
         <img src={config?.logo || config?.theme?.logo} alt="" className="h-12 mb-2 object-contain" />
       ) : null}
       <h1 className="text-2xl font-bold text-foreground mb-1">
-        {config?.businessName || config?.business_name || 'CarthaPOS'}
+        {config?.theme?.businessName || config?.businessName || 'CarthaPOS'}
       </h1>
       <p className="text-muted-foreground text-sm mb-8">Sélectionnez votre profil</p>
 
@@ -212,13 +213,14 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
       {!loading && (
         <div className="w-full max-w-3xl space-y-8">
           {/* Recent users */}
-          {recentFiltered.length > 0 && !search && (
+          {/* A small team is all on screen already: showing it twice helps nobody. */}
+          {showSearch && recentFiltered.length > 0 && !search && (
             <div>
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
                 <Clock size={12} />
                 Connexions récentes
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              <div className="flex flex-wrap justify-center gap-4 [&>*]:w-44">
                 {recentFiltered.map((u) => renderUserCard(u, true))}
               </div>
             </div>
@@ -238,7 +240,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+              <div className="flex flex-wrap justify-center gap-4 [&>*]:w-44">
                 {filtered.map((u) => renderUserCard(u))}
               </div>
             )}

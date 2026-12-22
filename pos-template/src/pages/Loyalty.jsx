@@ -1,334 +1,165 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Heart, Gift, Star, TrendingUp, Users, Award, Percent, Search, X } from 'lucide-react';
-import { getCurrencySymbol } from '../utils/currency';
+import { useCallback, useEffect, useState } from 'react';
+import { Gift, Pencil, Plus, SlidersHorizontal, Trash2, Users } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { LoyaltySettings, PointsDialog, RewardDialog } from '../components/LoyaltyDialogs';
+import { ListFrame, PageHeader, PageTabs, SearchField, StatStrip } from '../components/PageKit';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
+import { Button } from '../components/ui/button';
+import { Switch } from '../components/ui/switch';
 import { usePermissions } from '../contexts/PermissionsContext';
+import { useMoney } from '../hooks/useMoney';
+import { levelOf, levelPoints, plainError, rewardText, ruleText } from '../lib/loyalty';
 
-const LEVELS = [
-  { name: 'Bronze', min: 0, color: 'bg-amber-100 text-amber-800', icon: Award },
-  { name: 'Silver', min: 200, color: 'bg-gray-100 text-gray-800', icon: Star },
-  { name: 'Gold', min: 500, color: 'bg-yellow-100 text-yellow-800', icon: Star },
-  { name: 'Platinum', min: 1000, color: 'bg-purple-100 text-purple-800', icon: Award },
-];
+const fold = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const EMPTY = 'rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground';
+const SHOWN = 200;
 
-function getLevel(points) {
-  for (let i = LEVELS.length - 1; i >= 0; i--) {
-    if (points >= LEVELS[i].min) return LEVELS[i];
-  }
-  return LEVELS[0];
-}
-
-const Loyalty = () => {
-  const { canCreate, canUpdate, canDelete } = usePermissions('loyalty');
-  const formatCurrency = (amount) => {
-    const val = parseFloat(amount) || 0;
-    return `${val.toFixed(2)} ${getCurrencySymbol('TND')}`;
-  };
-
+/** The loyalty programme: who has points, what they buy, and the rule (electron/sales/loyalty.cjs). */
+export default function Loyalty() {
+  const { canUpdate, canDelete } = usePermissions('loyalty');
+  const { moneyCents, currency } = useMoney();
   const [customers, setCustomers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('overview');
+  const [setup, setSetup] = useState(null); // { program, rewards }
+  const [products, setProducts] = useState([]);
+  const [tab, setTab] = useState('customers');
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(null); // {} or { reward }
+  const [removing, setRemoving] = useState(null);
+  const [opened, setOpened] = useState(null); // a customer's id
 
-  const [rewards, setRewards] = useState(() => {
+  const load = useCallback(async () => {
     try {
-      const saved = localStorage.getItem('pos_loyalty_rewards');
-      return saved ? JSON.parse(saved) : [
-        { id: 1, name: 'Café Gratuit', description: 'Un café expresso offert', pointsCost: 50, type: 'product', active: true },
-        { id: 2, name: 'Remise 10%', description: 'Réduction de 10% sur la prochaine commande', pointsCost: 100, type: 'discount', active: true },
-        { id: 3, name: 'Dessert Gratuit', description: 'Un dessert au choix offert', pointsCost: 150, type: 'product', active: true },
-        { id: 4, name: 'Menu Complet', description: 'Menu entrée + plat + dessert', pointsCost: 500, type: 'product', active: true },
-      ];
-    } catch { return []; }
-  });
-
-  const [newReward, setNewReward] = useState({ name: '', description: '', pointsCost: '', type: 'product' });
-
-  useEffect(() => { loadCustomers(); }, []);
-
-  useEffect(() => {
-    localStorage.setItem('pos_loyalty_rewards', JSON.stringify(rewards));
-  }, [rewards]);
-
-  const loadCustomers = async () => {
-    try {
-      setLoading(true);
-      if (window.electronAPI?.getCustomers) {
-        const data = await window.electronAPI.getCustomers();
-        setCustomers(data || []);
-      }
+      const [people, loyalty] = await Promise.all([window.electronAPI.getCustomers(), window.electronAPI.posLoyalty()]);
+      setCustomers(people || []);
+      setSetup(loyalty);
     } catch (error) {
-      console.error('Error loading customers:', error);
-    } finally {
-      setLoading(false);
+      toast.error('La fidélité ne se charge pas', { description: plainError(error) });
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const edit = async (reward) => {
+    const catalogue = await window.electronAPI.posCatalog().catch(() => ({ products: [] }));
+    // A free T-shirt is the item, whatever its size.
+    setProducts(catalogue.products.filter((product) => !product.parentId));
+    setEditing({ reward });
+  };
+  /** Runs a change, reloads what is on screen, and gives the result back to the dialog. */
+  const change = (work, done) => async (values) => {
+    const result = await work(values);
+    if (result.ok) { done?.(); await load(); toast.success('Enregistré'); }
+    return result;
+  };
+  const putOn = async (reward, active) => {
+    setSetup((now) => ({ ...now, rewards: now.rewards.map((other) => (other.id === reward.id ? { ...other, active } : other)) }));
+    try {
+      const result = await window.electronAPI.posLoyaltyRewardSave({ ...reward, productId: reward.productId ? Number(reward.productId) : null, active });
+      if (!result.ok) { toast.error(result.message); load(); }
+    } catch (error) {
+      toast.error(plainError(error));
+      load();
     }
   };
-
-  const filteredCustomers = useMemo(() => {
-    if (!searchTerm.trim()) return customers;
-    const q = searchTerm.toLowerCase();
-    return customers.filter(c =>
-      c.name.toLowerCase().includes(q) ||
-      (c.email || '').toLowerCase().includes(q) ||
-      (c.phone || '').includes(q)
-    );
-  }, [customers, searchTerm]);
-
-  const stats = useMemo(() => {
-    const totalPoints = customers.reduce((sum, c) => sum + (c.loyalty_points || 0), 0);
-    const totalSpent = customers.reduce((sum, c) => sum + (c.total_spent || 0), 0);
-    const totalVisits = customers.reduce((sum, c) => sum + (c.visit_count || 0), 0);
-    const vipCount = customers.filter(c => (c.loyalty_points || 0) >= 500).length;
-    return {
-      totalCustomers: customers.length,
-      totalPoints,
-      averagePoints: customers.length > 0 ? Math.round(totalPoints / customers.length) : 0,
-      activeRewards: rewards.filter(r => r.active).length,
-      totalSpent,
-      vipCount,
-      totalVisits,
-      averageTicket: totalVisits > 0 ? (totalSpent / totalVisits).toFixed(2) : '0.00'
-    };
-  }, [customers, rewards]);
-
-  const levelDistribution = useMemo(() => {
-    const dist = {};
-    LEVELS.forEach(l => dist[l.name] = 0);
-    customers.forEach(c => { const l = getLevel(c.loyalty_points || 0); dist[l.name]++; });
-    return dist;
-  }, [customers]);
-
-  const handleAddReward = () => {
-    if (!newReward.name || !newReward.pointsCost) return;
-    if (!canCreate) { alert("Action non autorisée : accès en lecture seule sur la fidélité."); return; }
-    setRewards([...rewards, { id: Date.now(), ...newReward, pointsCost: parseInt(newReward.pointsCost), active: true }]);
-    setNewReward({ name: '', description: '', pointsCost: '', type: 'product' });
+  const remove = async () => {
+    const reward = removing;
+    setRemoving(null);
+    await window.electronAPI.posLoyaltyRewardDelete(reward.id).catch((error) => toast.error(plainError(error)));
+    load();
   };
 
-  const handleToggleReward = (id) => {
-    if (!canUpdate) { alert("Action non autorisée : accès en lecture seule sur la fidélité."); return; }
-    setRewards(prev => prev.map(r => r.id === id ? { ...r, active: !r.active } : r));
-  };
-
-  const handleDeleteReward = (id) => {
-    if (!canDelete) { alert("Action non autorisée : accès en lecture seule sur la fidélité."); return; }
-    setRewards(prev => prev.filter(r => r.id !== id));
-  };
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
+  if (!setup) return null;
+  const { program, rewards } = setup;
+  const needle = fold(query);
+  const found = customers
+    .filter((customer) => fold(`${customer.name} ${customer.phone || ''}`).includes(needle))
+    .sort((a, b) => (b.loyalty_points || 0) - (a.loyalty_points || 0));
+  const inUse = rewards.filter((reward) => reward.active);
+  const cheapest = Math.min(...inUse.map((reward) => reward.cost));
+  const total = customers.reduce((sum, customer) => sum + (customer.loyalty_points || 0), 0);
+  const customer = customers.find((candidate) => candidate.id === opened);
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Programme de Fidélité</h1>
-          <p className="text-muted-foreground mt-1">Gérez les points et récompenses de vos clients</p>
-        </div>
-      </div>
+    <div className="space-y-4">
+      <PageHeader title="Fidélité" subtitle={ruleText(program, moneyCents)}>
+        {tab === 'rewards' && canUpdate ? <Button className="h-11" data-testid="reward-add" onClick={() => edit(undefined)}><Plus className="mr-2 h-4 w-4" /> Nouvelle récompense</Button> : null}
+      </PageHeader>
+      <StatStrip
+        items={[
+          { label: 'Clients avec des points', value: customers.filter((one) => one.loyalty_points > 0).length },
+          { label: 'Points à utiliser', value: total.toLocaleString('fr-FR') },
+          { label: 'Peuvent avoir une récompense', value: customers.filter((one) => (one.loyalty_points || 0) >= cheapest).length },
+          { label: 'Récompenses proposées', value: inUse.length },
+        ]}
+      />
+      <PageTabs value={tab} onChange={(next) => { setTab(next); setOpened(null); }} tabs={[
+        { id: 'customers', label: 'Clients', icon: Users, count: customers.length },
+        { id: 'rewards', label: 'Récompenses', icon: Gift, count: rewards.length },
+        { id: 'settings', label: 'Réglages', icon: SlidersHorizontal },
+      ]} />
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Clients fidèles</p>
-              <p className="text-2xl font-bold">{stats.totalCustomers}</p>
-            </div>
-            <Users className="w-8 h-8 text-primary opacity-70" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Points totaux</p>
-              <p className="text-2xl font-bold">{stats.totalPoints.toLocaleString()}</p>
-            </div>
-            <Star className="w-8 h-8 text-yellow-500 opacity-70" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Moyenne points</p>
-              <p className="text-2xl font-bold">{stats.averagePoints}</p>
-            </div>
-            <TrendingUp className="w-8 h-8 text-green-500 opacity-70" />
-          </div>
-        </div>
-        <div className="bg-card border border-border rounded-lg p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-muted-foreground">Clients VIP</p>
-              <p className="text-2xl font-bold">{stats.vipCount}</p>
-            </div>
-            <Award className="w-8 h-8 text-purple-500 opacity-70" />
-          </div>
-        </div>
-      </div>
-
-      {/* Level Distribution */}
-      <div className="bg-card border border-border rounded-lg p-4">
-        <h3 className="text-sm font-semibold mb-3">Distribution par niveau</h3>
-        <div className="flex gap-4 flex-wrap">
-          {LEVELS.map(level => {
-            const count = levelDistribution[level.name] || 0;
-            const pct = stats.totalCustomers > 0 ? (count / stats.totalCustomers * 100) : 0;
-            return (
-              <div key={level.name} className="flex items-center gap-2">
-                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${level.color}`}>{level.name}</span>
-                <span className="text-sm font-bold">{count}</span>
-                <span className="text-xs text-muted-foreground">({pct.toFixed(0)}%)</span>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="border-b border-border">
-        <nav className="flex space-x-8">
-          <button onClick={() => setActiveTab('overview')} className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}>
-            <Users className="w-4 h-4 inline mr-2" />Clients
-          </button>
-          <button onClick={() => setActiveTab('rewards')} className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'rewards' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground'}`}>
-            <Gift className="w-4 h-4 inline mr-2" />Récompenses ({rewards.length})
-          </button>
-        </nav>
-      </div>
-
-      {/* Customers Tab */}
-      {activeTab === 'overview' && (
-        <div className="space-y-4">
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <input type="text" placeholder="Rechercher un client..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-10 pr-4 py-2 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
-          </div>
-          <div className="bg-card border border-border rounded-lg overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase">Client</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase">Niveau</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase">Points</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase">Total dépensé</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase">Visites</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground uppercase">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredCustomers.length === 0 ? (
-                    <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">Aucun client trouvé</td></tr>
-                  ) : filteredCustomers.map((customer) => {
-                    const level = getLevel(customer.loyalty_points || 0);
-                    const LevelIcon = level.icon;
-                    return (
-                      <tr key={customer.id} className="hover:bg-muted/50">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-white font-bold text-xs">{customer.name.charAt(0).toUpperCase()}</div>
-                            <div>
-                              <div className="text-sm font-medium">{customer.name}</div>
-                              <div className="text-xs text-muted-foreground">{customer.email || customer.phone || '—'}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${level.color}`}><LevelIcon className="w-3 h-3 inline mr-1" />{level.name}</span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center"><Star className="w-4 h-4 text-yellow-500 mr-1" /><span className="font-medium">{customer.loyalty_points || 0}</span></div>
-                        </td>
-                        <td className="px-4 py-3 text-sm font-medium">{formatCurrency(customer.total_spent || 0)}</td>
-                        <td className="px-4 py-3 text-sm">{customer.visit_count || 0}</td>
-                        <td className="px-4 py-3">
-                          <select
-                            disabled={!canUpdate}
-                            onChange={(e) => {
-                              if (!canUpdate) return;
-                              if (e.target.value) {
-                                const reward = rewards.find(r => r.id === parseInt(e.target.value));
-                                if (reward && (customer.loyalty_points || 0) >= reward.pointsCost) {
-                                  if (window.electronAPI?.updateCustomer) {
-                                    window.electronAPI.updateCustomer(customer.id, { ...customer, loyalty_points: (customer.loyalty_points || 0) - reward.pointsCost });
-                                  }
-                                  setCustomers(prev => prev.map(c => c.id === customer.id ? { ...c, loyalty_points: (c.loyalty_points || 0) - reward.pointsCost } : c));
-                                }
-                                e.target.value = '';
-                              }
-                            }}
-                            className="text-xs px-2 py-1 border border-border rounded-md bg-background focus:outline-none"
-                          >
-                            <option value="">Échanger</option>
-                            {rewards.filter(r => r.active && (customer.loyalty_points || 0) >= r.pointsCost).map(reward => (
-                              <option key={reward.id} value={reward.id}>{reward.name} ({reward.pointsCost} pts)</option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+      {tab === 'customers' ? (
+        customers.length === 0 ? (
+          <p className={EMPTY}>Aucun client pour l'instant. Ajoutez-les dans la page Clients, ou à la caisse avec « Choisir un client ».</p>
+        ) : (
+          <>
+            <SearchField value={query} onChange={setQuery} placeholder="Nom ou téléphone" />
+            <ListFrame>
+              <ul className="divide-y">
+                {found.slice(0, SHOWN).map((one) => {
+                  const level = levelOf(levelPoints(one), program.levels);
+                  return (
+                    <li key={one.id}>
+                      <button type="button" data-testid="loyalty-customer" onClick={() => setOpened(one.id)} className="flex min-h-14 w-full items-center gap-4 px-4 py-2 text-left hover:bg-muted/50">
+                        <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{one.name}</span><span className="block text-sm text-muted-foreground">{one.phone || 'Sans téléphone'}</span></span>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${level.color}`}>{level.name}</span>
+                        <span className="w-24 text-right font-bold tabular-nums">{one.loyalty_points || 0} pts</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {found.length === 0 ? <p className="px-4 py-10 text-center text-muted-foreground">Personne pour « {query} »</p> : null}
+              {found.length > SHOWN ? <p className="border-t px-4 py-3 text-sm text-muted-foreground">Les {SHOWN} premiers. Cherchez un nom pour voir les autres.</p> : null}
+            </ListFrame>
+          </>
+        )
+      ) : tab === 'rewards' ? (
+        rewards.length === 0 ? (
+          <p className={EMPTY}>Aucune récompense pour l'instant. Exemple : un café offert pour 50 points.</p>
+        ) : (
+          <ListFrame>
+            <ul className="divide-y">
+              {rewards.map((reward) => (
+                <li key={reward.id} data-testid="reward-row" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                  <div className={`min-w-0 flex-1 basis-56 ${reward.active ? '' : 'opacity-60'}`}><p className="truncate font-semibold">{reward.name}</p><p className={`text-sm ${reward.type === 'product' && !reward.productName ? 'text-warning' : 'text-muted-foreground'}`}>{rewardText(reward, moneyCents)}</p></div>
+                  <span className="font-bold tabular-nums">{reward.cost} pts</span>
+                  {canUpdate ? <label className="flex h-10 cursor-pointer items-center gap-2 text-sm font-medium"><Switch checked={reward.active} onCheckedChange={(on) => putOn(reward, on)} /> {reward.active ? 'Proposée' : 'Arrêtée'}</label> : null}
+                  {canUpdate ? <Button variant="outline" className="h-10" onClick={() => edit(reward)}><Pencil className="mr-2 h-4 w-4" /> Modifier</Button> : null}
+                  {canDelete ? <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-destructive" aria-label={`Supprimer ${reward.name}`} onClick={() => setRemoving(reward)}><Trash2 className="h-4 w-4" /></Button> : null}
+                </li>
+              ))}
+            </ul>
+          </ListFrame>
+        )
+      ) : (
+        <LoyaltySettings program={program} currency={currency} readOnly={!canUpdate} onSave={change((values) => window.electronAPI.posLoyaltySave(values))} />
       )}
 
-      {/* Rewards Tab */}
-      {activeTab === 'rewards' && (
-        <div className="space-y-6">
-          {canCreate && (
-          <div className="bg-card border border-border rounded-lg p-4">
-            <h3 className="text-sm font-semibold mb-3">Nouvelle récompense</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-              <input type="text" placeholder="Nom" value={newReward.name} onChange={(e) => setNewReward({ ...newReward, name: e.target.value })} className="px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
-              <input type="text" placeholder="Description" value={newReward.description} onChange={(e) => setNewReward({ ...newReward, description: e.target.value })} className="px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
-              <input type="number" placeholder="Coût en points" value={newReward.pointsCost} onChange={(e) => setNewReward({ ...newReward, pointsCost: e.target.value })} className="px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
-              <select value={newReward.type} onChange={(e) => setNewReward({ ...newReward, type: e.target.value })} className="px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary">
-                <option value="product">Produit</option>
-                <option value="discount">Remise</option>
-                <option value="service">Service</option>
-              </select>
-              <button onClick={handleAddReward} disabled={!newReward.name || !newReward.pointsCost} className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2 text-sm"><Plus className="w-4 h-4" /> Ajouter</button>
-            </div>
-          </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {rewards.map((reward) => {
-              const IconComponent = reward.type === 'product' ? Gift : reward.type === 'discount' ? Percent : Star;
-              return (
-                <div key={reward.id} className={`bg-card border border-border rounded-lg p-4 ${!reward.active ? 'opacity-50' : ''}`}>
-                  <div className="flex justify-between items-start mb-3">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-primary/10 rounded-lg"><IconComponent className="w-5 h-5 text-primary" /></div>
-                      <div>
-                        <h4 className="font-semibold text-sm">{reward.name}</h4>
-                        <p className="text-xs text-muted-foreground">{reward.description}</p>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-1"><Star className="w-4 h-4 text-yellow-500" /><span className="text-sm font-medium">{reward.pointsCost} pts</span></div>
-                    <div className="flex gap-1">
-                      <button onClick={() => handleToggleReward(reward.id)} className={`text-xs px-2 py-1 rounded ${reward.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>{reward.active ? 'Actif' : 'Inactif'}</button>
-                      <button onClick={() => handleDeleteReward(reward.id)} className="text-xs px-2 py-1 rounded bg-red-50 text-red-600 hover:bg-red-100">Supprimer</button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {editing ? <RewardDialog reward={editing.reward} products={products} currency={currency} onSave={change((values) => window.electronAPI.posLoyaltyRewardSave(values), () => setEditing(null))} onClose={() => setEditing(null)} /> : null}
+      {customer ? <PointsDialog key={`${customer.id}-${customer.loyalty_points}`} customer={customer} canAdjust={canUpdate} onSave={change((values) => window.electronAPI.posLoyaltyAdjust(values))} onClose={() => setOpened(null)} /> : null}
+      <AlertDialog open={Boolean(removing)} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer « {removing?.name} » ?</AlertDialogTitle>
+            <AlertDialogDescription>La caisse ne la proposera plus. Les ventes passées et les points des clients ne changent pas.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={remove}>Supprimer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
-};
-
-export default Loyalty;
+}

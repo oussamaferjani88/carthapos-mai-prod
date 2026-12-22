@@ -13,19 +13,13 @@ import {
   FileText,
   Package,
   Activity,
-  TrendingUp,
-  TrendingDown,
   ArrowUpRight,
   Plus,
   RefreshCw,
   Calendar,
 } from "lucide-react";
 import PageHeader from "../components/shared/PageHeader";
-import { clientsApi, licensesApi, modulesApi } from "../lib/api";
-import DashboardLineChart from "../components/charts/DashboardLineChart";
-import DashboardBarChart from "../components/charts/DashboardBarChart";
-import DashboardPieChart from "../components/charts/DashboardPieChart";
-import DashboardAreaChart from "../components/charts/DashboardAreaChart";
+import { adminApi, clientsApi, licensesApi } from "../lib/api";
 import BiStatsSection from "../components/BiStatsSection";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -34,14 +28,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
   const can = (permission) => hasPermission(permission);
-  const [stats, setStats] = useState({
-    clients: 0,
-    licenses: 0,
-    activeLicenses: 0,
-    modules: 0,
-    totalRevenue: 0,
-    monthlyGrowth: 0,
-  });
+  // Every number comes from GET /api/admin/stats; null while unknown, shown as « — ».
+  const [stats, setStats] = useState(null);
   const [recentLicenses, setRecentLicenses] = useState([]);
   const [recentClients, setRecentClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -73,128 +61,76 @@ export default function Dashboard() {
       }
     };
 
-    const [clients, licenses, modules] = await Promise.all([
-      safeGet(() => clientsApi.getAll()),
-      safeGet(() => licensesApi.getAll()),
-      safeGet(() => modulesApi.getAll()),
+    const [clients, licenses, figures] = await Promise.all([
+      can("clients.view") ? safeGet(() => clientsApi.getAll()) : [],
+      can("licenses.view") ? safeGet(() => licensesApi.getAll()) : [],
+      adminApi.stats().then((res) => res.data).catch(() => null),
     ]);
-
-    const previousMonthClients = Math.floor(clients.length * 0.85);
-    const growth =
-      clients.length > 0
-        ? (
-            ((clients.length - previousMonthClients) / previousMonthClients) *
-            100
-          ).toFixed(1)
-        : 0;
-
-    setStats({
-      clients: clients.length,
-      licenses: licenses.length,
-      activeLicenses: licenses.filter((l) => l.isActive).length,
-      modules: modules.length,
-      totalRevenue: licenses.length * 299,
-      monthlyGrowth: parseFloat(growth),
-    });
+    setStats(figures);
 
     setRecentLicenses(
       licenses
         .filter((l) => l.createdAt)
-        .slice(0, 5)
-        .sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
-        ),
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 5),
     );
     setRecentClients(
       clients
         .filter((c) => c.createdAt)
-        .slice(0, 5)
-        .sort(
-          (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
-        ),
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 5),
     );
 
     setLastUpdated(new Date());
     setLoading(false);
   };
 
-  const generateChartData = () => {
-    const months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-    const currentMonth = new Date().getMonth();
-    const last6Months = months.slice(
-      Math.max(0, currentMonth - 5),
-      currentMonth + 1,
-    );
-
-    const baseValue = Math.floor(stats.clients / 6);
-    return last6Months.map((month, index) => ({
-      month,
-      value: Math.floor(baseValue * (0.7 + index * 0.1) + Math.random() * 5),
-    }));
-  };
+  const licences = stats?.licences;
+  const generations = stats?.generations;
+  const biOrders = Object.values(stats?.biOrders ?? {}).reduce((sum, n) => sum + n, 0);
+  const biWaiting = stats?.biOrders?.PENDING_REVIEW ?? 0;
 
   const statCards = [
     {
       title: "Clients",
-      value: stats.clients,
-      description: "Enregistrés",
+      value: stats?.clients,
+      description: "Comptes actifs",
       icon: Users,
       permission: "clients.view",
-      change:
-        stats.monthlyGrowth > 0
-          ? `+${stats.monthlyGrowth}%`
-          : `${stats.monthlyGrowth}%`,
-      changeType: stats.monthlyGrowth > 0 ? "positive" : "negative",
       action: () => navigate("/clients"),
     },
     {
-      title: "Licences",
-      value: stats.licenses,
-      description: "Créées",
+      title: "Licences actives",
+      value: licences?.active,
+      description: licences
+        ? `${licences.total} au total, ${licences.expiringIn30Days} expire(nt) sous 30 jours`
+        : "",
       icon: FileText,
       permission: "licenses.view",
-      change: `${((stats.activeLicenses / Math.max(stats.licenses, 1)) * 100).toFixed(0)}% actives`,
-      changeType: "neutral",
       action: () => navigate("/licenses"),
     },
     {
-      title: "Actives",
-      value: stats.activeLicenses,
-      description: "En cours",
-      icon: Activity,
-      permission: "licenses.view",
-      change: `${stats.licenses - stats.activeLicenses} inactives`,
-      changeType: "neutral",
-      action: () => navigate("/licenses"),
-    },
-    {
-      title: "Modules",
-      value: stats.modules,
-      description: "Disponibles",
+      title: "Caisses générées ce mois-ci",
+      value: generations?.thisMonth,
+      description: generations
+        ? `${generations.failedThisMonth} échec(s) ce mois-ci`
+        : "",
       icon: Package,
-      permission: "modules.view",
-      change: "Tous actifs",
-      changeType: "positive",
-      action: () => navigate("/modules"),
+      permission: "pos.view",
+      action: () => navigate("/pos-projects"),
     },
-  ].filter((stat) => !stat.permission || can(stat.permission));
+    {
+      title: "Demandes BI",
+      value: stats ? biOrders : undefined,
+      description: stats ? `${biWaiting} en attente` : "",
+      icon: Activity,
+      permission: "bi.requests",
+      action: () => navigate("/bi-requests"),
+    },
+  ].filter((stat) => can(stat.permission));
 
   const canViewClients = can("clients.view");
   const canViewLicenses = can("licenses.view");
-  const canViewModules = can("modules.view");
 
   if (loading) {
     return (
@@ -253,26 +189,9 @@ export default function Dashboard() {
               </span>
             </CardHeader>
             <CardContent className="pt-0">
-              <div className="flex items-baseline justify-between">
-                <span className="text-2xl font-semibold tracking-tight">
-                  {stat.value}
-                </span>
-                {stat.changeType === "positive" && (
-                  <span className="flex items-center gap-0.5 text-xs font-medium text-green-600">
-                    <TrendingUp className="size-3" /> {stat.change}
-                  </span>
-                )}
-                {stat.changeType === "negative" && (
-                  <span className="flex items-center gap-0.5 text-xs font-medium text-red-600">
-                    <TrendingDown className="size-3" /> {stat.change}
-                  </span>
-                )}
-                {stat.changeType === "neutral" && (
-                  <span className="text-xs text-muted-foreground">
-                    {stat.change}
-                  </span>
-                )}
-              </div>
+              <span className="text-2xl font-semibold tracking-tight">
+                {stat.value ?? "—"}
+              </span>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {stat.description}
               </p>
@@ -281,125 +200,11 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {canViewClients && <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-semibold">
-                Croissance clients
-              </CardTitle>
-              <CardDescription>Évolution mensuelle</CardDescription>
-            </div>
-            <span className="grid size-7 place-items-center rounded-md bg-blue-50 text-blue-600">
-              <TrendingUp className="size-4" />
-            </span>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[170px]">
-              <DashboardLineChart
-                data={generateChartData()}
-                xKey="month"
-                yKey="value"
-                color="#5c6ac4"
-                height={170}
-              />
-            </div>
-          </CardContent>
-        </Card>}
-
-        {canViewLicenses && <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-semibold">
-                Types de licences
-              </CardTitle>
-              <CardDescription>Répartition</CardDescription>
-            </div>
-            <span className="grid size-7 place-items-center rounded-md bg-green-50 text-green-600">
-              <FileText className="size-4" />
-            </span>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[170px]">
-              <DashboardBarChart
-                data={[
-                  {
-                    type: "À vie",
-                    count: stats.licenses - Math.floor(stats.licenses * 0.4),
-                  },
-                  {
-                    type: "Abonnement",
-                    count: Math.floor(stats.licenses * 0.4),
-                  },
-                ]}
-                xKey="type"
-                yKey="count"
-                color="#47c1bf"
-                height={170}
-              />
-            </div>
-          </CardContent>
-        </Card>}
-
-        {canViewLicenses && <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-semibold">
-                Statut licences
-              </CardTitle>
-              <CardDescription>Actives vs Inactives</CardDescription>
-            </div>
-            <span className="grid size-7 place-items-center rounded-md bg-amber-50 text-amber-600">
-              <Activity className="size-4" />
-            </span>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[170px]">
-              <DashboardPieChart
-                data={[
-                  { name: "Actives", value: stats.activeLicenses },
-                  {
-                    name: "Inactives",
-                    value: stats.licenses - stats.activeLicenses,
-                  },
-                ]}
-                dataKey="value"
-                nameKey="name"
-                height={170}
-              />
-            </div>
-          </CardContent>
-        </Card>}
-
-        {canViewModules && <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-sm font-semibold">
-                Utilisation modules
-              </CardTitle>
-              <CardDescription>Tendance</CardDescription>
-            </div>
-            <span className="grid size-7 place-items-center rounded-md bg-violet-50 text-violet-600">
-              <Package className="size-4" />
-            </span>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[170px]">
-              <DashboardAreaChart
-                data={generateChartData().map((item) => ({
-                  ...item,
-                  usage: item.value * stats.modules,
-                }))}
-                xKey="month"
-                yKey="usage"
-                color="#5c6ac4"
-                height={170}
-              />
-            </div>
-          </CardContent>
-        </Card>}
-      </div>
+      {stats && (stats.errors.last7Days > 0 || stats.errors.refusedLast7Days > 0) && (
+        <p className="text-[13px] text-muted-foreground">
+          7 derniers jours : {stats.errors.last7Days} action(s) en échec, {stats.errors.refusedLast7Days} refusée(s).
+        </p>
+      )}
 
       {/* Recent activity */}
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">

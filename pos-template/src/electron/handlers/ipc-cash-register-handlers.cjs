@@ -1,25 +1,36 @@
 const { ipcMain } = require('electron');
+const { sessionAuthor } = require('../security/session.cjs');
+const { saleCountSql } = require('../sales/refundSale.cjs');
 
 function registerCaisseHandlers(ipcMainInstance, databaseManager) {
   console.log(' Registering cash register (caisse) IPC handlers...');
 
   const getDb = () => databaseManager.getDatabase();
 
-  ipcMainInstance.handle('caisse:get-active-shift', () => {
+  // Each user sells on their own till: theirs comes first, else another user's still open
+  // (`mine: false`, so that the screens still offer to open one's own).
+  ipcMainInstance.handle('caisse:get-active-shift', (event) => {
+    const { id: userId } = sessionAuthor(event, 'caisse:get-active-shift');
     return new Promise((resolve, reject) => {
       const db = getDb();
       if (!db) return reject(new Error('Database not available'));
       db.get(
-        `SELECT s.*, u.full_name as user_name FROM shifts s
+        `SELECT s.*, u.full_name as user_name,
+                (SELECT COALESCE(-SUM(r.total), 0) FROM sales r WHERE r.shift_id = s.id AND r.status = 'refund') AS refund_total,
+                (SELECT COUNT(*) FROM sales r WHERE r.shift_id = s.id AND r.status = 'refund') AS refund_count
+         FROM shifts s
          LEFT JOIN users u ON u.id = s.user_id
-         WHERE s.status = 'open' ORDER BY s.opened_at DESC LIMIT 1`,
-        [],
-        (err, row) => { if (err) { reject(err); } else { resolve(row || null); } }
+         WHERE s.status = 'open' ORDER BY (s.user_id = ?) DESC, s.opened_at DESC LIMIT 1`,
+        [userId],
+        (err, row) => { if (err) { reject(err); } else { resolve(row ? { ...row, mine: Number(row.user_id) === Number(userId) } : null); } }
       );
     });
   });
 
-  ipcMainInstance.handle('caisse:open-shift', (event, data) => {
+  ipcMainInstance.handle('caisse:open-shift', (event, sent) => {
+    // The till is opened by (and for) the session user, whatever the screen sent.
+    const author = sessionAuthor(event, 'caisse:open-shift', sent?.user_id);
+    const data = { ...sent, user_id: author.id, user_name: author.name };
     return new Promise((resolve, reject) => {
       const db = getDb();
       if (!db) return reject(new Error('Database not available'));
@@ -165,7 +176,7 @@ function registerCaisseHandlers(ipcMainInstance, databaseManager) {
         COALESCE(SUM(CASE WHEN payment_method IN ('cash','espèces','especes') THEN total ELSE 0 END), 0) as cash_total,
         COALESCE(SUM(CASE WHEN payment_method IN ('card','carte') THEN total ELSE 0 END), 0) as card_total,
         COALESCE(SUM(CASE WHEN payment_method NOT IN ('cash','espèces','especes','card','carte') THEN total ELSE 0 END), 0) as other_total,
-        COUNT(*) as sale_count
+        ${saleCountSql()} as sale_count
         FROM sales WHERE 1=1`;
       const params = [];
       if (isShift) {

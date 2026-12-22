@@ -38,6 +38,18 @@ class ModuleRepository extends BaseRepository {
     });
   }
 
+  /** Makes `moduleIds` the licence's exact, enabled module set (one transaction). */
+  async replaceForLicense(licenseId, moduleIds) {
+    return await prisma.$transaction([
+      prisma.licenseModule.deleteMany({ where: { licenseId, moduleId: { notIn: moduleIds } } }),
+      prisma.licenseModule.createMany({
+        data: moduleIds.map((moduleId) => ({ licenseId, moduleId, isEnabled: true })),
+        skipDuplicates: true
+      }),
+      prisma.licenseModule.updateMany({ where: { licenseId, moduleId: { in: moduleIds } }, data: { isEnabled: true } })
+    ]);
+  }
+
   async detachFromLicense(licenseId, moduleId) {
     return await prisma.licenseModule.deleteMany({
       where: {

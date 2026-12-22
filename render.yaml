@@ -61,8 +61,10 @@ services:
         generateValue: true
       - key: ENCRYPTION_KEY
         generateValue: true
+      # Must be "true": the backend refuses to start in production otherwise (server.js
+      # startup guard). BI routes always require sign-in. Never set BI_DEV_AUTH_BYPASS here.
       - key: AUTH_REQUIRED
-        value: "false"
+        value: "true"
       - key: CORS_ORIGINS
         value: "https://carthapos-admin-x8ov.onrender.com,https://carthapos-admin.onrender.com,https://carthapos.onrender.com"
       - key: FRONTEND_URL
@@ -74,13 +76,34 @@ services:
         value: carthapos-oussama
       - key: ADMIN_INITIAL_PASSWORD
         sync: false
+      # Security settings (DEPLOY_ENV.md). The backend refuses to start in production when
+      # one is missing or unsafe (backend/security/startupChecks.js).
+      - key: ADMIN_INITIAL_EMAIL
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: AUTH_COOKIE_SAMESITE
+        value: strict
+      - key: APP_PUBLIC_URL
+        value: https://carthapos.onrender.com
+      - key: API_PUBLIC_URL
+        value: https://carthapos-backend.onrender.com
+      # No mail provider yet: public sign-up stays closed, clients join by invitation.
+      - key: MAIL_TRANSPORT
+        value: none
+      - key: PUBLIC_SIGNUP_ENABLED
+        value: "false"
+      - key: CLIENT_RETENTION_DAYS
+        value: "30"
       # Metabase provisioning (backend calls Metabase REST API).
       - key: METABASE_BASE_URL
         value: https://carthapos-metabase.onrender.com
       - key: METABASE_PUBLIC_URL
         value: https://carthapos-metabase.onrender.com
-      - key: METABASE_EMBED_ENABLED
-        value: "true"
+      # Signed embedding (services/bi-embed.js): the SAME value as the Metabase service's
+      # MB_EMBEDDING_SECRET_KEY (64 hex chars). Paste it in the dashboard; never commit it.
+      - key: METABASE_EMBEDDING_SECRET_KEY
+        sync: false
       - key: METABASE_USER
         sync: false
       - key: METABASE_PASSWORD
@@ -123,12 +146,17 @@ services:
     buildCommand: npx pnpm install && npx pnpm run build
     staticPublishPath: dist
     routes:
+      # The admin calls /api on its own origin; the static site forwards it to the backend.
+      # Same origin = the SameSite=Strict session cookie works and no CORS is involved.
+      - type: rewrite
+        source: /api/*
+        destination: https://carthapos-backend.onrender.com/api/*
       - type: rewrite
         source: /*
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        value: https://carthapos-backend.onrender.com/api
+        value: /api
 
   # ======================================================================
   # Metabase (BI dashboards + admin analytics + client-embedded dashboards)
@@ -164,6 +192,14 @@ services:
           property: password
       - key: MB_PORT
         value: "3000"
-      # Optional but recommended once you create the embedding secret in Metabase UI.
-      - key: MB_EMBEDDING_SECRET
+      # Signed ("static"/"guest") embedding only. Public links need no sign-in and never
+      # expire, so public sharing is off; the backend also enforces both at provisioning
+      # (metabase-client ensureEmbeddingSettings). Names per the v0.52 environment-variable
+      # docs (https://www.metabase.com/docs/v0.52/configuring-metabase/environment-variables).
+      - key: MB_ENABLE_PUBLIC_SHARING
+        value: "false"
+      - key: MB_ENABLE_EMBEDDING_STATIC
+        value: "true"
+      # Same value as the backend's METABASE_EMBEDDING_SECRET_KEY. Paste it in the dashboard.
+      - key: MB_EMBEDDING_SECRET_KEY
         sync: false

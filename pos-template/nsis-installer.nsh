@@ -2,7 +2,73 @@
 ; This script ensures the data folder is created at installation time
 ; and sets proper permissions for non-admin users to read/write
 
+; The shop's data lives in $INSTDIR\data. electron-builder's uninstaller deletes the whole
+; $INSTDIR, and installing an update runs the uninstaller of the version already there: the
+; three pieces below keep the data through both.
+;   1. before anything else, the installer moves the data next to the folder (an older
+;      version's uninstaller, which would delete it, finds nothing);
+;   2. once the new files are in place it moves it back;
+;   3. the uninstaller removes the program and leaves the data.
+!include LogicLib.nsh
+
+!macro keepDataOf folder
+  ${If} ${FileExists} "${folder}\data\*.*"
+    ${Do}
+      ClearErrors
+      Rename "${folder}\data" "${folder}-donnees"
+      ${IfNot} ${Errors}
+        StrCpy $keptData "${folder}-donnees"
+        ${Break}
+      ${EndIf}
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "La caisse est encore ouverte, ou ses données sont utilisées par un autre programme.$\r$\n$\r$\nFermez la caisse puis cliquez sur Réessayer. Rien n'a été modifié." /SD IDCANCEL IDRETRY +2
+      Abort "Installation annulée : les données de la caisse n'ont pas été modifiées."
+    ${Loop}
+  ${ElseIf} ${FileExists} "${folder}-donnees\*.*"
+    ; An installation was interrupted after step 1.
+    StrCpy $keptData "${folder}-donnees"
+  ${EndIf}
+!macroend
+
+!macro customHeader
+  !ifndef BUILD_UNINSTALLER
+    Var keptData
+
+    Section "-keepShopData"
+      StrCpy $keptData ""
+      !insertmacro keepDataOf "$INSTDIR"
+      ReadRegStr $R9 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ${If} $R9 == ""
+        ReadRegStr $R9 HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ${EndIf}
+      ${If} $R9 != ""
+      ${AndIf} $R9 != $INSTDIR
+        ; Installed elsewhere until now. Its data follows, unless the chosen folder has its
+        ; own: then it stays next to the old folder, out of the old uninstaller's way.
+        StrCpy $R8 $keptData
+        !insertmacro keepDataOf "$R9"
+        ${If} $R8 != ""
+          StrCpy $keptData $R8
+        ${EndIf}
+      ${EndIf}
+    SectionEnd
+  !endif
+!macroend
+
 !macro customInstall
+  ${If} $keptData != ""
+    ClearErrors
+    Rename "$keptData" "$INSTDIR\data"
+    ${If} ${Errors}
+      ; Another disk: copied, and the original is left where it is.
+      ClearErrors
+      CreateDirectory "$INSTDIR\data"
+      CopyFiles /SILENT "$keptData\*.*" "$INSTDIR\data"
+      ${If} ${Errors}
+        MessageBox MB_OK|MB_ICONSTOP "Les données de la caisse n'ont pas pu être remises en place. Elles sont dans :$\r$\n$keptData" /SD IDOK
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+
   ; Create the 'data' folder in the installation directory
   CreateDirectory "$INSTDIR\data"
   CreateDirectory "$INSTDIR\data\backups"
@@ -60,11 +126,26 @@
   done_permissions:
 !macroend
 
-!macro customUnInstall
-  ; Remove data folders on uninstall (optional - user may want to keep data)
-  ; Uncomment the lines below if you want to delete data on uninstall
-  ; RMDir /r "$INSTDIR\data\backups"
-  ; RMDir /r "$INSTDIR\data\logs"
-  ; Note: We do NOT delete the main $INSTDIR\data folder to preserve user data
-  DetailPrint "ℹ️ User data preserved in: $INSTDIR\data\"
+; Everything but the data.
+!macro customRemoveFiles
+  SetOutPath $TEMP
+  ${If} ${FileExists} "$INSTDIR\data\*.*"
+    FindFirst $R7 $R8 "$INSTDIR\*.*"
+    ${DoWhile} $R8 != ""
+      ${If} $R8 != "."
+      ${AndIf} $R8 != ".."
+      ${AndIf} $R8 != "data"
+        ${If} ${FileExists} "$INSTDIR\$R8\*.*"
+          RMDir /r "$INSTDIR\$R8"
+        ${Else}
+          Delete "$INSTDIR\$R8"
+        ${EndIf}
+      ${EndIf}
+      FindNext $R7 $R8
+    ${Loop}
+    FindClose $R7
+    DetailPrint "Données de la caisse conservées : $INSTDIR\data"
+  ${Else}
+    RMDir /r "$INSTDIR"
+  ${EndIf}
 !macroend

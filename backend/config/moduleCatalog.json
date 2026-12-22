@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "_comment": "THE module catalogue (MODULES_AUDIT.md, item 1). Read by both seeds, the wizard API (GET /api/modules/catalog), licence creation and tests/unit/moduleCatalog.test.js, which checks it against pos-template/src/config/moduleRoutes.js, the editor's registry/moduleIds.ts, RBAC_SPEC.md and UserManagementAdvanced.jsx. availability: real = a page with real data; demo = a page with hard-coded data; unavailable = nothing behind it. Only 'real' modules can be sold. route / permission: the POS route the module opens and the RBAC permission module it maps to (null = no page of its own).",
+  "categories": [
+    { "id": "essentials", "order": 1, "name": { "fr": "Indispensables", "en": "Essentials" } },
+    { "id": "stock", "order": 2, "name": { "fr": "Stock & produits", "en": "Stock & products" } },
+    { "id": "customers", "order": 3, "name": { "fr": "Clients & fidélité", "en": "Customers & loyalty" } },
+    { "id": "restaurant", "order": 4, "name": { "fr": "Restauration", "en": "Food service" } },
+    { "id": "payments", "order": 5, "name": { "fr": "Paiements", "en": "Payments" } },
+    { "id": "appointments", "order": 6, "name": { "fr": "Beauté & rendez-vous", "en": "Beauty & appointments" } },
+    { "id": "trades", "order": 7, "name": { "fr": "Métiers spécialisés", "en": "Specialised trades" } },
+    { "id": "management", "order": 8, "name": { "fr": "Gestion", "en": "Management" } }
+  ],
+  "modules": [
+    {
+      "id": "pos-core", "category": "essentials", "order": 1, "mandatory": true, "availability": "real",
+      "route": "/sales", "permission": "sales", "dependencies": [],
+      "name": { "fr": "Caisse", "en": "Till" },
+      "description": { "fr": "Encaisser, tickets en attente, ouverture et clôture de caisse", "en": "Take payments, park tickets, open and close the till" }
+    },
+    {
+      "id": "inventory", "category": "essentials", "order": 2, "mandatory": true, "availability": "real",
+      "route": "/inventory", "permission": "inventory", "dependencies": [],
+      "name": { "fr": "Produits et stock", "en": "Products and stock" },
+      "description": { "fr": "Catalogue, quantités en stock, alertes de rupture, réassort", "en": "Catalogue, stock levels, low-stock alerts, restocking" }
+    },
+    {
+      "id": "reports", "category": "essentials", "order": 3, "mandatory": true, "availability": "real",
+      "route": "/reports", "permission": "reports", "dependencies": [],
+      "name": { "fr": "Rapports", "en": "Reports" },
+      "description": { "fr": "Ventes par période, rapports X et Z, meilleurs produits", "en": "Sales by period, X and Z reports, best sellers" }
+    },
+    {
+      "id": "user-management", "category": "essentials", "order": 4, "mandatory": true, "availability": "real",
+      "route": "/user-management", "permission": "user-management", "dependencies": [],
+      "name": { "fr": "Utilisateurs", "en": "Users" },
+      "description": { "fr": "Comptes caissiers et managers, droits par page", "en": "Cashier and manager accounts, rights per page" }
+    },
+    {
+      "id": "barcode", "category": "stock", "order": 1, "mandatory": false, "availability": "real",
+      "route": null, "permission": null, "dependencies": ["inventory"],
+      "name": { "fr": "Codes-barres", "en": "Barcodes" },
+      "description": { "fr": "Scanner les articles et gérer leurs codes-barres", "en": "Scan items and manage their barcodes" }
+    },
+    {
+      "id": "suppliers", "category": "stock", "order": 2, "mandatory": false, "availability": "real",
+      "route": "/suppliers", "permission": "suppliers", "dependencies": ["inventory"],
+      "name": { "fr": "Fournisseurs", "en": "Suppliers" },
+      "description": { "fr": "Réceptions de marchandise, fournisseurs et montants dus", "en": "Goods received, suppliers and amounts owed" }
+    },
+    {
+      "id": "variants", "category": "stock", "order": 3, "mandatory": false, "availability": "real",
+      "route": null, "permission": null, "dependencies": ["inventory"],
+      "name": { "fr": "Variantes (taille, couleur)", "en": "Variants (size, colour)" },
+      "description": { "fr": "Un article en plusieurs tailles ou couleurs, chacune avec son stock, son prix et son code-barres", "en": "One item in several sizes or colours, each with its own stock, price and barcode" }
+    },
+    {
+      "id": "serial-batch", "category": "stock", "order": 4, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["inventory"],
+      "name": { "fr": "Numéros de série et lots", "en": "Serial numbers and batches" },
+      "description": { "fr": "Traçabilité par numéro de série ou lot, garanties", "en": "Traceability by serial number or batch, warranties" }
+    },
+    {
+      "id": "weight-scale", "category": "stock", "order": 5, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["inventory"],
+      "name": { "fr": "Vente au poids (balance)", "en": "Sale by weight (scale)" },
+      "description": { "fr": "Balance connectée pour les produits au poids", "en": "Connected scale for items sold by weight" }
+    },
+    {
+      "id": "multi-store", "category": "stock", "order": 6, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["inventory"],
+      "name": { "fr": "Plusieurs magasins", "en": "Several shops" },
+      "description": { "fr": "Plusieurs points de vente, rapports consolidés", "en": "Several shops, consolidated reports" }
+    },
+    {
+      "id": "transfers", "category": "stock", "order": 7, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["multi-store"],
+      "name": { "fr": "Transferts de stock", "en": "Stock transfers" },
+      "description": { "fr": "Déplacer du stock entre magasins ou entrepôts", "en": "Move stock between shops or warehouses" }
+    },
+    {
+      "id": "customer-management", "category": "customers", "order": 1, "mandatory": false, "availability": "real",
+      "route": "/customers", "permission": "customers", "dependencies": [],
+      "name": { "fr": "Clients", "en": "Customers" },
+      "description": { "fr": "Fiches clients, historique d'achats, client sur le ticket", "en": "Customer records, purchase history, customer on the ticket" }
+    },
+    {
+      "id": "loyalty", "category": "customers", "order": 2, "mandatory": false, "availability": "real",
+      "route": "/loyalty", "permission": "loyalty", "dependencies": ["customer-management"],
+      "name": { "fr": "Fidélité", "en": "Loyalty" },
+      "description": { "fr": "Points gagnés à chaque achat, récompenses", "en": "Points on every purchase, rewards" }
+    },
+    {
+      "id": "promotions", "category": "customers", "order": 3, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": [],
+      "name": { "fr": "Promotions et coupons", "en": "Promotions and coupons" },
+      "description": { "fr": "Offres programmées, coupons, lots (la remise manuelle est déjà dans la caisse)", "en": "Scheduled offers, coupons, bundles (manual discounts are already in the till)" }
+    },
+    {
+      "id": "layaway", "category": "customers", "order": 4, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["customer-management"],
+      "name": { "fr": "Acomptes", "en": "Deposits" },
+      "description": { "fr": "Mettre un article de côté contre un acompte", "en": "Put an item aside against a deposit" }
+    },
+    {
+      "id": "tables", "category": "restaurant", "order": 1, "mandatory": false, "availability": "real",
+      "route": "/tables", "permission": "tables", "dependencies": [],
+      "name": { "fr": "Tables et salle", "en": "Tables and floor plan" },
+      "description": { "fr": "Plan de salle, zones, réservations de table, addition partagée", "en": "Floor plan, zones, table bookings, split bill" }
+    },
+    {
+      "id": "kitchen", "category": "restaurant", "order": 2, "mandatory": false, "availability": "real",
+      "route": "/kitchen", "permission": "kitchen", "dependencies": [],
+      "name": { "fr": "Écran cuisine", "en": "Kitchen screen" },
+      "description": { "fr": "Les commandes partent en cuisine et se suivent par poste", "en": "Orders go to the kitchen and are tracked per station" }
+    },
+    {
+      "id": "menu-management", "category": "restaurant", "order": 4, "mandatory": false, "availability": "real",
+      "route": "/menu-management", "permission": "products", "dependencies": [],
+      "name": { "fr": "Menus et suppléments", "en": "Set menus and extras" },
+      "description": { "fr": "Formules à prix fixe, suppléments et choix (cuisson, sauce, taille…)", "en": "Fixed-price menus, extras and choices (cooking, sauce, size…)" }
+    },
+    {
+      "id": "takeaway", "category": "restaurant", "order": 5, "mandatory": false, "availability": "real",
+      "route": "/takeaway", "permission": "sales", "dependencies": [],
+      "name": { "fr": "À emporter et livraison", "en": "Takeaway and delivery" },
+      "description": { "fr": "Commandes à emporter et livraisons, de la prise de commande à la remise", "en": "Takeaway orders and deliveries, from order to handover" }
+    },
+    {
+      "id": "payment-advanced", "category": "payments", "order": 1, "mandatory": false, "availability": "demo",
+      "route": "/payment-advanced", "permission": "sales", "dependencies": [],
+      "name": { "fr": "Terminal de paiement", "en": "Card terminal" },
+      "description": { "fr": "Paiement par carte relié au terminal", "en": "Card payment linked to the terminal" }
+    },
+    {
+      "id": "gift-cards", "category": "payments", "order": 2, "mandatory": false, "availability": "demo",
+      "route": "/gift-cards", "permission": "gift_cards", "dependencies": [],
+      "name": { "fr": "Cartes cadeaux", "en": "Gift cards" },
+      "description": { "fr": "Vendre et encaisser des cartes cadeaux", "en": "Sell and redeem gift cards" }
+    },
+    {
+      "id": "split-payments", "category": "payments", "order": 3, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": [],
+      "name": { "fr": "Paiement en plusieurs fois", "en": "Several payment methods" },
+      "description": { "fr": "Espèces et carte sur le même ticket", "en": "Cash and card on the same ticket" }
+    },
+    {
+      "id": "services", "category": "appointments", "order": 1, "mandatory": false, "availability": "real",
+      "route": "/services", "permission": "services", "dependencies": [],
+      "name": { "fr": "Prestations", "en": "Services" },
+      "description": { "fr": "Catalogue de prestations avec durée et prix", "en": "Service catalogue with duration and price" }
+    },
+    {
+      "id": "appointments", "category": "appointments", "order": 2, "mandatory": false, "availability": "real",
+      "route": "/appointments", "permission": "appointments", "dependencies": ["services"],
+      "name": { "fr": "Rendez-vous", "en": "Appointments" },
+      "description": { "fr": "Agenda des rendez-vous par prestation", "en": "Appointment diary per service" }
+    },
+    {
+      "id": "prescription", "category": "trades", "order": 1, "mandatory": false, "availability": "demo",
+      "route": "/prescription", "permission": "prescription", "dependencies": ["customer-management"],
+      "name": { "fr": "Ordonnances", "en": "Prescriptions" },
+      "description": { "fr": "Suivi des ordonnances en pharmacie", "en": "Prescription tracking for pharmacies" }
+    },
+    {
+      "id": "production", "category": "trades", "order": 2, "mandatory": false, "availability": "demo",
+      "route": "/production", "permission": "production", "dependencies": [],
+      "name": { "fr": "Production et recettes", "en": "Production and recipes" },
+      "description": { "fr": "Fournées, recettes et coûts de revient", "en": "Batches, recipes and cost prices" }
+    },
+    {
+      "id": "rental", "category": "trades", "order": 3, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["customer-management"],
+      "name": { "fr": "Location", "en": "Rental" },
+      "description": { "fr": "Louer du matériel et suivre les retours", "en": "Rent out equipment and track returns" }
+    },
+    {
+      "id": "tax-management", "category": "management", "order": 1, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": [],
+      "name": { "fr": "Ticket fiscal et TVA avancée", "en": "Fiscal receipt and advanced VAT" },
+      "description": { "fr": "Règles fiscales locales (les taux de TVA sont déjà dans les paramètres)", "en": "Local tax rules (VAT rates are already in the settings)" }
+    },
+    {
+      "id": "employee-management", "category": "management", "order": 2, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": ["user-management"],
+      "name": { "fr": "Pointage du personnel", "en": "Staff time clock" },
+      "description": { "fr": "Horaires, pointage, commissions", "en": "Schedules, clocking in, commissions" }
+    },
+    {
+      "id": "offline-mode", "category": "management", "order": 3, "mandatory": false, "availability": "unavailable",
+      "route": null, "permission": null, "dependencies": [],
+      "name": { "fr": "Synchronisation en ligne", "en": "Online sync" },
+      "description": { "fr": "La caisse fonctionne déjà sans internet ; synchronisation entre postes à venir", "en": "The till already works offline; sync between tills to come" }
+    }
+  ],
+  "legacyModuleNames": {
+    "_comment": "Old names found in stored licences and configurations (scripts/generate-license.js, RBAC aliases, early seeds) -> catalogue id. Applied when a licence is created or read; a signed file is never rewritten.",
+    "loyalty-program": "loyalty",
+    "kitchen-printer": "kitchen",
+    "table-management": "tables",
+    "customers": "customer-management",
+    "menu": "menu-management",
+    "gift_cards": "gift-cards",
+    "products": "inventory",
+    "sales": "pos-core",
+    "caisse": "pos-core",
+    "pos": "pos-core",
+    "quick-service": "pos-core",
+    "users": "user-management"
+  },
+  "sectors": [
+    {
+      "id": "restaurant", "icon": "🍽️", "editorTemplate": "restaurant",
+      "name": { "fr": "Restaurant", "en": "Restaurant" },
+      "description": { "fr": "Salle, tables et cuisine", "en": "Dining room, tables and kitchen" },
+      "modules": ["tables", "kitchen", "menu-management", "takeaway", "customer-management"]
+    },
+    {
+      "id": "cafe", "icon": "☕", "editorTemplate": "cafe",
+      "name": { "fr": "Café / Bar", "en": "Café / Bar" },
+      "description": { "fr": "Vente rapide au comptoir, terrasse", "en": "Quick counter sales, terrace" },
+      "modules": ["tables", "menu-management", "takeaway", "customer-management", "loyalty"]
+    },
+    {
+      "id": "bakery", "icon": "🥖", "editorTemplate": "grocery",
+      "name": { "fr": "Boulangerie / Pâtisserie", "en": "Bakery / Pastry shop" },
+      "description": { "fr": "Vente au comptoir de produits frais", "en": "Counter sales of fresh products" },
+      "modules": ["barcode", "customer-management"]
+    },
+    {
+      "id": "retail", "icon": "🛍️", "editorTemplate": "retail",
+      "name": { "fr": "Commerce de détail", "en": "Retail shop" },
+      "description": { "fr": "Boutique avec codes-barres et fournisseurs", "en": "Shop with barcodes and suppliers" },
+      "modules": ["barcode", "variants", "customer-management", "suppliers", "loyalty"]
+    },
+    {
+      "id": "pharmacy", "icon": "💊", "editorTemplate": "pharmacy",
+      "name": { "fr": "Pharmacie", "en": "Pharmacy" },
+      "description": { "fr": "Codes-barres, fournisseurs, clients", "en": "Barcodes, suppliers, customers" },
+      "modules": ["barcode", "customer-management", "suppliers"]
+    },
+    {
+      "id": "beauty", "icon": "💄", "editorTemplate": "services",
+      "name": { "fr": "Salon de beauté", "en": "Beauty salon" },
+      "description": { "fr": "Prestations, rendez-vous, clients fidèles", "en": "Services, appointments, loyal customers" },
+      "modules": ["services", "appointments", "customer-management", "loyalty"]
+    }
+  ],
+  "legacySectorIds": {
+    "_comment": "Sector ids stored by older code (the editor's template ids, French labels) -> catalogue sector id.",
+    "grocery": "bakery",
+    "services": "beauty",
+    "boulangerie": "bakery",
+    "salon": "beauty",
+    "commerce": "retail",
+    "boutique": "retail"
+  }
+}

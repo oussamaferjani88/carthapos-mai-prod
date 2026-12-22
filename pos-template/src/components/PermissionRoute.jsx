@@ -2,6 +2,21 @@ import React from 'react';
 import { Lock } from 'lucide-react';
 import { usePermissions } from '../contexts/PermissionsContext';
 
+/** A page whose module the signed licence does not include. */
+export function ModuleNotLicensed() {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-6" data-testid="module-not-licensed">
+      <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4">
+        <Lock className="w-6 h-6 text-muted-foreground" />
+      </div>
+      <h2 className="text-lg font-semibold">Accès non autorisé</h2>
+      <p className="text-sm text-muted-foreground mt-1 max-w-sm">
+        Ce module n'est pas inclus dans votre licence. Contactez votre fournisseur pour l'ajouter.
+      </p>
+    </div>
+  );
+}
+
 /**
  * Route guard: blocks the page when the user has no "Lecture" (read) permission
  * for the given module. `module` undefined => always allowed.
@@ -36,7 +51,7 @@ export default function PermissionRoute({ module, children }) {
   }
 
   return (
-    <div className="readonly-lock" data-readonly={readOnly ? 'true' : 'false'}>
+    <div className="readonly-lock h-full" data-readonly={readOnly ? 'true' : 'false'}>
       {children}
     </div>
   );

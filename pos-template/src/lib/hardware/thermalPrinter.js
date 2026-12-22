@@ -93,7 +93,7 @@ class ThermalPrinterManager {
   async printDuplicate(saleId) {
     if (window.electronAPI?.query) {
       const rows = await window.electronAPI.query(
-        `SELECT s.*, GROUP_CONCAT(si.name || ' x' || si.quantity) as item_names, SUM(si.quantity * si.price) as computed_total FROM sales s LEFT JOIN sale_items si ON s.id = si.sale_id WHERE s.id = ? GROUP BY s.id`, [saleId]
+        'receipt.saleForDuplicate', [saleId]
       );
       if (!rows || rows.length === 0) throw new Error('Vente introuvable');
       return await this.printReceipt({ ...rows[0], isDuplicate: true });

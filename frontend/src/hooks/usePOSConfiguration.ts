@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 
 const DEFAULT_CONFIGURATION: Record<string, any> = {
   businessName: '',
@@ -66,11 +66,12 @@ const DEFAULT_CONFIGURATION: Record<string, any> = {
   customCSS: '',
   brandWatermark: false,
   splashScreen: false,
-  currency: 'EUR',
-  currencyPosition: 'before',
-  taxRate: 20.0,
+  // Tunisian defaults, the same as the generated POS's own (TND after the amount, 19 % VAT).
+  currency: 'TND',
+  currencyPosition: 'after',
+  taxRate: 19.0,
   language: 'fr',
-  timezone: 'Europe/Paris',
+  timezone: 'Africa/Tunis',
   dateFormat: 'DD/MM/YYYY',
   timeFormat: '24h',
   numberFormat: '1,234.56',

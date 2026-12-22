@@ -146,33 +146,25 @@ body {
   font-family: var(--font-family), 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: var(--color-background);
-  color: var(--color-text);
+  background-color: var(--background);
+  color: var(--foreground);
 }
 
 /* Application principale */
 .pos-application {
   min-height: 100vh;
-  background-color: var(--color-background);
-  color: var(--color-text);
+  background-color: var(--background);
+  color: var(--foreground);
   opacity: var(--opacity);
 }
 
-/* Classes utilitaires personnalisées */
-.text-primary { color: var(--color-primary) !important; }
-.text-secondary { color: var(--color-secondary) !important; }
-.text-accent { color: var(--color-accent) !important; }
-.text-main { color: var(--color-text) !important; }
-.text-muted { color: var(--color-text-muted) !important; }
-
-.bg-primary { background-color: var(--color-primary) !important; }
-.bg-secondary { background-color: var(--color-secondary) !important; }
-.bg-accent { background-color: var(--color-accent) !important; }
-.bg-background { background-color: var(--color-background) !important; }
-.bg-card-background { background-color: var(--color-card-background) !important; }
-
-.border-main { border-color: var(--color-border) !important; }
-.border-primary { border-color: var(--color-primary) !important; }
+/* Legacy class names, on the theme (src/theme/posTheme.js). The Tailwind utilities
+   (bg-primary, text-primary, bg-background...) are NOT redefined here: they already read
+   the theme, and the old !important versions pinned them to a fixed blue. */
+.text-main { color: var(--foreground); }
+.text-muted { color: var(--muted-foreground); }
+.bg-card-background { background-color: var(--card); }
+.border-main { border-color: var(--border); }
 
 .rounded-dynamic { border-radius: var(--border-radius) !important; }
 
@@ -299,11 +291,11 @@ body {
 }
 
 .pos-gradient-primary {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary) 100%) !important;
 }
 
 .pos-gradient-accent {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  background: linear-gradient(135deg, var(--success) 0%, var(--success) 100%) !important;
 }
 
 /* Shadow Intensity Levels */
@@ -428,17 +420,17 @@ body {
 }
 
 .pos-notification-success {
-  background: #10b981;
+  background: var(--success);
   color: white;
 }
 
 .pos-notification-error {
-  background: #ef4444;
+  background: var(--destructive);
   color: white;
 }
 
 .pos-notification-info {
-  background: #3b82f6;
+  background: var(--primary);
   color: white;
 }
 
@@ -491,7 +483,7 @@ body {
   top: 0;
   bottom: 0;
   width: 4px;
-  background: white;
+  background: var(--card);
   border-radius: 2px 0 0 2px;
 }
 

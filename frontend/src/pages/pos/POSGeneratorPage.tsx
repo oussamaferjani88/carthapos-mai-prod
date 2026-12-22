@@ -1,22 +1,30 @@
-import { useState, useEffect, useRef } from 'react';
+import { getAuthUser } from "@/lib/auth";
+import { signupSectorOf } from "@/lib/signupSector";
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import POSCustomizer from '@/components/pos/customizer/POSCustomizer';
 import POSRealtimePreview from '@/components/pos/preview/POSRealtimePreview';
 import POSGenerationProgress from '@/components/pos/generation/POSGenerationProgress';
 import Step1BasicConfig from '@/components/pos/generator/Step1BasicConfig';
 import Step2ModuleSelection from '@/components/pos/generator/Step2ModuleSelection';
+import WizardHeader from '@/components/pos/generator/WizardHeader';
+import SectorChangeDialog from '@/components/pos/generator/SectorChangeDialog';
 import Step4License from '@/components/pos/generator/Step4License';
 import Step5Results from '@/components/pos/generator/Step5Results';
 import { Zap, Palette, Plus, Minus, Monitor, Smartphone, Tablet } from 'lucide-react';
 import PageHeader from '@/components/shared/PageHeader';
+import POSCustomizer from '@/components/pos/customizer/POSCustomizer';
+import PosBuilderEntry from '@/features/pos-builder/LazyPosBuilder';
+import { POS_BUILDER_V1 } from '@/features/pos-builder/config/featureFlag';
+
 
 import { useClients, useSectors, usePOSModules, usePOSConfiguration, usePOSGenerator, useUSBDrives } from '@/hooks';
-import toast from 'react-hot-toast';
+import { toast } from 'sonner';
 import { useAccessMode } from '@/contexts/AccessModeContext';
+import { editorTemplateFor, normalizeSectorId } from '@/services/sectors';
 import './pos-generator-admin-theme.css';
 
 // Applied to every root wrapper below so this page's shadcn components pick
@@ -64,7 +72,8 @@ export default function POSGeneratorPage() {
         setFormData(prev => ({
           ...prev,
           clientId: project.clientId || prev.clientId,
-          sector: project.sector || prev.sector,
+          // An id stored by older code (the editor's 'grocery' / 'services'...) is mapped.
+          sector: normalizeSectorId(project.sector) || project.sector || prev.sector,
           licenseType: project.licenseType || prev.licenseType,
           bindingType: project.bindingType || prev.bindingType,
           expirationDate: project.expirationDate || prev.expirationDate,
@@ -76,6 +85,8 @@ export default function POSGeneratorPage() {
         if (project.modules && project.modules.length > 0) {
           modulesHook.setSelectedModules(project.modules);
         }
+        // The restored selection is the client's: the sector's preset must not replace it.
+        modulesHook.markSectorApplied(normalizeSectorId(project.sector) || project.sector || null);
         toast.success('Configuration du projet restaurée');
       } catch (err: any) {
         toast.error(err?.message || 'Impossible de restaurer la configuration du projet');
@@ -92,9 +103,22 @@ export default function POSGeneratorPage() {
 
   useEffect(() => {
     if (sectorsHook.sectors.length > 0 && !formData.sector) {
-      setFormData(prev => ({ ...prev, sector: sectorsHook.sectors[0].id }));
+      // The activity given at sign-up, else the first one.
+      const chosen = signupSectorOf(getAuthUser()?.email);
+      const first = sectorsHook.sectors.find((s) => s.id === chosen) ?? sectorsHook.sectors[0];
+      setFormData(prev => ({ ...prev, sector: first.id }));
     }
   }, [sectorsHook.sectors, formData.sector]);
+
+  // The sector chosen automatically (the first one) applies its preset too, once the
+  // modules are loaded; a restored project (?licenseId=) keeps its own selection.
+  const moduleRowsLoaded = Object.keys(modulesHook.modulesByCategory).length > 0;
+  useEffect(() => {
+    if (licenseIdParam || !formData.sector || !moduleRowsLoaded) return;
+    const sector = sectorsHook.getSectorById(formData.sector);
+    if (sector) modulesHook.setModulesForSector(sector);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData.sector, moduleRowsLoaded, sectorsHook.sectors, licenseIdParam]);
 
   useEffect(() => {
     if (isUserMode && currentUserId && formData.clientId !== currentUserId) {
@@ -106,12 +130,22 @@ export default function POSGeneratorPage() {
     setFormData(prev => ({ ...prev, clientId }));
   };
 
+  // A new sector applies its preset (the effect above); re-choosing the same sector, or
+  // coming back to step 1, keeps the selection. When the user changed the modules by
+  // hand, the switch is confirmed first (SectorChangeDialog).
+  const [pendingSectorId, setPendingSectorId] = useState<string | null>(null);
   const handleSectorChange = (sectorId: string) => {
     const sector = sectorsHook.getSectorById(sectorId);
-    if (sector) {
-      setFormData(prev => ({ ...prev, sector: sectorId }));
-      modulesHook.setModulesForSector(sector);
+    if (!sector) return;
+    if (sectorId !== formData.sector && modulesHook.hasHandMadeSelection()) {
+      setPendingSectorId(sectorId);
+      return;
     }
+    setFormData(prev => ({ ...prev, sector: sectorId }));
+  };
+  const confirmSectorChange = () => {
+    if (pendingSectorId) setFormData(prev => ({ ...prev, sector: pendingSectorId }));
+    setPendingSectorId(null);
   };
 
   const handleGenerate = async () => {
@@ -153,36 +187,94 @@ export default function POSGeneratorPage() {
           formData.licenseType &&
           (formData.licenseType === 'LIFETIME' || formData.expirationDate)
         );
-      default:
-        return false;
+default:
+      return false;
+    }
+  };
+
+  // Phase 7 publish: the builder emits the merged payload (legacy flat keys +
+  // validated layoutDocument) and this page persists it into the portal's
+  // configuration hook, then runs the SAME advance the legacy save used, so the
+  // business-name gate and wizard step change behave identically.
+  // `saved`: the configuration just published by the editor. setConfiguration only
+  // lands on the next render, so reading configHook here would check the OLD settings
+  // (an empty name for a new client) and keep the owner stuck in the editor.
+  const finishBuilderSave = (saved: { businessName?: unknown } = configHook.configuration) => {
+    if (typeof saved.businessName !== 'string' || saved.businessName.trim().length === 0) {
+      toast.error('Nom du commerce obligatoire');
+      return;
+    }
+    generatorHook.exitCustomizer();
+    if (POS_BUILDER_V1) {
+      generatorHook.goToStep(4);
+      return;
+    }
+    if (generatorHook.step <= 2) {
+      generatorHook.goToStep(3);
+    } else {
+      generatorHook.goToStep(4);
+    }
+  };
+
+  const publishFromBuilder = (payload: Record<string, unknown>) => {
+    configHook.setConfiguration(payload as Parameters<typeof configHook.setConfiguration>[0]);
+    finishBuilderSave(payload);
+  };
+
+  const builderProjectKey = licenseIdParam ?? (formData.clientId || 'unsaved');
+  // The personalization phase's available widgets/pages are scoped to whatever
+  // modules were picked in step 2 — resolved to stable slugs ('inventory',
+  // 'kitchen', ...) since `selectedModules` holds DB ids, not those slugs.
+  const builderEnabledModules = modulesHook.getSelectedModuleSlugs();
+  // The editor opens the sector's own template (bakery -> grocery, beauty -> services):
+  // the configuration it reads carries that template id as `sector`.
+  const builderTemplate = editorTemplateFor(formData.sector, sectorsHook.sectors);
+  // A new design starts with the shop's own name, not the template's "POS System".
+  const shopName = isUserMode
+    ? currentUserProfile?.name
+    : clientsHook.clients.find((client) => client.id === formData.clientId)?.name;
+  const builderConfiguration = useMemo(() => {
+    const configuration: Record<string, unknown> = { ...configHook.configuration, sector: builderTemplate };
+    const named = typeof configuration.businessName === 'string' && configuration.businessName.trim().length > 0;
+    return named || !shopName ? configuration : { ...configuration, businessName: shopName, appTitle: shopName };
+  }, [configHook.configuration, builderTemplate, shopName]);
+
+  /** The design step: the editor, or without it the page that offers the ready-made models. */
+  const openDesign = () => {
+    if (POS_BUILDER_V1) {
+      // Leaving the editor returns to the modules.
+      generatorHook.goToStep(2);
+      generatorHook.startCustomization();
+    } else {
+      generatorHook.goToStep(generatorHook.step === 4 ? 3 : 2.5);
     }
   };
 
   if (generatorHook.showCustomizer) {
     return (
-      <div className={cn(THEME_CLASS, 'pb-24')}>
-        <POSCustomizer
-          formData={{ configuration: configHook.configuration, selectedModules: modulesHook.selectedModules }}
-          setFormData={(data) => {
-            configHook.setConfiguration(data.configuration);
-            modulesHook.setSelectedModules(data.selectedModules);
-          }}
-          modulesByCategory={modulesHook.modulesByCategory}
-          onSave={() => {
-            if (typeof configHook.configuration.businessName !== 'string' || configHook.configuration.businessName.trim().length === 0) {
-              toast.error('Nom du commerce obligatoire');
-              return;
-            }
-            generatorHook.exitCustomizer();
-            if (generatorHook.step <= 2) {
-              generatorHook.goToStep(3);
-            } else {
-              generatorHook.goToStep(4);
-            }
-          }}
-          onCancel={() => generatorHook.exitCustomizer()}
-          onBack={() => generatorHook.exitCustomizer()}
-          mode="full"
+      <div className={cn(THEME_CLASS, POS_BUILDER_V1 ? 'h-full overflow-hidden' : 'pb-24')}>
+        <PosBuilderEntry
+          onSave={() => finishBuilderSave()}
+          onPublish={publishFromBuilder}
+          // The back arrow returns to the previous wizard step, not to the portal dashboard.
+          onExit={() => generatorHook.exitCustomizer()}
+          configuration={builderConfiguration}
+          projectKey={builderProjectKey}
+          enabledModules={builderEnabledModules}
+          legacy={
+            <POSCustomizer
+              formData={{ configuration: configHook.configuration, selectedModules: modulesHook.selectedModules }}
+              setFormData={(data) => {
+                configHook.setConfiguration(data.configuration);
+                modulesHook.setSelectedModules(data.selectedModules);
+              }}
+              modulesByCategory={modulesHook.modulesByCategory}
+              onSave={finishBuilderSave}
+              onCancel={() => generatorHook.exitCustomizer()}
+              onBack={() => generatorHook.exitCustomizer()}
+              mode="full"
+            />
+          }
         />
       </div>
     );
@@ -200,7 +292,7 @@ export default function POSGeneratorPage() {
               Créez votre POS personnalisé
             </h1>
             <p className="text-muted-foreground mb-8">
-              Choisissez entre un template prêt à l'emploi ou une personnalisation complète
+              Partez d'un modèle prêt à l'emploi, ou personnalisez tout vous-même
             </p>
           </div>
 
@@ -210,14 +302,14 @@ export default function POSGeneratorPage() {
                 <div className="w-14 h-14 bg-muted rounded-full flex items-center justify-center mx-auto mb-4">
                   <Zap className="w-7 h-7 text-muted-foreground" />
                 </div>
-                <CardTitle className="text-xl">Templates prêts</CardTitle>
+                <CardTitle className="text-xl">Modèles prêts</CardTitle>
                 <CardDescription className="text-base">
                   Démarrez rapidement avec des designs professionnels pré-configurés
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <Button onClick={() => generatorHook.startWithTemplate()} className="w-full" size="lg">
-                  Choisir un template
+                  Choisir un modèle
                 </Button>
               </CardContent>
             </Card>
@@ -290,9 +382,9 @@ export default function POSGeneratorPage() {
           <Button variant="outline" onClick={() => generatorHook.goToStep(2.5)} className="mb-4">
             ← Retour au choix
           </Button>
-          <h1 className="text-2xl font-semibold tracking-tight">Choisissez un template</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Choisissez un modèle</h1>
           <p className="text-muted-foreground">
-            Sélectionnez un template pré-configuré adapté à votre secteur
+            Sélectionnez un modèle prêt à l'emploi adapté à votre secteur
           </p>
         </div>
 
@@ -399,18 +491,30 @@ export default function POSGeneratorPage() {
                 </div>
               </div>
               <div className="flex-1 overflow-hidden">
-                <POSCustomizer
-                  formData={{ configuration: configHook.configuration, selectedModules: modulesHook.selectedModules }}
-                  setFormData={(data) => {
-                    configHook.setConfiguration(data.configuration);
-                    modulesHook.setSelectedModules(data.selectedModules);
-                  }}
-                  modulesByCategory={modulesHook.modulesByCategory}
+                <PosBuilderEntry
                   onSave={() => toast.success('Personnalisation sauvegardée')}
-                  onCancel={() => toast.info('Personnalisation annulée')}
-                  onBack={() => {}}
-                  isVisible={true}
-                  mode="inline"
+                  onPublish={(payload) => {
+                    configHook.setConfiguration(payload);
+                    toast.success('Personnalisation sauvegardée');
+                  }}
+                  configuration={configHook.configuration}
+                  projectKey={builderProjectKey}
+                  enabledModules={builderEnabledModules}
+                  legacy={
+                    <POSCustomizer
+                      formData={{ configuration: configHook.configuration, selectedModules: modulesHook.selectedModules }}
+                      setFormData={(data) => {
+                        configHook.setConfiguration(data.configuration);
+                        modulesHook.setSelectedModules(data.selectedModules);
+                      }}
+                      modulesByCategory={modulesHook.modulesByCategory}
+                      onSave={() => toast.success('Personnalisation sauvegardée')}
+                      onCancel={() => toast('Personnalisation annulée')}
+                      onBack={() => {}}
+                      isVisible={true}
+                      mode="inline"
+                    />
+                  }
                 />
               </div>
             </div>
@@ -490,35 +594,18 @@ export default function POSGeneratorPage() {
   }
 
   return (
-    <div className={cn(THEME_CLASS, 'mx-auto max-w-6xl space-y-6 p-6 pb-24')}>
-      <PageHeader
-        title="Générateur POS Personnalisé"
-        description="Créez un système de caisse entièrement personnalisé"
-      />
+    <div className={cn(THEME_CLASS, 'flex h-full flex-col bg-background text-foreground')}>
+      <WizardHeader step={generatorHook.step} onStep={(step) => (step === 3 ? openDesign() : generatorHook.goToStep(step))} />
 
-      <div className="flex items-center space-x-4 mb-6">
-        {[1, 2, 3, 4, 5].map((stepNumber) => (
-          <div key={stepNumber} className="flex items-center">
-            <div className={`
-              w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium
-              ${generatorHook.step >= stepNumber
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground'
-              }
-            `}>
-              {stepNumber}
-            </div>
-            {stepNumber < 5 && (
-              <div className={`
-                w-12 h-0.5 mx-2
-                ${generatorHook.step > stepNumber ? 'bg-primary' : 'bg-muted'}
-              `} />
-            )}
-          </div>
-        ))}
-      </div>
+      {/* The only part that scrolls; each step starts at its top. */}
+      <main key={generatorHook.step} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-6xl px-6 py-8">
+        <SectorChangeDialog
+          sectorName={pendingSectorId ? (sectorsHook.getSectorById(pendingSectorId)?.name ?? pendingSectorId) : null}
+          onConfirm={confirmSectorChange}
+          onCancel={() => setPendingSectorId(null)}
+        />
 
-      <div className="max-w-none">
         {generatorHook.step === 1 && (
           <Step1BasicConfig
             clients={clientsHook.clients}
@@ -539,11 +626,19 @@ export default function POSGeneratorPage() {
             selectedModules={modulesHook.selectedModules}
             onModuleToggle={modulesHook.toggleModule}
             isModuleRequired={modulesHook.isModuleRequired}
+            onSelectMany={modulesHook.selectModules}
+            onDeselectMany={modulesHook.deselectModules}
           />
         )}
 
         {generatorHook.step === 4 && (
           <Step4License
+            isUserMode={isUserMode}
+            summary={{
+              name: String(configHook.configuration.businessName ?? ''),
+              sector: sectorsHook.getSectorById(formData.sector)?.name ?? '',
+              modules: modulesHook.selectedModules.length,
+            }}
             licenseType={formData.licenseType}
             expirationDate={formData.expirationDate}
             onLicenseTypeChange={(value) => setFormData(prev => ({ ...prev, licenseType: value }))}
@@ -570,46 +665,32 @@ export default function POSGeneratorPage() {
         )}
       </div>
 
+      </main>
+
       {generatorHook.step < 5 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-card border-t border-border shadow-lg z-50">
-          <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between">
-            <Button
-              variant="outline"
-              onClick={() => generatorHook.previousStep()}
-              disabled={generatorHook.step === 1}
-            >
-              Précédent
-            </Button>
+        <footer className="shrink-0 border-t border-border bg-card">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
+            {generatorHook.step > 1 ? (
+              <Button variant="outline" onClick={() => (generatorHook.step === 4 ? openDesign() : generatorHook.previousStep())}>
+                Précédent
+              </Button>
+            ) : <span />}
 
             {generatorHook.step < 4 ? (
               <Button
-                onClick={() => {
-                  if (generatorHook.step === 2) {
-                    generatorHook.goToStep(2.5);
-                  } else {
-                    generatorHook.nextStep();
-                  }
-                }}
+                size="lg"
+                onClick={() => (generatorHook.step === 2 ? openDesign() : generatorHook.nextStep())}
                 disabled={!canProceed()}
               >
                 Suivant
               </Button>
             ) : (
-              <div className="space-y-3">
-                <div className="flex gap-3">
-                  <Button
-                    onClick={handleGenerate}
-                    disabled={!canProceed() || generatorHook.loading}
-                    variant="default"
-                    className="flex-1"
-                  >
-                    {generatorHook.loading ? 'Génération...' : 'Générer le POS (Complet)'}
-                  </Button>
-                </div>
-              </div>
+              <Button size="lg" onClick={handleGenerate} disabled={!canProceed() || generatorHook.loading}>
+                {generatorHook.loading ? 'Création en cours…' : 'Créer ma caisse'}
+              </Button>
             )}
           </div>
-        </div>
+        </footer>
       )}
 
       <POSGenerationProgress

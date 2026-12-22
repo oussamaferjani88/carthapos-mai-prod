@@ -1,0 +1,46 @@
+/*
+ * The base the vendored pos-ui widgets inherit in the editor's Preview, reproduced
+ * on the renderer root only ([data-pos-ui], set by LayoutPage) so nothing leaks
+ * into the template.
+ *
+ * Tailwind spike (SHIP_PLAN.md M2): every computed-style difference between the
+ * editor Preview and the template on the Dashboard widgets came from these
+ * inherited values, none from a utility class behaving differently under
+ * Tailwind 4, so no Tailwind 3 stylesheet is shipped.
+ *   - font, size, line height, colour: `.pb-editor` in
+ *     frontend/src/features/pos-builder/components/shell/editorStyles.ts:42-45
+ *   - border colour: `--border: 0 0% 88%` (frontend/src/pages/pos/pos-generator-admin-theme.css)
+ *     applied by the portal's `* { border-color: hsl(var(--border)) }`; the template's
+ *     Tailwind 4 preflight uses currentColor and complete.css #e5e7eb instead.
+ */
+[data-pos-ui] {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  /* The theme's text and border (src/theme/posTheme.js), so a dark design is dark here too. */
+  color: var(--pb-text, var(--foreground, #0a0a0a));
+}
+
+[data-pos-ui] *,
+[data-pos-ui] ::before,
+[data-pos-ui] ::after {
+  border-color: var(--pb-border, var(--border, rgb(224, 224, 224)));
+}
+
+/*
+ * Dark mode: the state colours (paid, alert, danger, info) and the primary used as
+ * text follow the POS theme's readable values. Each block sets its own --pb-*
+ * variables inline from the design's tokens; these are the only ones taken over
+ * (!important beats an inline declaration), so a colour the client set on one block
+ * stays theirs.
+ */
+html.dark [data-pos-ui],
+html.dark [data-pos-ui] [data-pb-widget] {
+  --pb-success: var(--success) !important;
+  --pb-danger: var(--destructive) !important;
+  --pb-info: var(--info) !important;
+  --pb-warning: var(--warning) !important;
+  --pb-primary-text: var(--primary-text) !important;
+  --pb-secondary-text: var(--muted-foreground) !important;
+  --pb-on-danger: var(--destructive-foreground) !important;
+}

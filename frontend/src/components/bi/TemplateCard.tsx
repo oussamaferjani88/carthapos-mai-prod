@@ -22,6 +22,7 @@ const BUSINESS_ICONS: Record<string, typeof Coffee> = {
   bakery: Croissant,
   retail: ShoppingBag,
   pharmacy: Pill,
+  beauty: Scissors,
   salon: Scissors,
   hotel: Hotel,
 };

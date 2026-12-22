@@ -28,6 +28,7 @@ export const STATUS_OPTIONS = [
   'PROCESSING_ETL',
   'DATA_REVIEW',
   'GENERATING_DASHBOARD',
+  'PROVISIONING_FAILED',
   'READY_FOR_REVIEW',
   'PUBLISHED',
   'COMPLETED',
@@ -42,6 +43,7 @@ export const STATUS_LABELS = {
   PROCESSING_ETL: 'Traitement des données',
   DATA_REVIEW: 'Révision des données',
   GENERATING_DASHBOARD: 'Génération du dashboard',
+  PROVISIONING_FAILED: 'Provisionnement refusé',
   READY_FOR_REVIEW: 'Dashboard prêt',
   PUBLISHED: 'Publié',
   COMPLETED: 'Terminée',
@@ -60,6 +62,7 @@ const STATUS_META = {
   PROCESSING_ETL: { icon: Database, className: 'bg-purple-100 text-purple-700' },
   DATA_REVIEW: { icon: Eye, className: 'bg-purple-100 text-purple-700' },
   GENERATING_DASHBOARD: { icon: WandSparkles, className: 'bg-purple-100 text-purple-700' },
+  PROVISIONING_FAILED: { icon: XCircle, className: 'bg-red-100 text-red-700' },
   READY_FOR_REVIEW: { icon: LayoutDashboard, className: 'bg-blue-100 text-blue-700' },
   PUBLISHED: { icon: Rocket, className: 'bg-green-100 text-green-700' },
   COMPLETED: { icon: CheckCircle2, className: 'bg-green-100 text-green-700' },
@@ -98,9 +101,14 @@ export const BUSINESS_TYPES = [
   { value: 'cafe', label: 'Café' },
   { value: 'bakery', label: 'Boulangerie' },
   { value: 'retail', label: 'Commerce' },
-  { value: 'salon', label: 'Salon' },
   { value: 'pharmacy', label: 'Pharmacie' },
-  { value: 'hotel', label: 'Hôtel' },
+  { value: 'beauty', label: 'Salon de beauté' },
+];
+
+// Retired business types: still shown on old requests, never offered for new ones.
+const RETIRED_BUSINESS_TYPES = [
+  { value: 'salon', label: 'Salon (ancien)' },
+  { value: 'hotel', label: 'Hôtel (ancien)' },
 ];
 
 const BUSINESS_TYPE_ICONS = {
@@ -108,13 +116,14 @@ const BUSINESS_TYPE_ICONS = {
   cafe: Coffee,
   bakery: Croissant,
   retail: Store,
+  beauty: Scissors,
   salon: Scissors,
   pharmacy: Pill,
   hotel: Hotel,
 };
 
 export function businessTypeInfo(businessType) {
-  const found = BUSINESS_TYPES.find((bt) => bt.value === businessType);
+  const found = [...BUSINESS_TYPES, ...RETIRED_BUSINESS_TYPES].find((bt) => bt.value === businessType);
   const Icon = BUSINESS_TYPE_ICONS[businessType] || Building2;
   return {
     icon: Icon,

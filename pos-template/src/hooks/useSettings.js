@@ -1,17 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const BOOLEAN_KEYS = new Set([
-  'taxEnabled', 'autoBackup', 'printReceipts', 'printKitchen', 'soundEnabled',
+  'taxEnabled', 'printReceipts', 'printKitchen', 'soundEnabled',
   'cashDrawerEnabled', 'cashDrawerAutoOpen', 'printerEnabled',
   'keyboardEnabled', 'keyboardSoundEnabled',
   'notificationEnabled', 'notificationSoundEnabled', 'notificationPersistentAlerts', 'notificationLowStockAlerts',
   'kioskEnabled', 'kioskFullscreen', 'kioskEmergencyExit', 'kioskHideCursor',
-  'backupIncludeImages',
   'autoLockEnabled'
 ]);
 
 const NUMBER_KEYS = new Set([
-  'backupInterval', 'backupMaxBackups',
   'autoLockTimeout'
 ]);
 

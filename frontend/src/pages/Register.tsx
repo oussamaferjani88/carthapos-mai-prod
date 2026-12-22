@@ -1,24 +1,21 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useTheme } from "@/contexts/ThemeContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, Lock, Mail, User, Building, Store, Users, Upload, FileText, Phone, MapPin, Hash, ArrowLeft } from "lucide-react";
-import LiquidEther from "@/components/LiquidEther";
+import { Eye, EyeOff, Lock, Mail, User, Building, Store, Users, Phone, MapPin, Hash, ArrowLeft } from "lucide-react";
 import AuthSkeleton from "@/components/skeletons/AuthSkeleton";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
-import { apiRegister, saveAuthSession, clearAccessModeIdentity } from "@/lib/auth";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { PASSWORD_MIN_LENGTH, apiRegister, apiGetInvite, apiAcceptInvite, authErrorText, clearAccessModeIdentity } from "@/lib/auth";
+import { SIGNUP_ACTIVITIES, rememberSignupSector } from "@/lib/signupSector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const Register = () => {
   const { t } = useTranslation();
-  const { theme } = useTheme();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -27,12 +24,9 @@ const Register = () => {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [isPageLoading, setIsPageLoading] = useState(true);
   const [accountType, setAccountType] = useState<"normal" | "business" | "reseller">("normal");
-  const [referralCode, setReferralCode] = useState("");
-  const [documents, setDocuments] = useState<File[]>([]);
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
-    company: "",
     password: "",
     confirmPassword: "",
     // Business Owner fields
@@ -40,11 +34,8 @@ const Register = () => {
     businessType: "",
     businessAddress: "",
     businessPhone: "",
-    taxId: "",
     // Reseller fields
     companyName: "",
-    registrationNumber: "",
-    resellerTaxId: "",
     resellerAddress: "",
     resellerPhone: "",
   });
@@ -53,6 +44,23 @@ const Register = () => {
     const timer = setTimeout(() => setIsPageLoading(false), 500);
     return () => clearTimeout(timer);
   }, []);
+
+  // ?invite=<token>: the account of a client created by CarthaPOS. Its e-mail is fixed.
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get("invite");
+  // ?ref=<code>: the link an affiliate shares.
+  const [referralCode, setReferralCode] = useState(() => (searchParams.get("ref") || "").trim().toUpperCase().slice(0, 20));
+  const [invite, setInvite] = useState<{ email: string; clientName: string } | null>(null);
+  useEffect(() => {
+    if (!inviteToken) return;
+    apiGetInvite(inviteToken)
+      .then((d) => {
+        setInvite(d);
+        setFormData((prev) => ({ ...prev, email: d.email, businessName: d.clientName }));
+      })
+      .catch((e) => setError(authErrorText(t, e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inviteToken]);
 
   if (isPageLoading) {
     return <AuthSkeleton />;
@@ -66,50 +74,27 @@ const Register = () => {
     setError("");
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setDocuments(Array.from(e.target.files));
-    }
-  };
-
   const validateForm = () => {
-    if (formData.password !== formData.confirmPassword) {
-      setError(t("auth.passwordMismatch") || "Passwords do not match");
+    if (formData.password.length < PASSWORD_MIN_LENGTH) {
+      setError(t("auth.passwordLength", { min: PASSWORD_MIN_LENGTH }));
       return false;
     }
-    if (formData.password.length < 8) {
-      setError(t("auth.passwordLength") || "Password must be at least 8 characters");
+    if (formData.password !== formData.confirmPassword) {
+      setError(t("auth.passwordMismatch"));
+      return false;
+    }
+    if (accountType === "business" && (!formData.businessName.trim() || !formData.businessType)) {
+      setError(t("auth.businessMissing"));
+      return false;
+    }
+    if (accountType === "reseller" && !formData.companyName.trim()) {
+      setError(t("auth.companyMissing"));
       return false;
     }
     if (!acceptTerms) {
-      setError(t("auth.acceptTerms") || "You must accept the terms and conditions");
+      setError(t("auth.acceptTerms"));
       return false;
     }
-    
-    // Validate business owner fields
-    if (accountType === "business") {
-      if (!formData.businessName || !formData.businessType || !formData.businessAddress || !formData.taxId) {
-        setError("Please fill all business information fields");
-        return false;
-      }
-      if (documents.length === 0) {
-        setError("Please upload your business license (patente)");
-        return false;
-      }
-    }
-    
-    // Validate reseller fields
-    if (accountType === "reseller") {
-      if (!formData.companyName || !formData.registrationNumber || !formData.resellerTaxId) {
-        setError("Please fill all reseller information fields");
-        return false;
-      }
-      if (documents.length === 0) {
-        setError("Please upload your company registration documents");
-        return false;
-      }
-    }
-    
     return true;
   };
 
@@ -152,32 +137,41 @@ const Register = () => {
     setLoading(true);
 
     try {
-      const businessName =
-        formData.businessName ||
-        formData.company ||
-        formData.companyName ||
-        formData.fullName;
-      const phone = formData.businessPhone || formData.resellerPhone || undefined;
+      // Only what the chosen account type shows is sent.
+      const { name: businessName, phone, address } = {
+        normal: { name: formData.fullName, phone: "", address: "" },
+        business: { name: formData.businessName.trim(), phone: formData.businessPhone, address: formData.businessAddress },
+        reseller: { name: formData.companyName.trim(), phone: formData.resellerPhone, address: formData.resellerAddress },
+      }[accountType];
 
-      const session = await apiRegister({
-        username: formData.fullName || formData.email.split("@")[0] || `user-${Date.now()}`,
+      const username = formData.fullName || formData.email.split("@")[0] || `user-${Date.now()}`;
+      clearAccessModeIdentity();
+      if (inviteToken) {
+        // Invitation: the account is created and its e-mail is verified; sign in next.
+        await apiAcceptInvite({ token: inviteToken, username, password: formData.password, referralCode: referralCode.trim() || undefined });
+        navigate("/login", { state: { notice: "noticeRegistered" } });
+        return;
+      }
+      const result = await apiRegister({
+        username,
         email: formData.email.trim(),
         password: formData.password,
         businessName,
-        phone,
+        phone: phone.trim() || undefined,
+        address: address.trim() || undefined,
+        accountType,
+        referralCode: referralCode.trim() || undefined,
       });
-
-      saveAuthSession(session);
-      clearAccessModeIdentity();
-
-      // Normal users go to dashboard, others to pending verification
-      if (accountType === "normal") {
-        navigate("/dashboard");
-      } else {
-        navigate("/verification-pending", { state: { accountType } });
+      if (accountType === "business") rememberSignupSector(formData.email, formData.businessType);
+      if (!result.pending) {
+        // Local testing without e-mail verification: the account is active, sign in next.
+        navigate("/login", { state: { notice: "noticeRegistered" } });
+        return;
       }
-    } catch (err: any) {
-      setError(err?.message || t("auth.registerError") || "Failed to register. Please try again.");
+      // No session until the e-mail is confirmed (the link in the e-mail).
+      navigate("/verification-pending", { state: { email: formData.email.trim() } });
+    } catch (err) {
+      setError(authErrorText(t, err));
     } finally {
       setLoading(false);
     }
@@ -202,9 +196,9 @@ const Register = () => {
       {/* Content */}
       <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
         <Card className="w-full max-w-7xl shadow-2xl overflow-hidden">
-          <div className="grid md:grid-cols-[45%_55%] min-h-[800px]">
+          <div className="grid md:grid-cols-[45%_55%] md:min-h-[800px]">
             {/* Left Side - Dynamic Gradient */}
-            <div className={`relative p-12 flex flex-col justify-between bg-gradient-to-br ${getGradientColors()} transition-all duration-700 ease-in-out`}>
+            <div className={`relative hidden md:flex p-12 flex-col justify-between bg-gradient-to-br ${getGradientColors()} transition-all duration-700 ease-in-out`}>
               <div>
                 <div className="flex items-center gap-2 text-black/80 mb-8">
                   <Building className="w-6 h-6" />
@@ -213,7 +207,7 @@ const Register = () => {
               </div>
 
               <div className="space-y-6">
-                <p className="text-sm text-black/70 uppercase tracking-wider">You can easily</p>
+                <p className="text-sm text-black/70 uppercase tracking-wider">{t("auth.youCan")}</p>
                 <h1 className="text-4xl md:text-5xl font-bold text-black leading-tight">
                   {getTagline()}
                 </h1>
@@ -225,7 +219,7 @@ const Register = () => {
             </div>
 
             {/* Right Side - Form */}
-            <div className="p-16 overflow-y-auto max-h-[800px]">
+            <div className="px-5 pb-10 pt-16 md:p-16 md:overflow-y-auto md:max-h-[800px]">
               <div className="mb-8 text-center">
                 <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-4">
                   <User className="w-6 h-6 text-primary" />
@@ -249,7 +243,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setAccountType("normal")}
-                      className={`py-3 px-4 rounded-md text-sm font-medium transition-all ${
+                      className={`min-w-0 py-3 px-1 sm:px-4 rounded-md text-xs sm:text-sm font-medium transition-all ${
                         accountType === "normal"
                           ? "bg-background shadow-sm"
                           : "hover:bg-background/50"
@@ -261,7 +255,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setAccountType("business")}
-                      className={`py-3 px-4 rounded-md text-sm font-medium transition-all ${
+                      className={`min-w-0 py-3 px-1 sm:px-4 rounded-md text-xs sm:text-sm font-medium transition-all ${
                         accountType === "business"
                           ? "bg-background shadow-sm"
                           : "hover:bg-background/50"
@@ -273,7 +267,7 @@ const Register = () => {
                     <button
                       type="button"
                       onClick={() => setAccountType("reseller")}
-                      className={`py-3 px-4 rounded-md text-sm font-medium transition-all ${
+                      className={`min-w-0 py-3 px-1 sm:px-4 rounded-md text-xs sm:text-sm font-medium transition-all ${
                         accountType === "reseller"
                           ? "bg-background shadow-sm"
                           : "hover:bg-background/50"
@@ -314,6 +308,7 @@ const Register = () => {
                     placeholder={t("auth.emailPlaceholder")}
                     value={formData.email}
                     onChange={handleChange}
+                    readOnly={!!invite}
                     required
                     className="pl-10"
                   />
@@ -330,7 +325,11 @@ const Register = () => {
                     type="text"
                     placeholder={t("auth.referralCodePlaceholder")}
                     value={referralCode}
-                    onChange={(e) => setReferralCode(e.target.value)}
+                    onChange={(e) => {
+                      setReferralCode(e.target.value.toUpperCase());
+                      setError("");
+                    }}
+                    maxLength={20}
                     className="pl-10"
                   />
                 </div>
@@ -369,19 +368,15 @@ const Register = () => {
                         <SelectValue placeholder={t("auth.businessTypePlaceholder")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="cafe">{t("auth.cafe")}</SelectItem>
-                        <SelectItem value="restaurant">{t("auth.restaurant")}</SelectItem>
-                        <SelectItem value="retail">{t("auth.retail")}</SelectItem>
-                        <SelectItem value="supermarket">{t("auth.supermarket")}</SelectItem>
-                        <SelectItem value="pharmacy">{t("auth.pharmacy")}</SelectItem>
-                        <SelectItem value="bakery">{t("auth.bakery")}</SelectItem>
-                        <SelectItem value="other">{t("auth.other")}</SelectItem>
+                        {SIGNUP_ACTIVITIES.map(({ id }) => (
+                          <SelectItem key={id} value={id}>{t(`auth.${id}`)}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="businessAddress">{t("auth.businessAddress")} *</Label>
+                    <Label htmlFor="businessAddress">{t("auth.businessAddress")}</Label>
                     <div className="relative">
                       <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -391,14 +386,13 @@ const Register = () => {
                         placeholder={t("auth.businessAddressPlaceholder")}
                         value={formData.businessAddress}
                         onChange={handleChange}
-                        required
                         className="pl-10"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="businessPhone">{t("auth.businessPhone")} *</Label>
+                    <Label htmlFor="businessPhone">{t("auth.businessPhone")}</Label>
                     <div className="relative">
                       <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -408,45 +402,11 @@ const Register = () => {
                         placeholder={t("auth.businessPhonePlaceholder")}
                         value={formData.businessPhone}
                         onChange={handleChange}
-                        required
                         className="pl-10"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="taxId">{t("auth.taxId")} *</Label>
-                    <div className="relative">
-                      <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="taxId"
-                        name="taxId"
-                        type="text"
-                        placeholder={t("auth.taxIdPlaceholder")}
-                        value={formData.taxId}
-                        onChange={handleChange}
-                        required
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="businessDocuments">{t("auth.businessLicense")} *</Label>
-                    <div className="relative">
-                      <Upload className="absolute left-3 top-3 h-4 w-4 text-muted-foreground z-10" />
-                      <Input
-                        id="businessDocuments"
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        multiple
-                        onChange={handleFileChange}
-                        required
-                        className="pl-10 cursor-pointer"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t("auth.businessLicenseHelp")}</p>
-                  </div>
                 </div>
               )}
 
@@ -473,41 +433,7 @@ const Register = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="registrationNumber">{t("auth.registrationNumber")} *</Label>
-                    <div className="relative">
-                      <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="registrationNumber"
-                        name="registrationNumber"
-                        type="text"
-                        placeholder={t("auth.registrationNumberPlaceholder")}
-                        value={formData.registrationNumber}
-                        onChange={handleChange}
-                        required
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="resellerTaxId">{t("auth.taxId")} *</Label>
-                    <div className="relative">
-                      <FileText className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="resellerTaxId"
-                        name="resellerTaxId"
-                        type="text"
-                        placeholder={t("auth.taxIdPlaceholder")}
-                        value={formData.resellerTaxId}
-                        onChange={handleChange}
-                        required
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="resellerAddress">{t("auth.resellerAddress")} *</Label>
+                    <Label htmlFor="resellerAddress">{t("auth.resellerAddress")}</Label>
                     <div className="relative">
                       <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -517,14 +443,13 @@ const Register = () => {
                         placeholder={t("auth.resellerAddressPlaceholder")}
                         value={formData.resellerAddress}
                         onChange={handleChange}
-                        required
                         className="pl-10"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="resellerPhone">{t("auth.resellerPhone")} *</Label>
+                    <Label htmlFor="resellerPhone">{t("auth.resellerPhone")}</Label>
                     <div className="relative">
                       <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -534,28 +459,11 @@ const Register = () => {
                         placeholder={t("auth.resellerPhonePlaceholder")}
                         value={formData.resellerPhone}
                         onChange={handleChange}
-                        required
                         className="pl-10"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="resellerDocuments">{t("auth.resellerDocs")} *</Label>
-                    <div className="relative">
-                      <Upload className="absolute left-3 top-3 h-4 w-4 text-muted-foreground z-10" />
-                      <Input
-                        id="resellerDocuments"
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        multiple
-                        onChange={handleFileChange}
-                        required
-                        className="pl-10 cursor-pointer"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t("auth.resellerDocsHelp")}</p>
-                  </div>
                 </div>
               )}
 
@@ -616,20 +524,6 @@ const Register = () => {
                 </div>
               </div>
 
-              {/* Verification Notice for Business/Reseller */}
-              {accountType !== "normal" && (
-                <Alert>
-                  <AlertDescription>
-                    <div className="flex items-start gap-2">
-                      <FileText className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                      <div className="text-sm">
-                        {t("auth.verificationNotice")}
-                      </div>
-                    </div>
-                  </AlertDescription>
-                </Alert>
-              )}
-
               <div className="flex items-center space-x-2">
                 <Checkbox
                   id="terms"
@@ -638,11 +532,16 @@ const Register = () => {
                 />
                 <label
                   htmlFor="terms"
-                  className="text-sm text-muted-foreground leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  className="text-sm text-muted-foreground leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
                 >
                   {t("auth.agreeToTerms")}{" "}
-                  <Link to="/terms" className="text-primary hover:underline">
+                  {/* In a new tab: what is already typed here must not be lost. */}
+                  <Link to="/terms" target="_blank" className="text-primary hover:underline">
                     {t("auth.termsAndConditions")}
+                  </Link>{" "}
+                  {t("auth.andThe")}{" "}
+                  <Link to="/privacy" target="_blank" className="text-primary hover:underline">
+                    {t("auth.privacyPolicy")}
                   </Link>
                 </label>
               </div>
@@ -652,12 +551,7 @@ const Register = () => {
                 className="w-full"
                 disabled={loading}
               >
-                {loading 
-                  ? t("auth.creatingAccount") 
-                  : accountType === "normal" 
-                    ? t("auth.createAccount") 
-                    : t("auth.submitForVerification")
-                }
+                {loading ? t("auth.creatingAccount") : t("auth.createAccount")}
               </Button>
 
               <p className="text-center text-sm text-muted-foreground">

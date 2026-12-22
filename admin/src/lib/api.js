@@ -72,7 +72,25 @@ export const clientsApi = {
   getById: (id) => api.get(`/clients/${id}`),
   create: (data) => api.post('/clients', data),
   update: (id, data) => api.put(`/clients/${id}`, data),
-  delete: (id) => api.delete(`/clients/${id}`),
+  delete: (id, confirmName) => api.delete(`/clients/${id}`, { data: { confirmName } }),
+  invite: (id) => api.post(`/clients/${id}/invite`),
+  restore: (id) => api.post(`/clients/${id}/restore`),
+};
+
+// Sales of CarthaPOS, affiliates and commissions
+export const salesApi = {
+  getAll: () => api.get('/sales'),
+  create: (data) => api.post('/sales', data),
+  cancel: (id) => api.post(`/sales/${id}/cancel`),
+  setRate: (rate) => api.put('/sales/commission-rate', { rate }),
+  setAffiliateRate: (userId, rate) => api.put(`/sales/affiliates/${userId}/rate`, { rate }),
+  setPaid: (id, paid) => api.post(`/sales/commissions/${id}/${paid ? 'paid' : 'unpaid'}`),
+};
+
+// Admin back-office: audit log and the dashboard's real numbers
+export const adminApi = {
+  auditLog: (params) => api.get('/admin/audit-log', { params }),
+  stats: () => api.get('/admin/stats'),
 };
 
 // API Modules

@@ -16,9 +16,7 @@ import {
   Calendar,
   Briefcase,
   Truck,
-  Barcode,
   Warehouse,
-  Zap,
   Heart,
   MenuSquare,
   CreditCard,
@@ -43,8 +41,6 @@ const ICONS_BY_ID = {
   sales: ShoppingCart,
   products: Package,
   inventory: Warehouse,
-  barcode: Barcode,
-  'quick-service': Zap,
   takeaway: Car,
   customers: Users,
   loyalty: Heart,
@@ -180,7 +176,7 @@ export const POSNavbar = ({
               >
                 <Icon className="w-5 h-5" />
                 {isActive && (
-                  <div className="absolute right-0 top-0 bottom-0 w-1 bg-white rounded-l"></div>
+                  <div className="absolute right-0 top-0 bottom-0 w-1 bg-card rounded-l"></div>
                 )}
               </Link>
             );
@@ -217,7 +213,7 @@ export const POSNavbar = ({
             </h2>
             <button
               onClick={() => setIsOverlayOpen(false)}
-              className="p-1 rounded hover:bg-gray-100"
+              className="p-1 rounded hover:bg-muted"
               title="Fermer"
             >
               <X className="w-4 h-4" />
@@ -241,7 +237,7 @@ export const POSNavbar = ({
                     animationSpeedClass,
                     isActive 
                       ? 'text-white shadow-md' 
-                      : 'hover:bg-gray-100'
+                      : 'hover:bg-muted'
                   )}
                   style={isActive ? { 
                     backgroundColor: primaryColor,
@@ -254,7 +250,7 @@ export const POSNavbar = ({
                   <span className="font-medium flex-1">{item.name}</span>
                   <ChevronRight className={cn(
                     'w-4 h-4 transition-transform',
-                    isActive ? 'text-white/80' : 'text-gray-400 group-hover:text-gray-600'
+                    isActive ? 'text-white/80' : 'text-muted-foreground group-hover:text-muted-foreground'
                   )} />
                 </Link>
               );
@@ -312,7 +308,7 @@ export const POSNavbar = ({
                 'flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors text-left whitespace-nowrap',
                 isActive 
                   ? 'text-white' 
-                  : 'hover:bg-gray-100'
+                  : 'hover:bg-muted'
               )}
               style={isActive ? { 
                 backgroundColor: primaryColor,

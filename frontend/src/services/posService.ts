@@ -102,11 +102,9 @@ class POSService {
     }
   }
 
-  getDownloadUrl(executablePath: string, licenseId?: string) {
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
-    let url = `${baseUrl}/pos/download?path=${encodeURIComponent(executablePath)}`;
-    if (licenseId) url += `&licenseId=${encodeURIComponent(licenseId)}`;
-    return url;
+  async openInstallerDownload(licenseId: string) {
+    const { openSignedDownload } = await import('@/lib/auth');
+    await openSignedDownload(`/pos/download-url?licenseId=${encodeURIComponent(licenseId)}`);
   }
 }
 

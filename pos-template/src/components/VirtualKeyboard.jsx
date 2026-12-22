@@ -43,13 +43,16 @@ const MAX_W = 1200;
 const MAX_H = 800;
 const DEFAULT_W = 540;
 const DEFAULT_H = 320;
-const FAB_SIZE = 52;
-const FAB_MARGIN = 20;
+// A pill inside the 36px footer, between the version and the clock: it never covers a button.
+const FAB_SIZE = 56;
+const FAB_HEIGHT = 34;
+const FAB_RIGHT = 200;
+const FAB_BOTTOM = 1;
 
 function getDefaultFabPos() {
   return {
-    x: window.innerWidth - FAB_SIZE - FAB_MARGIN,
-    y: window.innerHeight - FAB_SIZE - FAB_MARGIN,
+    x: window.innerWidth - FAB_SIZE - FAB_RIGHT,
+    y: window.innerHeight - FAB_HEIGHT - FAB_BOTTOM,
   };
 }
 
@@ -304,8 +307,8 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
         activeTab: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
         activeTabText: '#ffffff',
         inactiveTabText: 'rgba(255,255,255,0.3)',
-        fabBg: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
-        fabShadow: '0 4px 20px rgba(79,70,229,0.45)',
+        fabBg: '#3A4046',
+        fabShadow: 'none',
         fabActiveBg: 'linear-gradient(145deg, #334155 0%, #1e293b 100%)',
         pressBg: 'rgba(255,255,255,0.18)',
         shadow: '0 25px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.05)',
@@ -332,8 +335,8 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
       activeTab: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
       activeTabText: '#ffffff',
       inactiveTabText: '#94a3b8',
-      fabBg: 'linear-gradient(135deg, #3b82f6 0%, #6366f1 100%)',
-      fabShadow: '0 4px 16px rgba(59,130,246,0.4)',
+      fabBg: '#2A2F34',
+      fabShadow: 'none',
       fabActiveBg: 'linear-gradient(145deg, #475569 0%, #334155 100%)',
       pressBg: 'rgba(0,0,0,0.08)',
       shadow: '0 20px 50px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05)',
@@ -363,8 +366,8 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
       <div
         className="fixed z-[60] select-none"
         style={{
-          right: FAB_MARGIN,
-          bottom: FAB_MARGIN,
+          right: FAB_RIGHT,
+          bottom: FAB_BOTTOM,
           touchAction: 'none',
         }}
         onPointerDown={onFabPointerDown}
@@ -374,12 +377,13 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
           className="vk-toggle flex items-center justify-center transition-all duration-300 active:scale-90 rounded-full"
           style={{
             width: FAB_SIZE,
-            height: FAB_SIZE,
+            height: FAB_HEIGHT,
             touchAction: 'none',
             background: isOpen ? theme.fabActiveBg : theme.fabBg,
             boxShadow: isOpen ? '0 4px 16px rgba(0,0,0,0.3)' : theme.fabShadow,
             color: '#ffffff',
           }}
+          aria-label="Clavier"
         >
           {isOpen ? (
             <X className="w-5 h-5 transition-transform duration-200 rotate-0" />

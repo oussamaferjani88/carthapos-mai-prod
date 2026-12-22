@@ -122,7 +122,7 @@ const CategoryIconPicker = ({ selectedIcon, onSelect }) => {
               className={`p-1.5 rounded border transition-all ${
                 selectedIcon === name
                   ? 'border-primary bg-primary/10 ring-1 ring-primary'
-                  : 'border-transparent hover:border-gray-300 hover:bg-gray-50'
+                  : 'border-transparent hover:border-border hover:bg-muted'
               }`}
               title={name}
             >

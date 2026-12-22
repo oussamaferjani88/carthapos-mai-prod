@@ -28,8 +28,6 @@ import {
   ShoppingCart,
   Package,
   Warehouse,
-  Barcode as BarcodeIcon,
-  Zap,
   Car,
   Users,
   Heart,
@@ -110,24 +108,6 @@ export class POSComponentRegistry {
         label: 'Stocks',
         icon: Warehouse,
         order: 4,
-      },
-    });
-
-    this.register('barcode', createPlaceholder('Code-barres', BarcodeIcon, 'Générez et imprimez vos étiquettes code-barres'), {
-      requiresModule: ['barcode', 'code-barres', 'etiquettes'],
-      navigationItem: {
-        label: 'Code-barres',
-        icon: BarcodeIcon,
-        order: 5,
-      },
-    });
-
-    this.register('quick-service', createPlaceholder('Service rapide', Zap, 'Ventes express sans passer par le panier'), {
-      requiresModule: ['quick-service', 'service rapide', 'service'],
-      navigationItem: {
-        label: 'Service rapide',
-        icon: Zap,
-        order: 6,
       },
     });
 
@@ -476,8 +456,8 @@ POSComponentRegistry.init();
 // Export des items de navigation pour compatibilité - avec tous les modules par défaut
 export const navigationItems = POSComponentRegistry.getNavigationItems([
   'sales', 'vente', 'products', 'produits', 'inventory', 'stock', 'stocks',
-  'customers', 'clients', 'reports', 'rapports', 'barcode', 'code-barres',
-  'quick-service', 'service rapide', 'takeaway', 'a emporter', 'loyalty', 'fidélité',
+  'customers', 'clients', 'reports', 'rapports',
+  'takeaway', 'a emporter', 'loyalty', 'fidélité',
   'tables', 'restaurant', 'kitchen', 'cuisine', 'menu', 'carte', 'appointments',
   'rendez-vous', 'services', 'payment-advanced', 'paiements avancés', 'gift-cards',
   'cartes cadeaux', 'prescription', 'ordonnances', 'production', 'suppliers',
