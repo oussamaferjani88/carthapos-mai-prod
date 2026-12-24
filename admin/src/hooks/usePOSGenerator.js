@@ -4,6 +4,7 @@
  * Manages the entire generation process including progress tracking
  */
 
+import { savedConfiguration } from '@/lib/savedConfiguration';
 import { useState } from 'react';
 import { licenseService, posService, usbService } from '../services';
 import { useAccessMode } from '../contexts/AccessModeContext';
@@ -350,10 +351,7 @@ export const usePOSGenerator = () => {
     try {
       const license = await licenseService.getLicenseById(licenseId);
       const raw = license?.configuration?.rawConfig || {};
-      const snapshotConfig =
-        raw?.configuration && typeof raw.configuration === 'object'
-          ? raw.configuration
-          : license?.configuration || {};
+      const snapshotConfig = savedConfiguration(license);
 
       // Module selection is keyed by module ID everywhere in the UI. rawConfig
       // may store names or ids, so resolve every identifier to its module ID

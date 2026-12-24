@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../../../ui/card';
-import { Button } from '../../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Users, Calendar, DollarSign, Clock, Award, UserCheck } from 'lucide-react';
 
 const STATUS_BADGES: Record<string, { bg: string; text: string; label: string }> = {

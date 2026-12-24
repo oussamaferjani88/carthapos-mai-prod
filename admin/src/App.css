@@ -109,34 +109,34 @@
 }
 
 :root {
-  --radius: 0.5rem;
-  --topbar: #0b0b0b;
-  --background: #f6f6f7;
-  --foreground: #1f1f1f;
+  --radius: 0.625rem;
+  --topbar: #0b4f4a;
+  --background: #f6f5f1;
+  --foreground: #1a1f1f;
   --card: #ffffff;
-  --card-foreground: #1f1f1f;
+  --card-foreground: #1a1f1f;
   --popover: #ffffff;
-  --popover-foreground: #1f1f1f;
-  --primary: #202223;
+  --popover-foreground: #1a1f1f;
+  --primary: #0f766e;
   --primary-foreground: #ffffff;
-  --secondary: #f1f1f2;
-  --secondary-foreground: #1f1f1f;
-  --muted: #f1f1f2;
-  --muted-foreground: #6b6b6b;
-  --accent: #f1f1f2;
-  --accent-foreground: #1f1f1f;
-  --destructive: #d82c0d;
-  --border: #e1e1e1;
-  --input: #e1e1e1;
-  --ring: #b5b5b6;
-  --chart-1: #5c6ac4;
-  --chart-2: #47c1bf;
+  --secondary: #efede8;
+  --secondary-foreground: #1a1f1f;
+  --muted: #efede8;
+  --muted-foreground: #5c6565;
+  --accent: #e4f2f0;
+  --accent-foreground: #0f5c56;
+  --destructive: #c22a1b;
+  --border: #e2dfd8;
+  --input: #d0cdc5;
+  --ring: #0f766e;
+  --chart-1: #0f766e;
+  --chart-2: #d97757;
   --chart-3: #de3618;
   --chart-4: #eec200;
   --chart-5: #007ace;
   --sidebar: #ffffff;
   --sidebar-foreground: #1f1f1f;
-  --sidebar-primary: #202223;
+  --sidebar-primary: #0f766e;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f1f1f2;
   --sidebar-accent-foreground: #1f1f1f;
@@ -145,25 +145,25 @@
 }
 
 .dark {
-  --topbar: #0b0b0b;
-  --background: #1c1d1d;
+  --topbar: #08302d;
+  --background: #121616;
   --foreground: #fafafa;
-  --card: #232526;
+  --card: #1a1f1f;
   --card-foreground: #fafafa;
-  --popover: #232526;
+  --popover: #1a1f1f;
   --popover-foreground: #fafafa;
-  --primary: #e0e0e0;
-  --primary-foreground: #1c1d1d;
-  --secondary: #2e3031;
+  --primary: #34b3a4;
+  --primary-foreground: #06201d;
+  --secondary: #272e2e;
   --secondary-foreground: #fafafa;
-  --muted: #2e3031;
-  --muted-foreground: #9a9b9d;
-  --accent: #2e3031;
-  --accent-foreground: #fafafa;
+  --muted: #272e2e;
+  --muted-foreground: #a5aeae;
+  --accent: #1d3733;
+  --accent-foreground: #c9ebe6;
   --destructive: #f04438;
   --border: rgba(255, 255, 255, 0.1);
   --input: rgba(255, 255, 255, 0.15);
-  --ring: #6b6b6b;
+  --ring: #34b3a4;
   --chart-1: #6f7cd1;
   --chart-2: #5fcbd0;
   --chart-3: #f05b43;
@@ -190,10 +190,11 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: Inter, system-ui, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04";
   }
   ::selection {
-    background: rgba(32, 34, 35, 0.12);
+    background: rgba(15, 118, 110, 0.18);
   }
 }
 
@@ -218,4 +219,47 @@
 }
 *::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* A finger needs more room than a mouse, and iOS zooms in on a field under 16px. */
+@media (max-width: 1023px) {
+  [data-slot="button"] {
+    min-height: 2.5rem;
+  }
+
+  [data-slot="input"],
+  [data-slot="select-trigger"] {
+    min-height: 2.75rem;
+    font-size: 16px;
+  }
+}
+
+/* A wide table on a phone: each row becomes a block, its cells one under the other. */
+@media (max-width: 767px) {
+  .stack-phone thead {
+    display: none;
+  }
+
+  .stack-phone,
+  .stack-phone tbody,
+  .stack-phone tr,
+  .stack-phone td {
+    display: block;
+    width: 100%;
+    max-width: none;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .stack-phone tr {
+    padding: 0.75rem 1rem;
+  }
+
+  .stack-phone td {
+    padding: 0.2rem 0;
+  }
+
+  .stack-phone td > div {
+    justify-content: flex-start;
+  }
 }

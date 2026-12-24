@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center rounded-full border whitespace-nowrap px-2.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
@@ -13,10 +13,10 @@ const badgeVariants = cva(
         destructive: "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
         outline: "text-foreground",
         // Added to match the admin panel's Badge variants (admin/src/components/ui/badge.jsx)
-        success: "border-transparent bg-green-50 text-green-700 hover:bg-green-100",
-        warning: "border-transparent bg-amber-50 text-amber-700 hover:bg-amber-100",
-        info: "border-transparent bg-blue-50 text-blue-700 hover:bg-blue-100",
-        neutral: "border-transparent bg-gray-100 text-gray-600 hover:bg-gray-200",
+        success: "border-transparent bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300",
+        warning: "border-transparent bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+        info: "border-transparent bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
+        neutral: "border-transparent bg-muted text-muted-foreground",
       },
     },
     defaultVariants: {

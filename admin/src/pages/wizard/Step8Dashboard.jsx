@@ -236,11 +236,11 @@ export default function Step8Dashboard({ uploadId, onNext, onBack, updateWizardD
             </p>
             {loadingDashboards ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Chargement des dashboards...
+                <Loader2 className="h-4 w-4 animate-spin" /> Chargement des tableaux de bord...
               </div>
             ) : dashboards.length === 0 ? (
               <p className="text-sm text-muted-foreground p-3 bg-muted rounded-lg">
-                Aucun dashboard dans cette collection (les questions et sous-collections sont filtrées).
+                Aucun tableau de bord dans cette collection (les questions et sous-collections sont filtrées).
               </p>
             ) : (
               <div className="grid gap-3">
@@ -303,7 +303,7 @@ export default function Step8Dashboard({ uploadId, onNext, onBack, updateWizardD
             />
           ) : (
             <div className="flex items-center justify-center h-48 rounded-lg border border-dashed text-sm text-muted-foreground">
-              Sélectionnez un dashboard pour afficher la prévisualisation.
+              Sélectionnez un tableau de bord pour afficher la prévisualisation.
             </div>
           )}
           <p className="text-xs text-muted-foreground">

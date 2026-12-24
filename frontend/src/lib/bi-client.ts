@@ -229,20 +229,20 @@ export const ACTIVE_REQUEST_STATUSES = ["PROCESSING_ETL", "DATA_REVIEW", "GENERA
 export const TIMELINE_STEPS = [
   { step: 1, key: "REQUEST_CREATED", label: "Demande envoyée" },
   { step: 2, key: "APPROVED", label: "Approuvée" },
-  { step: 3, key: "PROCESSING_ETL", label: "Traitement des données" },
-  { step: 4, key: "DATA_REVIEW", label: "Révision des données" },
-  { step: 5, key: "GENERATING_DASHBOARD", label: "Génération du tableau de bord" },
+  { step: 3, key: "PROCESSING_ETL", label: "Préparation des données" },
+  { step: 4, key: "DATA_REVIEW", label: "Vérification des données" },
+  { step: 5, key: "GENERATING_DASHBOARD", label: "Création du tableau de bord" },
   { step: 6, key: "READY_FOR_REVIEW", label: "Tableau de bord prêt" },
   { step: 7, key: "PUBLISHED", label: "Publié" },
 ];
 
 export const STATUS_LABELS: Record<string, string> = {
-  PENDING_REVIEW: "En attente de révision",
-  REQUEST_INFO: "Informations complémentaires requises",
+  PENDING_REVIEW: "En attente de vérification",
+  REQUEST_INFO: "Précisions demandées",
   APPROVED: "Approuvée",
-  PROCESSING_ETL: "Traitement des données",
-  DATA_REVIEW: "Révision des données",
-  GENERATING_DASHBOARD: "Génération du tableau de bord",
+  PROCESSING_ETL: "Préparation des données",
+  DATA_REVIEW: "Vérification des données",
+  GENERATING_DASHBOARD: "Création du tableau de bord",
   READY_FOR_REVIEW: "Tableau de bord prêt",
   PUBLISHED: "Publié",
   COMPLETED: "Terminée",
@@ -258,10 +258,10 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
 };
 
 export const UPLOAD_STATUS_LABELS: Record<string, string> = {
-  UPLOADED: "Téléversé",
+  UPLOADED: "Reçu",
   PENDING: "En attente",
   PROCESSING: "En cours de traitement",
-  PROCESSED: "Traité",
+  PROCESSED: "Prêt",
   VALIDATING: "Validation en cours",
   QUEUED: "En file d'attente",
   VALIDATED: "Validé",
@@ -274,7 +274,7 @@ export const PROCESSING_JOB_STATUS_LABELS: Record<string, string> = {
   QUEUED: "En file d'attente",
   PROCESSING: "En cours de traitement",
   RUNNING: "En cours de traitement",
-  PROCESSED: "Traité",
+  PROCESSED: "Prêt",
   COMPLETED: "Terminé",
   FAILED: "Échec",
 };
@@ -299,14 +299,14 @@ export function businessTypeLabel(type?: string | null): string {
 
 export const DASHBOARD_STATUS_LABELS: Record<string, string> = {
   DRAFT: "Brouillon",
-  READY_FOR_REVIEW: "Prêt pour révision",
+  READY_FOR_REVIEW: "Prêt",
   PUBLISHED: "Publié",
   ARCHIVED: "Archivé",
 };
 
 export const EVENT_LABELS: Record<string, string> = {
   REQUEST_CREATED: "Demande envoyée",
-  ZIP_UPLOADED: "Données téléversées",
+  ZIP_UPLOADED: "Données reçues",
   ZIP_VALIDATED: "Données validées",
   ZIP_INVALID: "Données invalides",
   PAYMENT_VERIFIED: "Paiement vérifié",
@@ -315,10 +315,10 @@ export const EVENT_LABELS: Record<string, string> = {
   REQUEST_REJECTED: "Demande refusée",
   REQUEST_INFO_REQUESTED: "Informations complémentaires demandées",
   REQUEST_CANCELLED: "Demande annulée",
-  ETL_STARTED: "Traitement des données démarré",
-  ETL_COMPLETED: "Traitement des données terminé",
-  ETL_FAILED: "Échec du traitement des données",
-  DASHBOARD_GENERATED: "Tableau de bord généré",
+  ETL_STARTED: "Préparation des données commencée",
+  ETL_COMPLETED: "Données prêtes",
+  ETL_FAILED: "La préparation des données a échoué",
+  DASHBOARD_GENERATED: "Tableau de bord créé",
   DASHBOARD_PUBLISHED: "Tableau de bord publié",
   REQUEST_COMPLETED: "Demande terminée",
 };
@@ -380,17 +380,17 @@ export function statusBadgeClass(status: string): string {
     case "COMPLETED":
     case "PUBLISHED":
     case "ACTIVE":
-      return "bg-green-500/10 text-green-600 border-green-500/20";
+      return "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20";
     case "APPROVED":
     case "READY_FOR_REVIEW":
     case "VALIDATED":
     case "VERIFIED":
-      return "bg-blue-500/10 text-blue-600 border-blue-500/20";
+      return "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20";
     case "REJECTED":
     case "CANCELLED":
     case "FAILED":
     case "ZIP_INVALID":
-      return "bg-red-500/10 text-red-600 border-red-500/20";
+      return "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20";
     case "SUPERSEDED":
     case "ARCHIVED":
       return "bg-muted text-muted-foreground border-border";
@@ -405,7 +405,7 @@ export function statusBadgeClass(status: string): string {
     case "VALIDATING":
     case "QUEUED":
     default:
-      return "bg-amber-500/10 text-amber-600 border-amber-500/20";
+      return "bg-amber-500/10 text-amber-800 dark:text-amber-400 border-amber-500/20";
   }
 }
 

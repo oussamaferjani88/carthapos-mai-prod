@@ -17,7 +17,9 @@ i18n
         translation: fr
       }
     },
-    fallbackLng: 'en',
+    fallbackLng: 'fr',
+    // French until the visitor picks English: many shop PCs run an English Windows.
+    detection: { order: ['localStorage'], caches: ['localStorage'] },
     interpolation: {
       escapeValue: false
     }

@@ -32,11 +32,11 @@ export const EVENT_LABELS = {
   REQUEST_REJECTED: 'Demande refusée',
   REQUEST_INFO_REQUESTED: 'Infos complémentaires demandées',
   REQUEST_CANCELLED: 'Demande annulée',
-  ETL_STARTED: 'ETL démarré',
-  ETL_COMPLETED: 'ETL terminé',
-  ETL_FAILED: 'ETL en échec',
-  DASHBOARD_GENERATED: 'Dashboard préparé',
-  DASHBOARD_PUBLISHED: 'Dashboard publié',
+  ETL_STARTED: 'Traitement démarré',
+  ETL_COMPLETED: 'Traitement terminé',
+  ETL_FAILED: 'Traitement en échec',
+  DASHBOARD_GENERATED: 'Tableau de bord préparé',
+  DASHBOARD_PUBLISHED: 'Tableau de bord publié',
   REQUEST_COMPLETED: 'Demande terminée',
 };
 

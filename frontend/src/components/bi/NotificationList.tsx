@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, ChevronRight, FileText, LayoutDashboard } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { groupByDay, timeAgo, type BiNotification } from "@/lib/bi-client";
@@ -43,7 +43,7 @@ export function NotificationList({ notifications, unread, onMarkAllRead, onOpenN
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="text-sm text-muted-foreground">
-          {notifications.length} notification(s) · {unread} non lue(s)
+          {unread > 1 ? `${unread} non lues` : unread === 1 ? "1 non lue" : "Tout est lu"}
         </div>
         {unread > 0 && (
           <Button variant="outline" size="sm" onClick={onMarkAllRead} className="gap-2">
@@ -56,7 +56,7 @@ export function NotificationList({ notifications, unread, onMarkAllRead, onOpenN
         <BIEmptyState
           icon={Bell}
           title="Aucune notification"
-          description="Vous serez notifié ici dès que l'équipe BI progresse sur vos demandes."
+          description="Vous serez notifié ici dès que vos demandes avancent."
         />
       ) : (
         grouped.map((group) => (

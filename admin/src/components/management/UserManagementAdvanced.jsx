@@ -20,6 +20,9 @@ import {
   KeyRound,
   Loader2,
 } from 'lucide-react';
+import PageHeader from '../shared/PageHeader';
+import { askConfirm } from '../shared/ask';
+import { plural } from '../../lib/labels';
 import { usersApi } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { ADMIN_PERMISSION_GROUPS } from '../../utils/permissions';
@@ -32,10 +35,10 @@ const ROLE_LABELS = {
 };
 
 const ROLE_COLORS = {
-  SUPER_ADMIN: 'bg-red-100 text-red-800',
-  ADMIN: 'bg-red-100 text-red-800',
-  MANAGER: 'bg-purple-100 text-purple-800',
-  BI_SPECIALIST: 'bg-blue-100 text-blue-800',
+  SUPER_ADMIN: 'bg-primary text-primary-foreground',
+  ADMIN: 'bg-accent text-accent-foreground',
+  MANAGER: 'bg-muted text-foreground',
+  BI_SPECIALIST: 'bg-muted text-foreground',
 };
 
 const ROLE_DESCRIPTIONS = {
@@ -44,6 +47,11 @@ const ROLE_DESCRIPTIONS = {
   MANAGER: 'Accès selon les permissions assignées',
   BI_SPECIALIST: 'Accès limité au flux BI (demandes, imports, tableaux de bord)',
 };
+
+// The last word of a right (`clients.view`) as the staff read it.
+const RIGHT_NAMES = { view: 'Voir', create: 'Créer', update: 'Modifier', delete: 'Supprimer', manage: 'Gérer', suspend: 'Suspendre', revoke: 'Révoquer', generate: 'Générer', build: 'Construire', write: 'Écrire', permissions: 'Droits', requests: 'Demandes', assignments: 'Attributions', notifications: 'Notifications', import: 'Importer', publish: 'Publier', history: 'Imports passés', download: 'Télécharger', export: 'Exporter' };
+const rightName = (right) => RIGHT_NAMES[right.split('.').pop()] || right.split('.').pop();
+const groupName = (right) => ADMIN_PERMISSION_GROUPS.find((g) => g.permissions.includes(right))?.label || right.split('.')[0];
 
 const PERMISSION_BEARING_ROLES = ['ADMIN', 'MANAGER', 'BI_SPECIALIST'];
 
@@ -97,12 +105,12 @@ function PermissionPicker({ selected, onChange, disabled }) {
                     onClick={() => toggle(p)}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs transition-colors disabled:opacity-50 ${
                       on
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
+                        ? 'border-primary bg-accent text-accent-foreground'
                         : 'border-border text-muted-foreground hover:bg-accent'
                     }`}
                   >
                     {on ? <CheckCircle className="w-3.5 h-3.5" /> : <span className="w-3.5" />}
-                    {p.split('.').pop()}
+                    {rightName(p)}
                   </button>
                 );
               })}
@@ -123,7 +131,7 @@ const EMPTY_NEW_USER = {
   permissions: [],
 };
 
-const UserManagementAdvanced = ({ config = {} }) => {
+const UserManagementAdvanced = () => {
   const { user: currentUser } = useAuth();
   const canManageUsers = currentUser?.role === 'SUPER_ADMIN';
 
@@ -271,7 +279,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
       toast.error('Vous ne pouvez pas supprimer votre propre compte');
       return;
     }
-    if (!window.confirm(`Êtes-vous sûr de vouloir supprimer ${target?.username || 'cet utilisateur'} ?`)) return;
+    if (!(await askConfirm(`Supprimer ${target?.username || 'cet utilisateur'} ?`, { confirm: 'Supprimer', danger: true }))) return;
     setSubmitting(true);
     try {
       await usersApi.delete(userId);
@@ -298,7 +306,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin" style={{ color: config.primaryColor }} />
+        <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
@@ -306,7 +314,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
   if (error && users.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-        <AlertCircle className="h-12 w-12 text-red-500" />
+        <AlertCircle className="h-12 w-12 text-muted-foreground" />
         <p className="text-lg font-medium">{error}</p>
         <Button onClick={fetchUsers} variant="outline">Réessayer</Button>
       </div>
@@ -315,72 +323,30 @@ const UserManagementAdvanced = ({ config = {} }) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight" style={{ color: config.textColor }}>
-            Gestion des Utilisateurs
-          </h1>
-          <p className="text-muted-foreground" style={{ color: config.textMutedColor }}>
-            Créez et gérez les comptes avec permissions granulaires (RBAC)
-          </p>
-        </div>
-        <Button
-          onClick={() => setShowAddUser(true)}
-          disabled={submitting || !canManageUsers}
-          style={{ backgroundColor: config.primaryColor }}
-        >
-          <UserPlus className="w-4 h-4 mr-2" />
-          Nouvel Utilisateur
-        </Button>
-      </div>
+      <PageHeader
+        title="Utilisateurs"
+        description="Les personnes de votre équipe et ce que chacune peut faire ici."
+        actions={
+          <Button onClick={() => setShowAddUser(true)} disabled={submitting || !canManageUsers}>
+            <UserPlus />
+            Ajouter une personne
+          </Button>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card style={{ backgroundColor: config.cardBackgroundColor, borderColor: config.cardBorderColor }}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium" style={{ color: config.textMutedColor }}>Total</p>
-                <p className="text-2xl font-bold" style={{ color: config.textColor }}>{users.length}</p>
-              </div>
-              <User className="h-8 w-8" style={{ color: config.primaryColor }} />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card style={{ backgroundColor: config.cardBackgroundColor, borderColor: config.cardBorderColor }}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium" style={{ color: config.textMutedColor }}>Actifs</p>
-                <p className="text-2xl font-bold" style={{ color: config.textColor }}>{activeUsers.length}</p>
-              </div>
-              <CheckCircle className="h-8 w-8 text-green-600" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card style={{ backgroundColor: config.cardBackgroundColor, borderColor: config.cardBorderColor }}>
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium" style={{ color: config.textMutedColor }}>Administrateurs</p>
-                <p className="text-2xl font-bold" style={{ color: config.textColor }}>{adminCount}</p>
-              </div>
-              <Shield className="h-8 w-8 text-red-600" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        {plural(users.length, 'compte')}, {plural(activeUsers.length, 'actif')}, {plural(adminCount, 'administrateur')}
+      </p>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card style={{ backgroundColor: config.cardBackgroundColor, borderColor: config.cardBorderColor }}>
+        <Card>
           <CardHeader>
-            <CardTitle>Liste des Utilisateurs</CardTitle>
+            <CardTitle>Équipe</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-3 max-h-[500px] overflow-y-auto">
               {users.length === 0 ? (
-                <p className="text-center py-8 text-muted-foreground" style={{ color: config.textMutedColor }}>
+                <p className="text-center py-8 text-muted-foreground">
                   Aucun utilisateur trouvé
                 </p>
               ) : (
@@ -391,27 +357,27 @@ const UserManagementAdvanced = ({ config = {} }) => {
                     <div
                       key={user.id}
                       className={`p-3 border rounded-lg cursor-pointer transition-colors ${
-                        selectedUser?.id === user.id ? 'border-blue-500 bg-blue-50' : 'hover:bg-gray-50'
+                        selectedUser?.id === user.id ? 'border-primary bg-accent' : 'hover:bg-muted/50'
                       }`}
                       onClick={() => setSelectedUser(user)}
-                      style={{ borderColor: selectedUser?.id === user.id ? config.primaryColor : config.cardBorderColor }}
+                     
                     >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0 flex-1 basis-52">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center">
+                            <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center">
                               {protectedUser ? (
-                                <ShieldCheck className="w-5 h-5 text-red-600" />
+                                <ShieldCheck className="w-5 h-5 text-primary" />
                               ) : (
-                                <User className="w-5 h-5 text-gray-600" />
+                                <User className="w-5 h-5 text-muted-foreground" />
                               )}
                             </div>
                             <div>
-                              <p className="font-medium flex items-center gap-1.5" style={{ color: config.textColor }}>
+                              <p className="font-medium flex items-center gap-1.5">
                                 {user.username}
-                                {protectedUser && <Lock className="w-3.5 h-3.5 text-red-500" />}
+                                {protectedUser && <Lock className="w-3.5 h-3.5 text-muted-foreground" />}
                               </p>
-                              <p className="text-sm" style={{ color: config.textMutedColor }}>
+                              <p className="text-sm">
                                 {user.email}
                               </p>
                             </div>
@@ -420,9 +386,6 @@ const UserManagementAdvanced = ({ config = {} }) => {
                         <div className="flex items-center gap-2">
                           <Badge className={roleInfo.color}>
                             {roleInfo.label}
-                          </Badge>
-                          <Badge variant="outline">
-                            {user.permissions?.length || 0} perm.
                           </Badge>
                           {user.isActive ? (
                             <Badge className="bg-green-100 text-green-800">Actif</Badge>
@@ -439,10 +402,10 @@ const UserManagementAdvanced = ({ config = {} }) => {
           </CardContent>
         </Card>
 
-        <Card style={{ backgroundColor: config.cardBackgroundColor, borderColor: config.cardBorderColor }}>
+        <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <CardTitle>Détails Utilisateur</CardTitle>
+              <CardTitle>Détails</CardTitle>
               {selectedUser && (
                 <div className="flex gap-2">
                   <Button
@@ -451,6 +414,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
                     onClick={() => handleEditUser(selectedUser)}
                     disabled={submitting || isProtected(selectedUser) || !canManageUsers}
                     title={isProtected(selectedUser) ? 'Compte protégé' : 'Modifier'}
+                    aria-label="Modifier"
                   >
                     <Edit className="w-4 h-4" />
                   </Button>
@@ -460,6 +424,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
                     onClick={() => toggleUserStatus(selectedUser.id)}
                     disabled={submitting || isProtected(selectedUser) || selectedUser.id === currentUser?.id || !canManageUsers}
                     title={selectedUser.isActive ? 'Désactiver' : 'Activer'}
+                    aria-label={selectedUser.isActive ? 'Désactiver' : 'Activer'}
                   >
                     {selectedUser.isActive ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </Button>
@@ -470,6 +435,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
                     disabled={submitting || isProtected(selectedUser) || selectedUser.id === currentUser?.id || !canManageUsers}
                     className="text-red-600"
                     title="Supprimer"
+                    aria-label="Supprimer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </Button>
@@ -480,21 +446,21 @@ const UserManagementAdvanced = ({ config = {} }) => {
           <CardContent>
             {selectedUser ? (
               <div className="space-y-4">
-                <div className="p-4 bg-gray-50 rounded-lg">
+                <div className="p-4 bg-muted/50 rounded-lg">
                   <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 bg-gray-200 rounded-full flex items-center justify-center">
+                    <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center">
                       {isProtected(selectedUser) ? (
-                        <ShieldCheck className="w-8 h-8 text-red-600" />
+                        <ShieldCheck className="w-8 h-8 text-primary" />
                       ) : (
-                        <User className="w-8 h-8 text-gray-600" />
+                        <User className="w-8 h-8 text-muted-foreground" />
                       )}
                     </div>
                     <div className="flex-1">
                       <h3 className="font-bold text-lg flex items-center gap-2">
                         {selectedUser.username}
-                        {isProtected(selectedUser) && <Lock className="w-4 h-4 text-red-500" />}
+                        {isProtected(selectedUser) && <Lock className="w-4 h-4 text-muted-foreground" />}
                       </h3>
-                      <p className="text-gray-600">{selectedUser.email}</p>
+                      <p className="text-muted-foreground">{selectedUser.email}</p>
                       <div className="flex items-center gap-2 mt-2">
                         {(() => {
                           const roleInfo = getRoleInfo(selectedUser.role);
@@ -516,12 +482,12 @@ const UserManagementAdvanced = ({ config = {} }) => {
                   <h4 className="font-medium mb-2">Informations</h4>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Compte créé:</span>
-                      <span>{selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString() : '-'}</span>
+                      <span className="text-muted-foreground">Compte créé le</span>
+                      <span>{selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleDateString('fr-FR') : '-'}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-gray-600">Dernière connexion:</span>
-                      <span>{selectedUser.lastLogin ? new Date(selectedUser.lastLogin).toLocaleString() : 'Jamais'}</span>
+                      <span className="text-muted-foreground">Dernière connexion</span>
+                      <span>{selectedUser.lastLogin ? new Date(selectedUser.lastLogin).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : 'Jamais'}</span>
                     </div>
                   </div>
                 </div>
@@ -531,7 +497,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
                   <Badge className={getRoleInfo(selectedUser.role).color}>
                     {getRoleInfo(selectedUser.role).label}
                   </Badge>
-                  <p className="text-sm text-gray-500 mt-1">{getRoleInfo(selectedUser.role).description}</p>
+                  <p className="text-sm text-muted-foreground mt-1">{getRoleInfo(selectedUser.role).description}</p>
                 </div>
 
                 <div>
@@ -551,14 +517,14 @@ const UserManagementAdvanced = ({ config = {} }) => {
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {selectedUser.permissions.map((p) => (
-                        <Badge key={p} variant="secondary">{p}</Badge>
+                        <Badge key={p} variant="secondary">{groupName(p)} : {rightName(p).toLowerCase()}</Badge>
                       ))}
                     </div>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="text-center py-8" style={{ color: config.textMutedColor }}>
+              <div className="text-center py-8">
                 <User className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p className="font-medium">Sélectionnez un utilisateur</p>
                 <p className="text-sm">Cliquez sur un utilisateur pour voir ses détails</p>
@@ -569,69 +535,74 @@ const UserManagementAdvanced = ({ config = {} }) => {
       </div>
 
       {showAddUser && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Nouvel Utilisateur</CardTitle>
+                <CardTitle>Ajouter une personne</CardTitle>
                 <Button variant="outline" size="sm" onClick={() => setShowAddUser(false)} disabled={submitting}>
-                  <X className="w-4 h-4" />
+                  <X aria-label="Fermer" />
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Nom d'utilisateur</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Nom d'utilisateur
                   <input
                     type="text"
                     value={newUser.username}
                     onChange={(e) => setNewUser((prev) => ({ ...prev, username: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                     placeholder="jean.dupont"
                   />
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Email</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Email
                   <input
                     type="email"
                     value={newUser.email}
                     onChange={(e) => setNewUser((prev) => ({ ...prev, email: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                     placeholder="jean@example.com"
                   />
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Mot de passe</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Mot de passe
                   <input
                     type="password"
                     value={newUser.password}
                     onChange={(e) => setNewUser((prev) => ({ ...prev, password: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                     placeholder="••••••••"
                   />
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Confirmer mot de passe</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Confirmer mot de passe
                   <input
                     type="password"
                     value={newUser.confirmPassword}
                     onChange={(e) => setNewUser((prev) => ({ ...prev, confirmPassword: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                     placeholder="••••••••"
                   />
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Rôle</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Rôle
                   <select
                     value={newUser.role}
                     onChange={(e) => setNewUser((prev) => ({ ...prev, role: e.target.value, permissions: [] }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                   >
                     <option value="ADMIN">Administrateur</option>
                     <option value="MANAGER">Manager</option>
                     <option value="BI_SPECIALIST">Spécialiste BI</option>
                   </select>
+                  </label>
                 </div>
               </div>
 
@@ -652,7 +623,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
                 <Button
                   onClick={handleAddUser}
                   disabled={submitting || !newUser.username || !newUser.email || !newUser.password || newUser.password !== newUser.confirmPassword}
-                  style={{ backgroundColor: config.primaryColor }}
+                 
                 >
                   {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <UserPlus className="w-4 h-4 mr-2" />}
                   {submitting ? 'Création...' : "Créer l'utilisateur"}
@@ -667,68 +638,73 @@ const UserManagementAdvanced = ({ config = {} }) => {
       )}
 
       {editingUser && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle>Modifier {editingUser.username}</CardTitle>
                 <Button variant="outline" size="sm" onClick={() => setEditingUser(null)} disabled={submitting}>
-                  <X className="w-4 h-4" />
+                  <X aria-label="Fermer" />
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium mb-1">Nom d'utilisateur</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Nom d'utilisateur
                   <input
                     type="text"
                     value={editingUser.username}
                     onChange={(e) => setEditingUser((prev) => ({ ...prev, username: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                   />
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Email</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Email
                   <input
                     type="email"
                     value={editingUser.email}
                     onChange={(e) => setEditingUser((prev) => ({ ...prev, email: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                   />
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Rôle</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Rôle
                   <select
                     value={editingUser.role}
                     onChange={(e) => setEditingUser((prev) => ({ ...prev, role: e.target.value, permissions: [] }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                   >
                     <option value="ADMIN">Administrateur</option>
                     <option value="MANAGER">Manager</option>
                     <option value="BI_SPECIALIST">Spécialiste BI</option>
                   </select>
+                  </label>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Statut</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Statut
                   <select
                     value={editingUser.isActive ? 'active' : 'inactive'}
                     onChange={(e) => setEditingUser((prev) => ({ ...prev, isActive: e.target.value === 'active' }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                   >
                     <option value="active">Actif</option>
                     <option value="inactive">Inactif</option>
                   </select>
+                  </label>
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium mb-1">Nouveau mot de passe (optionnel)</label>
+                  <label className="block text-sm font-medium [&>:is(input,select)]:mt-1">Nouveau mot de passe (optionnel)
                   <input
                     type="password"
                     value={editingUser.password}
                     onChange={(e) => setEditingUser((prev) => ({ ...prev, password: e.target.value }))}
-                    className="w-full p-2 border rounded"
+                    className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm max-lg:text-base"
                     placeholder="Laisser vide pour conserver le mot de passe actuel"
                   />
+                  </label>
                 </div>
               </div>
 
@@ -746,7 +722,7 @@ const UserManagementAdvanced = ({ config = {} }) => {
               )}
 
               <div className="flex gap-2 pt-4">
-                <Button onClick={handleSaveEdit} disabled={submitting} style={{ backgroundColor: config.primaryColor }}>
+                <Button onClick={handleSaveEdit} disabled={submitting}>
                   {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                   {submitting ? 'Sauvegarde...' : 'Sauvegarder'}
                 </Button>

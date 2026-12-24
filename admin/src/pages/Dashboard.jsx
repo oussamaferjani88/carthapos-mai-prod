@@ -18,6 +18,7 @@ import {
   RefreshCw,
   Calendar,
 } from "lucide-react";
+import { plural, sectorName } from "../lib/labels";
 import PageHeader from "../components/shared/PageHeader";
 import { adminApi, clientsApi, licensesApi } from "../lib/api";
 import BiStatsSection from "../components/BiStatsSection";
@@ -44,7 +45,6 @@ export default function Dashboard() {
   }, []);
 
   const loadDashboardData = async () => {
-    setLoading(true);
 
     // RBAC-resilient: each section is fetched independently so a missing
     // permission (403) only blanks that section, not the whole dashboard.
@@ -103,7 +103,7 @@ export default function Dashboard() {
       title: "Licences actives",
       value: licences?.active,
       description: licences
-        ? `${licences.total} au total, ${licences.expiringIn30Days} expire(nt) sous 30 jours`
+        ? `${licences.total} au total${licences.expiringIn30Days ? `, ${plural(licences.expiringIn30Days, "expire", "expirent")} sous 30 jours` : ""}`
         : "",
       icon: FileText,
       permission: "licenses.view",
@@ -113,14 +113,14 @@ export default function Dashboard() {
       title: "Caisses générées ce mois-ci",
       value: generations?.thisMonth,
       description: generations
-        ? `${generations.failedThisMonth} échec(s) ce mois-ci`
+        ? generations.failedThisMonth ? `${plural(generations.failedThisMonth, "échec")} ce mois-ci` : "Aucun échec"
         : "",
       icon: Package,
       permission: "pos.view",
       action: () => navigate("/pos-projects"),
     },
     {
-      title: "Demandes BI",
+      title: "Demandes d'analyses",
       value: stats ? biOrders : undefined,
       description: stats ? `${biWaiting} en attente` : "",
       icon: Activity,
@@ -160,12 +160,12 @@ export default function Dashboard() {
         description={`Mis à jour à ${lastUpdated.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`}
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={loadDashboardData}>
+            <Button variant="outline" onClick={loadDashboardData}>
               <RefreshCw className="size-3.5" /> Actualiser
             </Button>
             {can("pos.view") && (
-              <Button size="sm" onClick={() => navigate("/pos-generator")}>
-                <Plus className="size-3.5" /> Nouveau POS
+              <Button onClick={() => navigate("/pos-generator")}>
+                <Plus className="size-3.5" /> Créer une caisse
               </Button>
             )}
           </>
@@ -181,7 +181,7 @@ export default function Dashboard() {
             onClick={stat.action}
           >
             <CardHeader className="flex flex-row items-center justify-between pb-1">
-              <CardTitle className="text-[13px] font-medium text-muted-foreground">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
                 {stat.title}
               </CardTitle>
               <span className="grid size-7 place-items-center rounded-md bg-muted text-muted-foreground">
@@ -189,7 +189,7 @@ export default function Dashboard() {
               </span>
             </CardHeader>
             <CardContent className="pt-0">
-              <span className="text-2xl font-semibold tracking-tight">
+              <span className="text-3xl font-semibold tracking-tight tabular-nums">
                 {stat.value ?? "—"}
               </span>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -202,7 +202,7 @@ export default function Dashboard() {
 
       {stats && (stats.errors.last7Days > 0 || stats.errors.refusedLast7Days > 0) && (
         <p className="text-[13px] text-muted-foreground">
-          7 derniers jours : {stats.errors.last7Days} action(s) en échec, {stats.errors.refusedLast7Days} refusée(s).
+          7 derniers jours : {plural(stats.errors.last7Days, "action")} en échec, {plural(stats.errors.refusedLast7Days, "refusée")}.
         </p>
       )}
 
@@ -258,13 +258,13 @@ export default function Dashboard() {
                       </span>
                       <Badge
                         variant={license.isActive ? "success" : "neutral"}
-                        className="text-[10px] px-1.5 py-0 h-4"
+                        className=""
                       >
                         {license.isActive ? "Active" : "Inactive"}
                       </Badge>
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
-                      {license.sector || "N/A"} •{" "}
+                      {sectorName(license.sector)} ·{" "}
                       {license.licenseType === "LIFETIME"
                         ? "À vie"
                         : "Abonnement"}

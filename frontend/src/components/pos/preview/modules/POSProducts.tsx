@@ -1,7 +1,7 @@
 import { useState, FormEvent } from 'react';
-import { Button } from '../../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Card, CardContent } from '../../../ui/card';
-import { Input } from '../../../ui/input';
+import { Input } from '@/components/portal/input';
 import { Label } from '../../../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../ui/dialog';

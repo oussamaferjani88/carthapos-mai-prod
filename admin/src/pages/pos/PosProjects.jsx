@@ -5,6 +5,7 @@
  * configuration in the wizard, or duplicate it into a new project.
  */
 
+import { savedConfiguration } from "@/lib/savedConfiguration";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -37,6 +38,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
+import { plural, personName, sectorName } from '../../lib/labels';
+import { matches, Pager, SearchBox, usePaged } from '../../components/shared/ListTools';
 import PageHeader from '../../components/shared/PageHeader';
 import POSGenerationProgress from '../../components/pos/generation/POSGenerationProgress';
 import { licenseService, posService } from '../../services';
@@ -64,11 +67,11 @@ const getStatus = (license) => {
     case 'completed':
       return { key: 'ready', label: 'Prête', variant: 'success' };
     case 'source_ready':
-      return { key: 'source', label: 'Source prête', variant: 'neutral' };
+      return { key: 'source', label: 'À construire', variant: 'neutral' };
     case 'failed':
       return { key: 'failed', label: 'Échec', variant: 'destructive' };
     case 'cleaned':
-      return { key: 'cleaned', label: 'Nettoyée', variant: 'neutral' };
+      return { key: 'cleaned', label: 'À régénérer', variant: 'neutral' };
     default:
       return license.isActive
         ? { key: 'active', label: 'Active', variant: 'success' }
@@ -76,11 +79,7 @@ const getStatus = (license) => {
   }
 };
 
-const creatorLabel = (project) => {
-  const c = project.createdBy;
-  if (!c || c === 'admin') return 'CarthaPos Admin';
-  return c;
-};
+const creatorLabel = (project) => personName(project.createdBy);
 
 const toProject = (license) => ({
   id: license.id,
@@ -132,7 +131,7 @@ export default function PosProjects() {
       setProjects(list.map(toProject));
     } catch (error) {
       console.error(error);
-      toast.error('Impossible de charger les projets POS');
+      toast.error('Impossible de charger les caisses');
       setProjects([]);
     } finally {
       setLoading(false);
@@ -149,16 +148,8 @@ export default function PosProjects() {
   }, [projects]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return projects.filter((p) => {
-      if (
-        q &&
-        ![p.name, p.clientName, p.sector, p.raw.licenseKey]
-          .filter(Boolean)
-          .some((v) => String(v).toLowerCase().includes(q))
-      ) {
-        return false;
-      }
+      if (!matches(query, [p.name, p.clientName, sectorName(p.sector), p.raw.licenseKey])) return false;
       if (creatorFilter !== 'all' && creatorLabel(p) !== creatorFilter) return false;
       const key = localKey(new Date(p.createdAt));
       if (dateFrom && key < dateFrom) return false;
@@ -166,6 +157,8 @@ export default function PosProjects() {
       return true;
     });
   }, [projects, query, creatorFilter, dateFrom, dateTo]);
+
+  const paged = usePaged(filtered, 20, `${query}|${creatorFilter}|${dateFrom}|${dateTo}`);
 
   const resetFilters = () => {
     setQuery('');
@@ -250,7 +243,7 @@ export default function PosProjects() {
   const duplicate = async (project) => {
     setBusyId(project.licenseId);
     try {
-      const raw = project.raw;
+      const raw = await licenseService.getLicenseById(project.licenseId); // the list leaves the design out
       const snapshot = raw.configuration?.rawConfig || {};
       await licenseService.createLicense({
         clientId: raw.clientId,
@@ -263,9 +256,9 @@ export default function PosProjects() {
           snapshot.modules ||
           raw.modules?.map((m) => m.module?.id).filter(Boolean) ||
           [],
-        configuration: snapshot.configuration || raw.configuration || {},
+        configuration: savedConfiguration(raw),
       });
-      toast.success('Projet dupliqué');
+      toast.success('Caisse dupliquée');
       await loadProjects();
     } catch (error) {
       toast.error(error?.message || 'Erreur lors de la duplication');
@@ -282,12 +275,12 @@ export default function PosProjects() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Projets POS"
-        description="Tous les POS générés. Consultez, retéléchargez l'installateur, modifiez la configuration ou dupliquez un projet."
+        title="Toutes les caisses"
+        description="Les caisses créées par vos clients et par votre équipe. Téléchargez l'installateur, modifiez ou dupliquez."
         actions={
           <Button onClick={() => navigate('/pos-generator')}>
             <Plus className="size-4" />
-            Nouveau POS
+            Créer une caisse
           </Button>
         }
       />
@@ -295,19 +288,14 @@ export default function PosProjects() {
       <Card>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-end gap-2">
-            <Input
-              placeholder="Rechercher par commerce, client, secteur ou clé…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="max-w-sm"
-            />
+            <SearchBox value={query} onChange={setQuery} placeholder="Commerce, client, activité ou clé" />
 
             <Select value={creatorFilter} onValueChange={setCreatorFilter}>
-              <SelectTrigger className="w-48">
+              <SelectTrigger className="w-full sm:w-52">
                 <SelectValue placeholder="Créé par" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tout créateur</SelectItem>
+                <SelectItem value="all">Créées par tout le monde</SelectItem>
                 {creatorOptions
                   .filter((c) => c !== 'all')
                   .map((c) => (
@@ -318,21 +306,21 @@ export default function PosProjects() {
               </SelectContent>
             </Select>
 
-            <div className="flex items-center gap-2">
+            <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto">
               <Input
                 type="date"
                 aria-label="Date de début"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="w-40"
+                className="w-full sm:w-40"
               />
-              <span className="text-xs text-muted-foreground">→</span>
+              <span className="hidden text-sm text-muted-foreground sm:inline">au</span>
               <Input
                 type="date"
                 aria-label="Date de fin"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="w-40"
+                className="w-full sm:w-40"
               />
             </div>
 
@@ -352,11 +340,11 @@ export default function PosProjects() {
             <div className="rounded-lg border border-dashed border-border py-12 text-center">
               <Package className="mx-auto mb-3 size-10 text-muted-foreground/40" />
               <p className="text-sm font-medium text-foreground">
-                {projects.length === 0 ? 'Aucun projet POS' : 'Aucun résultat'}
+                {projects.length === 0 ? 'Aucune caisse' : 'Aucun résultat'}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {projects.length === 0
-                  ? 'Les POS générés apparaîtront ici.'
+                  ? 'Les caisses créées apparaîtront ici.'
                   : 'Ajustez votre recherche.'}
               </p>
             </div>
@@ -364,12 +352,12 @@ export default function PosProjects() {
 
           {!loading && filtered.length > 0 && (
             <div className="space-y-3">
-              {filtered.map((project) => (
+              {paged.rows.map((project) => (
                 <div
                   key={project.id}
-                  className="flex flex-col gap-3 rounded-lg border border-border p-4 md:flex-row md:items-center md:justify-between"
+                  className="flex flex-col gap-3 rounded-lg border border-border p-4 lg:flex-row lg:items-center lg:justify-between"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="truncate text-sm font-semibold text-foreground">
                         {project.name}
@@ -380,18 +368,18 @@ export default function PosProjects() {
                       )}
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span className="flex items-center gap-1 capitalize">
+                      <span className="flex items-center gap-1">
                         <Package className="size-3.5" />
-                        {project.sector}
+                        {sectorName(project.sector)}
                       </span>
                       <span className="flex items-center gap-1">
                         <User className="size-3.5" />
                         {project.clientName}
                       </span>
-                      <span>{project.modules} modules</span>
+                      <span>{plural(project.modules, 'module')}</span>
                       <span className="flex items-center gap-1">
                         <Calendar className="size-3.5" />
-                        {new Date(project.createdAt).toLocaleDateString()}
+                        {new Date(project.createdAt).toLocaleDateString('fr-FR')}
                       </span>
                       <span className="flex items-center gap-1">
                         <ShieldCheck className="size-3.5" />
@@ -400,7 +388,7 @@ export default function PosProjects() {
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex">
                     <Button
                       variant="outline"
                       size="sm"
@@ -444,14 +432,15 @@ export default function PosProjects() {
               ))}
             </div>
           )}
+          {!loading && <Pager {...paged} size={20} onPage={paged.setPage} label="caisses" />}
         </CardContent>
       </Card>
 
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Détails du projet</DialogTitle>
-            <DialogDescription>Configuration enregistrée du POS.</DialogDescription>
+            <DialogTitle>Détails de la caisse</DialogTitle>
+            <DialogDescription>Ce qui a été choisi à sa création.</DialogDescription>
           </DialogHeader>
 
           {selected && (
@@ -459,11 +448,11 @@ export default function PosProjects() {
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <Field label="Commerce" value={selected.configuration?.businessName || selected.client?.name || '—'} />
                 <Field label="Client" value={selected.client?.name || '—'} />
-                <Field label="Secteur" value={selected.sector} className="capitalize" />
+                <Field label="Activité" value={sectorName(selected.sector)} />
                 <Field label="Statut" value={getStatus(selected).label} />
                 <Field label="Version" value={`v${selected.configuration?.posConfigVersion ?? 1}`} />
                 <Field label="Créé par" value={creatorLabel({ createdBy: selected.createdBy })} />
-                <Field label="Créé le" value={new Date(selected.createdAt).toLocaleString()} />
+                <Field label="Créé le" value={new Date(selected.createdAt).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })} />
               </div>
 
               <div>

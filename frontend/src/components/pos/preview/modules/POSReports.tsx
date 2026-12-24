@@ -2,8 +2,8 @@ import { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../ui/card';
 import { Badge } from '../../../ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select';
-import { Button } from '../../../ui/button';
-import { Input } from '../../../ui/input';
+import { Button } from '@/components/portal/button';
+import { Input } from '@/components/portal/input';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../../ui/table';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import {

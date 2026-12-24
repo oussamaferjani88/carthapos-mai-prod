@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../../../ui/card';
-import { Button } from '../../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Clock, DollarSign, Calendar, CheckCircle } from 'lucide-react';
 
 // Ported from admin/src/components/pos/preview/modules/POSLayaway.jsx —

@@ -51,7 +51,7 @@ export default function RequestSidebar({
             </Row>
             <Row label="Progression">{progress}%</Row>
             <Row label="Téléversements">{uploadCount}</Row>
-            <Row label="Dashboards">{dashCount}</Row>
+            <Row label="Tableaux de bord">{dashCount}</Row>
             <Row label="Jours écoulés">{daysElapsed === null ? '—' : `${daysElapsed} j`}</Row>
           </div>
         </Section>

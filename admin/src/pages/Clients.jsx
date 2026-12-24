@@ -1,11 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Button } from "../components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "../components/ui/card";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -17,9 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
-import { Badge } from "../components/ui/badge";
+import { plural } from "../lib/labels";
+import { EmptyList, matches, Pager, SearchBox, usePaged } from "../components/shared/ListTools";
 import PageHeader from "../components/shared/PageHeader";
-import { Plus, Edit, Trash2, Mail, Phone, MapPin, Users, Send, Copy } from "lucide-react";
+import { Plus, Edit, Trash2, Phone, MapPin, Users, Send, Copy } from "lucide-react";
 import { clientsApi } from "../lib/api";
 import toast from "react-hot-toast";
 
@@ -153,29 +151,25 @@ export default function Clients() {
     setDialogOpen(true);
   };
 
+  const [query, setQuery] = useState("");
+  const filtered = useMemo(() => clients.filter((c) => matches(query, [c.name, c.email, c.phone, c.address])), [clients, query]);
+  const paged = usePaged(filtered, 25, query);
+
   if (loading) {
     return (
       <div className="space-y-5">
         <PageHeader
           title="Clients"
-          description="Gérez vos clients et leurs informations"
+          description="Les commerces qui ont une caisse ou un compte chez vous."
         />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {[...Array(6)].map((_, i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader>
-                <div className="h-4 bg-muted rounded w-3/4"></div>
-                <div className="h-3 bg-muted rounded w-1/2"></div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="h-3 bg-muted rounded"></div>
-                  <div className="h-3 bg-muted rounded w-2/3"></div>
-                </div>
-              </CardContent>
-            </Card>
+        <Card className="divide-y py-0">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="flex animate-pulse items-center gap-4 px-5 py-4">
+              <div className="h-4 w-1/3 rounded bg-muted" />
+              <div className="h-4 w-1/5 rounded bg-muted" />
+            </div>
           ))}
-        </div>
+        </Card>
       </div>
     );
   }
@@ -184,9 +178,9 @@ export default function Clients() {
     <div className="space-y-5">
       <PageHeader
         title="Clients"
-        description="Gérez vos clients et leurs informations"
+        description="Les commerces qui ont une caisse ou un compte chez vous."
         actions={
-          <Button size="sm" onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog}>
             <Plus className="mr-2 h-4 w-4" />
             Nouveau client
           </Button>
@@ -201,87 +195,57 @@ export default function Clients() {
             <p className="mb-4 text-sm text-muted-foreground">
               Commencez par créer votre premier client
             </p>
-            <Button size="sm" onClick={openCreateDialog}>
+            <Button onClick={openCreateDialog}>
               <Plus className="mr-2 h-4 w-4" />
               Créer un client
             </Button>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {clients.map((client) => (
-            <Card
-              key={client.id}
-              className="transition-colors hover:bg-accent/30"
-            >
-              <CardHeader className="flex flex-row items-start justify-between">
-                <div>
-                  <CardTitle>{client.name}</CardTitle>
-                  <CardDescription className="mt-1 flex items-center">
-                    <Mail className="mr-1 h-3 w-3" />
-                    {client.email}
-                  </CardDescription>
-                </div>
-                <Badge variant="neutral">
-                  {client.licenses?.length || 0} licence(s)
-                </Badge>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  {client.phone && (
-                    <div className="flex items-center text-muted-foreground">
-                      <Phone className="mr-2 h-3 w-3" />
-                      {client.phone}
+        <Card className="gap-0 overflow-hidden py-0">
+          <div className="border-b p-4">
+            <SearchBox value={query} onChange={setQuery} placeholder="Nom, e-mail ou téléphone" />
+          </div>
+          {filtered.length === 0 ? (
+            <EmptyList icon={Users} title="Aucun client ne correspond" text="Vérifiez l'orthographe ou cherchez autrement." />
+          ) : (
+            <ul className="divide-y">
+              {paged.rows.map((client) => (
+                <li key={client.id} className="flex flex-col gap-3 px-4 py-3 hover:bg-muted/40 sm:px-5 md:flex-row md:items-center">
+                  <div className="grid min-w-0 flex-1 gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_8rem] md:items-center">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{client.name}</p>
+                      <p className="truncate text-sm text-muted-foreground">{client.email}</p>
                     </div>
-                  )}
-                  {client.address && (
-                    <div className="flex items-center text-muted-foreground">
-                      <MapPin className="mr-2 h-3 w-3" />
-                      {client.address}
+                    <div className="min-w-0 text-sm text-muted-foreground">
+                      {client.phone && <p className="flex items-center gap-1.5"><Phone className="size-3.5 shrink-0" />{client.phone}</p>}
+                      {client.address && <p className="flex items-center gap-1.5"><MapPin className="size-3.5 shrink-0" /><span className="truncate">{client.address}</span></p>}
                     </div>
-                  )}
-                  <div className="font-mono text-xs text-muted-foreground">
-                    ID: {client.id}
+                    <div className="text-sm">
+                      <p>{client.licenses?.length ? plural(client.licenses.length, "licence") : "Aucune licence"}</p>
+                      <p className="text-xs text-muted-foreground">Depuis le {new Date(client.createdAt).toLocaleDateString("fr-FR")}</p>
+                    </div>
                   </div>
-                  <div className="text-xs text-muted-foreground">
-                    Créé le{" "}
-                    {new Date(client.createdAt).toLocaleDateString("fr-FR")}
-                  </div>
-                </div>
-
-                <div className="mt-4 flex justify-end space-x-2">
-                  {!client.userId && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleInvite(client)}
-                    >
-                      <Send className="mr-1.5 h-3 w-3" />
-                      Inviter
+                  <div className="flex shrink-0 items-center gap-1 md:w-52 md:justify-end">
+                    {!client.userId && (
+                      <Button variant="outline" size="sm" onClick={() => handleInvite(client)}>
+                        <Send />
+                        Inviter
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon" aria-label={`Modifier ${client.name}`} title="Modifier" onClick={() => handleEdit(client)}>
+                      <Edit />
                     </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Modifier ${client.name}`}
-                    onClick={() => handleEdit(client)}
-                  >
-                    <Edit className="h-3 w-3" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Supprimer ${client.name}`}
-                    onClick={() => openDelete(client)}
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                    <Button variant="ghost" size="icon" aria-label={`Supprimer ${client.name}`} title="Supprimer" onClick={() => openDelete(client)} className="text-destructive hover:text-destructive">
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {filtered.length > 0 && <div className="border-t px-5 py-3"><Pager {...paged} onPage={paged.setPage} label="clients" /></div>}
+        </Card>
       )}
 
       {/* Dialog pour créer/modifier un client */}
@@ -294,7 +258,7 @@ export default function Clients() {
             <DialogDescription>
               {editingClient
                 ? "Modifiez les informations du client"
-                : "Créez un nouveau client pour le système POS"}
+                : "Créez un nouveau client ; vous pourrez ensuite l'inviter à ouvrir son compte"}
             </DialogDescription>
           </DialogHeader>
 

@@ -21,7 +21,7 @@ export default function WizardHeader({ step, onStep }: WizardHeaderProps) {
         className="flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground lg:w-40"
       >
         <ArrowLeft className="size-4" />
-        Mes projets
+        Mes caisses
       </Link>
       <ol className="flex flex-1 items-center justify-center gap-1.5" aria-label="Étapes">
         {STEPS.map((label, i) => {

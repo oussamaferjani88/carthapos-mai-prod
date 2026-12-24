@@ -1,194 +1,59 @@
+import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Mail, Phone, MapPin, Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
-import ContactSkeleton from "@/components/skeletons/ContactSkeleton";
+import { Copy, Mail, Send } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/portal/button";
+import { Input } from "@/components/portal/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PageTop, Section } from "@/components/site/Section";
+import { LEGAL_EMAIL } from "@/content/legal";
+import { siteText } from "@/content/site";
 
-const Contact = () => {
-  const { t } = useTranslation();
-  const [isLoading, setIsLoading] = useState(true);
+/** The message leaves from the visitor's own e-mail app: the site sends nothing itself. */
+export default function Contact() {
+  const { i18n } = useTranslation();
+  const text = siteText(i18n.resolvedLanguage ?? "fr");
+  const { contact } = text;
+  const forPrice = useSearchParams()[0].get("sujet") === "prix";
+  const [form, setForm] = useState({ name: "", shop: "", subject: forPrice ? text.price.cta : "", message: "" });
+  const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value });
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 300);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (isLoading) {
-    return <ContactSkeleton />;
-  }
-
-  const contactInfo = [
-    {
-      icon: Mail,
-      title: t('contactPage.info.email.title'),
-      content: t('contactPage.info.email.value'),
-      link: "mailto:support@carthapos.com"
-    },
-    {
-      icon: Phone,
-      title: t('contactPage.info.phone.title'),
-      content: t('contactPage.info.phone.value'),
-      link: "tel:+15551234567"
-    },
-    {
-      icon: MapPin,
-      title: t('contactPage.info.address.title'),
-      content: t('contactPage.info.address.value'),
-      link: "#"
-    }
-  ];
+  const send = (e: React.FormEvent) => {
+    e.preventDefault();
+    const signature = [form.name, form.shop].filter(Boolean).join(", ");
+    window.location.href = `mailto:${LEGAL_EMAIL}?subject=${encodeURIComponent(form.subject)}&body=${encodeURIComponent(`${form.message}\n\n${signature}`)}`;
+  };
+  const copy = async () => {
+    await navigator.clipboard.writeText(LEGAL_EMAIL);
+    toast.success(contact.copied);
+  };
 
   return (
-    <div className="min-h-screen pt-20">
-      {/* Hero Section */}
-      <section className="py-20 px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center">
-          <h1 className="text-5xl md:text-6xl font-bold mb-6">
-            {t('contactPage.title')}
-          </h1>
-          <p className="text-xl text-text-muted max-w-3xl mx-auto">
-            {t('contactPage.subtitle')}
-          </p>
-        </div>
-      </section>
-
-      {/* Contact Form and Info */}
-      <section className="py-16 px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12">
-            {/* Contact Form */}
-            <div className="bg-background rounded-2xl p-8 border border-border">
-              <h2 className="text-3xl font-bold mb-6">{t('contactPage.form.title')}</h2>
-              <form className="space-y-6">
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {t('contactPage.form.firstName')}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={t('contactPage.form.firstNamePlaceholder')}
-                      className="w-full px-4 py-3 rounded-lg border border-border bg-background"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">
-                      {t('contactPage.form.lastName')}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder={t('contactPage.form.lastNamePlaceholder')}
-                      className="w-full px-4 py-3 rounded-lg border border-border bg-background"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    {t('contactPage.form.email')}
-                  </label>
-                  <input
-                    type="email"
-                    placeholder={t('contactPage.form.emailPlaceholder')}
-                    className="w-full px-4 py-3 rounded-lg border border-border bg-background"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    {t('contactPage.form.company')}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t('contactPage.form.companyPlaceholder')}
-                    className="w-full px-4 py-3 rounded-lg border border-border bg-background"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    {t('contactPage.form.subject')}
-                  </label>
-                  <input
-                    type="text"
-                    placeholder={t('contactPage.form.subjectPlaceholder')}
-                    className="w-full px-4 py-3 rounded-lg border border-border bg-background"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    {t('contactPage.form.message')}
-                  </label>
-                  <textarea
-                    rows={5}
-                    placeholder={t('contactPage.form.messagePlaceholder')}
-                    className="w-full px-4 py-3 rounded-lg border border-border bg-background resize-none"
-                  />
-                </div>
-                <Button size="lg" className="w-full group">
-                  {t('contactPage.form.submit')}
-                  <Send className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </Button>
-              </form>
+    <main>
+      <PageTop title={contact.title} text={contact.text} />
+      <Section>
+        <div className="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+          <form onSubmit={send} className="space-y-5 rounded-xl border bg-card p-6 sm:p-8">
+            <h2 className="text-lg">{contact.write}</h2>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2"><Label htmlFor="c-name">{contact.name}</Label><Input id="c-name" autoComplete="name" required value={form.name} onChange={set("name")} /></div>
+              <div className="space-y-2"><Label htmlFor="c-shop">{contact.shop}</Label><Input id="c-shop" autoComplete="organization" value={form.shop} onChange={set("shop")} /></div>
             </div>
-
-            {/* Contact Info */}
-            <div className="space-y-8">
-              <div>
-                <h2 className="text-3xl font-bold mb-6">{t('contactPage.info.title')}</h2>
-                <p className="text-text-muted mb-8">
-                  {t('contactPage.info.description')}
-                </p>
-              </div>
-
-              <div className="space-y-6">
-                {contactInfo.map((info, index) => (
-                  <a
-                    key={index}
-                    href={info.link}
-                    className="flex items-start gap-4 p-6 bg-background rounded-xl border border-border hover:shadow-lg transition-all duration-300 group"
-                  >
-                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/20 transition-colors">
-                      <info.icon className="w-6 h-6 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold mb-1">{info.title}</h3>
-                      <p className="text-text-muted">{info.content}</p>
-                    </div>
-                  </a>
-                ))}
-              </div>
-
-              {/* Business Hours */}
-              <div className="bg-muted/30 rounded-xl p-6">
-                <h3 className="font-bold mb-4">{t('contactPage.hours.title')}</h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-text-muted">{t('contactPage.hours.weekdays')}</span>
-                    <span className="font-medium">{t('contactPage.hours.weekdaysTime')}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-muted">{t('contactPage.hours.saturday')}</span>
-                    <span className="font-medium">{t('contactPage.hours.saturdayTime')}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-muted">{t('contactPage.hours.sunday')}</span>
-                    <span className="font-medium">{t('contactPage.hours.sundayTime')}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <div className="space-y-2"><Label htmlFor="c-subject">{contact.subject}</Label><Input id="c-subject" required value={form.subject} onChange={set("subject")} /></div>
+            <div className="space-y-2"><Label htmlFor="c-message">{contact.message}</Label><Textarea id="c-message" required rows={6} value={form.message} onChange={set("message")} /></div>
+            <Button type="submit"><Send />{contact.send}</Button>
+            <p className="text-sm text-muted-foreground">{contact.how}</p>
+          </form>
+          <div className="rounded-xl border bg-card p-6">
+            <span className="flex size-11 items-center justify-center rounded-lg bg-accent text-primary"><Mail className="size-5" /></span>
+            <h2 className="mt-4 text-lg">E-mail</h2>
+            <a href={`mailto:${LEGAL_EMAIL}`} className="mt-1 block break-words font-medium text-primary hover:underline">{LEGAL_EMAIL}</a>
+            <Button variant="outline" className="mt-4" onClick={copy}><Copy />{contact.copy}</Button>
           </div>
         </div>
-      </section>
-
-      {/* Map Section */}
-      <section className="py-16 px-6 lg:px-8 bg-muted/30">
-        <div className="max-w-7xl mx-auto">
-          <div className="bg-gradient-to-br from-primary/10 to-primary/5 rounded-2xl h-96 flex items-center justify-center">
-            <p className="text-text-muted">Map Visualization</p>
-          </div>
-        </div>
-      </section>
-    </div>
+      </Section>
+    </main>
   );
-};
-
-export default Contact;
+}

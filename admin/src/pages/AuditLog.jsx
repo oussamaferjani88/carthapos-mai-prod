@@ -7,11 +7,13 @@ import { Badge } from "../components/ui/badge";
 import PageHeader from "../components/shared/PageHeader";
 import { ScrollText, RefreshCw } from "lucide-react";
 import { adminApi } from "../lib/api";
+import { auditAction, ROLE_NAMES } from "../lib/labels";
+import { Pager } from "../components/shared/ListTools";
 
-const RESULT_VARIANT = { SUCCESS: "secondary", FAILURE: "destructive", DENIED: "outline" };
+const RESULT_VARIANT = { SUCCESS: "success", FAILURE: "danger", DENIED: "warning" };
 const RESULT_LABEL = { SUCCESS: "Réussi", FAILURE: "Échec", DENIED: "Refusé" };
 
-const fmt = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
+const fmt = (iso) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 
 /**
  * The append-only admin audit log (GET /api/admin/audit-log, permission audit.view):
@@ -64,8 +66,8 @@ const AuditLog = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Journal d'audit"
-        description="Toutes les actions des administrateurs, les refus et les échecs de connexion. Le journal ne peut pas être modifié."
+        title="Journal d'activité"
+        description="Qui a fait quoi, et quand. Personne ne peut modifier ce journal."
         actions={
           <Button size="sm" variant="outline" onClick={() => load(page, filters)} aria-label="Actualiser">
             <RefreshCw className="mr-2 h-4 w-4" /> Actualiser
@@ -77,20 +79,20 @@ const AuditLog = () => {
         <CardContent className="pt-6">
           <form onSubmit={apply} className="grid gap-4 md:grid-cols-4 md:items-end">
             <div className="space-y-1">
-              <Label htmlFor="audit-actor">Acteur (nom ou identifiant)</Label>
-              <Input id="audit-actor" value={filters.actor} onChange={(e) => setFilters({ ...filters, actor: e.target.value })} placeholder="ex. admin.karim" />
+              <Label htmlFor="audit-actor">Personne</Label>
+              <Input id="audit-actor" value={filters.actor} onChange={(e) => setFilters({ ...filters, actor: e.target.value })} placeholder="Nom d'utilisateur" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="audit-action">Action</Label>
               <select
                 id="audit-action"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="h-9 w-full rounded-md border border-input bg-card max-lg:h-11 px-3 text-sm"
                 value={filters.action}
                 onChange={(e) => setFilters({ ...filters, action: e.target.value })}
               >
                 <option value="">Toutes</option>
                 {actions.map((a) => (
-                  <option key={a} value={a}>{a}</option>
+                  <option key={a} value={a}>{auditAction(a)}</option>
                 ))}
               </select>
             </div>
@@ -98,7 +100,7 @@ const AuditLog = () => {
               <Label htmlFor="audit-result">Résultat</Label>
               <select
                 id="audit-result"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                className="h-9 w-full rounded-md border border-input bg-card max-lg:h-11 px-3 text-sm"
                 value={filters.result}
                 onChange={(e) => setFilters({ ...filters, result: e.target.value })}
               >
@@ -108,7 +110,7 @@ const AuditLog = () => {
                 <option value="DENIED">Refusé</option>
               </select>
             </div>
-            <Button type="submit" size="sm">Filtrer</Button>
+            <Button type="submit">Filtrer</Button>
           </form>
         </CardContent>
       </Card>
@@ -132,11 +134,11 @@ const AuditLog = () => {
       {!error && rows.length > 0 && (
         <Card>
           <CardContent className="overflow-x-auto p-0">
-            <table className="w-full text-sm">
-              <thead className="border-b bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+            <table className="stack-phone w-full text-sm">
+              <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2">Date</th>
-                  <th className="px-4 py-2">Acteur</th>
+                  <th className="px-4 py-2">Personne</th>
                   <th className="px-4 py-2">Action</th>
                   <th className="px-4 py-2">Cible</th>
                   <th className="px-4 py-2">Résultat</th>
@@ -151,23 +153,31 @@ const AuditLog = () => {
                       {r.actorUsername ? (
                         <>
                           <div className="font-medium">{r.actorUsername}</div>
-                          <div className="text-xs text-muted-foreground">{r.actorRole}</div>
+                          <div className="text-xs text-muted-foreground">{ROLE_NAMES[r.actorRole] || r.actorRole}</div>
                         </>
                       ) : (
-                        <span className="text-muted-foreground">anonyme</span>
+                        <span className="text-muted-foreground">Non connecté</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs">{r.action}</td>
+                    <td className="px-4 py-2 font-medium" title={r.action}>{auditAction(r.action)}</td>
                     <td className="px-4 py-2 text-xs">
-                      {r.targetType ? `${r.targetType} ` : ""}
-                      <span className="font-mono">{r.targetId || "—"}</span>
+                      <span className="block max-w-40 truncate font-mono text-muted-foreground" title={r.targetId || ""}>{r.targetId || "—"}</span>
                     </td>
                     <td className="px-4 py-2">
                       <Badge variant={RESULT_VARIANT[r.result] || "outline"}>{RESULT_LABEL[r.result] || r.result}</Badge>
-                      {r.status ? <span className="ml-1 text-xs text-muted-foreground">{r.status}</span> : null}
+                      
                     </td>
                     <td className="max-w-xs px-4 py-2 text-xs text-muted-foreground">
-                      <span className="break-all">{r.details ? JSON.stringify(r.details) : ""}</span>
+                      {r.details && (
+                        <details>
+                          <summary className="cursor-pointer text-foreground">Voir</summary>
+                          <dl className="mt-1 space-y-0.5">
+                            {Object.entries(r.details).map(([key, value]) => (
+                              <div key={key} className="break-all"><dt className="inline font-medium">{key} : </dt><dd className="inline">{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -177,14 +187,7 @@ const AuditLog = () => {
         </Card>
       )}
 
-      <div className="flex items-center justify-between text-sm text-muted-foreground">
-        <span>{loading ? "Chargement…" : `${total} entrée(s)`}</span>
-        <div className="flex gap-2">
-          <Button size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => go(page - 1)}>Précédent</Button>
-          <span className="self-center">{page} / {pages}</span>
-          <Button size="sm" variant="outline" disabled={page >= pages || loading} onClick={() => go(page + 1)}>Suivant</Button>
-        </div>
-      </div>
+      <Pager page={page} pages={pages} total={total} size={pageSize} onPage={go} label="actions" disabled={loading} />
     </div>
   );
 };

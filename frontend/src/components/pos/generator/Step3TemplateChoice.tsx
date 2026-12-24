@@ -15,7 +15,7 @@ export default function Step3TemplateChoice({ value, onChange }: Step3TemplateCh
       >
         <CardHeader>
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-lg bg-blue-100 text-blue-600">
+            <div className="p-2 rounded-lg bg-teal-100 text-teal-600">
               <LayoutTemplate className="w-6 h-6" />
             </div>
             <div>

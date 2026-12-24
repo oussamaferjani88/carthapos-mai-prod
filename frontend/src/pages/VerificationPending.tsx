@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { MailCheck } from "lucide-react";
 import AuthCard from "@/components/AuthCard";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { apiResendVerification, authErrorText } from "@/lib/auth";
 
@@ -31,7 +31,7 @@ export default function VerificationPending() {
 
   return (
     <AuthCard icon={MailCheck} title={t("auth.pending.title")}>
-      <div className="space-y-3 text-center text-sm">
+      <div className="space-y-3 text-[15px] leading-relaxed">
         <p className="font-medium">{t("auth.pending.sentTo", { email })}</p>
         <p className="text-muted-foreground">{t("auth.pending.open")}</p>
         <p className="text-muted-foreground">{t("auth.pending.spam")}</p>

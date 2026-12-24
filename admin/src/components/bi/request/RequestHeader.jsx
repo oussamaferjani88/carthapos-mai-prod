@@ -51,8 +51,6 @@ export default function RequestHeader({ request, info, actions, onRefresh, actio
           <p className="mt-1 text-sm text-muted-foreground">
             {info.label}
             <span className="mx-1.5 text-muted-foreground/40">·</span>
-            {request.dashboardTemplate || request.dashboardType || 'Dashboard personnalisé'}
-            <span className="mx-1.5 text-muted-foreground/40">·</span>
             Créée le {fmtDate(request.createdAt)}
           </p>
         </div>

@@ -5,20 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { lazy, Suspense } from "react";
-import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
+import SiteLayout from "./components/site/SiteLayout";
 import DashboardLayout from "./components/DashboardLayout";
 import { AccessModeProvider } from "@/contexts/AccessModeContext";
 import PageSkeleton from "./components/skeletons/PageSkeleton";
-import BlogSkeleton from "./components/skeletons/BlogSkeleton";
-import DocsSkeleton from "./components/skeletons/DocsSkeleton";
-import ContactSkeleton from "./components/skeletons/ContactSkeleton";
 
 // Lazy load pages
 const Index = lazy(() => import("./pages/Index"));
 const Features = lazy(() => import("./pages/Features"));
 const Docs = lazy(() => import("./pages/Docs"));
-const Blog = lazy(() => import("./pages/Blog"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Legal = lazy(() => import("./pages/Legal"));
 const Login = lazy(() => import("./pages/Login"));
@@ -49,68 +44,15 @@ const App = () => (
       <BrowserRouter>
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
-            {/* Public Routes with Navbar and Footer */}
-            <Route path="/" element={
-              <>
-                <Navbar />
-                <Index />
-                <Footer />
-              </>
-            } />
-            <Route path="/features" element={
-              <>
-                <Navbar />
-                <Suspense fallback={<PageSkeleton />}>
-                  <Features />
-                </Suspense>
-                <Footer />
-              </>
-            } />
-            <Route path="/docs" element={
-              <>
-                <Navbar />
-                <Suspense fallback={<DocsSkeleton />}>
-                  <Docs />
-                </Suspense>
-                <Footer />
-              </>
-            } />
-            <Route path="/blog" element={
-              <>
-                <Navbar />
-                <Suspense fallback={<BlogSkeleton />}>
-                  <Blog />
-                </Suspense>
-                <Footer />
-              </>
-            } />
-            <Route path="/contact" element={
-              <>
-                <Navbar />
-                <Suspense fallback={<ContactSkeleton />}>
-                  <Contact />
-                </Suspense>
-                <Footer />
-              </>
-            } />
-            <Route path="/terms" element={
-              <>
-                <Navbar />
-                <Suspense fallback={<PageSkeleton />}>
-                  <Legal name="terms" />
-                </Suspense>
-                <Footer />
-              </>
-            } />
-            <Route path="/privacy" element={
-              <>
-                <Navbar />
-                <Suspense fallback={<PageSkeleton />}>
-                  <Legal name="privacy" />
-                </Suspense>
-                <Footer />
-              </>
-            } />
+            <Route element={<SiteLayout />}>
+              <Route path="/" element={<Index />} />
+              <Route path="/features" element={<Features />} />
+              <Route path="/docs" element={<Docs />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/terms" element={<Legal name="terms" />} />
+              <Route path="/privacy" element={<Legal name="privacy" />} />
+              <Route path="/blog" element={<Navigate to="/docs" replace />} />
+            </Route>
             <Route path="/login" element={
               <Suspense fallback={<PageSkeleton />}>
                 <Login />

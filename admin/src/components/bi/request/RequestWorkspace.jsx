@@ -222,7 +222,7 @@ function DataReviewWorkspace({ upload, canGenerate, onGenerate, actionLoading })
           <div>
             <p className="text-sm font-medium text-green-800">Données chargées dans l’entrepôt</p>
             <p className="mt-0.5 text-xs text-green-700">
-              Le traitement ETL est terminé. Les données validées et préparées sont prêtes pour la génération du
+              Le traitement est terminé. Les données validées et préparées sont prêtes pour la génération du
               dashboard.
             </p>
           </div>
@@ -245,7 +245,7 @@ function DataReviewWorkspace({ upload, canGenerate, onGenerate, actionLoading })
               ) : (
                 <WandSparkles className="h-4 w-4 mr-2" />
               )}
-              Préparer le dashboard
+              Préparer le tableau de bord
             </Button>
             <span className="text-xs text-muted-foreground">
               Les données sont prêtes — générez maintenant le tableau de bord.
@@ -262,14 +262,14 @@ function GeneratingWorkspace() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <WandSparkles className="h-4 w-4 text-muted-foreground" /> Préparation du dashboard
+          <WandSparkles className="h-4 w-4 text-muted-foreground" /> Préparation du tableau de bord
         </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50/50 p-4">
           <Loader2 className="h-6 w-6 shrink-0 animate-spin text-blue-700" />
           <div>
-            <p className="text-sm font-medium text-blue-900">Le dashboard est en cours de génération</p>
+            <p className="text-sm font-medium text-blue-900">Le tableau de bord est en cours de génération</p>
             <p className="mt-0.5 text-xs text-blue-700">Cette page se rafraîchit automatiquement.</p>
           </div>
         </div>
@@ -284,11 +284,11 @@ function DashboardReviewWorkspace({ dashboard, canPreview, canPublish, onPublish
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <LayoutDashboard className="h-4 w-4 text-muted-foreground" /> Révision du dashboard
+            <LayoutDashboard className="h-4 w-4 text-muted-foreground" /> Révision du tableau de bord
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">Aucun dashboard disponible.</p>
+          <p className="text-sm text-muted-foreground">Aucun tableau de bord disponible.</p>
         </CardContent>
       </Card>
     );
@@ -298,7 +298,7 @@ function DashboardReviewWorkspace({ dashboard, canPreview, canPublish, onPublish
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <LayoutDashboard className="h-4 w-4 text-muted-foreground" /> Révision du dashboard
+          <LayoutDashboard className="h-4 w-4 text-muted-foreground" /> Révision du tableau de bord
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -323,7 +323,7 @@ function DashboardReviewWorkspace({ dashboard, canPreview, canPublish, onPublish
           {canPreview && (
             <Link to={`/bi-dashboard/${dashboard.id}/assign`}>
               <Button variant="outline">
-                <LayoutDashboard className="h-4 w-4 mr-1" /> Provisionner le dashboard client
+                <LayoutDashboard className="h-4 w-4 mr-1" /> Provisionner le tableau de bord client
               </Button>
             </Link>
           )}
@@ -334,7 +334,7 @@ function DashboardReviewWorkspace({ dashboard, canPreview, canPublish, onPublish
               ) : (
                 <Rocket className="h-4 w-4 mr-1" />
               )}
-              Publier le dashboard
+              Publier le tableau de bord
             </Button>
           )}
         </div>
@@ -348,14 +348,14 @@ function PublishedWorkspace({ dashboard }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Rocket className="h-4 w-4 text-muted-foreground" /> Dashboard publié
+          <Rocket className="h-4 w-4 text-muted-foreground" /> Tableau de bord publié
         </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-green-200 bg-green-50/50 p-4">
           <CheckCircle2 className="h-6 w-6 shrink-0 text-green-600" />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-green-800">Le dashboard est en ligne</p>
+            <p className="text-sm font-medium text-green-800">Le tableau de bord est en ligne</p>
             {dashboard && (
               <p className="mt-0.5 text-xs text-green-700">
                 {dashboard.name} · Version {dashboard.version}
@@ -365,7 +365,7 @@ function PublishedWorkspace({ dashboard }) {
           {dashboard && (
             <Link className="ml-auto" to={`/bi-dashboard/${dashboard.id}`}>
               <Button variant="outline">
-                <LayoutDashboard className="h-4 w-4 mr-1" /> Voir le dashboard
+                <LayoutDashboard className="h-4 w-4 mr-1" /> Voir le tableau de bord
               </Button>
             </Link>
           )}

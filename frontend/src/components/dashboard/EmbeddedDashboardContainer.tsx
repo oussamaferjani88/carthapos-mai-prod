@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, AlertCircle, LayoutDashboard, Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { biFetch, businessTypeLabel } from "@/lib/bi-client";
+import { biFetch } from "@/lib/bi-client";
 
 type EmbedData = {
   dashboard: {
@@ -124,11 +123,8 @@ export default function EmbeddedDashboardContainer({ dashboardId }: Props) {
 
   if (embedding.enabled && embedding.iframeUrl) {
     return (
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{businessTypeLabel(dashboard.businessType)}</Badge>
-        </div>
-        <div className="w-full border rounded-lg overflow-hidden" style={{ height: "70vh" }}>
+      <div>
+        <div className="h-[calc(100dvh-13rem)] min-h-[560px] w-full overflow-hidden rounded-xl border bg-white">
           <iframe
             src={embedding.iframeUrl}
             title={dashboard.name}

@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Upload, FileCheck, Eye, Settings, GitCompare, Network, Database, LayoutDashboard, Flag } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import PageHeader from '../components/shared/PageHeader';
 import { Button } from '../components/ui/button';
 import api from '../lib/api';
 import Step1Upload from './wizard/Step1Upload';
@@ -15,15 +15,15 @@ import Step8Dashboard from './wizard/Step8Dashboard';
 import Step9Success from './wizard/Step9Success';
 
 const STEPS = [
-  { id: 1, label: 'Téléversement', icon: Upload },
-  { id: 2, label: 'Validation', icon: FileCheck },
-  { id: 3, label: 'Aperçu brut', icon: Eye },
-  { id: 4, label: 'Préparation', icon: Settings },
-  { id: 5, label: 'Avant / Après', icon: GitCompare },
-  { id: 6, label: 'Modèle dimensionnel', icon: Network },
-  { id: 7, label: 'Chargement', icon: Database },
-  { id: 8, label: 'Choisir le dashboard', icon: LayoutDashboard },
-  { id: 9, label: 'Rapport', icon: Flag },
+  { id: 1, label: 'Fichier' },
+  { id: 2, label: 'Contrôle' },
+  { id: 3, label: 'Aperçu' },
+  { id: 4, label: 'Préparation' },
+  { id: 5, label: 'Avant / Après' },
+  { id: 6, label: 'Organisation' },
+  { id: 7, label: 'Chargement' },
+  { id: 8, label: 'Tableau de bord' },
+  { id: 9, label: 'Rapport' },
 ];
 
 export default function BiWizard() {
@@ -100,39 +100,24 @@ export default function BiWizard() {
 
   return (
     <div className="space-y-5">
-      <Card>
-        <CardHeader>
-          <CardTitle>Assistant d'import BI</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {resuming && (
-            <div className="mb-4 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700">
-              Reprise de l'import {uploadId} — positionnement sur la première étape incomplète...
-            </div>
-          )}
-          <div className="flex items-center justify-between">
-            {STEPS.map((step, idx) => (
-              <div key={step.id} className="flex items-center">
-                <div className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium ${
-                  currentStep === step.id
-                    ? 'bg-primary text-primary-foreground'
-                    : currentStep > step.id
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-muted text-muted-foreground'
-                }`}>
-                  <step.icon className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">{step.label}</span>
-                </div>
-                {idx < STEPS.length - 1 && (
-                  <div className={`h-0.5 w-6 mx-1 ${
-                    currentStep > step.id ? 'bg-green-400' : 'bg-muted'
-                  }`} />
-                )}
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <PageHeader title="Importer des données" description="Du fichier du client à son tableau de bord, étape par étape." />
+
+      {resuming && <p className="rounded-md bg-accent px-4 py-3 text-sm text-accent-foreground">Reprise de l'import à la première étape non terminée…</p>}
+
+      <nav aria-label="Étapes de l'import">
+        <p className="mb-2 text-sm xl:hidden">
+          <span className="font-semibold">{STEPS[currentStep - 1].label}</span>
+          <span className="text-muted-foreground"> · étape {currentStep} sur {STEPS.length}</span>
+        </p>
+        <ol className="flex gap-1.5">
+          {STEPS.map((step) => (
+            <li key={step.id} className="min-w-0 flex-1" aria-current={currentStep === step.id ? 'step' : undefined}>
+              <span className={`block h-1.5 rounded-full ${currentStep >= step.id ? 'bg-primary' : 'bg-border'}`} />
+              <span className={`mt-1.5 hidden text-[13px] leading-tight xl:block ${currentStep === step.id ? 'font-semibold' : 'text-muted-foreground'}`}>{step.label}</span>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
       <div className="min-h-[400px]">
         {currentStep === 1 && <Step1Upload onComplete={handleUploadComplete} />}

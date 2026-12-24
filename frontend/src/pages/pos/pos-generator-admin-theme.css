@@ -1,43 +1,37 @@
 /**
- * Scoped design tokens matching the admin panel's POS Generator
- * (admin/src/App.css) — converted from admin's hex `:root` values to the HSL
- * triplets frontend/tailwind.config.ts expects (`hsl(var(--x))`).
- *
- * Deliberately scoped under .pos-gen-admin-theme rather than touching
- * frontend/src/index.css's global :root — the client app's global tokens are
- * also used by the public marketing pages (landing, blog, login), which are
- * out of scope for this sync and must not visually change.
+ * The generator is always light, whatever the portal's theme: these are the light tokens of
+ * src/index.css, scoped to it. Keep them in step.
  */
 .pos-gen-admin-theme {
-  --background: 240 6% 97%;
-  --foreground: 0 0% 12%;
+  --background: 45 22% 96%;
+  --foreground: 180 9% 11%;
 
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 12%;
+  --card-foreground: 180 9% 11%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 12%;
+  --popover-foreground: 180 9% 11%;
 
-  --primary: 200 4% 13%;
+  --primary: 175 77% 26%;
   --primary-foreground: 0 0% 100%;
 
-  --secondary: 240 4% 95%;
-  --secondary-foreground: 0 0% 12%;
+  --secondary: 45 14% 93%;
+  --secondary-foreground: 180 9% 11%;
 
-  --muted: 240 4% 95%;
-  --muted-foreground: 0 0% 42%;
+  --muted: 45 14% 93%;
+  --muted-foreground: 190 5% 38%;
 
-  --accent: 240 4% 95%;
-  --accent-foreground: 0 0% 12%;
+  --accent: 174 32% 93%;
+  --accent-foreground: 175 77% 18%;
 
   --destructive: 9 89% 45%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 0 0% 88%;
-  --input: 0 0% 88%;
-  --ring: 240 1% 71%;
+  --border: 45 12% 87%;
+  --input: 45 9% 80%;
+  --ring: 175 77% 26%;
 
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 }
 
 /*

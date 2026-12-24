@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Label } from '../ui/label';
-import { Button } from '../ui/button';
+import { Button } from '@/components/portal/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Slider } from '../ui/slider';
 import { Badge } from '../ui/badge';

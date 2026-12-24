@@ -1,3 +1,4 @@
+import { savedConfiguration } from '@/lib/savedConfiguration';
 import { useState } from 'react';
 import { posService, licenseService, usbService } from '../services';
 import { useAccessMode } from '../contexts/AccessModeContext';
@@ -308,10 +309,7 @@ export const usePOSGenerator = () => {
     try {
       const license = await licenseService.getLicenseById(licenseId);
       const raw = license?.configuration?.rawConfig || {};
-      const snapshotConfig =
-        raw?.configuration && typeof raw.configuration === 'object'
-          ? raw.configuration
-          : license?.configuration || {};
+      const snapshotConfig = savedConfiguration(license);
       // Module selection is keyed by module ID (cuid) everywhere in the UI
       // (ModuleGrid matches selectedList.includes(module.id)). rawConfig.modules
       // may contain names or ids, so resolve every identifier to its module ID

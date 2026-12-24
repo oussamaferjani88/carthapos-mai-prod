@@ -64,6 +64,7 @@ import {
   TableHeader,
   TableRow,
 } from "../components/ui/table";
+import { plural } from '../lib/labels';
 import PageHeader from "../components/shared/PageHeader";
 import { Textarea } from "../components/ui/textarea";
 import api from "../lib/api";
@@ -131,13 +132,13 @@ function primaryAction(request) {
   if (request.status === "REQUEST_INFO")
     return { type: "view", label: "Voir le détail", variant: "outline" };
   if (canRunEtl(request))
-    return { type: "etl", label: "Lancer l'ETL", variant: "default" };
+    return { type: "etl", label: "Traiter les données", variant: "default" };
   if (request.status === "DATA_REVIEW" && request.uploads?.[0])
     return { type: "review", label: "Réviser les données", variant: "outline" };
   if (["READY_FOR_REVIEW", "PUBLISHED"].includes(request.status) && dashboard)
     return {
       type: "dashboard",
-      label: "Voir le dashboard",
+      label: "Voir le tableau",
       variant: "outline",
     };
   return { type: "view", label: "Voir le détail", variant: "outline" };
@@ -195,7 +196,7 @@ function buildMenu(request) {
   if (canRunEtl(request)) {
     items.push({
       key: "etl",
-      label: "Lancer le traitement ETL",
+      label: "Traiter les données",
       icon: Play,
       type: "action",
     });
@@ -212,7 +213,7 @@ function buildMenu(request) {
   if (["READY_FOR_REVIEW", "PUBLISHED"].includes(request.status) && dashboard) {
     items.push({
       key: "dashboard",
-      label: "Voir le dashboard",
+      label: "Voir le tableau",
       icon: LayoutDashboard,
       type: "link",
       link: `/bi-dashboard/${dashboard.id}`,
@@ -347,7 +348,7 @@ const ACTION_META = {
   delete: {
     title: "Supprimer la demande",
     description:
-      "La demande sera définitivement supprimée. Les uploads et dashboards liés seront conservés mais détachés de cette demande.",
+      "La demande sera définitivement supprimée. Les fichiers et tableaux de bord liés seront conservés mais détachés de cette demande.",
     confirm: "Supprimer la demande",
     destructive: true,
     fields: [],
@@ -443,7 +444,7 @@ function DataCell({ request }) {
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <LayoutDashboard className="w-3 h-3" />
           <span>
-            Dashboard v{dashboard.version} ·{" "}
+            Tableau v{dashboard.version} ·{" "}
             {dashboardStatusLabel(dashboard.status)}
           </span>
         </div>
@@ -535,7 +536,7 @@ function RowActions({ request, updating, act }) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            
             aria-label="Actions"
           >
             <MoreHorizontal className="w-4 h-4" />
@@ -605,36 +606,31 @@ function DataRow({ request, updating, act, selected, onToggle }) {
         <Checkbox
           checked={selected}
           onCheckedChange={onToggle}
-          aria-label={`Sélectionner ${request.id}`}
+          aria-label={`Sélectionner la demande de ${request.businessName || request.userEmail || request.id}`}
         />
       </TableCell>
       <TableCell>
-        <div className="font-mono text-xs text-muted-foreground">
-          {request.id}
-        </div>
-        <div className="text-sm font-medium">
-          {request.dashboardTemplate ||
-            request.dashboardType ||
-            "Dashboard personnalisé"}
+        <div className="font-medium">
+          {businessTypeInfo(request.businessType).label}
         </div>
       </TableCell>
       <TableCell>
         <div className="text-sm font-medium text-foreground">{clientName}</div>
         <div className="text-xs text-muted-foreground">
-          {request.licenseId || request.userEmail || ""}
+          {request.userEmail || ""}
         </div>
-      </TableCell>
-      <TableCell>
-        <BusinessBadge businessType={request.businessType} />
       </TableCell>
       <TableCell>
         <DataCell request={request} />
       </TableCell>
       <TableCell>
         <StatusBadge status={request.status} />
-      </TableCell>
-      <TableCell>
-        <PaymentBadge paymentStatus={request.paymentStatus} />
+        {request.paymentStatus && request.paymentStatus !== "NOT_REQUIRED" && (
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            Paiement
+            <PaymentBadge paymentStatus={request.paymentStatus} />
+          </div>
+        )}
       </TableCell>
       <TableCell>
         <span className="text-sm text-muted-foreground whitespace-nowrap">
@@ -660,7 +656,7 @@ function DataCard({ request, updating, act, selected, onToggle }) {
           <Checkbox
             checked={selected}
             onCheckedChange={onToggle}
-            aria-label={`Sélectionner ${request.id}`}
+            aria-label={`Sélectionner la demande de ${request.businessName || request.userEmail || request.id}`}
           />
           <div className={cn("rounded-lg p-2 shrink-0", info.color)}>
             <Icon className="w-4 h-4" />
@@ -669,8 +665,8 @@ function DataCard({ request, updating, act, selected, onToggle }) {
             <div className="text-sm font-semibold truncate">
               {request.businessName || request.businessType || "—"}
             </div>
-            <div className="font-mono text-xs text-muted-foreground truncate">
-              {request.id}
+            <div className="truncate text-xs text-muted-foreground">
+              {fmtDate(request.createdAt)}
             </div>
           </div>
         </div>
@@ -690,7 +686,7 @@ function DataCard({ request, updating, act, selected, onToggle }) {
       <div className="text-sm text-muted-foreground truncate">
         {request.dashboardTemplate ||
           request.dashboardType ||
-          "Dashboard personnalisé"}
+          "Tableau de bord personnalisé"}
       </div>
 
       <DataCell request={request} />
@@ -1038,9 +1034,9 @@ export default function BIRequests() {
     setSelectedIds([]);
     await Promise.all([loadRequests(), loadStats()]);
     if (failed > 0) {
-      toast.error(`${deleted} supprimée(s), ${failed} échec(s)`);
+      toast.error(`${plural(deleted, 'demande supprimée', 'demandes supprimées')}, ${plural(failed, 'échec')}`);
     } else if (deleted > 0) {
-      toast.success(`${deleted} demande(s) supprimée(s)`);
+      toast.success(plural(deleted, 'demande supprimée', 'demandes supprimées'));
     }
   };
 
@@ -1061,7 +1057,7 @@ export default function BIRequests() {
       setUpdatingId(request.id);
       mutate(
         () => api.post(`/bi-uploads/${upload.id}/start-etl`),
-        "Traitement ETL lancé",
+        "Traitement Traitement lancé",
       ).finally(() => setUpdatingId(null));
     },
   };
@@ -1132,8 +1128,8 @@ export default function BIRequests() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Demandes BI"
-        description="Suivi des demandes de dashboards personnalisés et gestion du workflow."
+        title="Demandes d'analyses"
+        description="Les clients qui attendent leur tableau de bord, et où en est chacun."
         actions={
           <>
             <Button
@@ -1180,12 +1176,12 @@ export default function BIRequests() {
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
               <Input
                 className="pl-8 h-9"
-                placeholder="Rechercher (id, licence, client, email)"
+                placeholder="Client ou e-mail"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <div className="w-40">
+            <div className="w-full sm:w-44">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger>
                   <SelectValue placeholder="Statut" />
@@ -1200,7 +1196,7 @@ export default function BIRequests() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-40">
+            <div className="w-full sm:w-44">
               <Select
                 value={businessTypeFilter}
                 onValueChange={setBusinessTypeFilter}
@@ -1218,7 +1214,7 @@ export default function BIRequests() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-40">
+            <div className="w-full sm:w-44">
               <Select
                 value={paymentStatusFilter}
                 onValueChange={setPaymentStatusFilter}
@@ -1238,7 +1234,7 @@ export default function BIRequests() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-40">
+            <div className="w-full sm:w-44">
               <Select value={sortBy} onValueChange={setSortBy}>
                 <SelectTrigger>
                   <SelectValue placeholder="Tri" />
@@ -1324,7 +1320,7 @@ export default function BIRequests() {
           <p className="font-medium text-sm">
             {hasActiveFilters
               ? "Aucun résultat pour ces filtres"
-              : "Aucune demande BI"}
+              : "Aucune demande"}
           </p>
           <p className="text-sm text-muted-foreground mt-1">
             {hasActiveFilters
@@ -1347,7 +1343,7 @@ export default function BIRequests() {
           {selectedIds.length > 0 && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
               <span className="text-sm font-medium">
-                {selectedIds.length} sélectionnée(s)
+                {plural(selectedIds.length, 'sélectionnée')}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -1375,7 +1371,7 @@ export default function BIRequests() {
             </div>
           )}
 
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -1389,10 +1385,8 @@ export default function BIRequests() {
                   </TableHead>
                   <TableHead>Demande</TableHead>
                   <TableHead>Client</TableHead>
-                  <TableHead>Activité</TableHead>
                   <TableHead>Données</TableHead>
                   <TableHead>Statut</TableHead>
-                  <TableHead>Paiement</TableHead>
                   <TableHead>Créée le</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
@@ -1412,7 +1406,7 @@ export default function BIRequests() {
             </Table>
           </div>
 
-          <div className="lg:hidden space-y-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:hidden">
             {requests.map((request) => (
               <DataCard
                 key={request.id}
@@ -1430,7 +1424,7 @@ export default function BIRequests() {
       {!loading && !error && totalPages > 1 && (
         <div className="flex items-center justify-between">
           <div className="text-xs text-muted-foreground">
-            {total} demande(s) · page {page} / {totalPages}
+            {plural(total, 'demande')} · page {page} / {totalPages}
           </div>
           <div className="flex gap-2">
             <Button
@@ -1473,9 +1467,9 @@ export default function BIRequests() {
           <DialogHeader>
             <DialogTitle>Supprimer la sélection</DialogTitle>
             <DialogDescription>
-              {selectedIds.length} demande(s) seront définitivement supprimées.
-              Les uploads et dashboards liés seront conservés mais détachés de
-              ces demandes. Les demandes avec un traitement ETL en cours ne
+              {plural(selectedIds.length, 'demande')} : la suppression est définitive.
+              Les fichiers et tableaux de bord liés seront conservés mais détachés de
+              ces demandes. Les demandes avec un traitement en cours ne
               pourront pas être supprimées.
             </DialogDescription>
           </DialogHeader>

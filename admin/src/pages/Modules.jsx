@@ -41,6 +41,8 @@ import {
   CreditCard,
   Wrench,
 } from "lucide-react";
+import { CATEGORY_NAMES, categoryName } from "../lib/labels";
+import { askConfirm } from "../components/shared/ask";
 import PageHeader from "../components/shared/PageHeader";
 import { modulesApi } from "../lib/api";
 import toast from "react-hot-toast";
@@ -58,17 +60,14 @@ export default function Modules() {
     isCore: false,
   });
 
-  const categories = [
-    { value: "core", label: "Core (Système)" },
-    { value: "inventory", label: "Gestion des stocks" },
-    { value: "restaurant", label: "Restaurant" },
-    { value: "service", label: "Service" },
-    { value: "customer", label: "Client" },
-    { value: "payment", label: "Paiement" },
-    { value: "specialized", label: "Spécialisé" },
-  ];
+  const categories = Object.entries(CATEGORY_NAMES).map(([value, label]) => ({ value, label }));
+  const [availability, setAvailability] = useState({});
 
   useEffect(() => {
+    modulesApi
+      .getCatalog()
+      .then((res) => setAvailability(Object.fromEntries((res.data.modules || []).map((m) => [m.id, m.availability]))))
+      .catch(() => {});
     loadModules();
   }, []);
 
@@ -134,14 +133,12 @@ export default function Modules() {
 
   const handleDelete = async (module) => {
     if (module.isCore) {
-      toast.error("Impossible de supprimer un module core");
+      toast.error("Impossible de supprimer un module obligatoire");
       return;
     }
 
     if (
-      !confirm(
-        `Êtes-vous sûr de vouloir supprimer le module "${module.displayName}" ?`,
-      )
+      !(await askConfirm(`Supprimer le module « ${module.displayName} » ?`, { confirm: "Supprimer", danger: true }))
     ) {
       return;
     }
@@ -168,20 +165,15 @@ export default function Modules() {
     setDialogOpen(true);
   };
 
-  const getCategoryLabel = (categoryValue) => {
-    const category = categories.find((c) => c.value === categoryValue);
-    return category ? category.label : categoryValue;
-  };
-
   const getCategoryIcon = (category) => {
     const icons = {
-      core: Cpu,
-      inventory: Boxes,
+      essentials: Cpu,
+      stock: Boxes,
       restaurant: Utensils,
-      service: ConciergeBell,
-      customer: Users,
-      payment: CreditCard,
-      specialized: Wrench,
+      appointments: ConciergeBell,
+      customers: Users,
+      payments: CreditCard,
+      trades: Wrench,
     };
     return icons[category] || Package;
   };
@@ -191,7 +183,7 @@ export default function Modules() {
       <div className="space-y-5">
         <PageHeader
           title="Modules"
-          description="Gérez les modules disponibles pour les systèmes POS"
+          description="Ce qu'un client peut mettre dans sa caisse, par famille."
         />
         <div className="space-y-4">
           {[...Array(3)].map((_, i) => (
@@ -221,9 +213,9 @@ export default function Modules() {
     <div className="space-y-5">
       <PageHeader
         title="Modules"
-        description="Gérez les modules disponibles pour les systèmes POS"
+        description="Ce qu'un client peut mettre dans sa caisse, par famille."
         actions={
-          <Button size="sm" onClick={openCreateDialog}>
+          <Button onClick={openCreateDialog}>
             <Plus className="mr-2 h-4 w-4" />
             Nouveau module
           </Button>
@@ -238,7 +230,7 @@ export default function Modules() {
             <p className="mb-4 text-sm text-muted-foreground">
               Commencez par créer votre premier module
             </p>
-            <Button size="sm" onClick={openCreateDialog}>
+            <Button onClick={openCreateDialog}>
               <Plus className="mr-2 h-4 w-4" />
               Créer un module
             </Button>
@@ -257,13 +249,9 @@ export default function Modules() {
                 </span>
                 <div className="flex-1">
                   <CardTitle className="flex items-center gap-2">
-                    {getCategoryLabel(category)}
-                    <Badge variant="outline">{modules.length} module(s)</Badge>
+                    {categoryName(category)}
+                    <Badge variant="neutral">{modules.length}</Badge>
                   </CardTitle>
-                  <CardDescription>
-                    Modules de la catégorie{" "}
-                    {getCategoryLabel(category).toLowerCase()}
-                  </CardDescription>
                 </div>
               </CardHeader>
               <CardContent>
@@ -277,25 +265,29 @@ export default function Modules() {
                         <h3 className="font-medium">
                           {module.displayName}
                           {module.isCore && (
-                            <Shield className="ml-2 inline h-3 w-3 text-blue-600" />
+                            <Shield className="ml-2 inline size-3.5 text-primary" />
                           )}
                         </h3>
                         <div className="flex space-x-1">
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
+                            aria-label={`Modifier ${module.displayName}`}
+                            title="Modifier"
                             onClick={() => handleEdit(module)}
                           >
-                            <Edit className="h-3 w-3" />
+                            <Edit />
                           </Button>
                           {!module.isCore && (
                             <Button
                               variant="ghost"
-                              size="sm"
+                              size="icon"
+                              aria-label={`Supprimer ${module.displayName}`}
+                              title="Supprimer"
                               onClick={() => handleDelete(module)}
                               className="text-destructive hover:text-destructive"
                             >
-                              <Trash2 className="h-3 w-3" />
+                              <Trash2 />
                             </Button>
                           )}
                         </div>
@@ -309,9 +301,12 @@ export default function Modules() {
                         <code className="rounded bg-muted px-2 py-1 text-xs">
                           {module.name}
                         </code>
+                        {availability[module.name] && availability[module.name] !== "real" && (
+                          <Badge variant="warning">Pas encore vendu</Badge>
+                        )}
                         {module.isCore && (
                           <Badge variant="neutral" className="text-xs">
-                            Core
+                            Obligatoire
                           </Badge>
                         )}
                       </div>
@@ -412,7 +407,7 @@ export default function Modules() {
                   }
                 />
                 <Label htmlFor="isCore" className="text-sm">
-                  Module core (obligatoire)
+                  Obligatoire dans toutes les caisses
                 </Label>
               </div>
             </div>

@@ -46,13 +46,28 @@ const SECURITY_SENSITIVE_FIELDS = [
   'lastValidationResult',
 ];
 
+const LIST_CONFIGURATION = {
+  businessName: true,
+  currency: true,
+  taxRate: true,
+  language: true,
+  timezone: true,
+  primaryColor: true,
+  accentColor: true,
+  posConfigVersion: true,
+};
+
 class LicenseService {
   // ──────────────────────────────────────────────────────────────
   // Lookups
   // ──────────────────────────────────────────────────────────────
 
+  /**
+   * The list, without what only one licence at a time needs: the saved design (rawConfig,
+   * often hundreds of KB with its pictures) and the signed file. Those come from getLicenseById.
+   */
   async getAllLicenses({ clientId } = {}) {
-    return await licenseRepository.findAll({
+    const licenses = await licenseRepository.findAll({
       where: clientId ? { clientId } : undefined,
       include: {
         client: true,
@@ -61,10 +76,11 @@ class LicenseService {
             module: true
           }
         },
-        configuration: true
+        configuration: { select: LIST_CONFIGURATION }
       },
       orderBy: { createdAt: 'desc' }
     });
+    return licenses.map(({ signedLicensePayload, signature, ...license }) => license);
   }
 
   async getLicenseById(id, { withDetails = true } = {}) {

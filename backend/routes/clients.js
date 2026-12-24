@@ -14,16 +14,8 @@ router.get('/', async (req, res) => {
         ? { id: req.user.clientId, deletedAt: null }
         : (req.query.deleted === '1' ? { deletedAt: { not: null } } : { deletedAt: null }),
       include: {
-        licenses: {
-          include: {
-            modules: {
-              include: {
-                module: true
-              }
-            },
-            configuration: true
-          }
-        }
+        // The list says how many licences a client has; GET /:id has their content.
+        licenses: { select: { id: true, licenseKey: true, sector: true, status: true, isActive: true, createdAt: true } }
       },
       orderBy: {
         createdAt: 'desc'

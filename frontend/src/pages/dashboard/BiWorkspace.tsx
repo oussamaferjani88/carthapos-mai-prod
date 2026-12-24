@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Bell, ChevronRight, FileArchive, LayoutDashboard, Loader2, Plus, RefreshCw, FolderOpen } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import PageHeader from "@/components/portal/PageHeader";
 import MyDashboards from "./MyDashboards";
 import {
   biFetch,
@@ -32,7 +33,10 @@ export default function BiWorkspace() {
   const [error, setError] = useState("");
   const [notifications, setNotifications] = useState<BiNotification[]>([]);
   const [unread, setUnread] = useState(0);
-  const [activeTab, setActiveTab] = useState("requests");
+  // In the address, so that « back » from a dashboard returns to the same tab.
+  const [params, setParams] = useSearchParams();
+  const activeTab = params.get("tab") || "requests";
+  const setActiveTab = (tab: string) => setParams({ tab }, { replace: true });
   const [dashboardsRefreshKey, setDashboardsRefreshKey] = useState(0);
 
   const hasActive = useRef(false);
@@ -120,24 +124,9 @@ export default function BiWorkspace() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">Mon espace BI</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            Suivez vos demandes de tableaux de bord, consultez vos dashboards publiés et vos notifications.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {hasActive.current && (
-            <Badge variant="outline" className="gap-1.5 animate-pulse">
-              <Loader2 className="w-3 h-3 animate-spin" /> En cours
-            </Badge>
-          )}
-          <Button onClick={() => navigate("/dashboard/bi/requests/new")} className="gap-2">
-            <Plus className="w-4 h-4" /> Nouvelle demande
-          </Button>
-        </div>
-      </div>
+      <PageHeader title="Mes analyses" text="Envoyez les données de votre caisse et consultez vos tableaux de bord.">
+        <Button onClick={() => navigate("/dashboard/bi/requests/new")}><Plus />Nouvelle demande</Button>
+      </PageHeader>
 
       {error && <BIErrorState message={error} onRetry={loadRequests} />}
 
@@ -148,7 +137,7 @@ export default function BiWorkspace() {
             {requests.length > 0 && <Badge variant="secondary" className="ml-1">{requests.length}</Badge>}
           </TabsTrigger>
           <TabsTrigger value="dashboards" className="gap-1.5 px-2 sm:gap-2 sm:px-3">
-            <LayoutDashboard className="hidden w-4 h-4 sm:block" /> <span className="hidden sm:inline">Mes tableaux de bord</span><span className="sm:hidden">Tableaux</span>
+            <LayoutDashboard className="hidden w-4 h-4 sm:block" /> <span className="hidden sm:inline">Tableaux de bord</span><span className="sm:hidden">Tableaux</span>
           </TabsTrigger>
           <TabsTrigger value="notifications" className="gap-1.5 px-2 sm:gap-2 sm:px-3">
             <Bell className="hidden w-4 h-4 sm:block" /> Notifications
@@ -159,7 +148,7 @@ export default function BiWorkspace() {
         <TabsContent value="requests" className="space-y-4 mt-4">
           <div className="flex items-center justify-between">
             <div className="text-sm text-muted-foreground">
-              {requests.length} demande(s)
+              {requests.length > 1 ? `${requests.length} demandes` : `${requests.length} demande`}
             </div>
             <Button variant="outline" size="sm" onClick={loadRequests}>
               <RefreshCw className="w-3.5 h-3.5 mr-1" /> Actualiser
@@ -193,11 +182,6 @@ export default function BiWorkspace() {
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-medium">{request.businessName || request.businessType}</span>
                             <StatusBadge status={request.status} label={STATUS_LABELS[request.status] || request.status} />
-                            {isActiveStatus(request.status) && (
-                              <Badge variant="outline" className="gap-1.5 animate-pulse border-primary/30 text-primary">
-                                <Loader2 className="w-3 h-3 animate-spin" /> En cours
-                              </Badge>
-                            )}
                           </div>
                           <div className="flex items-center gap-2 mt-2">
                             <Progress value={progress} className="h-1.5 w-36" />

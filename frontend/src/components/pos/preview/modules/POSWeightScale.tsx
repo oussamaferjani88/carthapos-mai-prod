@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../ui/card';
-import { Button } from '../../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Scale, Check, X, TrendingUp } from 'lucide-react';
 
 // Ported from admin/src/components/pos/preview/modules/POSWeightScale.jsx

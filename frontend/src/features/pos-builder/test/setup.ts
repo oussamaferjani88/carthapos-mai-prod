@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 
 // The app's i18next instance, so `registerBuilderI18n()` finds a live instance the
 // way it does at startup.
+import i18next from 'i18next';
 import '@/i18n/config';
 import { registerBuilderI18n } from '../i18n/register';
 
@@ -20,3 +21,6 @@ import { registerBuilderI18n } from '../i18n/register';
  * and `shell/noRawKeyInRender.test.tsx` both look for.
  */
 registerBuilderI18n();
+
+// The app starts in French; the tests read its English texts unless they switch.
+void i18next.changeLanguage('en');

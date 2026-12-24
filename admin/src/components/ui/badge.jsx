@@ -18,13 +18,15 @@ const badgeVariants = cva(
         outline:
           "text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         success:
-          "border-transparent bg-green-50 text-green-700 [a&]:hover:bg-green-100",
+          "border-transparent bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300 [a&]:hover:bg-green-100",
         warning:
-          "border-transparent bg-amber-50 text-amber-700 [a&]:hover:bg-amber-100",
+          "border-transparent bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 [a&]:hover:bg-amber-100",
         info:
-          "border-transparent bg-blue-50 text-blue-700 [a&]:hover:bg-blue-100",
+          "border-transparent bg-sky-50 text-sky-800 dark:bg-sky-950 dark:text-sky-300 [a&]:hover:bg-blue-100",
+        danger:
+          "border-transparent bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
         neutral:
-          "border-transparent bg-gray-100 text-gray-600 [a&]:hover:bg-gray-200",
+          "border-transparent bg-muted text-muted-foreground",
       },
     },
     defaultVariants: {

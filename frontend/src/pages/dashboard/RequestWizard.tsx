@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check, Store, Send, UploadCloud, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/portal/PageHeader";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/portal/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
 import { biFetch, API_BASE_URL, businessTypeLabel, formatDate } from "@/lib/bi-client";
 import { authFetch } from "@/lib/auth";
@@ -49,7 +49,6 @@ export default function RequestWizard() {
   const [selectedLicenseId, setSelectedLicenseId] = useState("");
 
   const [zipFile, setZipFile] = useState<File | null>(null);
-  const [paymentRequired, setPaymentRequired] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -110,7 +109,7 @@ export default function RequestWizard() {
       formData.append("dashboardTemplate", selectedPos.sector || "restaurant");
       formData.append("businessName", selectedPos.businessName);
       formData.append("message", `Demande de tableau de bord pour ${selectedPos.businessName}.`);
-      formData.append("paymentRequired", String(paymentRequired));
+      formData.append("paymentRequired", "false");
       if (zipFile) formData.append("file", zipFile);
 
       const res = await biFetch("/bi-requests", { method: "POST", body: formData });
@@ -135,7 +134,7 @@ export default function RequestWizard() {
           <div
             className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-medium ${
               currentStep > step.id
-                ? "bg-green-500/10 border-green-500/30 text-green-600"
+                ? "bg-accent border-primary/30 text-accent-foreground"
                 : currentStep === step.id
                   ? "bg-primary text-primary-foreground border-primary"
                   : "text-muted-foreground border-border"
@@ -152,17 +151,8 @@ export default function RequestWizard() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard/bi")}>
-          <ArrowLeft className="w-4 h-4" /> Retour
-        </Button>
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">Nouvelle demande de tableau de bord</h1>
-          <p className="text-sm text-muted-foreground">
-            Choisissez votre POS, envoyez vos données et suivez la création de votre tableau de bord.
-          </p>
-        </div>
-      </div>
+      <Link to="/dashboard/bi" className="inline-flex items-center gap-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Mes analyses</Link>
+      <PageHeader title="Demander un tableau de bord" text="Choisissez votre caisse, puis envoyez les données qu'elle a exportées." />
 
       {stepIndicator}
 
@@ -172,7 +162,7 @@ export default function RequestWizard() {
 
           {currentStep === 1 && (
             <div className="space-y-3">
-              <div className="text-sm font-medium">Sélectionnez le POS concerné par la demande</div>
+              <div className="text-sm font-medium">De quelle caisse s'agit-il ?</div>
               {posLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {[1, 2, 3, 4].map((i) => (
@@ -181,7 +171,7 @@ export default function RequestWizard() {
                 </div>
               ) : posOptions.length === 0 ? (
                 <div className="text-sm text-muted-foreground">
-                  Aucun POS trouvé. Créez d'abord votre POS avant de faire une demande de tableau de bord.
+                  Vous n'avez pas encore de caisse. Créez-en une d'abord.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -203,7 +193,7 @@ export default function RequestWizard() {
                         <div className="min-w-0 flex-1">
                           <div className="font-medium truncate">{pos.businessName}</div>
                           <div className="text-sm text-muted-foreground">{businessTypeLabel(pos.sector)}</div>
-                          {pos.createdAt && <div className="text-xs text-muted-foreground mt-1">Créé le {formatDate(pos.createdAt)}</div>}
+                          {pos.createdAt && <div className="text-xs text-muted-foreground mt-1">Créée le {formatDate(pos.createdAt)}</div>}
                         </div>
                         {selectedLicenseId === pos.licenseId && (
                           <span className="mt-0.5 p-1 rounded-full bg-primary text-primary-foreground">
@@ -221,19 +211,14 @@ export default function RequestWizard() {
           {currentStep === 2 && (
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>Fichier de données (ZIP exporté depuis votre POS)</Label>
+                <Label htmlFor="zip">Fichier exporté par votre caisse (.zip)</Label>
                 <div className="flex items-center gap-3">
-                  <Input type="file" accept=".zip" onChange={(e) => setZipFile(e.target.files?.[0] || null)} />
+                  <Input id="zip" type="file" accept=".zip" onChange={(e) => setZipFile(e.target.files?.[0] || null)} />
                   {zipFile && <span className="text-xs text-muted-foreground shrink-0">{zipFile.name}</span>}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Utilisez la fonctionnalité d'export BI de votre POS pour générer le fichier ZIP.
+                  Dans votre caisse, ouvrez « Paramètres » puis l'export BI : elle crée ce fichier.
                 </p>
-              </div>
-              <Separator />
-              <div className="flex items-center gap-2">
-                <Checkbox id="payment" checked={paymentRequired} onCheckedChange={(v) => setPaymentRequired(v === true)} />
-                <Label htmlFor="payment">Cette demande nécessite un paiement (facturation spéciale)</Label>
               </div>
               <Separator />
               <div className="rounded-lg border border-border p-4 space-y-1 text-sm">
@@ -241,7 +226,7 @@ export default function RequestWizard() {
                 {selectedPos && (
                   <>
                     <div>
-                      POS : <span className="font-medium">{selectedPos.businessName}</span>
+                      Caisse : <span className="font-medium">{selectedPos.businessName}</span>
                     </div>
                     <div>
                       Activité : <span className="font-medium">{businessTypeLabel(selectedPos.sector)}</span>
@@ -254,7 +239,7 @@ export default function RequestWizard() {
               </div>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <UploadCloud className="w-4 h-4" />
-                Vous pourrez modifier ou ajouter votre fichier de données depuis la page de la demande.
+                Vous pourrez encore ajouter un fichier après l'envoi.
               </div>
             </div>
           )}
@@ -262,18 +247,17 @@ export default function RequestWizard() {
           <div className="flex items-center justify-between mt-8">
             <Button
               variant="outline"
-              size="sm"
-              onClick={() => (currentStep > 1 ? setCurrentStep((s) => s - 1) : navigate("/dashboard/bi"))}
+                            onClick={() => (currentStep > 1 ? setCurrentStep((s) => s - 1) : navigate("/dashboard/bi"))}
               disabled={submitting}
             >
               <ArrowLeft className="w-4 h-4 mr-1" /> {currentStep === 1 ? "Annuler" : "Précédent"}
             </Button>
             {currentStep < 2 ? (
-              <Button size="sm" onClick={() => setCurrentStep((s) => s + 1)} disabled={!canNext()}>
+              <Button onClick={() => setCurrentStep((s) => s + 1)} disabled={!canNext()}>
                 Suivant <ArrowRight className="w-4 h-4 ml-1" />
               </Button>
             ) : (
-              <Button size="sm" onClick={handleSubmit} disabled={submitting || !zipFile}>
+              <Button onClick={handleSubmit} disabled={submitting || !zipFile}>
                 {submitting ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-1 animate-spin" /> Envoi...

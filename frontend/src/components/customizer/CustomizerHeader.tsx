@@ -1,4 +1,4 @@
-import { Button } from '../ui/button';
+import { Button } from '@/components/portal/button';
 import { ArrowLeft, RotateCcw, Save, X, PanelLeftOpen } from 'lucide-react';
 
 interface CustomizerHeaderProps {

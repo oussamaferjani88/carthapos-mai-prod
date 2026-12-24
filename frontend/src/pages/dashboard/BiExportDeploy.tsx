@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Upload, FileArchive, RefreshCw, CheckCircle2, XCircle, Clock, AlertTriangle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/portal/input";
 import { biFetch, businessTypeLabel } from "@/lib/bi-client";
 import { getToken, authFetch } from "@/lib/auth";
 

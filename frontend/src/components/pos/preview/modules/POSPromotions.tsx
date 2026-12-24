@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '../../../ui/card';
-import { Button } from '../../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Tag, Percent, Gift, TrendingDown } from 'lucide-react';
 
 // Ported from admin/src/components/pos/preview/modules/POSPromotions.jsx —

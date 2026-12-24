@@ -1,25 +1,41 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Badge } from '../../components/ui/badge';
-import { Alert, AlertDescription } from '../../components/ui/alert';
 import { 
   Usb, 
   RefreshCw, 
   CheckCircle, 
   AlertCircle, 
   HardDrive,
-  FileText,
-  Download
+  FileText
 } from 'lucide-react';
 import { usbApi, licensesApi } from '../../lib/api';
+import { plural, sectorName } from '../../lib/labels';
+import PageHeader from '../../components/shared/PageHeader';
+import { askConfirm } from '../../components/shared/ask';
+import { EmptyList, matches, Pager, SearchBox, usePaged } from '../../components/shared/ListTools';
 import toast from 'react-hot-toast';
 
 export default function USBManager() {
   const [usbDrives, setUsbDrives] = useState([]);
   const [licenses, setLicenses] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
   const [verificationResults, setVerificationResults] = useState({});
+
+  const [query, setQuery] = useState('');
+  const [chosen, setChosen] = useState(null);
+  const filtered = useMemo(() => licenses.filter((l) => matches(query, [l.client?.name, l.licenseKey])), [licenses, query]);
+  const paged = usePaged(filtered, 10, query);
+
+  const write = async (drive) => {
+    const ok = await askConfirm(`Écrire la licence de ${chosen.client?.name} sur ${drive.label || drive.path} ?`, {
+      text: `Clé : ${drive.path}. Un fichier de licence déjà présent sur cette clé est remplacé.`,
+      confirm: 'Écrire',
+    });
+    if (ok) writeLicenseToUSB(drive.path, chosen);
+  };
 
   useEffect(() => {
     loadLicenses();
@@ -33,23 +49,27 @@ export default function USBManager() {
     } catch (error) {
       console.error('Error loading licenses:', error);
       toast.error('Erreur lors du chargement des licences');
+    } finally {
+      setListLoading(false);
     }
   };
 
-  const detectUSBDrives = async () => {
+  // The page says by itself what it found: a message only when somebody asked.
+  const detectUSBDrives = async (asked = false) => {
     try {
       setLoading(true);
       const response = await usbApi.getDrives();
       setUsbDrives(response.data.drives);
       
+      if (!asked) return;
       if (response.data.drives.length === 0) {
-        toast.error('Aucune clé USB détectée');
+        toast('Aucune clé USB trouvée');
       } else {
-        toast.success(`${response.data.drives.length} clé(s) USB détectée(s)`);
+        toast.success(`${plural(response.data.drives.length, 'clé USB', 'clés USB')}`);
       }
     } catch (error) {
       console.error('Error detecting USB drives:', error);
-      toast.error('Erreur lors de la détection des clés USB');
+      if (asked) toast.error('Les clés USB n\'ont pas pu être lues');
     } finally {
       setLoading(false);
     }
@@ -83,7 +103,6 @@ export default function USBManager() {
     try {
       // Générer le fichier de licence
       const licenseFileResponse = await licensesApi.generateFile(license.id);
-      console.log("License file response:", licenseFileResponse.data); // Debug log
       
       // Écrire sur la clé USB
       await usbApi.writeLicense({
@@ -123,49 +142,39 @@ export default function USBManager() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Gestion USB</h1>
-          <p className="text-muted-foreground">
-            Gérez les clés USB et les fichiers de licence
-          </p>
-        </div>
-        <Button onClick={detectUSBDrives} disabled={loading}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-          Détecter les clés USB
-        </Button>
-      </div>
-
-      <Alert>
-        <Usb className="h-4 w-4" />
-        <AlertDescription>
-          Branchez une clé USB et cliquez sur "Détecter les clés USB" pour commencer. 
-          Vous pourrez ensuite écrire des fichiers de licence ou vérifier les licences existantes.
-        </AlertDescription>
-      </Alert>
+      <PageHeader
+        title="Clés USB"
+        description="Écrire le fichier de licence d'un client sur une clé, ou voir ce qu'une clé contient."
+        actions={
+          <Button onClick={() => detectUSBDrives(true)} disabled={loading}>
+            <RefreshCw className={loading ? 'animate-spin' : ''} />
+            Chercher les clés
+          </Button>
+        }
+      />
 
       {/* Liste des clés USB */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
             <HardDrive className="mr-2 h-5 w-5" />
-            Clés USB détectées ({usbDrives.length})
+            Clés branchées
           </CardTitle>
           <CardDescription>
-            Clés USB disponibles sur le système
+            Sur le PC où tourne le serveur
           </CardDescription>
         </CardHeader>
         <CardContent>
           {usbDrives.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Usb className="mx-auto h-12 w-12 mb-4" />
-              <h3 className="text-lg font-medium mb-2">Aucune clé USB détectée</h3>
+              <h3 className="text-lg font-medium mb-2">Aucune clé USB branchée</h3>
               <p className="mb-4">
-                Branchez une clé USB et cliquez sur "Détecter les clés USB"
+                Branchez une clé sur ce PC, puis cherchez à nouveau.
               </p>
-              <Button variant="outline" onClick={detectUSBDrives} disabled={loading}>
+              <Button variant="outline" onClick={() => detectUSBDrives(true)} disabled={loading}>
                 <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                Détecter maintenant
+                Chercher à nouveau
               </Button>
             </div>
           ) : (
@@ -174,7 +183,7 @@ export default function USBManager() {
                 <div key={index} className="p-4 border rounded-lg">
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center space-x-3">
-                      <Usb className="h-5 w-5 text-blue-600" />
+                      <Usb className="h-5 w-5 text-primary" />
                       <div>
                         <h3 className="font-medium">{drive.label}</h3>
                         <p className="text-sm text-muted-foreground">{drive.path}</p>
@@ -188,42 +197,24 @@ export default function USBManager() {
                     </div>
                   </div>
                   
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center space-x-2">
                       {getVerificationBadge(drive.path)}
                     </div>
                     
-                    <div className="flex space-x-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => verifyLicenseOnUSB(drive.path)}
                       >
                         <FileText className="mr-2 h-4 w-4" />
-                        Vérifier licence
+                        Voir ce qu'elle contient
                       </Button>
                       
-                      {licenses.length > 0 && (
-                        <select
-                          className="px-3 py-1 border rounded text-sm"
-                          onChange={(e) => {
-                            if (e.target.value) {
-                              const license = licenses.find(l => l.id === e.target.value);
-                              if (license) {
-                                writeLicenseToUSB(drive.path, license);
-                              }
-                            }
-                          }}
-                          defaultValue=""
-                        >
-                          <option value="">Écrire une licence...</option>
-                          {licenses.map((license) => (
-                            <option key={license.id} value={license.id}>
-                              {license.licenseKey} - {license.client.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                      <Button size="sm" disabled={!chosen} onClick={() => write(drive)}>
+                        Écrire la licence choisie
+                      </Button>
                     </div>
                   </div>
                   
@@ -233,7 +224,7 @@ export default function USBManager() {
                       {verificationResults[drive.path].status === 'found' ? (
                         <div>
                           <p className="text-sm font-medium text-green-700 mb-1">
-                            ✅ Fichier de licence trouvé
+                            Fichier de licence trouvé
                           </p>
                           <p className="text-xs text-muted-foreground">
                             Chemin: {verificationResults[drive.path].path}
@@ -242,7 +233,7 @@ export default function USBManager() {
                       ) : (
                         <div>
                           <p className="text-sm font-medium text-orange-700 mb-1">
-                            ⚠️ {verificationResults[drive.path].error}
+                            {verificationResults[drive.path].error}
                           </p>
                         </div>
                       )}
@@ -255,41 +246,32 @@ export default function USBManager() {
         </CardContent>
       </Card>
 
-      {/* Liste des licences disponibles */}
-      {licenses.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <FileText className="mr-2 h-5 w-5" />
-              Licences disponibles ({licenses.length})
-            </CardTitle>
-            <CardDescription>
-              Licences pouvant être écrites sur une clé USB
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {licenses.map((license) => (
-                <div key={license.id} className="p-3 border rounded-lg">
-                  <div className="flex items-center justify-between mb-2">
-                    <h3 className="font-medium text-sm">{license.client.name}</h3>
-                    <Badge variant={license.isActive ? "default" : "secondary"}>
-                      {license.isActive ? "Active" : "Inactive"}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground mb-2">
-                    {license.licenseKey}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {license.sector} • {license.licenseType === 'LIFETIME' ? 'À vie' : 'Abonnement'}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="space-y-3 border-b p-5">
+          <h2 className="font-semibold">Licence à écrire</h2>
+          <SearchBox value={query} onChange={setQuery} placeholder="Client ou clé de licence" />
+        </div>
+        {filtered.length === 0 ? (
+          <EmptyList icon={FileText} title={listLoading ? 'Chargement…' : 'Aucune licence ne correspond'} />
+        ) : (
+          <ul className="divide-y" role="radiogroup" aria-label="Licence à écrire">
+            {paged.rows.map((license) => (
+              <li key={license.id}>
+                <label className={`flex cursor-pointer items-center gap-3 px-5 py-3 ${chosen?.id === license.id ? 'bg-accent' : 'hover:bg-muted/40'}`}>
+                  <input type="radio" name="license" className="size-4 accent-[var(--primary)]" checked={chosen?.id === license.id} onChange={() => setChosen(license)} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{license.client?.name || '—'}</span>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">{license.licenseKey}</span>
+                  </span>
+                  <span className="hidden text-sm text-muted-foreground sm:block">{sectorName(license.sector)}</span>
+                  <Badge variant={license.isActive ? 'success' : 'neutral'}>{license.isActive ? 'Active' : 'Inactive'}</Badge>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {filtered.length > 0 && <div className="border-t px-5 py-3"><Pager {...paged} size={10} onPage={paged.setPage} label="licences" /></div>}
+      </Card>
     </div>
   );
 }
-

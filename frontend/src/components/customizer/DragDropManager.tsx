@@ -1,5 +1,5 @@
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
-import { Button } from '../ui/button';
+import { Button } from '@/components/portal/button';
 import { MousePointer, Move } from 'lucide-react';
 
 interface DragDropManagerProps {

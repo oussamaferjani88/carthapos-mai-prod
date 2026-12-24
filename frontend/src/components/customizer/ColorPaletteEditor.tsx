@@ -1,5 +1,5 @@
 import { Label } from '../ui/label';
-import { Input } from '../ui/input';
+import { Input } from '@/components/portal/input';
 
 interface ColorPaletteEditorProps {
   formData: any;

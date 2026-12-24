@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "../components/ui/button";
 import {
   Card,
@@ -40,6 +40,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
+import { useSearchParams } from "react-router-dom";
+import { cn } from "../lib/utils";
+import { categoryName, plural, sectorName } from "../lib/labels";
+import { askConfirm, askText } from "../components/shared/ask";
+import { EmptyList, matches, Pager, SearchBox, usePaged } from "../components/shared/ListTools";
 import PageHeader from "../components/shared/PageHeader";
 import { licensesApi } from "../lib/api";
 import toast from "react-hot-toast";
@@ -57,10 +62,26 @@ const STATUS_META = {
 };
 
 const BINDING_LABELS = {
-  MACHINE: "Machine",
-  USB: "USB",
-  HYBRID: "Hybride",
+  MACHINE: "Un PC",
+  USB: "Une clé USB",
+  HYBRID: "PC et clé USB",
 };
+
+const HISTORY = {
+  ACTIVATE: "Activation",
+  ACTIVATED: "Activation",
+  DEACTIVATE: "Désactivation",
+  TRANSFER: "Transfert",
+  RESET: "Appareil libéré",
+  RESET_BINDING: "Appareil libéré",
+  SUSPEND: "Suspension",
+  RESUME: "Reprise",
+  REVOKE: "Révocation",
+  RENEW: "Renouvellement",
+  EXTEND: "Prolongation",
+};
+
+const SELECT = "h-9 min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm max-lg:h-11 sm:flex-none";
 
 const STATUS_TO_LABEL = {
   CREATED: "Créée",
@@ -150,7 +171,7 @@ export default function Licenses() {
         renew: () => licensesApi.renew(license.id, payload),
         extend: () => licensesApi.extend(license.id, payload),
         transfer: () => licensesApi.transfer(license.id, payload),
-        resetBinding: () => licensesApi.resetBinding(license.id, payload),
+        resetAppareil : () => licensesApi.resetBinding(license.id, payload),
         regenerate: () => licensesApi.regenerate(license.id),
         deactivate: () => licensesApi.deactivate(license.id, payload),
       };
@@ -181,17 +202,36 @@ export default function Licenses() {
     }
   };
 
-  const confirmAction = (license, action, message, payload = {}) => {
-    if (window.confirm(message)) {
+  const confirmAction = async (license, action, message, payload = {}) => {
+    if (await askConfirm(message, { danger: action === "revoke" })) {
       handleLifecycle(license, action, payload);
     }
   };
 
-  const promptAndRun = (license, action, message, payloadBuilder) => {
-    const value = window.prompt(message);
-    if (value === null || value === "") return;
+  const promptAndRun = async (license, action, message, payloadBuilder, options) => {
+    const value = await askText(message, options);
+    if (!value) return;
     handleLifecycle(license, action, payloadBuilder(value));
   };
+
+  const [params, setParams] = useSearchParams();
+  const query = params.get("q") || "";
+  const setQuery = (value) => setParams(value ? { q: value } : {}, { replace: true });
+  const [status, setStatus] = useState("");
+  const [sector, setSector] = useState("");
+  const statuses = useMemo(() => [...new Set(licenses.map((l) => l.status).filter(Boolean))], [licenses]);
+  const sectors = useMemo(() => [...new Set(licenses.map((l) => sectorName(l.sector)))].sort(), [licenses]);
+  const filtered = useMemo(
+    () =>
+      licenses.filter(
+        (l) =>
+          (!status || l.status === status) &&
+          (!sector || sectorName(l.sector) === sector) &&
+          matches(query, [l.client?.name, l.client?.email, l.licenseKey, l.configuration?.businessName]),
+      ),
+    [licenses, query, status, sector],
+  );
+  const paged = usePaged(filtered, 25, `${query}|${status}|${sector}`);
 
   const isDestructive = (status) =>
     ["REVOKED", "REPLACED", "EXPIRED"].includes(status);
@@ -223,38 +263,21 @@ export default function Licenses() {
     }
   };
 
-  const getBindingBadge = (bindingType) => {
-    const variant = bindingType === "USB" || bindingType === "HYBRID" ? "warning" : "secondary";
-    return (
-      <Badge variant={variant}>
-        {BINDING_LABELS[bindingType] || bindingType || "Machine"}
-      </Badge>
-    );
-  };
-
   if (loading) {
     return (
       <div className="space-y-5">
         <PageHeader
           title="Licences"
-          description="Gérez les licences POS de vos clients"
+          description="Chaque caisse a sa licence. Cherchez un client ou une clé, puis ouvrez la ligne pour le détail."
         />
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {[...Array(6)].map((_, i) => (
-            <Card key={i} className="animate-pulse">
-              <CardHeader>
-                <div className="h-4 bg-muted rounded w-3/4"></div>
-                <div className="h-3 bg-muted rounded w-1/2"></div>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="h-3 bg-muted rounded"></div>
-                  <div className="h-3 bg-muted rounded w-2/3"></div>
-                </div>
-              </CardContent>
-            </Card>
+        <Card className="divide-y py-0">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="flex animate-pulse items-center gap-4 px-5 py-4">
+              <div className="h-4 w-1/3 rounded bg-muted" />
+              <div className="h-4 w-1/5 rounded bg-muted" />
+            </div>
           ))}
-        </div>
+        </Card>
       </div>
     );
   }
@@ -263,41 +286,51 @@ export default function Licenses() {
     <div className="space-y-5">
       <PageHeader
         title="Licences"
-        description="Gérez les licences POS de vos clients"
+        description="Chaque caisse a sa licence. Cherchez un client ou une clé, puis ouvrez la ligne pour le détail."
       />
 
-      {licenses.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <FileText className="mx-auto mb-4 h-10 w-10 text-muted-foreground" />
-            <h3 className="mb-2 text-base font-medium">Aucune licence</h3>
-            <p className="text-sm text-muted-foreground">
-              Les licences créées apparaîtront ici
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {licenses.map((license) => (
-            <Card
-              key={license.id}
-              className={`transition-colors hover:bg-accent/30 ${isDestructive(license.status) ? "opacity-70" : ""}`}
-            >
-              <CardHeader className="flex flex-row items-start justify-between">
-                <div className="flex-1">
-                  <CardTitle className="flex items-center gap-2">
-                    <span className="grid size-7 place-items-center rounded-md bg-muted text-xs font-semibold uppercase text-muted-foreground">
-                      {license.sector ? license.sector.charAt(0) : "P"}
-                    </span>
-                    {license.client.name}
-                  </CardTitle>
-                  <CardDescription className="mt-1 font-mono text-xs">
-                    {license.licenseKey}
-                  </CardDescription>
-                </div>
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex flex-wrap items-center gap-2 border-b p-4">
+          <SearchBox value={query} onChange={setQuery} placeholder="Client, e-mail ou clé de licence" />
+          <select aria-label="Statut" className={SELECT} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Tous les statuts</option>
+            {statuses.map((id) => <option key={id} value={id}>{STATUS_META[id]?.label || id}</option>)}
+          </select>
+          <select aria-label="Activité" className={SELECT} value={sector} onChange={(e) => setSector(e.target.value)}>
+            <option value="">Toutes les activités</option>
+            {sectors.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+
+        {licenses.length === 0 ? (
+          <EmptyList icon={FileText} title="Aucune licence" text="Une licence apparaît ici dès qu'une caisse est créée." />
+        ) : filtered.length === 0 ? (
+          <EmptyList icon={FileText} title="Aucune licence ne correspond" text="Changez la recherche ou les filtres." />
+        ) : (
+          <ul className="divide-y">
+            {paged.rows.map((license) => (
+              <li key={license.id} className={cn("flex items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-5", isDestructive(license.status) && "opacity-70")}>
+                <button type="button" onClick={() => handleViewDetails(license)} className="grid min-w-0 flex-1 gap-x-4 gap-y-1 text-left md:grid-cols-[minmax(0,2fr)_minmax(0,1.3fr)_minmax(0,1.2fr)_7rem] md:items-center">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{license.client?.name || "—"}</span>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">{license.licenseKey}</span>
+                  </span>
+                  <span className="min-w-0 text-sm">
+                    <span className="block truncate">{sectorName(license.sector)}</span>
+                    <span className="block text-xs text-muted-foreground">{plural(license.modules?.length, "module")}</span>
+                  </span>
+                  <span className="min-w-0 text-sm">
+                    <span className="block truncate">{BINDING_LABELS[license.bindingType] || "Un PC"}</span>
+                    <span className="block text-xs text-muted-foreground">{license.activationCount ? plural(license.activationCount, "activation") : "Pas encore activée"}</span>
+                  </span>
+                  <span className="flex items-center gap-2 md:block">
+                    {getLicenseStatusBadge(license)}
+                    <span className="text-xs text-muted-foreground md:mt-1 md:block">{new Date(license.createdAt).toLocaleDateString("fr-FR")}</span>
+                  </span>
+                </button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" disabled={busyLicenseId === license.id}>
+                    <Button variant="ghost" size="icon" aria-label={`Actions pour la licence de ${license.client?.name}`} disabled={busyLicenseId === license.id}>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -313,14 +346,14 @@ export default function Licenses() {
                       onClick={() => handleGenerateLicenseFile(license)}
                     >
                       <Download className="mr-2 h-4 w-4" />
-                      Télécharger licence
+                      Télécharger le fichier de licence
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={() => handleLifecycle(license, "regenerate")}
                     >
                       <RefreshCw className="mr-2 h-4 w-4" />
-                      Re-signer le fichier
+                      Signer à nouveau le fichier
                     </DropdownMenuItem>
                     {license.status === "SUSPENDED" ? (
                       <DropdownMenuItem
@@ -345,8 +378,9 @@ export default function Licenses() {
                             promptAndRun(
                               license,
                               "renew",
-                              "Nouvelle date d'expiration (AAAA-MM-JJ):",
+                              "Nouvelle date d'expiration",
                               (v) => ({ expirationDate: v }),
+                              { type: "date" },
                             )
                           }
                         >
@@ -358,8 +392,9 @@ export default function Licenses() {
                             promptAndRun(
                               license,
                               "extend",
-                              "Nombre de jours à ajouter:",
+                              "Nombre de jours à ajouter",
                               (v) => ({ days: parseInt(v, 10) }),
+                              { type: "number", min: 1 },
                             )
                           }
                         >
@@ -373,25 +408,25 @@ export default function Licenses() {
                         promptAndRun(
                           license,
                           "transfer",
-                          "Nouvelle empreinte machine (ou vide pour USB uniquement):",
+                          "Empreinte du nouveau PC",
                           (v) => ({ machineFingerprint: v || undefined }),
                         )
                       }
                     >
                       <Repeat className="mr-2 h-4 w-4" />
-                      Transférer
+                      Transférer vers un autre PC
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() =>
                         confirmAction(
                           license,
                           "resetBinding",
-                          "Réinitialiser le binding machine/USB ?",
+                          "Libérer l'appareil de cette licence ? Elle pourra être activée sur un autre PC.",
                         )
                       }
                     >
                       <KeyRound className="mr-2 h-4 w-4" />
-                      Réinitialiser le binding
+                      Libérer l'appareil
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -410,70 +445,12 @@ export default function Licenses() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Statut</span>
-                    {getLicenseStatusBadge(license)}
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Binding</span>
-                    <div className="flex items-center gap-2">
-                      {getBindingBadge(license.bindingType)}
-                      <span className="text-xs text-muted-foreground">
-                        {license.activationCount || 0} activation(s)
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Secteur</span>
-                    <span className="text-sm font-medium capitalize">
-                      {license.sector}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Modules</span>
-                    <Badge variant="outline">
-                      {license.modules?.length || 0} modules
-                    </Badge>
-                  </div>
-
-                  {license.expirationDate && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">
-                        Expiration
-                      </span>
-                      <span className="text-sm">
-                        {new Date(license.expirationDate).toLocaleDateString("fr-FR")}
-                      </span>
-                    </div>
-                  )}
-
-                  {license.machineFingerprint && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">
-                        Empreinte machine
-                      </span>
-                      <span className="font-mono text-xs truncate max-w-[50%]">
-                        {license.machineFingerprint}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="text-xs text-muted-foreground">
-                    Créée le{" "}
-                    {new Date(license.createdAt).toLocaleDateString("fr-FR")}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {filtered.length > 0 && <div className="border-t px-5 py-3"><Pager {...paged} onPage={paged.setPage} label="licences" /></div>}
+      </Card>
 
       {/* Dialog des détails de licence */}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
@@ -488,7 +465,7 @@ export default function Licenses() {
           {selectedLicense && (
             <div className="space-y-4">
               {/* Informations générales */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <h3 className="font-medium mb-2 flex items-center">
                     <User className="mr-2 h-4 w-4" />
@@ -529,10 +506,10 @@ export default function Licenses() {
                     </p>
                     <p>
                       <span className="font-medium">Secteur:</span>{" "}
-                      {selectedLicense.sector}
+                      {sectorName(selectedLicense.sector)}
                     </p>
                     <p>
-                      <span className="font-medium">Binding:</span>{" "}
+                      <span className="font-medium">Appareil :</span>{" "}
                       {BINDING_LABELS[selectedLicense.bindingType] ||
                         selectedLicense.bindingType}
                     </p>
@@ -639,7 +616,7 @@ export default function Licenses() {
                   <Package className="mr-2 h-4 w-4" />
                   Modules activés ({selectedLicense.modules?.length || 0})
                 </h3>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {selectedLicense.modules?.map((licenseModule) => (
                     <div
                       key={licenseModule.id}
@@ -650,12 +627,12 @@ export default function Licenses() {
                           {licenseModule.module.displayName}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {licenseModule.module.category}
+                          {categoryName(licenseModule.module.category)}
                         </p>
                       </div>
                       {licenseModule.module.isCore && (
                         <Badge variant="neutral" className="text-xs">
-                          Core
+                          Obligatoire
                         </Badge>
                       )}
                     </div>
@@ -687,7 +664,7 @@ export default function Licenses() {
                               className="flex items-center justify-between text-xs border rounded px-2 py-1"
                             >
                               <span className="font-medium">
-                                {entry.action}
+                                {HISTORY[entry.action] || entry.action}
                               </span>
                               <span className="text-muted-foreground">
                                 {new Date(entry.performedAt).toLocaleString("fr-FR")}
@@ -719,7 +696,7 @@ export default function Licenses() {
                                   variant={entry.isValid ? "success" : "danger"}
                                   className="mr-2"
                                 >
-                                  {entry.isValid ? "OK" : "KO"}
+                                  {entry.isValid ? "Acceptée" : "Refusée"}
                                 </Badge>
                                 {entry.reason || "Validé"}
                               </span>
@@ -748,7 +725,7 @@ export default function Licenses() {
                               className="flex items-center justify-between text-xs border rounded px-2 py-1"
                             >
                               <span className="font-medium">
-                                {entry.action || "TRANSFER"}
+                                {entry.action || "Transfert"}
                               </span>
                               <span className="text-muted-foreground">
                                 {new Date(entry.authorizedAt).toLocaleString("fr-FR")}
@@ -778,7 +755,7 @@ export default function Licenses() {
                   onClick={() => handleGenerateLicenseFile(selectedLicense)}
                 >
                   <Download className="mr-2 h-4 w-4" />
-                  Télécharger licence
+                  Télécharger le fichier de licence
                 </Button>
               </div>
             </div>

@@ -21,18 +21,9 @@ import {
 } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
+import { dashboardStatusLabel } from "../lib/bi-labels";
+import { sectorName } from "../lib/labels";
 import api from "../lib/api";
-
-const BUSINESS_TYPE_LABELS = {
-  restaurant: "Restaurant",
-  "fast-food": "Fast-food",
-  cafe: "Café",
-  bakery: "Boulangerie",
-  retail: "Commerce de détail",
-  pharmacy: "Pharmacie",
-  salon: "Salon de beauté",
-  hotel: "Hôtel",
-};
 
 export default function AdminDashboardAssign() {
   const { dashboardId } = useParams();
@@ -154,7 +145,7 @@ export default function AdminDashboardAssign() {
     setPublishing(true);
     try {
       await api.post(`/bi/dashboards/${dashboardId}/publish`);
-      toast.success("Dashboard publié.");
+      toast.success("Tableau de bord publié.");
       navigate(`/bi-dashboard/${dashboardId}`);
     } catch (err) {
       setError(err.response?.data?.error || err.message);
@@ -197,22 +188,19 @@ export default function AdminDashboardAssign() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-xl font-bold tracking-tight">
-              Provisionner le dashboard client
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Préparer le tableau du client
             </h1>
             {dashboard && (
               <p className="text-sm text-muted-foreground">
                 {dashboard.name} ·{" "}
-                {BUSINESS_TYPE_LABELS[dashboard.businessType] ||
-                  dashboard.businessType}{" "}
-                ·{" "}
                 <Badge
                   variant={
                     dashboard.status === "PUBLISHED" ? "default" : "secondary"
                   }
                   className="text-[10px]"
                 >
-                  {dashboard.status}
+                  {dashboardStatusLabel(dashboard.status)}
                 </Badge>
                 {dashboard.metabaseDashboardId && (
                   <span className="ml-2">
@@ -238,38 +226,33 @@ export default function AdminDashboardAssign() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <LayoutDashboard className="h-5 w-5 text-primary" /> Type de
-              commerce et modèle maître
+              <LayoutDashboard className="h-5 w-5 text-primary" /> Modèle à copier
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-5">
             <p className="text-xs text-muted-foreground">
-              Choisissez la collection « type de commerce » (ex. Restaurant),
-              puis le dashboard maître qu'elle contient. Le dashboard client est
-              créé dans une collection dédiée <em>sous</em> cette collection et
-              lié aux données du client.
+              Choisissez l'activité, puis le modèle. Le client reçoit sa propre
+              copie, qui ne montre que ses données.
             </p>
 
             {/* Step 1: business-type collection */}
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">
-                1 · Collection type de commerce
+              <p className="text-sm font-medium mb-1.5">
+                1. Activité
               </p>
               {loadingCollections ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Chargement des
-                  collections...
+                  <Loader2 className="h-4 w-4 animate-spin" /> Chargement…
                 </div>
               ) : businessCollections.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Aucune collection type de commerce détectée. Vérifiez la
-                  configuration Metabase.
+                  Aucun modèle trouvé dans Metabase. Vérifiez qu'il est démarré.
                 </p>
               ) : (
                 <div className="space-y-3">
                   {matchingCollection && (
                     <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">
+                      <p className="text-sm font-medium mb-1.5">
                         Recommandé
                       </p>
                       <CollectionRow
@@ -284,8 +267,8 @@ export default function AdminDashboardAssign() {
                   )}
                   {otherCollections.length > 0 && (
                     <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">
-                        Autres types de commerce
+                      <p className="text-sm font-medium mb-1.5">
+                        Autres activités
                       </p>
                       {otherCollections.map((c) => (
                         <CollectionRow
@@ -305,26 +288,22 @@ export default function AdminDashboardAssign() {
 
             {/* Step 2: master dashboard */}
             <div>
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1.5">
-                2 · Dashboard maître dans «{" "}
-                {selectedCollection?.collectionName || "—"} »
+              <p className="text-sm font-medium mb-1.5">
+                2. Modèle
               </p>
               {!selectedCollection ? (
                 <p className="text-xs text-muted-foreground">
-                  Sélectionnez d'abord une collection type de commerce.
+                  Choisissez d'abord une activité.
                 </p>
               ) : loadingMasters ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Chargement des
-                  dashboards...
+                  <Loader2 className="h-4 w-4 animate-spin" /> Chargement…
                 </div>
               ) : masterDashboards.length === 0 ? (
                 <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-700">
                   <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>
-                    No master dashboard template is configured for this business
-                    type. Aucun dashboard n'est présent dans la collection «{" "}
-                    {selectedCollection.collectionName} ».
+                    Il n'y a pas encore de modèle pour cette activité.
                   </span>
                 </div>
               ) : (
@@ -367,7 +346,7 @@ export default function AdminDashboardAssign() {
               ) : (
                 <Copy className="h-4 w-4" />
               )}
-              Créer / mettre à jour le dashboard client
+              Préparer le tableau
             </Button>
           </CardContent>
         </Card>
@@ -393,27 +372,26 @@ export default function AdminDashboardAssign() {
                 </div>
                 <div>
                   {provisionResult.provisioning?.reused
-                    ? "Instance existante réutilisée (idempotent)."
-                    : `${provisionResult.provisioning?.cardCount} cartes liées aux données client.`}
+                    ? "Le client avait déjà ce tableau : il est mis à jour."
+                    : `${provisionResult.provisioning?.cardCount} graphiques reliés aux données du client.`}
                 </div>
               </div>
             )}
             {preview ? (
               <iframe
                 src={preview}
-                title="Aperçu du dashboard client"
+                title="Aperçu du tableau de bord client"
                 className="w-full h-80 rounded-lg border bg-muted"
                 frameBorder="0"
               />
             ) : (
               <div className="flex items-center justify-center h-80 rounded-lg border border-dashed text-sm text-muted-foreground">
-                Cliquez sur « Créer / mettre à jour le dashboard client » pour
-                générer et prévisualiser.
+                Choisissez un modèle, puis « Préparer le tableau ».
               </div>
             )}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-muted-foreground">
-                Aperçu admin uniquement — non visible par le client.
+                Le client ne le voit qu'une fois publié.
               </span>
               <div className="flex gap-2">
                 {(provisionResult?.provisioning?.metabaseDashboardId ||
@@ -468,20 +446,17 @@ function CollectionRow({ c, selected, onSelect }) {
       }`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">{c.collectionName}</span>
+        <span className="text-sm font-medium">{sectorName(c.businessType)}</span>
         <div className="flex gap-1">
           {c.hasMaster ? (
             <Badge variant="secondary" className="text-[10px]">
-              Maître dispo
+              Modèle prêt
             </Badge>
           ) : (
             <Badge variant="outline" className="text-[10px] text-amber-600">
-              Aucun maître
+              Pas de modèle
             </Badge>
           )}
-          <Badge variant="secondary" className="text-[10px]">
-            {BUSINESS_TYPE_LABELS[c.businessType] || c.businessType}
-          </Badge>
         </div>
       </div>
       <div className="text-xs text-muted-foreground mt-0.5">

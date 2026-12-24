@@ -1,15 +1,13 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/portal/button";
+import { Input } from "@/components/portal/input";
 import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Eye, EyeOff, Lock, Mail, User, Building, Store, Users, Phone, MapPin, Hash, ArrowLeft } from "lucide-react";
-import AuthSkeleton from "@/components/skeletons/AuthSkeleton";
-import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { Eye, EyeOff, Lock, Mail, User, Building, Store, Users, Phone, MapPin, Hash } from "lucide-react";
+import AuthShell from "@/components/AuthShell";
 import { PASSWORD_MIN_LENGTH, apiRegister, apiGetInvite, apiAcceptInvite, authErrorText, clearAccessModeIdentity } from "@/lib/auth";
 import { SIGNUP_ACTIVITIES, rememberSignupSector } from "@/lib/signupSector";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,7 +20,6 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
-  const [isPageLoading, setIsPageLoading] = useState(true);
   const [accountType, setAccountType] = useState<"normal" | "business" | "reseller">("normal");
   const [formData, setFormData] = useState({
     fullName: "",
@@ -40,11 +37,6 @@ const Register = () => {
     resellerPhone: "",
   });
 
-  useEffect(() => {
-    const timer = setTimeout(() => setIsPageLoading(false), 500);
-    return () => clearTimeout(timer);
-  }, []);
-
   // ?invite=<token>: the account of a client created by CarthaPOS. Its e-mail is fixed.
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get("invite");
@@ -61,10 +53,6 @@ const Register = () => {
       .catch((e) => setError(authErrorText(t, e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inviteToken]);
-
-  if (isPageLoading) {
-    return <AuthSkeleton />;
-  }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({
@@ -96,20 +84,6 @@ const Register = () => {
       return false;
     }
     return true;
-  };
-
-  // Get gradient colors based on account type
-  const getGradientColors = () => {
-    switch(accountType) {
-      case "normal":
-        return "from-blue-400 via-purple-400 to-pink-400"; // Blue/Purple/Pink
-      case "business":
-        return "from-orange-400 via-amber-400 to-yellow-400"; // Orange/Amber (from screenshot)
-      case "reseller":
-        return "from-green-400 via-emerald-400 to-teal-400"; // Green/Teal
-      default:
-        return "from-blue-400 via-purple-400 to-pink-400";
-    }
   };
 
   // Get tagline based on account type
@@ -178,59 +152,11 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background relative overflow-hidden">
-      {/* Back to Home Button */}
-      <Link 
-        to="/" 
-        className="absolute top-6 left-6 z-20 flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-foreground transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        {t("auth.backToHome")}
-      </Link>
-
-      {/* Language Switcher */}
-      <div className="absolute top-6 right-6 z-20">
-        <LanguageSwitcher />
-      </div>
-
-      {/* Content */}
-      <div className="relative z-10 min-h-screen flex items-center justify-center p-4">
-        <Card className="w-full max-w-7xl shadow-2xl overflow-hidden">
-          <div className="grid md:grid-cols-[45%_55%] md:min-h-[800px]">
-            {/* Left Side - Dynamic Gradient */}
-            <div className={`relative hidden md:flex p-12 flex-col justify-between bg-gradient-to-br ${getGradientColors()} transition-all duration-700 ease-in-out`}>
-              <div>
-                <div className="flex items-center gap-2 text-black/80 mb-8">
-                  <Building className="w-6 h-6" />
-                  <span className="text-xl font-bold">CarthaPos</span>
-                </div>
-              </div>
-
-              <div className="space-y-6">
-                <p className="text-sm text-black/70 uppercase tracking-wider">{t("auth.youCan")}</p>
-                <h1 className="text-4xl md:text-5xl font-bold text-black leading-tight">
-                  {getTagline()}
-                </h1>
-              </div>
-
-              {/* Decorative circles */}
-              <div className="absolute top-1/4 right-8 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-              <div className="absolute bottom-1/4 left-8 w-48 h-48 bg-white/10 rounded-full blur-3xl"></div>
-            </div>
-
-            {/* Right Side - Form */}
-            <div className="px-5 pb-10 pt-16 md:p-16 md:overflow-y-auto md:max-h-[800px]">
-              <div className="mb-8 text-center">
-                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 mb-4">
-                  <User className="w-6 h-6 text-primary" />
-                </div>
-                <h2 className="text-3xl font-bold mb-2">{t("auth.registerTitle")}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {t("auth.accountCreation")}
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-6">
+    <AuthShell back="/" backLabel={t("auth.backToHome")} headline={getTagline()}>
+      <h1 className="text-2xl font-bold sm:text-3xl">{t("auth.registerTitle")}</h1>
+      <p className="mt-2 text-muted-foreground">{t("auth.accountCreation")}</p>
+      <div className="mt-7">
+        <form onSubmit={handleSubmit} className="space-y-6">
                 {error && (
                   <Alert variant="destructive">
                     <AlertDescription>{error}</AlertDescription>
@@ -239,14 +165,14 @@ const Register = () => {
                 
                 {/* Account Type Selection - Tab Style */}
                 <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 p-1 bg-accent rounded-lg">
+                  <div className="grid grid-cols-3 gap-2 p-1 bg-muted rounded-lg">
                     <button
                       type="button"
                       onClick={() => setAccountType("normal")}
                       className={`min-w-0 py-3 px-1 sm:px-4 rounded-md text-xs sm:text-sm font-medium transition-all ${
                         accountType === "normal"
-                          ? "bg-background shadow-sm"
-                          : "hover:bg-background/50"
+                          ? "bg-card text-primary shadow-sm"
+                          : "text-muted-foreground hover:bg-card/60"
                       }`}
                     >
                       <User className="w-4 h-4 mx-auto mb-1" />
@@ -257,8 +183,8 @@ const Register = () => {
                       onClick={() => setAccountType("business")}
                       className={`min-w-0 py-3 px-1 sm:px-4 rounded-md text-xs sm:text-sm font-medium transition-all ${
                         accountType === "business"
-                          ? "bg-background shadow-sm"
-                          : "hover:bg-background/50"
+                          ? "bg-card text-primary shadow-sm"
+                          : "text-muted-foreground hover:bg-card/60"
                       }`}
                     >
                       <Store className="w-4 h-4 mx-auto mb-1" />
@@ -269,8 +195,8 @@ const Register = () => {
                       onClick={() => setAccountType("reseller")}
                       className={`min-w-0 py-3 px-1 sm:px-4 rounded-md text-xs sm:text-sm font-medium transition-all ${
                         accountType === "reseller"
-                          ? "bg-background shadow-sm"
-                          : "hover:bg-background/50"
+                          ? "bg-card text-primary shadow-sm"
+                          : "text-muted-foreground hover:bg-card/60"
                       }`}
                     >
                       <Users className="w-4 h-4 mx-auto mb-1" />
@@ -283,7 +209,7 @@ const Register = () => {
               <div className="space-y-2">
                 <Label htmlFor="fullName">{t("auth.fullName")}</Label>
                 <div className="relative">
-                  <User className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="fullName"
                     name="fullName"
@@ -300,7 +226,7 @@ const Register = () => {
               <div className="space-y-2">
                 <Label htmlFor="email">{t("auth.email")}</Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="email"
                     name="email"
@@ -319,7 +245,7 @@ const Register = () => {
               <div className="space-y-2">
                 <Label htmlFor="referralCode">{t("auth.referralCode")}</Label>
                 <div className="relative">
-                  <Hash className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="referralCode"
                     type="text"
@@ -344,7 +270,7 @@ const Register = () => {
                   <div className="space-y-2">
                     <Label htmlFor="businessName">{t("auth.businessName")} *</Label>
                     <div className="relative">
-                      <Store className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Store className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="businessName"
                         name="businessName"
@@ -378,7 +304,7 @@ const Register = () => {
                   <div className="space-y-2">
                     <Label htmlFor="businessAddress">{t("auth.businessAddress")}</Label>
                     <div className="relative">
-                      <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="businessAddress"
                         name="businessAddress"
@@ -394,7 +320,7 @@ const Register = () => {
                   <div className="space-y-2">
                     <Label htmlFor="businessPhone">{t("auth.businessPhone")}</Label>
                     <div className="relative">
-                      <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="businessPhone"
                         name="businessPhone"
@@ -418,7 +344,7 @@ const Register = () => {
                   <div className="space-y-2">
                     <Label htmlFor="companyName">{t("auth.companyName")} *</Label>
                     <div className="relative">
-                      <Building className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="companyName"
                         name="companyName"
@@ -435,7 +361,7 @@ const Register = () => {
                   <div className="space-y-2">
                     <Label htmlFor="resellerAddress">{t("auth.resellerAddress")}</Label>
                     <div className="relative">
-                      <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="resellerAddress"
                         name="resellerAddress"
@@ -451,7 +377,7 @@ const Register = () => {
                   <div className="space-y-2">
                     <Label htmlFor="resellerPhone">{t("auth.resellerPhone")}</Label>
                     <div className="relative">
-                      <Phone className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <Input
                         id="resellerPhone"
                         name="resellerPhone"
@@ -471,7 +397,7 @@ const Register = () => {
               <div className="space-y-2">
                 <Label htmlFor="password">{t("auth.password")}</Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="password"
                     name="password"
@@ -485,7 +411,8 @@ const Register = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                      aria-label={t(showPassword ? "common.hidePassword" : "common.showPassword")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -499,7 +426,7 @@ const Register = () => {
               <div className="space-y-2">
                 <Label htmlFor="confirmPassword">{t("auth.confirmPassword")}</Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
                     id="confirmPassword"
                     name="confirmPassword"
@@ -513,7 +440,8 @@ const Register = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-3 text-muted-foreground hover:text-foreground"
+                      aria-label={t(showConfirmPassword ? "common.hidePassword" : "common.showPassword")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -561,11 +489,8 @@ const Register = () => {
                 </Link>
               </p>
             </form>
-            </div>
-          </div>
-        </Card>
       </div>
-    </div>
+    </AuthShell>
   );
 };
 

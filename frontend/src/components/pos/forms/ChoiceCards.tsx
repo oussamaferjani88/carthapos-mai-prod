@@ -36,20 +36,20 @@ export default function ChoiceCards({ label, choices, value, onChange, disabled 
             value={id}
             aria-label={title}
             className={cn(
-              'flex items-start gap-3 rounded-lg border p-4 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+              'flex items-start gap-3 rounded-lg border p-4 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500',
               selected
-                ? 'border-blue-500 bg-blue-50 shadow-sm'
+                ? 'border-teal-500 bg-teal-50 shadow-sm'
                 : 'border-border bg-card hover:border-[#b5b5b6] hover:shadow-sm',
             )}
           >
-            <span className={cn('grid size-10 shrink-0 place-items-center rounded-md', selected ? 'bg-blue-100 text-blue-600' : 'bg-muted text-muted-foreground')}>
+            <span className={cn('grid size-10 shrink-0 place-items-center rounded-md', selected ? 'bg-teal-100 text-teal-600' : 'bg-muted text-muted-foreground')}>
               <Icon className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold">{title}</span>
               {text && <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{text}</span>}
             </span>
-            <CheckCircle2 className={cn('size-5 shrink-0 text-blue-600', !selected && 'invisible')} />
+            <CheckCircle2 className={cn('size-5 shrink-0 text-teal-600', !selected && 'invisible')} />
           </RadioGroup.Item>
         );
       })}

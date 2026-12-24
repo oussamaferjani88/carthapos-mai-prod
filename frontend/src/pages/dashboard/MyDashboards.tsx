@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, History, LayoutDashboard, RefreshCw, Rocket } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Eye, History, LayoutDashboard, RefreshCw } from "lucide-react";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { biFetch, businessTypeLabel, resolveClientId, statusBadgeClass, timeAgo, type BiDashboard } from "@/lib/bi-client";
@@ -59,9 +59,8 @@ export default function MyDashboards({ refreshKey = 0 }: Props) {
     <Card className="hover:border-primary/40 transition-colors">
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-base flex items-center gap-2">
+          <CardTitle className="text-base leading-snug flex items-center gap-2">
             {dashboard.name}
-            <Badge variant="outline">v{dashboard.version}</Badge>
           </CardTitle>
           <Badge variant="outline" className={statusBadgeClass(isActive ? "ACTIVE" : "SUPERSEDED")}>
             {isActive ? "Actif" : "Ancienne version"}
@@ -71,12 +70,10 @@ export default function MyDashboards({ refreshKey = 0 }: Props) {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-          <Badge variant="secondary">{businessTypeLabel(dashboard.businessType)}</Badge>
-          {isActive && <span className="flex items-center gap-1 text-green-600"><Rocket className="w-3 h-3" /> Publié</span>}
-          {dashboard.generatedAt && <span>Généré {timeAgo(dashboard.generatedAt)}</span>}
+          <span>Version {dashboard.version}</span>
+          {dashboard.generatedAt && <span>· Créé {timeAgo(dashboard.generatedAt)}</span>}
         </div>
         <Button
-          size="sm"
           onClick={() => navigate(`/dashboard/bi-dashboard/${dashboard.id}`)}
           className="w-full gap-2"
         >
@@ -89,10 +86,7 @@ export default function MyDashboards({ refreshKey = 0 }: Props) {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold">Mes tableaux de bord</h2>
-          <p className="text-sm text-muted-foreground">Vos tableaux de bord publiés et leurs versions.</p>
-        </div>
+        <p className="text-sm text-muted-foreground">Vos tableaux de bord et leurs versions.</p>
         <Button variant="outline" size="sm" onClick={load}>
           <RefreshCw className="w-3.5 h-3.5 mr-1" /> Actualiser
         </Button>
@@ -105,9 +99,6 @@ export default function MyDashboards({ refreshKey = 0 }: Props) {
       ) : (
         <>
           <div>
-            <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
-              <Rocket className="w-4 h-4" /> Tableaux de bord actifs
-            </h3>
             {active.length === 0 ? (
               <BIEmptyState
                 icon={LayoutDashboard}
@@ -128,7 +119,7 @@ export default function MyDashboards({ refreshKey = 0 }: Props) {
           {history.length > 0 && (
             <div>
               <h3 className="text-sm font-medium text-muted-foreground mb-3 flex items-center gap-2">
-                <History className="w-4 h-4" /> Historique des versions
+                <History className="w-4 h-4" /> Anciennes versions
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 opacity-80">
                 {history.map((dashboard) => (

@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
+import Logo from '../components/shared/Logo';
 import { Loader2, Lock } from 'lucide-react';
 
 export default function Login() {
@@ -41,7 +42,7 @@ export default function Login() {
     try {
       await login({ username: username.trim(), password });
       navigate('/', { replace: true });
-    } catch (err) {
+    } catch {
       setError('Identifiants incorrects.');
     } finally {
       setSubmitting(false);
@@ -52,11 +53,8 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-[var(--topbar)] text-xl font-black text-white">
-            C
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">CarthaPOS</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Espace d'administration</p>
+          <Logo />
+          <h1 className="mt-6 text-2xl font-semibold tracking-tight">Administration</h1>
         </div>
 
         <form
@@ -76,7 +74,6 @@ export default function Login() {
               id="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="carthapos-oussama"
               autoComplete="username"
               disabled={submitting}
               autoFocus
@@ -90,7 +87,6 @@ export default function Login() {
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
               autoComplete="current-password"
               disabled={submitting}
             />
@@ -102,9 +98,6 @@ export default function Login() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-xs text-muted-foreground">
-          CarthaPOS © 2025 — Panneau d'administration
-        </p>
       </div>
     </div>
   );

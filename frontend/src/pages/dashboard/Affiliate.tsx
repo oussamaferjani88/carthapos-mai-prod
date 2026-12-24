@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy, Gift, MessageCircle, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import PageHeader from "@/components/portal/PageHeader";
+import { Button } from "@/components/portal/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/portal/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { API_BASE_URL, authFetch } from "@/lib/auth";
 
@@ -55,10 +56,7 @@ export default function Affiliate() {
   };
 
   const header = (
-    <div>
-      <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">{t("affiliate.title")}</h1>
-      <p className="mt-1 text-[13px] text-muted-foreground">{t("affiliate.subtitle")}</p>
-    </div>
+    <PageHeader title={t("affiliate.title")} text={t("affiliate.subtitle")} />
   );
 
   if (failed) {

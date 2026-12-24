@@ -24,6 +24,9 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
+import { askConfirm } from '../components/shared/ask';
+import { matches, SearchBox } from '../components/shared/ListTools';
+import { businessTypeInfo, dashboardStatusLabel, statusLabel } from '../lib/bi-labels';
 import PageHeader from "../components/shared/PageHeader";
 import {
   Dialog,
@@ -85,7 +88,7 @@ function formatBytes(bytes) {
 
 function formatDate(iso) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("fr-FR");
+  return new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
 }
 
 export default function BiUploadPortal() {
@@ -153,6 +156,8 @@ export default function BiUploadPortal() {
     return () => clearInterval(interval);
   }, [uploads, loadUploads]);
 
+  const shown = uploads.filter((u) => matches(searchQuery, [clientNames[u.clientId], u.fileName]));
+
   // ─── Detail view ────────────────────────────────────────────
 
   const openDetail = async (upload) => {
@@ -173,15 +178,13 @@ export default function BiUploadPortal() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Historique BI"
-        description="Consultez les imports passés, le statut de traitement ETL, les rapports d'exécution et les dashboards préparés."
+        title="Imports passés"
+        description="Les fichiers reçus des clients, leur traitement et le tableau de bord qui en est sorti."
         actions={
           <Button
-            variant="outline"
-            size="sm"
             onClick={() => navigate("/bi-wizard")}
           >
-            <WandSparkles className="mr-2 h-4 w-4" /> Nouvel import
+            <WandSparkles /> Importer des données
           </Button>
         }
       />
@@ -191,28 +194,23 @@ export default function BiUploadPortal() {
         <CardContent>
           <div className="flex flex-wrap gap-3">
             <div className="flex-1 min-w-[200px]">
-              <Input
-                placeholder="Rechercher par fichier..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                icon={<Search className="h-4 w-4" />}
-              />
+              <SearchBox value={searchQuery} onChange={setSearchQuery} placeholder="Client ou fichier" />
             </div>
             <Select value={clientFilter} onValueChange={setClientFilter}>
-              <SelectTrigger className="w-[180px]">
+              <SelectTrigger className="w-full sm:w-[180px]">
                 <SelectValue placeholder="Tous les clients" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Tous les clients</SelectItem>
                 {clients.map((c) => (
                   <SelectItem key={c.clientId} value={c.clientId}>
-                    {c.name || c.clientId} ({c.businessType || "—"})
+                    {c.name || c.clientId} ({businessTypeInfo(c.businessType).label})
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[160px]">
+              <SelectTrigger className="w-full sm:w-[160px]">
                 <SelectValue placeholder="Tous les statuts" />
               </SelectTrigger>
               <SelectContent>
@@ -224,7 +222,7 @@ export default function BiUploadPortal() {
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon" onClick={loadUploads}>
+            <Button variant="outline" size="icon" aria-label="Actualiser" title="Actualiser" onClick={loadUploads}>
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
@@ -234,27 +232,23 @@ export default function BiUploadPortal() {
       {/* Upload List */}
       <Card>
         <CardHeader>
-          <CardTitle>Historique des téléversements</CardTitle>
+          <CardTitle>Fichiers reçus</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="text-center py-8 text-muted-foreground">
               Chargement...
             </div>
-          ) : uploads.length === 0 ? (
+          ) : shown.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              Aucun téléversement trouvé. Importez un fichier ZIP BI pour
-              commencer.
+              Aucun fichier trouvé.
             </div>
           ) : (
-            <Table>
+            <Table className="stack-phone">
               <TableHeader>
                 <TableRow>
                   <TableHead>Client</TableHead>
                   <TableHead>Fichier</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Requête</TableHead>
-                  <TableHead>Taille</TableHead>
                   <TableHead>Statut</TableHead>
                   <TableHead>Lignes</TableHead>
                   <TableHead>Date</TableHead>
@@ -262,7 +256,7 @@ export default function BiUploadPortal() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {uploads.map((u) => {
+                {shown.map((u) => {
                   const StatusIcon = STATUS_CONFIG[u.status]?.icon || Clock;
                   return (
                     <TableRow
@@ -270,37 +264,25 @@ export default function BiUploadPortal() {
                       className="cursor-pointer"
                       onClick={() => openDetail(u)}
                     >
-                      <TableCell>{clientNames[u.clientId] || "—"}</TableCell>
+                      <TableCell>
+                        <span className="block font-medium">{clientNames[u.clientId] || "—"}</span>
+                        <span className="block text-xs text-muted-foreground">{businessTypeInfo(u.businessType).label}</span>
+                      </TableCell>
                       <TableCell
                         className="max-w-[200px] truncate"
                         title={u.fileName}
                       >
                         <FileText className="mr-1 inline h-3 w-3" />
                         {u.fileName}
+                        <span className="block text-xs text-muted-foreground">{[u.fileSize && formatBytes(u.fileSize), u.biRequest && "envoyé par une demande"].filter(Boolean).join(" · ")}</span>
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{u.businessType}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        {u.biRequest ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-violet-50 text-violet-700">
-                            <Link2 className="h-3 w-3" />
-                            {u.biRequest.id.substring(0, 8)}...
-                          </span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            —
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>{formatBytes(u.fileSize)}</TableCell>
                       <TableCell>
                         <Badge className={STATUS_CONFIG[u.status]?.color || ""}>
                           <StatusIcon className="h-3 w-3" />
                           {STATUS_CONFIG[u.status]?.label || u.status}
                         </Badge>
                       </TableCell>
-                      <TableCell>{u.totalRows || "—"}</TableCell>
+                      <TableCell>{u.totalRows ? u.totalRows.toLocaleString("fr-FR") : "—"}<span className="md:hidden"> lignes</span></TableCell>
                       <TableCell className="whitespace-nowrap">
                         {formatDate(u.createdAt)}
                       </TableCell>
@@ -308,7 +290,7 @@ export default function BiUploadPortal() {
                         className="text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="flex justify-end gap-1">
+                        <div className="flex gap-1 md:justify-end">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -325,7 +307,7 @@ export default function BiUploadPortal() {
                               className="text-red-600 hover:text-red-700 hover:bg-red-50"
                               onClick={async () => {
                                 if (
-                                  !window.confirm(
+                                  !await askConfirm(
                                     `Annuler le traitement de "${u.fileName}" ?`,
                                   )
                                 )
@@ -352,14 +334,14 @@ export default function BiUploadPortal() {
                             className="text-red-600 hover:text-red-700 hover:bg-red-50"
                             onClick={async () => {
                               if (
-                                !window.confirm(
+                                !await askConfirm(
                                   `Supprimer définitivement "${u.fileName}" ?`,
                                 )
                               )
                                 return;
                               try {
                                 await api.delete(`/bi-uploads/${u.id}`);
-                                toast.success("Upload supprimé");
+                                toast.success("Fichier supprimé");
                                 loadUploads();
                               } catch (err) {
                                 toast.error(
@@ -393,7 +375,7 @@ export default function BiUploadPortal() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
                 >
-                  Précedent
+                  Précédent
                 </Button>
                 <Button
                   variant="outline"
@@ -495,7 +477,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
         <DialogHeader>
           <DialogTitle>Détails du téléversement</DialogTitle>
           <DialogDescription>
-            Informations, traitement ETL et dashboard lié à ce téléversement.
+            Informations, traitement et dashboard lié à ce fichier.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
@@ -521,7 +503,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
                   </div>
                   <div>
                     <span className="text-muted-foreground">Type :</span>{" "}
-                    <Badge variant="outline">{upload.businessType}</Badge>
+                    <Badge variant="outline">{businessTypeInfo(upload.businessType).label}</Badge>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Fichier :</span>{" "}
@@ -580,7 +562,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
                             : "secondary"
                         }
                       >
-                        {upload.biRequest.status}
+                        {statusLabel(upload.biRequest.status)}
                       </Badge>
                     </div>
                     <div className="flex justify-between">
@@ -633,7 +615,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
               {job && (
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-sm">Traitement ETL</CardTitle>
+                    <CardTitle className="text-sm">Traitement</CardTitle>
                   </CardHeader>
                   <CardContent className="text-sm space-y-2">
                     <div className="flex justify-between">
@@ -720,7 +702,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
                 return (
                   <Card>
                     <CardHeader>
-                      <CardTitle className="text-sm">Dashboard</CardTitle>
+                      <CardTitle className="text-sm">Tableau de bord</CardTitle>
                     </CardHeader>
                     <CardContent className="text-sm space-y-2">
                       {dashboard ? (
@@ -736,7 +718,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
                                   : "secondary"
                               }
                             >
-                              {dashboard.status}
+                              {dashboardStatusLabel(dashboard.status)}
                             </Badge>
                           </div>
                           <div className="flex justify-between">
@@ -754,7 +736,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
                         </>
                       ) : (
                         <p className="text-muted-foreground text-xs">
-                          Aucun dashboard préparé pour cet upload.
+                          Aucun tableau de bord préparé pour ce fichier.
                         </p>
                       )}
                       {canGenerate && (
@@ -809,7 +791,7 @@ function DetailModal({ upload, loading, clientNames, onClose, onRefresh }) {
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-sm">
-                      Journal ETL ({logs.length} entrées)
+                      Journal du traitement ({logs.length} entrées)
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -879,11 +861,11 @@ function GenerateDashboardButton({ uploadId, onComplete }) {
   const [generating, setGenerating] = useState(false);
 
   const handleGenerate = async () => {
-    if (!window.confirm("Préparer un dashboard pour cet upload ?")) return;
+    if (!await askConfirm("Préparer le tableau de bord de ce fichier ?")) return;
     setGenerating(true);
     try {
       await api.post("/bi/dashboards/generate-from-upload", { uploadId });
-      toast.success("Dashboard préparé avec succès");
+      toast.success("Tableau de bord préparé avec succès");
       if (onComplete) onComplete();
     } catch (err) {
       toast.error(
@@ -903,7 +885,7 @@ function GenerateDashboardButton({ uploadId, onComplete }) {
       disabled={generating}
     >
       <LayoutDashboard className="h-4 w-4 mr-2" />
-      {generating ? "Préparation..." : "Préparer Dashboard"}
+      {generating ? "Préparation..." : "Préparer le tableau de bord"}
     </Button>
   );
 }
@@ -914,12 +896,12 @@ function StartEtlButton({ uploadId, onComplete }) {
   const [starting, setStarting] = useState(false);
 
   const handleStart = async () => {
-    if (!window.confirm("Lancer le traitement ETL pour cet upload ?")) return;
+    if (!await askConfirm("Lancer le traitement de ce fichier ?")) return;
     setStarting(true);
     try {
       await api.post(`/bi-uploads/${uploadId}/start-etl`);
       toast.success(
-        "Pipeline ETL démarré. Le traitement est en cours en arrière-plan.",
+        "Traitement lancé. Il continue en arrière-plan.",
       );
       if (onComplete) onComplete();
     } catch (err) {
@@ -939,7 +921,7 @@ function StartEtlButton({ uploadId, onComplete }) {
       onClick={handleStart}
     >
       <Play className="h-4 w-4 mr-2" />
-      {starting ? "Démarrage..." : "Lancer ETL"}
+      {starting ? "Démarrage..." : "Lancer le traitement"}
     </Button>
   );
 }
@@ -994,7 +976,7 @@ function AdminQuickApproveButton({ uploadId, onComplete }) {
               <DialogDescription>
                 Client venu en personne ? Paiement en espèces ? Remplissez les
                 informations ci-dessous pour créer une demande BI approuvée et
-                la lier à ce téléversement.
+                la lier à ce fichier.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
@@ -1030,7 +1012,7 @@ function AdminQuickApproveButton({ uploadId, onComplete }) {
                 <AlertTriangle className="mr-1 inline h-4 w-4" />
                 Cela va créer une demande BI avec statut{" "}
                 <strong>APPROUVÉ</strong> et paiement <strong>VÉRIFIÉ</strong>,
-                puis la lier à ce téléversement.
+                puis la lier à ce fichier.
               </div>
             </div>
             <DialogFooter>

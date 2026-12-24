@@ -43,9 +43,9 @@ export const STATUS_LABELS = {
   APPROVED: 'Approuvée',
   PROCESSING_ETL: 'Traitement des données',
   DATA_REVIEW: 'Révision des données',
-  GENERATING_DASHBOARD: 'Génération du dashboard',
+  GENERATING_DASHBOARD: 'Génération du tableau de bord',
   PROVISIONING_FAILED: 'Provisionnement refusé',
-  READY_FOR_REVIEW: 'Dashboard prêt',
+  READY_FOR_REVIEW: 'Tableau de bord prêt',
   PUBLISHED: 'Publié',
   COMPLETED: 'Terminée',
   REJECTED: 'Refusée',
@@ -174,8 +174,8 @@ export const WORKFLOW_STEPS = [
   { step: 2, key: 'APPROVED', label: 'Approuvée', icon: BadgeCheck },
   { step: 3, key: 'PROCESSING_ETL', label: 'Traitement des données', icon: Database },
   { step: 4, key: 'DATA_REVIEW', label: 'Révision des données', icon: Eye },
-  { step: 5, key: 'GENERATING_DASHBOARD', label: 'Génération du dashboard', icon: WandSparkles },
-  { step: 6, key: 'READY_FOR_REVIEW', label: 'Dashboard prêt', icon: LayoutDashboard },
+  { step: 5, key: 'GENERATING_DASHBOARD', label: 'Génération du tableau de bord', icon: WandSparkles },
+  { step: 6, key: 'READY_FOR_REVIEW', label: 'Tableau de bord prêt', icon: LayoutDashboard },
   { step: 7, key: 'PUBLISHED', label: 'Publié', icon: Rocket },
 ];
 

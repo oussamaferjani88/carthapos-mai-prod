@@ -7,7 +7,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../../ui/card';
-import { Button } from '../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Badge } from '../../ui/badge';
 import { Progress } from '../../ui/progress';
 import {
@@ -381,7 +381,7 @@ export default function Step5Results({ generationResult, selectedUSB, bindingTyp
 
       <CardFooter className="gap-2 border-t border-border !pt-4">
         <Button asChild>
-          <Link to="/dashboard/projects">Mes projets</Link>
+          <Link to="/dashboard/projects">Mes caisses</Link>
         </Button>
         <Button variant="outline" onClick={onNewPOS}>Créer une autre caisse</Button>
       </CardFooter>

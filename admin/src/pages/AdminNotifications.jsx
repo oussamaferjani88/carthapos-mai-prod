@@ -2,11 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import {
-  Bell,
   CheckCheck,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   Eye,
   Loader2,
   Mail,
@@ -17,13 +15,13 @@ import {
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Checkbox } from "../components/ui/checkbox";
 import { Input } from "../components/ui/input";
+import { askConfirm } from "../components/shared/ask";
+import { plural, withoutIds } from "../lib/labels";
 import PageHeader from "../components/shared/PageHeader";
 import { Skeleton } from "../components/ui/skeleton";
 import {
@@ -40,7 +38,7 @@ const CATEGORIES = ["REQUEST", "DASHBOARD", "PAYMENT", "VALIDATION", "SYSTEM"];
 
 const CATEGORY_LABELS = {
   REQUEST: "Demande",
-  DASHBOARD: "Dashboard",
+  DASHBOARD: "Tableau de bord",
   PAYMENT: "Paiement",
   VALIDATION: "Validation",
   SYSTEM: "Système",
@@ -80,7 +78,6 @@ export default function AdminNotifications() {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [categoryCounts, setCategoryCounts] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
@@ -89,18 +86,6 @@ export default function AdminNotifications() {
     const t = setTimeout(() => setDebouncedSearch(search), 300);
     return () => clearTimeout(t);
   }, [search]);
-
-  useEffect(() => {
-    const loadCounts = async () => {
-      try {
-        const res = await api.get("/bi/stats");
-        setCategoryCounts(res.data?.data?.notifications?.byCategory || {});
-      } catch {
-        setCategoryCounts({});
-      }
-    };
-    loadCounts();
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,7 +145,7 @@ export default function AdminNotifications() {
   };
 
   const remove = async (notification) => {
-    if (!window.confirm("Supprimer cette notification ?")) return;
+    if (!await askConfirm("Supprimer cette notification ?", { confirm: "Supprimer", danger: true })) return;
     setBusyId(notification.id);
     try {
       await api.delete(`/bi/notifications/${notification.id}`);
@@ -179,7 +164,7 @@ export default function AdminNotifications() {
       category === "ALL"
         ? "toutes les notifications filtrées"
         : `les notifications « ${CATEGORY_LABELS[category] || category} »`;
-    if (!window.confirm(`Effacer ${scope} ?`)) return;
+    if (!await askConfirm(`Effacer ${scope} ?`, { confirm: "Effacer", danger: true })) return;
     try {
       const payload = { role: "ADMIN" };
       if (category !== "ALL") payload.category = category;
@@ -213,7 +198,7 @@ export default function AdminNotifications() {
   };
 
   const bulkDelete = async () => {
-    if (!window.confirm(`Supprimer ${selectedIds.length} notification(s) ?`))
+    if (!await askConfirm(`Supprimer ${plural(selectedIds.length, 'notification')} ?`, { confirm: 'Supprimer', danger: true }))
       return;
     setBulkDeleting(true);
     try {
@@ -223,7 +208,7 @@ export default function AdminNotifications() {
       });
       const count = res.data?.count ?? selectedIds.length;
       setSelectedIds([]);
-      toast.success(`${count} notification(s) supprimée(s)`);
+      toast.success(plural(count, 'notification supprimée', 'notifications supprimées'));
       await load();
     } catch (error) {
       console.error(error);
@@ -236,8 +221,8 @@ export default function AdminNotifications() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Centre de notifications"
-        description="Boîte de réception BI : demandes, dashboards, paiements et validations."
+        title="Notifications"
+        description="Ce qui s'est passé sur les demandes d'analyses de vos clients."
         actions={
           <>
             <Button variant="outline" size="sm" onClick={markAllRead}>
@@ -267,11 +252,6 @@ export default function AdminNotifications() {
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bell className="h-4 w-4" /> Boîte de réception
-          </CardTitle>
-        </CardHeader>
         <CardContent>
           <div
             className="flex flex-wrap gap-2 mb-4"
@@ -282,18 +262,13 @@ export default function AdminNotifications() {
               type="button"
               onClick={() => setCategory("ALL")}
               aria-pressed={category === "ALL"}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-sm font-medium max-lg:py-2.5 border transition-colors ${
                 category === "ALL"
                   ? "bg-primary text-primary-foreground border-primary"
                   : "bg-transparent border-border text-muted-foreground hover:bg-accent"
               }`}
             >
               Toutes
-              {Object.keys(categoryCounts).length > 0 && (
-                <span className="ml-1.5 opacity-70">
-                  {Object.values(categoryCounts).reduce((a, b) => a + b, 0)}
-                </span>
-              )}
             </button>
             {CATEGORIES.map((c) => (
               <button
@@ -301,19 +276,13 @@ export default function AdminNotifications() {
                 type="button"
                 onClick={() => setCategory(c)}
                 aria-pressed={category === c}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                className={`px-3 py-1.5 rounded-full text-sm font-medium max-lg:py-2.5 border transition-colors ${
                   category === c
                     ? "bg-primary text-primary-foreground border-primary"
                     : "bg-transparent border-border text-muted-foreground hover:bg-accent"
                 }`}
               >
                 {CATEGORY_LABELS[c] || c}
-                {typeof categoryCounts[c] === "number" &&
-                  categoryCounts[c] > 0 && (
-                    <span className="ml-1.5 opacity-70">
-                      {categoryCounts[c]}
-                    </span>
-                  )}
               </button>
             ))}
           </div>
@@ -341,7 +310,7 @@ export default function AdminNotifications() {
           </div>
 
           <div className="mb-4 flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span>{total} notification(s)</span>
+            <span>{plural(total, 'notification')}</span>
             {!loading && items.length > 0 && (
               <label className="flex items-center gap-2 cursor-pointer">
                 <Checkbox
@@ -358,7 +327,7 @@ export default function AdminNotifications() {
           {selectedIds.length > 0 && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 mb-4">
               <span className="text-sm font-medium">
-                {selectedIds.length} sélectionnée(s)
+                {plural(selectedIds.length, 'sélectionnée')}
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -412,7 +381,7 @@ export default function AdminNotifications() {
               {items.map((n) => (
                 <div
                   key={n.id}
-                  className={`rounded-lg border p-3 flex items-start gap-3 ${n.isRead ? "border-border bg-card" : "border-primary/30 bg-primary/5"}`}
+                  className={`rounded-lg border p-3 flex flex-wrap items-start gap-3 md:flex-nowrap ${n.isRead ? "border-border bg-card" : "border-primary/30 bg-primary/5"}`}
                   aria-label={
                     n.isRead ? "Notification lue" : "Notification non lue"
                   }
@@ -437,23 +406,18 @@ export default function AdminNotifications() {
                       >
                         {CATEGORY_LABELS[n.category] || n.category || "Système"}
                       </Badge>
-                      {!n.isRead && (
-                        <span className="text-[10px] font-semibold text-primary uppercase tracking-wide">
-                          Non lue
-                        </span>
-                      )}
-                      <span className="text-sm font-semibold truncate">
+                      <span className={`text-sm ${n.isRead ? "font-medium" : "font-semibold"}`}>
                         {n.title}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground mt-0.5">
-                      {n.message}
+                      {withoutIds(n.message)}
                     </p>
-                    <div className="text-[11px] text-muted-foreground/70 mt-1">
+                    <div className="mt-1 text-xs text-muted-foreground">
                       {timeAgo(n.createdAt)}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 flex-wrap shrink-0">
+                  <div className="flex w-full flex-wrap items-center gap-1 pl-10 md:w-auto md:shrink-0 md:pl-0">
                     {n.requestId && (
                       <Button
                         variant="ghost"
@@ -461,7 +425,7 @@ export default function AdminNotifications() {
                         title="Voir la demande"
                         onClick={() => navigate(`/bi-requests/${n.requestId}`)}
                       >
-                        <ExternalLink className="w-3.5 h-3.5" /> Demande
+                        Voir la demande
                       </Button>
                     )}
                     {n.dashboardId && (
@@ -473,13 +437,15 @@ export default function AdminNotifications() {
                           navigate(`/bi-dashboard/${n.dashboardId}`)
                         }
                       >
-                        <ExternalLink className="w-3.5 h-3.5" /> Dashboard
+                        Voir le tableau
                       </Button>
                     )}
                     {!n.isRead && (
                       <Button
-                        variant="outline"
-                        size="sm"
+                        variant="ghost"
+                        size="icon"
+                        title="Marquer comme lue"
+                        aria-label="Marquer comme lue"
                         disabled={busyId === n.id}
                         onClick={() => markRead(n)}
                       >
@@ -488,7 +454,6 @@ export default function AdminNotifications() {
                         ) : (
                           <Eye className="w-3.5 h-3.5" />
                         )}
-                        Marquer comme lu
                       </Button>
                     )}
                     <Button
@@ -497,6 +462,7 @@ export default function AdminNotifications() {
                       className="text-red-600 hover:text-red-700 hover:bg-red-50"
                       disabled={busyId === n.id}
                       title="Supprimer"
+                      aria-label="Supprimer"
                       onClick={() => remove(n)}
                     >
                       <Trash2 className="h-4 w-4" />

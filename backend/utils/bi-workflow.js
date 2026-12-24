@@ -16,7 +16,7 @@ const NOTIF_TEMPLATES = {
   ],
   [EVENT_TYPES.REQUEST_CREATED]: [
     { role: 'CLIENT', type: 'REQUEST_SUBMITTED', title: 'Demande envoyée', message: 'Votre demande de tableau de bord a bien été envoyée.' },
-    { role: 'ADMIN', type: 'NEW_REQUEST', title: 'Nouvelle demande BI', message: 'Une nouvelle demande de tableau de bord a été soumise ({requestId}).' },
+    { role: 'ADMIN', type: 'NEW_REQUEST', title: 'Nouvelle demande de tableau de bord', message: 'Une nouvelle demande de tableau de bord a été envoyée ({requestId}).' },
   ],
   [EVENT_TYPES.ZIP_UPLOADED]: [
     { role: 'CLIENT', type: 'ZIP_UPLOADED', title: 'Fichier de données téléversé', message: 'Votre fichier de données a bien été reçu.' },

@@ -46,6 +46,9 @@ import {
   TableRow,
 } from "../components/ui/table";
 import { Skeleton } from "../components/ui/skeleton";
+import { askConfirm } from '../components/shared/ask';
+import { SearchBox } from '../components/shared/ListTools';
+import { businessTypeInfo } from '../lib/bi-labels';
 import PageHeader from "../components/shared/PageHeader";
 import api from "../lib/api";
 
@@ -59,7 +62,7 @@ function assignmentStatusClass(status) {
 function fmtDate(value) {
   if (!value) return "—";
   const d = new Date(value);
-  return isNaN(d.getTime()) ? "—" : d.toLocaleString("fr-FR");
+  return isNaN(d.getTime()) ? "—" : d.toLocaleDateString("fr-FR");
 }
 
 export default function AssignmentManager() {
@@ -141,86 +144,77 @@ export default function AssignmentManager() {
     }
   };
 
-  const activate = (assignment) => {
+  const activate = async (assignment) => {
     if (
-      !window.confirm(
-        `Réactiver l'assignation de « ${assignment.dashboard?.name} » pour ce client ?`,
+      !await askConfirm(
+        `Montrer à nouveau « ${assignment.dashboard?.name} » pour ce client ?`,
       )
     )
       return;
     runAction(
       assignment.id,
       () => api.post(`/bi/assignments/${assignment.id}/activate`),
-      "Assignation réactivée",
+      "Le client voit à nouveau ce tableau",
     );
   };
 
-  const archive = (assignment) => {
+  const archive = async (assignment) => {
     if (
-      !window.confirm(
-        `Archiver l'assignation de « ${assignment.dashboard?.name} » ?`,
+      !await askConfirm(
+        `Retirer « ${assignment.dashboard?.name} » à ce client ?`,
       )
     )
       return;
     runAction(
       assignment.id,
       () => api.post(`/bi/assignments/${assignment.id}/archive`),
-      "Assignation archivée",
+      "Le client ne voit plus ce tableau",
     );
   };
 
-  const remove = (assignment) => {
+  const remove = async (assignment) => {
     if (
-      !window.confirm(
-        `Supprimer cette assignation ? Le dashboard « ${assignment.dashboard?.name} » sera conservé.`,
+      !await askConfirm(
+        `Supprimer cette attribution ? Le tableau « ${assignment.dashboard?.name} » sera conservé.`,
       )
     )
       return;
     runAction(
       assignment.id,
       () => api.delete(`/bi/assignments/${assignment.id}`),
-      "Assignation supprimée",
+      "Attribution supprimée",
     );
   };
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Gestion des assignations"
-        description="Assignez des dashboards publiés à vos clients et gérez les versions actives."
+        title="Tableaux attribués"
+        description="Quel tableau de bord chaque client voit dans son espace."
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="w-4 h-4 mr-1" /> Nouvelle assignation
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus /> Attribuer un tableau
           </Button>
         }
       />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Assignations</CardTitle>
-        </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3 mb-4">
-            <Input
-              className="w-64"
-              placeholder="Rechercher (dashboard, client, activité)"
-              aria-label="Rechercher une assignation"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <div className="w-48">
+            <SearchBox value={search} onChange={setSearch} placeholder="Tableau, client ou activité" />
+            <div className="w-full sm:w-48">
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger>
                   <SelectValue placeholder="Filtrer par statut" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">Tous les statuts</SelectItem>
-                  <SelectItem value="ACTIVE">Actives</SelectItem>
-                  <SelectItem value="SUPERSEDED">Remplacées</SelectItem>
+                  <SelectItem value="ACTIVE">Visibles</SelectItem>
+                  <SelectItem value="SUPERSEDED">Remplacés</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-56">
+            <div className="w-full sm:w-56">
               <Select value={clientFilter} onValueChange={setClientFilter}>
                 <SelectTrigger>
                   <SelectValue placeholder="Filtrer par client" />
@@ -238,7 +232,7 @@ export default function AssignmentManager() {
           </div>
 
           <div className="mb-4 text-sm text-muted-foreground">
-            {total} assignation(s) trouvée(s)
+            {total >= 2 ? `${total} attributions` : `${total} attribution`}
           </div>
 
           {loading ? (
@@ -252,21 +246,21 @@ export default function AssignmentManager() {
               <div className="w-14 h-14 rounded-full bg-muted/50 flex items-center justify-center mb-4">
                 <SearchX className="w-7 h-7 text-muted-foreground" />
               </div>
-              <p className="font-medium text-sm">Aucune assignation trouvée</p>
+              <p className="font-medium text-sm">Aucune attribution</p>
               <p className="text-sm text-muted-foreground mt-1">
-                Modifiez vos filtres ou créez une nouvelle assignation.
+                Modifiez vos filtres ou attribuez un tableau à un client.
               </p>
             </div>
           ) : (
-            <div className="rounded-md border overflow-hidden">
-              <Table>
+            <div className="rounded-md border">
+              <Table className="stack-phone">
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Dashboard</TableHead>
+                    <TableHead>Tableau de bord</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Version</TableHead>
                     <TableHead>Statut</TableHead>
-                    <TableHead>Assignée le</TableHead>
+                    <TableHead>Attribué le</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -282,7 +276,7 @@ export default function AssignmentManager() {
                             </div>
                             {a.dashboard?.businessType && (
                               <div className="text-xs text-muted-foreground">
-                                {a.dashboard.businessType}
+                                {businessTypeInfo(a.dashboard.businessType).label}
                               </div>
                             )}
                           </div>
@@ -308,7 +302,7 @@ export default function AssignmentManager() {
                       </TableCell>
                       <TableCell>
                         <Badge className={assignmentStatusClass(a.status)}>
-                          {a.status === "ACTIVE" ? "Active" : "Remplacée"}
+                          {a.status === "ACTIVE" ? "Visible" : "Remplacé"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
@@ -343,7 +337,7 @@ export default function AssignmentManager() {
                               ) : (
                                 <Archive className="w-3.5 h-3.5" />
                               )}
-                              Archiver
+                              Retirer
                             </Button>
                           )}
                           <Button
@@ -352,7 +346,7 @@ export default function AssignmentManager() {
                             className="text-red-600 hover:text-red-700 hover:bg-red-50"
                             disabled={busyId === a.id}
                             onClick={() => remove(a)}
-                            title="Supprimer l'assignation (le dashboard est conservé)"
+                            title="Supprimer l'assignation (le tableau de bord est conservé)"
                             aria-label="Supprimer l'assignation"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -440,7 +434,7 @@ function CreateAssignmentDialog({ open, onOpenChange, onCreated }) {
         setClients(Array.isArray(clientData) ? clientData : []);
       } catch (error) {
         console.error(error);
-        toast.error("Impossible de charger les dashboards");
+        toast.error("Impossible de charger les tableaux de bord");
       } finally {
         setLoading(false);
       }
@@ -456,7 +450,7 @@ function CreateAssignmentDialog({ open, onOpenChange, onCreated }) {
 
   const submit = async () => {
     if (!dashboardId || !clientId) {
-      toast.error("Veuillez sélectionner un dashboard et un client");
+      toast.error("Veuillez sélectionner un tableau de bord et un client");
       return;
     }
     setSubmitting(true);
@@ -487,7 +481,7 @@ function CreateAssignmentDialog({ open, onOpenChange, onCreated }) {
             <Link2 className="h-4 w-4" /> Nouvelle assignation
           </DialogTitle>
           <DialogDescription>
-            Active cette version du dashboard pour le client. Toute autre
+            Active cette version du tableau de bord pour le client. Toute autre
             version active du client sera remplacée.
           </DialogDescription>
         </DialogHeader>
@@ -504,7 +498,7 @@ function CreateAssignmentDialog({ open, onOpenChange, onCreated }) {
                 <SelectTrigger className="w-full">
                   <SelectValue
                     placeholder={
-                      loading ? "Chargement..." : "Sélectionner un dashboard"
+                      loading ? "Chargement..." : "Sélectionner un tableau de bord"
                     }
                   />
                 </SelectTrigger>
@@ -525,7 +519,7 @@ function CreateAssignmentDialog({ open, onOpenChange, onCreated }) {
             </div>
             {selectedDashboard?.status !== "PUBLISHED" && selectedDashboard && (
               <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                <Info className="w-3 h-3" /> Seuls les dashboards publiés
+                <Info className="w-3 h-3" /> Seuls les tableaux de bord publiés
                 peuvent être assignés.
               </p>
             )}

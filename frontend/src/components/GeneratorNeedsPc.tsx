@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check, Copy, Monitor } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** What a phone shows at the generator's address. */
@@ -30,7 +30,7 @@ export default function GeneratorNeedsPc() {
         <p className="break-all rounded-md border bg-muted px-3 py-2 font-mono text-sm">{address}</p>
         <div className="flex flex-wrap justify-center gap-2">
           <Button onClick={copy}>
-            {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             {copied ? t("affiliate.copied") : t("affiliate.copyLink")}
           </Button>
           <Button variant="outline" asChild>

@@ -1,6 +1,6 @@
 import { useState, FormEvent } from 'react';
-import { Button } from '../../../ui/button';
-import { Input } from '../../../ui/input';
+import { Button } from '@/components/portal/button';
+import { Input } from '@/components/portal/input';
 import { Card, CardContent } from '../../../ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../ui/dialog';
 import { Label } from '../../../ui/label';

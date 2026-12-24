@@ -3,8 +3,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import AuthCard from "@/components/AuthCard";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/portal/button";
+import { Input } from "@/components/portal/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AuthError, PASSWORD_MIN_LENGTH, apiConfirmPasswordReset, authErrorText, clearAuth } from "@/lib/auth";

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/portal/button";
+import { Input } from "@/components/portal/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import PageHeader from "@/components/portal/PageHeader";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import ThemeToggle from "@/components/ThemeToggle";
 import { PASSWORD_MIN_LENGTH, apiChangePassword, authErrorText, getAuthClient, getAuthUser } from "@/lib/auth";
@@ -53,10 +54,7 @@ export default function AccountSettings() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">{t("dashboard.nav.settings")}</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">{t("settings.subtitle")}</p>
-      </div>
+      <PageHeader title={t("dashboard.nav.settings")} text={t("settings.subtitle")} />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>

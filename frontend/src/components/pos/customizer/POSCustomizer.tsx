@@ -13,7 +13,7 @@ import AdvancedSettings from '../../customizer/AdvancedSettings';
 import POSRealtimePreview from '../preview/POSRealtimePreview';
 import { getSelectedModuleDisplayNames } from '../../../utils/posPreviewUtils';
 import { Badge } from '../../ui/badge';
-import { Button } from '../../ui/button';
+import { Button } from '@/components/portal/button';
 import { Monitor, Smartphone, Tablet, Layers, RotateCw } from 'lucide-react';
 
 // Matches admin/src/components/pos/customizer/POSCustomizer.jsx's SECTION_META

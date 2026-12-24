@@ -613,7 +613,7 @@ export default function Step6DimensionalModel({ uploadId }) {
           Étape 6 — Modèle dimensionnel
         </CardTitle>
         <p className="text-sm text-muted-foreground">
-          Explorateur de modèle sémantique en étoile (SSAS / Power BI Model View). Vue en lecture seule — aucune modification n'est apportée aux données, à l'ETL ni à l'entrepôt.
+          Explorateur de modèle sémantique en étoile (SSAS / Power BI Model View). Vue en lecture seule — aucune modification n'est apportée aux données, à le traitement ni à l'entrepôt.
         </p>
       </CardHeader>
       <CardContent className="space-y-6">

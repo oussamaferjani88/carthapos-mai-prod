@@ -5,7 +5,8 @@ import {
   Users,
   FileText,
   Package,
-  Settings,
+  PlusCircle,
+  Upload,
   Usb,
   BarChart3,
   History,
@@ -27,6 +28,9 @@ import {
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { cn } from '../../lib/utils';
+import { withoutIds } from '../../lib/labels';
+import Logo from '../shared/Logo';
+import { AskHost } from '../shared/ask';
 import { useAccessMode } from '../../contexts/AccessModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { filterAdminNavigation } from '../../utils/permissions';
@@ -123,7 +127,7 @@ function AdminBell() {
         <button
           type="button"
           aria-label="Notifications"
-          className="relative flex size-8 items-center justify-center rounded-md text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          className="relative flex size-10 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white"
         >
           <Bell className="size-[18px]" />
           {unread > 0 && (
@@ -135,7 +139,7 @@ function AdminBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80">
         <div className="flex items-center justify-between px-3 py-2 border-b border-border/60">
-          <span className="text-sm font-semibold">Notifications BI</span>
+          <span className="text-sm font-semibold">Notifications</span>
           {unread > 0 && (
             <Button variant="ghost" size="sm" className="gap-1 h-7 text-xs" onClick={markAllRead}>
               <CheckCheck className="h-3.5 w-3.5" /> Tout lire
@@ -153,20 +157,20 @@ function AdminBell() {
               className="flex items-start gap-2 px-3 py-2 cursor-pointer whitespace-normal"
               onClick={() => openNotification(n)}
             >
-              <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.isRead ? 'bg-muted-foreground/30' : 'bg-[#202223]'}`} />
+              <span className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${n.isRead ? 'bg-muted-foreground/30' : 'bg-primary'}`} />
               <span className="min-w-0">
                 <span className="block text-sm font-medium truncate">{n.title}</span>
-                <span className="block text-xs text-muted-foreground line-clamp-2">{n.message}</span>
-                <span className="block text-[11px] text-muted-foreground/70 mt-0.5">
+                <span className="block text-xs text-muted-foreground line-clamp-2">{withoutIds(n.message)}</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
                   {timeAgo(n.createdAt)}
                 </span>
               </span>
             </DropdownMenuItem>
           ))
         )}
-        <Link to="/bi-requests" onClick={() => setOpen(false)}>
+        <Link to="/bi-notifications" onClick={() => setOpen(false)}>
           <div className="border-t border-border/60 px-3 py-2 text-sm text-primary hover:underline">
-            Voir toutes les demandes BI
+            Voir toutes les notifications
           </div>
         </Link>
       </DropdownMenuContent>
@@ -186,28 +190,28 @@ const navigationGroups = [
     ],
   },
   {
-    label: 'POS',
+    label: 'Caisses',
     items: [
-      { name: 'Générateur POS', href: '/pos-generator', icon: Settings, userAccess: true },
-      { name: 'Projets POS', href: '/pos-projects', icon: Store, userAccess: true },
+      { name: 'Créer une caisse', href: '/pos-generator', icon: PlusCircle, userAccess: true },
+      { name: 'Toutes les caisses', href: '/pos-projects', icon: Store, userAccess: true },
     ],
   },
   {
-    label: 'BI Analytics',
+    label: 'Analyses (BI)',
     items: [
-      { name: 'Demandes BI', href: '/bi-requests', icon: BarChart3, userAccess: false },
-      { name: 'Assignations', href: '/bi-assignments', icon: Link2, userAccess: false },
+      { name: 'Demandes', href: '/bi-requests', icon: BarChart3, userAccess: false },
+      { name: 'Tableaux attribués', href: '/bi-assignments', icon: Link2, userAccess: false },
       { name: 'Notifications', href: '/bi-notifications', icon: Inbox, userAccess: false },
-      { name: 'Import BI', href: '/bi-wizard', icon: Settings, userAccess: false },
-      { name: 'Historique BI', href: '/bi-upload-portal', icon: History, userAccess: false },
+      { name: 'Importer des données', href: '/bi-wizard', icon: Upload, userAccess: false },
+      { name: 'Imports passés', href: '/bi-upload-portal', icon: History, userAccess: false },
     ],
   },
   {
     label: 'Administration',
     items: [
-      { name: 'Gestion Utilisateurs', href: '/user-management', icon: Shield, userAccess: false },
-      { name: "Journal d'audit", href: '/audit-log', icon: ScrollText, userAccess: false },
-      { name: 'Gestion USB', href: '/usb-manager', icon: Usb, userAccess: false },
+      { name: 'Utilisateurs', href: '/user-management', icon: Shield, userAccess: false },
+      { name: "Journal d'activité", href: '/audit-log', icon: ScrollText, userAccess: false },
+      { name: 'Clés USB', href: '/usb-manager', icon: Usb, userAccess: false },
     ],
   },
 ];
@@ -219,14 +223,14 @@ function NavLinks({ item, collapsed, active, onNavigate }) {
       onClick={onNavigate}
       className={cn(
         'group flex items-center rounded-md transition-colors',
-        collapsed ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5 gap-2.5',
+        collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2.5 lg:py-2',
         active
-          ? 'bg-accent font-medium text-foreground'
+          ? 'bg-accent font-semibold text-accent-foreground'
           : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
       )}
     >
-      <item.icon className={cn('shrink-0', collapsed ? 'size-[18px]' : 'size-[18px]', active ? 'text-foreground' : 'text-muted-foreground group-hover:text-foreground')} />
-      {!collapsed && <span className="truncate text-[13px] leading-tight">{item.name}</span>}
+      <item.icon className={cn('shrink-0', collapsed ? 'size-[18px]' : 'size-[18px]', active ? 'text-accent-foreground' : 'text-muted-foreground group-hover:text-foreground')} />
+      {!collapsed && <span className="truncate text-sm leading-tight">{item.name}</span>}
     </Link>
   );
 
@@ -246,13 +250,13 @@ function NavGroups({ groups, location, collapsed, onNavigate }) {
       {groups.map((group, gi) => (
         <div key={group.label} className={gi > 0 ? 'mt-5' : ''}>
           {!collapsed && (
-            <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+            <p className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">
               {group.label}
             </p>
           )}
           <ul className={cn('space-y-0.5', collapsed && 'space-y-1')}>
             {group.items.map((item) => {
-              const isActive = location.pathname === item.href;
+              const isActive = item.href === '/' ? location.pathname === '/' : location.pathname.startsWith(item.href);
               return (
                 <li key={item.name}>
                   <NavLinks item={item} collapsed={collapsed} active={isActive} onNavigate={onNavigate} />
@@ -269,6 +273,7 @@ function NavGroups({ groups, location, collapsed, onNavigate }) {
 export default function Layout({ children }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [search, setSearch] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
   const { isUserMode, currentUserProfile } = useAccessMode();
@@ -292,6 +297,8 @@ export default function Layout({ children }) {
       ? filterAdminNavigation(navigationGroups, permissionManager, { role: user?.role })
       : navigationGroups;
 
+  const canSearch = groups.some((g) => g.items.some((item) => item.href === '/licenses'));
+
   // If in user mode AND in iframe, hide chrome completely
   if (isUserMode && isInIframe) {
     return (
@@ -307,7 +314,8 @@ export default function Layout({ children }) {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex h-screen flex-col overflow-hidden bg-background">
+      <AskHost />
+      <div className="flex h-dvh flex-col overflow-hidden bg-background">
         {/* ================= TOP BAR ================= */}
         <header className="z-30 flex h-14 flex-shrink-0 items-center gap-2 bg-[var(--topbar)] px-3 text-white sm:gap-3 sm:px-4">
           <Button
@@ -330,10 +338,7 @@ export default function Layout({ children }) {
           </Button>
 
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid size-7 place-items-center rounded-md bg-white text-[13px] font-black text-[var(--topbar)]">
-              C
-            </span>
-            <span className="text-[15px] font-semibold tracking-tight text-white">CarthaPOS</span>
+            <Logo light />
             {isUserMode && (
               <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-medium text-white/90">
                 Utilisateur
@@ -341,13 +346,26 @@ export default function Layout({ children }) {
             )}
           </Link>
 
-          <div className="relative mx-auto hidden w-full max-w-md md:block">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-white/40" />
-            <Input
-              className="h-8 border-none bg-white/10 pl-9 text-sm text-white placeholder:text-white/40 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:ring-transparent"
-              placeholder="Rechercher..."
-            />
-          </div>
+          {canSearch && (
+            <form
+              role="search"
+              className="relative mx-auto hidden w-full max-w-md md:block"
+              onSubmit={(e) => {
+                e.preventDefault();
+                navigate(`/licenses?q=${encodeURIComponent(search.trim())}`);
+              }}
+            >
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/60" />
+              <Input
+                type="search"
+                className="border-none bg-white/10 pl-9 text-white shadow-none placeholder:text-white/65 focus-visible:ring-white/40"
+                placeholder="Chercher un client ou une clé de licence"
+                aria-label="Chercher un client ou une clé de licence"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </form>
+          )}
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             <AdminBell />
@@ -358,7 +376,7 @@ export default function Layout({ children }) {
                   type="button"
                   className="flex items-center gap-2 rounded-md px-2 py-1 text-white/85 transition-colors hover:bg-white/10 hover:text-white"
                 >
-                  <span className="grid size-7 place-items-center rounded-full bg-gradient-to-br from-[#5c6ac4] to-[#47c1bf] text-[11px] font-semibold text-white">
+                  <span className="grid size-7 place-items-center rounded-full bg-white/20 text-[11px] font-semibold text-white">
                     {displayName.charAt(0).toUpperCase()}
                   </span>
                   <span className="hidden text-[13px] font-medium sm:block">
@@ -379,8 +397,8 @@ export default function Layout({ children }) {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <a href="https://carthapos-frontend.onrender.com" target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="size-4" /> Consulter la partie client
+                  <a href={import.meta.env.VITE_PORTAL_URL || 'https://carthapos-frontend.onrender.com'} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="size-4" /> Ouvrir le site des clients
                   </a>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -416,9 +434,9 @@ export default function Layout({ children }) {
           {mobileOpen && (
             <div className="fixed inset-0 z-40 lg:hidden">
               <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
-              <div className="absolute inset-y-0 left-0 flex w-64 flex-col bg-card shadow-xl">
+              <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-card shadow-xl">
                 <div className="flex h-14 flex-shrink-0 items-center justify-between border-b border-border px-4">
-                  <span className="text-[15px] font-semibold text-foreground">CarthaPOS</span>
+                  <Logo />
                   <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
                     <X className="size-[18px]" />
                   </Button>
@@ -430,7 +448,7 @@ export default function Layout({ children }) {
 
           {/* Main content */}
           <main className="min-w-0 flex-1 overflow-y-auto bg-background p-4 sm:p-5 lg:p-6">
-            {children}
+            <div className="mx-auto max-w-[1400px]">{children}</div>
           </main>
         </div>
       </div>

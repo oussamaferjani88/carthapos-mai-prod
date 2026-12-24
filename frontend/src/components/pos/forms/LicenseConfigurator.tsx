@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui/card';
 import { Label } from '../../ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
-import { Input } from '../../ui/input';
+import { Input } from '@/components/portal/input';
 import { Separator } from '../../ui/separator';
 import { CreditCard, Usb, Monitor, HardDrive, CheckCircle } from 'lucide-react';
 
@@ -91,7 +91,7 @@ export default function LicenseConfigurator({
               <div className="flex justify-center mb-2"><Usb className="h-8 w-8 text-muted-foreground/50" /></div>
               <p className="text-sm font-medium mb-1">Mode Cloud / Web</p>
               <p className="text-xs text-muted-foreground mb-3">Sur le web, l'accès direct USB est bloqué par sécurité.</p>
-              <div className="flex items-center justify-center p-2 bg-blue-50 text-blue-700 rounded text-sm font-medium">
+              <div className="flex items-center justify-center p-2 bg-teal-50 text-teal-700 rounded text-sm font-medium">
                 <CheckCircle className="w-4 h-4 mr-2" />Téléchargement manuel activé
               </div>
             </div>

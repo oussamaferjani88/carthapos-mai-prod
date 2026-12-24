@@ -11,10 +11,10 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/portal/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Input } from "@/components/ui/input";
+import { Input } from "@/components/portal/input";
 import { Separator } from "@/components/ui/separator";
 import {
   biFetch,
@@ -126,7 +126,7 @@ export default function RequestDetail() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex items-center gap-3">
           <div className="w-20 h-8" />
           <div className="flex-1">
@@ -188,7 +188,7 @@ export default function RequestDetail() {
         return "Votre tableau de bord est prêt ! Il sera bientôt publié dans votre espace.";
       case "PUBLISHED":
       case "COMPLETED":
-        return "Votre tableau de bord est disponible. Consultez-le dans l'onglet « Mes tableaux de bord ».";
+        return "Votre tableau de bord est disponible. Consultez-le dans l'onglet « Tableaux de bord ».";
       case "REJECTED":
         return "Cette demande a été refusée. Vous pouvez créer une nouvelle demande.";
       case "CANCELLED":
@@ -199,7 +199,7 @@ export default function RequestDetail() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard/bi")}>
           <ArrowLeft className="w-4 h-4" /> Retour
@@ -244,9 +244,27 @@ export default function RequestDetail() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Next step CTA */}
+      <div id="section-dashboard" className="flex flex-col gap-4 rounded-xl border border-primary/30 bg-accent p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <Clock className="w-5 h-5 text-primary shrink-0" />
+          <div className="text-[15px]">
+            <span className="font-medium">Prochaine étape : </span>
+            {nextStepHint()}
+          </div>
+        </div>
+        {(publishedDashboard || readyDashboard) && (
+          <Button
+            className="shrink-0"
+            onClick={() => navigate(`/dashboard/bi-dashboard/${(publishedDashboard || readyDashboard)!.id}`)}
+          >
+            Voir le tableau de bord <ArrowRight className="w-3.5 h-3.5 ml-1" />
+          </Button>
+        )}
+      </div>
 
-        <div className="space-y-6">
+
+      <div className="grid items-start gap-6 lg:grid-cols-[2fr_3fr]">
           {/* General info */}
           <Card id="section-info">
             <CardHeader>
@@ -267,7 +285,7 @@ export default function RequestDetail() {
               </div>
               {request.specialistNotes && (
                 <div className="pt-2 border-t border-border">
-                  <div className="text-muted-foreground mb-1">Note de l'équipe BI</div>
+                  <div className="text-muted-foreground mb-1">Message de notre équipe</div>
                   <p className="font-medium whitespace-pre-wrap">{request.specialistNotes}</p>
                 </div>
               )}
@@ -291,14 +309,14 @@ export default function RequestDetail() {
                   />
                   <Button size="sm" variant="outline" onClick={handleUploadZip} disabled={!zipFile || uploading}>
                     {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileArchive className="w-3.5 h-3.5 mr-1" />}
-                    Téléverser
+                    Envoyer
                   </Button>
                 </div>
               )}
             </CardHeader>
             <CardContent>
               {!request.uploads || request.uploads.length === 0 ? (
-                <div className="text-sm text-muted-foreground">Aucun fichier téléversé.</div>
+                <div className="text-sm text-muted-foreground">Aucun fichier envoyé.</div>
               ) : (
                 <div className="space-y-2">
                   {request.uploads.map((upload) => (
@@ -340,7 +358,7 @@ export default function RequestDetail() {
                               <StatusBadge
                                 status={file.status}
                                 label={UPLOAD_STATUS_LABELS[file.status] || file.status}
-                                className="text-[10px] shrink-0"
+                                className="text-xs shrink-0"
                               />
                             </div>
                           ))}
@@ -348,21 +366,18 @@ export default function RequestDetail() {
                       )}
 
                       {upload.processingJob && (
-                        <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border">
-                          <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground min-w-0">
                             <Database className="w-3.5 h-3.5 shrink-0" />
-                            <span className="shrink-0">Traitement ETL</span>
+                            <span className="shrink-0">Préparation des données</span>
                             <StatusBadge
                               status={upload.processingJob.status}
                               label={PROCESSING_JOB_STATUS_LABELS[upload.processingJob.status] || upload.processingJob.status}
-                              className="text-[10px] shrink-0"
+                              className="text-xs shrink-0"
                             />
-                            {typeof upload.processingJob.logs?.length === "number" && (
-                              <span className="truncate">{upload.processingJob.logs!.length} entrée(s) de journal</span>
-                            )}
                           </div>
                           {upload.processingJob.startedAt && (
-                            <span className="text-[10px] text-muted-foreground shrink-0">
+                            <span className="text-xs text-muted-foreground shrink-0">
                               Démarré le {formatDate(upload.processingJob.startedAt)}
                             </span>
                           )}
@@ -383,41 +398,6 @@ export default function RequestDetail() {
               )}
             </CardContent>
           </Card>
-
-          {/* Next step CTA */}
-          <div id="section-dashboard" className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Clock className="w-5 h-5 text-primary shrink-0" />
-              <div className="text-sm">
-                <span className="font-medium">Prochaine étape : </span>
-                {nextStepHint()}
-              </div>
-            </div>
-            {(publishedDashboard || readyDashboard) && (
-              <Button
-                size="sm"
-                onClick={() => navigate(`/dashboard/bi-dashboard/${(publishedDashboard || readyDashboard)!.id}`)}
-              >
-                Voir le tableau de bord <ArrowRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            )}
-          </div>
-
-          {readyDashboard && (
-            <div className="rounded-lg border border-border p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <BadgeCheck className="w-5 h-5 text-blue-500 shrink-0" />
-                <div className="text-sm">
-                  <span className="font-medium">{readyDashboard.name}</span>
-                  <span className="text-muted-foreground"> · v{readyDashboard.version}</span>
-                  <div className="text-xs text-muted-foreground">
-                    {DASHBOARD_STATUS_LABELS[readyDashboard.status] || readyDashboard.status}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </div>
 
       {/* Timeline / events */}

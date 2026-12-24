@@ -64,10 +64,10 @@ export default function EtlStepsWorkflow({ upload, enabled, onRefresh }) {
     return (
       <div className="rounded-lg border border-green-200 bg-green-50 p-4 space-y-2">
         <div className="flex items-center gap-2 text-green-700 font-medium">
-          <CheckCircle2 className="h-5 w-5" /> ETL terminé
+          <CheckCircle2 className="h-5 w-5" /> Traitement terminé
         </div>
         <p className="text-sm text-green-700">
-          Les données ont été chargées dans l'entrepôt. Vous pouvez maintenant préparer le dashboard.
+          Les données ont été chargées dans l'entrepôt. Vous pouvez maintenant préparer le tableau de bord.
         </p>
       </div>
     );
@@ -78,7 +78,7 @@ export default function EtlStepsWorkflow({ upload, enabled, onRefresh }) {
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 flex items-center gap-3">
         <Loader2 className="h-5 w-5 animate-spin text-blue-700 shrink-0" />
         <div>
-          <p className="text-sm font-medium text-blue-800">Traitement ETL en cours</p>
+          <p className="text-sm font-medium text-blue-800">Traitement Traitement en cours</p>
           <p className="text-xs text-blue-700 mt-1">Le pipeline traite les données en arrière-plan. Cette page se rafraîchit automatiquement.</p>
         </div>
       </div>
@@ -92,7 +92,7 @@ export default function EtlStepsWorkflow({ upload, enabled, onRefresh }) {
         <div>
           <p className="text-sm font-medium text-amber-800">Traitement des données non disponible</p>
           <p className="text-xs text-amber-700 mt-1">
-            Approuvez la demande pour activer le traitement ETL étape par étape.
+            Approuvez la demande pour activer le traitement étape par étape.
           </p>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default function EtlStepsWorkflow({ upload, enabled, onRefresh }) {
         {currentStep === 4 && <Step4Preparation {...stepProps} />}
         {currentStep === 5 && <Step5TransformationPreview {...stepProps} />}
         {currentStep === 6 && <Step6DimensionalModel {...stepProps} />}
-        {currentStep === 7 && <Step7LoadConfirm {...stepProps} nextLabel="ETL terminé" onNext={handleEtlFinished} />}
+        {currentStep === 7 && <Step7LoadConfirm {...stepProps} nextLabel="Traitement terminé" onNext={handleEtlFinished} />}
       </div>
 
       <div className="flex items-center justify-between">

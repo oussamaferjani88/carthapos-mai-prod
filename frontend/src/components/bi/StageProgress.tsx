@@ -18,7 +18,7 @@ export function StageProgress({ currentStep, status, className, onStepClick, com
 
   return (
     <div className={cn("w-full overflow-x-auto", className)}>
-      <ol className="flex items-center min-w-[420px] sm:min-w-0" aria-label="Avancement de la demande">
+      <ol className="flex items-center " aria-label="Avancement de la demande">
         {STAGES.map((stage, idx) => {
           const stepContent = (
             <div className="flex flex-col items-center gap-1.5">
@@ -27,10 +27,10 @@ export function StageProgress({ currentStep, status, className, onStepClick, com
                 className={cn(
                   "w-8 h-8 rounded-full border flex items-center justify-center transition-colors",
                   done(stage.step)
-                    ? "bg-green-500/10 border-green-500/50 text-green-600"
+                    ? "bg-primary border-primary text-primary-foreground"
                     : isCurrent(stage.step)
                       ? "bg-primary/10 border-primary text-primary"
-                      : "border-border text-muted-foreground/60"
+                      : "border-border text-muted-foreground"
                 )}
               >
                 {done(stage.step) ? (
@@ -43,8 +43,8 @@ export function StageProgress({ currentStep, status, className, onStepClick, com
               </div>
               <span
                 className={cn(
-                  "hidden sm:block text-[11px] leading-tight whitespace-nowrap",
-                  done(stage.step) ? "text-green-600 font-medium" : isCurrent(stage.step) ? "text-foreground font-medium" : "text-muted-foreground/70"
+                  "hidden sm:block text-xs leading-tight whitespace-nowrap",
+                  done(stage.step) ? "text-foreground font-medium" : isCurrent(stage.step) ? "text-foreground font-medium" : "text-muted-foreground"
                 )}
               >
                 {stage.label}
@@ -68,7 +68,7 @@ export function StageProgress({ currentStep, status, className, onStepClick, com
               {idx < STAGES.length - 1 && (
                 <div
                   aria-hidden
-                  className={cn("flex-1 h-px mx-2", done(stage.step + 1) ? "bg-green-500/50" : "bg-border")}
+                  className={cn("flex-1 h-px mx-2", done(stage.step + 1) ? "bg-primary" : "bg-border")}
                 />
               )}
             </li>

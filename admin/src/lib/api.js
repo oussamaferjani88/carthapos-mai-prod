@@ -97,6 +97,7 @@ export const adminApi = {
 export const modulesApi = {
   getAll: () => api.get('/modules'),
   getByCategory: () => api.get('/modules/by-category'),
+  getCatalog: () => api.get('/modules/catalog'),
   getById: (id) => api.get(`/modules/${id}`),
   create: (data) => api.post('/modules', data),
   update: (id, data) => api.put(`/modules/${id}`, data),

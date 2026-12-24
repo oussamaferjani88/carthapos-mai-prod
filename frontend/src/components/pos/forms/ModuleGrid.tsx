@@ -8,8 +8,8 @@
 import { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/components/portal/button';
+import { Input } from '@/components/portal/input';
 import {
   Select,
   SelectContent,
@@ -252,13 +252,13 @@ export default function ModuleGrid({
         aria-pressed={locked ? undefined : isSelected}
         aria-label={`${module.displayName ?? module.name}${isRequired ? ' (obligatoire, inclus)' : ''}${isUnavailable ? ' (bientôt disponible)' : ''}`}
         className={cn(
-          'flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+          'flex w-full items-start gap-3 rounded-lg border bg-card p-3 text-left transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500',
           isUnavailable
             ? 'cursor-not-allowed border-dashed border-border bg-muted/40 opacity-70'
             : isRequired
-            ? 'cursor-not-allowed border-blue-200 bg-blue-50/70'
+            ? 'cursor-not-allowed border-teal-200 bg-teal-50/70'
             : isSelected
-              ? 'border-blue-500 bg-blue-50 shadow-sm hover:border-blue-600'
+              ? 'border-teal-500 bg-teal-50 shadow-sm hover:border-teal-600'
               : 'border-border bg-card hover:border-[#b5b5b6] hover:bg-accent/50 hover:shadow-sm',
         )}
       >
@@ -266,7 +266,7 @@ export default function ModuleGrid({
           className={cn(
             'grid size-9 shrink-0 place-items-center rounded-md transition-colors',
             isSelected || isRequired
-              ? 'bg-blue-100 text-blue-600'
+              ? 'bg-teal-100 text-teal-600'
               : 'bg-muted text-muted-foreground',
           )}
         >
@@ -303,7 +303,7 @@ export default function ModuleGrid({
           ) : isRequired ? (
             <Lock className="size-4 text-muted-foreground/60" />
           ) : isSelected ? (
-            <CheckCircle2 className="size-5 text-blue-600" />
+            <CheckCircle2 className="size-5 text-teal-600" />
           ) : (
             <Circle className="size-5 text-[#c9c9cb]" />
           )}
@@ -326,7 +326,7 @@ export default function ModuleGrid({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="gap-1.5 px-2.5 py-1 text-[13px]" aria-live="polite" data-testid="module-count">
-            <CheckCircle2 className="size-3.5 text-blue-600" />
+            <CheckCircle2 className="size-3.5 text-teal-600" />
             {counts.selected} sur {counts.total} sélectionnés
           </Badge>
           {nonRequiredSelectedCount > 0 && (
@@ -439,16 +439,16 @@ export default function ModuleGrid({
       )}
 
       {/* Help Text */}
-      <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+      <div className="rounded-lg border border-teal-200 bg-teal-50 p-4">
         <div className="flex items-start gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-100 text-blue-600">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal-100 text-teal-600">
             <Sparkles className="size-4" />
           </span>
           <div>
-            <p className="mb-1 text-sm font-medium text-blue-900">
+            <p className="mb-1 text-sm font-medium text-teal-900">
               Conseil : sélectionnez uniquement les modules dont vous avez besoin
             </p>
-            <p className="text-[13px] leading-snug text-blue-700">
+            <p className="text-[13px] leading-snug text-teal-700">
               Les modules indispensables sont inclus dans toutes les caisses. Choisir un module
               ajoute ceux dont il a besoin. Les modules « Bientôt disponible » ne peuvent pas
               encore être choisis.

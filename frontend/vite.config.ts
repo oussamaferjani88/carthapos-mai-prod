@@ -24,7 +24,7 @@ export default defineConfig(({ mode }) => ({
     environment: "jsdom",
     globals: false,
     css: false,
-    include: ["src/features/pos-builder/**/*.test.{ts,tsx}"],
+    include: ["src/features/pos-builder/**/*.test.{ts,tsx}", "src/lib/**/*.test.ts"],
     setupFiles: ["./src/features/pos-builder/test/setup.ts"],
   },
 }));

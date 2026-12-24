@@ -516,32 +516,19 @@ export default function POSGenerator() {
   return (
     <div className="space-y-6 pb-24">
       <PageHeader
-        title="Générateur POS Personnalisé"
-        description="Créez un système de caisse entièrement personnalisé"
+        title="Créer une caisse"
+        description="Le commerce, ses modules, son design, puis sa licence."
       />
 
       {/* Step Indicator */}
-      <div className="flex items-center space-x-4 mb-6">
-        {[1, 2, 3, 4, 5].map((stepNumber) => (
-          <div key={stepNumber} className="flex items-center">
-            <div className={`
-              w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium
-              ${generatorHook.step >= stepNumber
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground'
-              }
-            `}>
-              {stepNumber}
-            </div>
-            {stepNumber < 5 && (
-              <div className={`
-                w-12 h-0.5 mx-2
-                ${generatorHook.step > stepNumber ? 'bg-primary' : 'bg-muted'}
-              `} />
-            )}
-          </div>
+      <ol className="flex gap-1.5">
+        {['Activité', 'Modules', 'Design', 'Licence', 'Résultat'].map((name, index) => (
+          <li key={name} className="min-w-0 flex-1" aria-current={Math.floor(generatorHook.step) === index + 1 ? 'step' : undefined}>
+            <span className={`block h-1.5 rounded-full ${generatorHook.step >= index + 1 ? 'bg-primary' : 'bg-border'}`} />
+            <span className={`mt-1.5 block truncate text-sm ${Math.floor(generatorHook.step) === index + 1 ? 'font-semibold' : 'text-muted-foreground'}`}>{name}</span>
+          </li>
         ))}
-      </div>
+      </ol>
 
       {/* Step Content */}
       <div className="max-w-none">

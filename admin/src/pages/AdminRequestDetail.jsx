@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { askConfirm } from '../components/shared/ask';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import {
@@ -177,8 +178,8 @@ export default function AdminRequestDetail() {
     );
   const onRequestInfo = () => run('info', () => api.patch(`/bi-requests/${id}/request-info`, { adminNotes }));
   const onApprove = () => run('approve', () => api.patch(`/bi-requests/${id}/approve`, { adminNotes }));
-  const onReject = () => {
-    if (!window.confirm('Rejeter cette demande ?')) return;
+  const onReject = async () => {
+    if (!(await askConfirm('Refuser cette demande ?', { confirm: 'Refuser', danger: true }))) return;
     run('reject', () => api.patch(`/bi-requests/${id}/reject`, { adminNotes }));
   };
   const onGenerate = () =>
@@ -190,9 +191,9 @@ export default function AdminRequestDetail() {
     { key: 'payment', label: 'Vérifier le paiement', icon: Check, disabled: !canVerifyPayment, onClick: onVerifyPayment },
     { key: 'info', label: 'Demander des informations', icon: MessageCircleQuestion, disabled: !canRequestInfo, onClick: onRequestInfo },
     { key: 'approve', label: 'Approuver', icon: Check, disabled: !canApprove, onClick: onApprove },
-    { key: 'generate', label: 'Préparer le dashboard', icon: WandSparkles, disabled: !canGenerate, onClick: onGenerate },
+    { key: 'generate', label: 'Préparer le tableau de bord', icon: WandSparkles, disabled: !canGenerate, onClick: onGenerate },
     { key: 'preview', label: 'Prévisualiser', icon: LayoutDashboard, disabled: !canPreview, link: dashboard ? `/bi-dashboard/${dashboard.id}` : null },
-    { key: 'publish', label: 'Publier le dashboard', icon: Rocket, disabled: !canPublish, onClick: onPublish },
+    { key: 'publish', label: 'Publier le tableau de bord', icon: Rocket, disabled: !canPublish, onClick: onPublish },
     { key: 'reject', label: 'Rejeter la demande', icon: Ban, destructive: true, disabled: !canReject, onClick: onReject },
   ];
 

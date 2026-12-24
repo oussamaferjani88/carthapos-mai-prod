@@ -194,6 +194,18 @@ describe('module catalogue vs the copies', () => {
   });
 });
 
+describe('module catalogue vs the admin\'s names', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../../admin/src/lib/labels.js'), 'utf8');
+  const namesOf = (constant) => {
+    const body = source.split(`export const ${constant} = {`)[1].split('\n};')[0];
+    return Object.fromEntries([...body.matchAll(/'?([\w-]+)'?: '([^']+)'/g)].map(([, id, name]) => [id, name]));
+  };
+  test.each([['SECTOR_NAMES', 'sectors'], ['CATEGORY_NAMES', 'categories']])('labels.js %s = the catalogue\'s %s', (constant, list) => {
+    const { [list]: rows } = require('../../backend/config/moduleCatalog.json');
+    expect(namesOf(constant)).toEqual(Object.fromEntries(rows.map((row) => [row.id, row.name.fr])));
+  });
+});
+
 describe('module catalogue helpers', () => {
   test('resolveLicenceModules adds the mandatory set and dependencies, maps old names, refuses unsold and unknown', () => {
     const r = catalog.resolveLicenceModules(['loyalty-program', 'appointments', 'gift-cards', 'rental', 'nope']);

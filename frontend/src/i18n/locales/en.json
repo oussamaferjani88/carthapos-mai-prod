@@ -1,326 +1,11 @@
 {
   "nav": {
+    "home": "Home",
     "features": "Features",
-    "howItWorks": "How It Works",
-    "useCases": "Use Cases",
-    "pricing": "Pricing",
-    "testimonials": "Testimonials",
-    "getStarted": "Get Started",
-    "home": "Home"
-  },
-  "hero": {
-    "subtitle": "BUILD CUSTOM POS SYSTEMS IN MINUTES",
-    "title": "Create Fully Customized POS Systems",
-    "titleHighlight": "Instantly",
-    "description": "Carthapos allows users, resellers, and businesses to design and generate complete POS systems with ready-made modules, cloud/local storage options, and downloadable .exe installers.",
-    "ctaPrimary": "Start Building Your POS",
-    "ctaSecondary": "Watch Demo"
-  },
-  "stats": {
-    "modules": {
-      "number": "50+",
-      "label": "Pre-Built Modules",
-      "description": "Ready to customize"
-    },
-    "systems": {
-      "number": "10K+",
-      "label": "Active Systems",
-      "description": "Deployed worldwide"
-    },
-    "uptime": {
-      "number": "99.9%",
-      "label": "Uptime",
-      "description": "Cloud reliability"
-    },
-    "support": {
-      "number": "24/7",
-      "label": "Support",
-      "description": "Always available"
-    }
-  },
-  "features": {
-    "title": "Designed to Help You",
-    "titleHighlight": "Build POS Systems Faster",
-    "description": "Carthapos simplifies POS creation with AI-powered generation, modular selection, custom workflows, and instant desktop exports. Build exactly what your business needs without the complexity.",
-    "generator": {
-      "title": "POS Generator",
-      "description": "Create a complete POS with modules you select. Visual customization. Full flexibility."
-    },
-    "library": {
-      "title": "Smart Module Library",
-      "description": "Choose from ready components: Inventory, Sales, Clients, Printers, Permissions, Reports, etc."
-    },
-    "export": {
-      "title": "One-Click .exe Export",
-      "description": "Generate a ready-to-install desktop version with licensing included."
-    }
-  },
-  "howItWorks": {
-    "title": "How It Works",
-    "description": "From concept to deployment in four simple steps. Build your perfect POS system without writing a single line of code.",
-    "step1": {
-      "step": "01",
-      "title": "Choose Your Modules",
-      "description": "Select from our extensive library of pre-built modules including inventory management, sales tracking, customer management, and more."
-    },
-    "step2": {
-      "step": "02",
-      "title": "Customize Your System",
-      "description": "Tailor each module to your specific needs. Adjust workflows, add custom fields, and configure permissions to match your business."
-    },
-    "step3": {
-      "step": "03",
-      "title": "Configure & Test",
-      "description": "Set up your storage preferences (cloud or local), integrate with existing systems, and test everything in our sandbox environment."
-    },
-    "step4": {
-      "step": "04",
-      "title": "Deploy & Scale",
-      "description": "Export your complete POS system as a ready-to-install .exe file with licensing included. Deploy instantly and scale as you grow."
-    }
-  },
-  "useCases": {
-    "title": "Built for Every Business",
-    "description": "Whether you're running a café, retail store, or restaurant, Carthapos adapts to your unique business needs.",
-    "retail": {
-      "title": "Retail Stores",
-      "description": "Perfect for boutiques, electronics stores, and general retail with inventory management and customer loyalty programs."
-    },
-    "cafe": {
-      "title": "Cafés & Coffee Shops",
-      "description": "Fast order processing, table management, and ingredient tracking for efficient café operations."
-    },
-    "restaurant": {
-      "title": "Restaurants",
-      "description": "Full-service and quick-service restaurant POS with kitchen display systems and table management."
-    },
-    "fashion": {
-      "title": "Fashion & Apparel",
-      "description": "Size and color variant management, seasonal inventory tracking, and multi-location support."
-    },
-    "wholesale": {
-      "title": "Wholesale",
-      "description": "Bulk order processing, supplier management, and B2B customer portals for wholesale operations."
-    },
-    "mobile": {
-      "title": "Mobile Retail",
-      "description": "Portable POS solutions for pop-up stores, markets, and mobile sales teams with offline capabilities."
-    }
-  },
-  "pricing": {
-    "title": "Custom Pricing",
-    "description": "Carthapos adapts to your business. Pricing is generated dynamically based on selected modules and features.",
-    "features": {
-      "payPerUse": "Pay only for modules you use",
-      "licensing": "Flexible licensing options",
-      "deployment": "Cloud or local deployment",
-      "support": "Priority support included",
-      "updates": "Regular updates and new modules"
-    },
-    "cta": "Request Custom Quote"
-  },
-  "testimonials": {
-    "title": "Loved by Businesses Worldwide",
-    "description": "Join thousands of businesses that trust Carthapos for their point-of-sale needs.",
-    "testimonial1": {
-      "name": "Sarah Mitchell",
-      "role": "Owner, Bella Boutique",
-      "company": "Fashion Retail",
-      "content": "Carthapos transformed how we manage our inventory across three locations. The module system let us build exactly what we needed without paying for features we don't use."
-    },
-    "testimonial2": {
-      "name": "James Rodriguez",
-      "role": "Operations Manager",
-      "company": "TechHub Electronics",
-      "content": "The customization options are incredible. We integrated our existing warehouse system and created custom reports in days, not months. The .exe export makes deployment a breeze."
-    },
-    "testimonial3": {
-      "name": "Emily Chen",
-      "role": "Founder",
-      "company": "Green Leaf Café",
-      "content": "As a small business owner, I needed something simple yet powerful. Carthapos gave me exactly that. Setup took less than a day, and our staff learned it in hours."
-    }
-  },
-  "featuresPage": {
-    "title": "Powerful Features for Your Business",
-    "subtitle": "Everything you need to create, customize, and deploy professional POS systems",
-    "features": {
-      "fast": {
-        "title": "Lightning Fast",
-        "description": "Generate complete POS systems in minutes with our AI-powered platform."
-      },
-      "secure": {
-        "title": "Secure & Reliable",
-        "description": "Enterprise-grade security with 99.9% uptime guarantee."
-      },
-      "storage": {
-        "title": "Cloud or Local",
-        "description": "Choose between cloud storage or local deployment based on your needs."
-      },
-      "noCode": {
-        "title": "No Code Required",
-        "description": "Build powerful POS systems without writing a single line of code."
-      },
-      "multiUser": {
-        "title": "Multi-User Support",
-        "description": "Manage permissions and roles for your entire team."
-      }
-    },
-    "customization": {
-      "title": "Customizable Modules",
-      "description": "Choose from over 50 pre-built modules including inventory management, sales tracking, customer management, reporting, and more. Mix and match to create the perfect solution for your business.",
-      "list": {
-        "inventory": "Inventory Management",
-        "sales": "Sales & Orders",
-        "customers": "Customer Database",
-        "analytics": "Reporting & Analytics",
-        "multiLocation": "Multi-location Support"
-      }
-    },
-    "deployment": {
-      "title": "Easy Deployment",
-      "description": "Export your complete POS system as a ready-to-install .exe file. Deploy on unlimited devices with built-in licensing and automatic updates.",
-      "cta": "Get Started"
-    }
-  },
-  "docsPage": {
-    "title": "Documentation",
-    "subtitle": "Everything you need to know to build and deploy with Carthapos",
-    "searchPlaceholder": "Search documentation...",
-    "sections": {
-      "gettingStarted": {
-        "title": "Getting Started",
-        "description": "Learn the basics and create your first POS system",
-        "links": {
-          "quickStart": "Quick Start Guide",
-          "requirements": "System Requirements",
-          "installation": "Installation"
-        }
-      },
-      "configuration": {
-        "title": "Configuration",
-        "description": "Configure modules and customize your POS",
-        "links": {
-          "moduleSetup": "Module Setup",
-          "storage": "Storage Options",
-          "permissions": "User Permissions"
-        }
-      },
-      "api": {
-        "title": "API Reference",
-        "description": "Integrate with external systems and services",
-        "links": {
-          "rest": "REST API",
-          "webhooks": "Webhooks",
-          "auth": "Authentication"
-        }
-      },
-      "bestPractices": {
-        "title": "Best Practices",
-        "description": "Tips and tricks for optimal performance",
-        "links": {
-          "performance": "Performance Tips",
-          "security": "Security Guidelines",
-          "deployment": "Deployment"
-        }
-      }
-    },
-    "help": {
-      "title": "Need Help?",
-      "description": "Can't find what you're looking for? Our support team is here to help.",
-      "cta": "Contact Support"
-    }
-  },
-  "blogPage": {
-    "title": "Blog & Resources",
-    "subtitle": "Insights, tutorials, and updates from the Carthapos team",
-    "categories": {
-      "all": "All",
-      "tutorial": "Tutorial",
-      "bestPractices": "Best Practices",
-      "technical": "Technical",
-      "productUpdates": "Product Updates",
-      "security": "Security"
-    },
-    "posts": {
-      "post1": {
-        "title": "Building Your First POS System in 10 Minutes",
-        "excerpt": "Learn how to create a complete point-of-sale system from scratch using Carthapos in just 10 minutes.",
-        "author": "Sarah Johnson",
-        "date": "Nov 15, 2025",
-        "category": "Tutorial",
-        "readTime": "5 min read"
-      },
-      "post2": {
-        "title": "Top 10 POS Features Every Business Needs",
-        "excerpt": "Discover the essential features that make a POS system effective for modern businesses.",
-        "author": "Michael Chen",
-        "date": "Nov 12, 2025",
-        "category": "Best Practices",
-        "readTime": "8 min read"
-      },
-      "post3": {
-        "title": "Cloud vs Local: Choosing the Right Storage",
-        "excerpt": "A comprehensive guide to help you decide between cloud and local storage for your POS system.",
-        "author": "Emma Davis",
-        "date": "Nov 10, 2025",
-        "category": "Technical",
-        "readTime": "6 min read"
-      }
-    },
-    "readMore": "Read More",
-    "loadMore": "Load More Articles",
-    "newsletter": {
-      "title": "Subscribe to Our Newsletter",
-      "description": "Get the latest articles and updates delivered to your inbox",
-      "placeholder": "Enter your email",
-      "cta": "Subscribe"
-    }
-  },
-  "contactPage": {
-    "title": "Get in Touch",
-    "subtitle": "Have questions? We'd love to hear from you. Send us a message and we'll respond as soon as possible.",
-    "form": {
-      "title": "Send us a message",
-      "firstName": "First Name",
-      "firstNamePlaceholder": "John",
-      "lastName": "Last Name",
-      "lastNamePlaceholder": "Doe",
-      "email": "Email",
-      "emailPlaceholder": "john@example.com",
-      "company": "Company (Optional)",
-      "companyPlaceholder": "Your Company",
-      "subject": "Subject",
-      "subjectPlaceholder": "How can we help?",
-      "message": "Message",
-      "messagePlaceholder": "Tell us more about your needs...",
-      "submit": "Send Message"
-    },
-    "info": {
-      "title": "Contact Information",
-      "description": "Reach out to us through any of these channels and we'll get back to you within 24 hours.",
-      "email": {
-        "title": "Email",
-        "value": "support@carthapos.com"
-      },
-      "phone": {
-        "title": "Phone",
-        "value": "+1 (555) 123-4567"
-      },
-      "address": {
-        "title": "Office",
-        "value": "123 Business St, San Francisco, CA 94102"
-      }
-    },
-    "hours": {
-      "title": "Business Hours",
-      "weekdays": "Monday - Friday",
-      "weekdaysTime": "9:00 AM - 6:00 PM",
-      "saturday": "Saturday",
-      "saturdayTime": "10:00 AM - 4:00 PM",
-      "sunday": "Sunday",
-      "sundayTime": "Closed"
-    }
+    "help": "Help",
+    "contact": "Contact",
+    "getStarted": "Create my till",
+    "mySpace": "My space"
   },
   "auth": {
     "loginTitle": "Welcome Back",
@@ -340,7 +25,7 @@
     "company": "Company",
     "companyPlaceholder": "Your Company",
     "optional": "optional",
-    "login": "Login",
+    "login": "Sign in",
     "register": "Register",
     "createAccount": "Create Account",
     "loggingIn": "Logging in...",
@@ -358,11 +43,11 @@
     "acceptTerms": "You must accept the terms and conditions",
     "backToHome": "Back to Home",
     "welcomeBack": "Welcome back",
-    "continueManaging": "Continue managing your business with ease.",
+    "continueManaging": "Back to your till and your analysis.",
     "accountCreation": "Put your till together, choose its design, then install it on your PC.",
     "accountType": "Account Type",
-    "normalUser": "Normal User",
-    "businessOwner": "Business Owner",
+    "normalUser": "Individual",
+    "businessOwner": "Shop owner",
     "reseller": "Reseller",
     "referralCode": "Referral Code (Optional)",
     "referralCodePlaceholder": "Enter referral code if you have one",
@@ -394,9 +79,9 @@
     "rememberMe": "Remember me",
     "dontHaveAccount": "Don't have an account?",
     "alreadyHaveAccount": "Already have an account?",
-    "taglineNormal": "Get access to your personal hub for clarity and productivity.",
-    "taglineBusiness": "Manage your business operations with professional POS solutions.",
-    "taglineReseller": "Partner with us to deliver exceptional POS systems to businesses.",
+    "taglineNormal": "Compose your till, see it on screen, then install it.",
+    "taglineBusiness": "A till made for your shop, with the modules you need.",
+    "taglineReseller": "Prepare a till for each of your customers.",
     "clothing": "Clothing shop",
     "bookshop": "Bookshop and stationery",
     "beauty": "Beauty salon",
@@ -459,8 +144,8 @@
   "home": {
     "humanTouch": {
       "title": "Real People, Real Success",
-      "subtitle": "See how business owners around the world are transforming their operations with CarthaPos",
-      "card1Title": "How Business Owners Use CarthaPos",
+      "subtitle": "See how business owners around the world are transforming their operations with CarthaPOS",
+      "card1Title": "How Business Owners Use CarthaPOS",
       "card2Title": "Growing Your Restaurant Business",
       "card3Title": "Smart POS Management Made Easy"
     },
@@ -468,7 +153,7 @@
       "badge": "TRUSTED BY 10,000+ BUSINESSES",
       "title": "Everything You Need to",
       "titleHighlight": "Scale Your Business",
-      "description": "CarthaPos combines powerful features with intuitive design to help you manage your business effortlessly. Join thousands of successful businesses already using our platform.",
+      "description": "CarthaPOS combines powerful features with intuitive design to help you manage your business effortlessly. Join thousands of successful businesses already using our platform.",
       "feature1Title": "Lightning Fast",
       "feature1Desc": "Process transactions in milliseconds",
       "feature2Title": "Team Collaboration",
@@ -490,62 +175,58 @@
     }
   },
   "footer": {
-    "description": "Build fully customized POS systems in minutes with ready-made modules, cloud/local storage options, and downloadable installers.",
+    "description": "The till software you compose for your shop.",
     "copyright": "All rights reserved.",
     "product": {
       "title": "Product",
-      "features": "Features",
-      "pricing": "Pricing",
-      "demo": "Demo",
-      "modules": "Modules"
-    },
-    "company": {
-      "title": "Company",
-      "about": "About Us",
-      "blog": "Blog",
-      "careers": "Careers",
-      "contact": "Contact"
+      "pricing": "Price"
     },
     "resources": {
-      "title": "Resources",
-      "documentation": "Documentation",
-      "tutorials": "Tutorials",
-      "support": "Support Center",
-      "faq": "FAQ"
+      "title": "Help",
+      "faq": "Frequent questions"
     },
     "legal": {
       "title": "Legal",
-      "privacy": "Privacy Policy",
-      "terms": "Terms of Service",
-      "cookies": "Cookie Policy",
-      "licenses": "Licenses"
+      "privacy": "Privacy policy",
+      "terms": "Terms of use",
+      "cookies": "Cookies"
     }
   },
   "dashboard": {
-    "title": "My Dashboard",
-    "subtitle": "Manage your POS systems and configurations",
-    "createNew": "Create New POS",
-    "stats": {
-      "totalSystems": "Total Systems",
-      "activeSystems": "Active Systems",
-      "totalModules": "Total Modules"
-    },
-    "myPOS": "My POS Systems",
-    "myPOSDescription": "View and manage all your generated POS systems",
-    "noPOS": "No POS Systems Yet",
-    "noPOSDescription": "Get started by creating your first custom POS system",
-    "createFirst": "Create Your First POS",
-    "modules": "modules",
-    "view": "View",
-    "download": "Download",
+    "hello": "Hello, {{name}}",
+    "subtitle": "Your till, your analysis and your account in one place.",
+    "createNew": "Create a till",
+    "myTills": "Your tills",
+    "allTills": "All my tills",
+    "startTitle": "Create your first till",
+    "startText": "Three steps, and you see it on screen before you install it.",
+    "steps": [
+      "Say what your activity is and pick your modules",
+      "Choose a template and your colours",
+      "Download and install it on your PC"
+    ],
+    "modules_one": "{{count}} module",
+    "modules_other": "{{count}} modules",
+    "created": "Created on {{date}}",
+    "install": "Open",
+    "edit": "Edit",
+    "loadFailed": "Your tills could not be loaded.",
+    "retry": "Try again",
+    "more": "What to do next",
+    "biTitle": "See your analysis",
+    "biText": "Send your till's data and get a dashboard.",
+    "affiliateTitle": "Refer a shop",
+    "affiliateText": "Share your link and earn a commission.",
+    "helpTitle": "Find help",
+    "helpText": "Install, activate, add your products, connect a printer.",
     "back": "Back",
     "nav": {
-      "dashboard": "Dashboard",
-      "generator": "POS Generator",
-      "projects": "My Projects",
+      "dashboard": "Home",
+      "generator": "Create a till",
+      "projects": "My tills",
       "settings": "Settings",
-      "logout": "Logout",
-      "bi": "My BI",
+      "logout": "Sign out",
+      "bi": "My analysis",
       "affiliate": "Referrals",
       "menu": "Menu"
     }
@@ -613,5 +294,17 @@
   "legal": {
     "updated": "Last updated: {{date}}",
     "contact": "A question? Write to us:"
+  },
+  "common": {
+    "language": "Language",
+    "dark": "Switch to dark mode",
+    "light": "Switch to light mode",
+    "showPassword": "Show the password",
+    "hidePassword": "Hide the password",
+    "collapse": "Collapse the menu",
+    "expand": "Expand the menu",
+    "loading": "Loading…",
+    "notFound": "This page does not exist",
+    "notFoundText": "The address may be incomplete, or the page has moved."
   }
 }

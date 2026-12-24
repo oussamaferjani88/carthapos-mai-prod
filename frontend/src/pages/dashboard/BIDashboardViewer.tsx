@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Bell, Eye, AlertCircle, RefreshCw, CheckCircle2, ArrowRight, History, ChevronDown, PenLine } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Link, Navigate, useParams, useNavigate } from "react-router-dom";
+import { AlertCircle, ArrowLeft, RefreshCw, History, ChevronDown, PenLine } from "lucide-react";
+import { Button } from "@/components/portal/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import PageHeader from "@/components/portal/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
@@ -26,57 +27,23 @@ export default function BIDashboardViewer() {
   const { dashboardId } = useParams();
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [dashboards, setDashboards] = useState<any[]>([]);
   const [versionHistory, setVersionHistory] = useState<BiDashboard[]>([]);
-  const [versionHistoryOpen, setVersionHistoryOpen] = useState(true);
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
 
   const loadData = useCallback(async () => {
+    if (!dashboardId || dashboardId === "list") return;
     setLoading(true);
     setError("");
 
-    if (!dashboardId || dashboardId === "list") {
-      try {
-        // The backend scopes the list to the signed-in client. Only the version currently
-        // assigned to it (ACTIVE): older versions stay in the page's version history.
-        const res = await biFetch(`/bi/dashboards?assignedOnly=true&pageSize=50`);
-        if (res.ok) {
-          const json = await res.json();
-          setDashboards(json.data?.items || []);
-        }
-      } catch (err: any) {
-        setError(err.message || "Failed to load");
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
-
     try {
       const dashRes = await biFetch(`/bi/dashboards/${dashboardId}`);
-      if (!dashRes.ok) throw new Error("Dashboard not found");
+      if (!dashRes.ok) throw new Error("Ce tableau de bord n'existe plus.");
       const dashJson = await dashRes.json();
       setDashboard(dashJson.data || dashJson);
 
       const clientId = await resolveClientId();
-      if (clientId) {
-        try {
-          const notifRes = await biFetch(`/bi/notifications?clientId=${encodeURIComponent(clientId)}&pageSize=10`);
-          if (notifRes.ok) {
-            const notifJson = await notifRes.json();
-            setNotifications(notifJson.data?.items || []);
-          }
-          const unreadRes = await biFetch(`/bi/notifications/unread-count?clientId=${encodeURIComponent(clientId)}`);
-          if (unreadRes.ok) {
-            const unreadJson = await unreadRes.json();
-            setUnreadCount(unreadJson.count ?? 0);
-          }
-        } catch { }
-      }
-
       try {
         if (clientId) {
           const vhRes = await biFetch(`/bi/dashboards?clientId=${encodeURIComponent(clientId)}&pageSize=50`);
@@ -88,7 +55,7 @@ export default function BIDashboardViewer() {
         }
       } catch { }
     } catch (err: any) {
-      setError(err.message || "Failed to load dashboard");
+      setError(err.message || "Impossible de charger ce tableau de bord.");
     } finally {
       setLoading(false);
     }
@@ -96,27 +63,7 @@ export default function BIDashboardViewer() {
 
   useEffect(() => { loadData(); }, [loadData]);
 
-  const handleMarkRead = async (id: string) => {
-    try {
-      await biFetch(`/bi/notifications/${id}/read`, { method: "PATCH" });
-      setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-      setUnreadCount(prev => Math.max(0, prev - 1));
-    } catch { }
-  };
-
-  const handleMarkAllRead = async () => {
-    try {
-      const clientId = await resolveClientId();
-      if (!clientId) return;
-      await biFetch("/bi/notifications/read-all", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientId }),
-      });
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-      setUnreadCount(0);
-    } catch { }
-  };
+  if (!dashboardId || dashboardId === "list") return <Navigate to="/dashboard/bi?tab=dashboards" replace />;
 
   if (loading) {
     return (
@@ -145,105 +92,22 @@ export default function BIDashboardViewer() {
     );
   }
 
-  if (!dashboardId) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">Mes tableaux de bord BI</h1>
-            <p className="mt-1 text-[13px] text-muted-foreground">Sélectionnez un tableau de bord pour consulter vos analyses.</p>
-          </div>
-          <Button variant="outline" size="sm" onClick={loadData}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Actualiser
-          </Button>
-        </div>
-        {dashboards.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <LayoutDashboard className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
-              <p className="text-muted-foreground">Aucun tableau de bord disponible pour le moment. Revenez après le traitement de vos données.</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {dashboards.map((d) => (
-              <Card key={d.id} role="button" tabIndex={0}
-                aria-label={`Ouvrir le tableau de bord ${d.name}`}
-                className="hover:shadow-md transition-shadow cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => navigate(`/dashboard/bi-dashboard/${d.id}`)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    navigate(`/dashboard/bi-dashboard/${d.id}`);
-                  }
-                }}>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-base">{d.name}</CardTitle>
-                    <Badge variant="outline">{businessTypeLabel(d.businessType)}</Badge>
-                  </div>
-                  {d.description && <CardDescription className="text-xs">{d.description}</CardDescription>}
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">
-                      {d.metabaseDashboardId ? "Tableau de bord prêt" : "Tableau de bord en préparation"}
-                    </span>
-                    <Button variant="ghost" size="sm" aria-label={`Ouvrir ${d.name}`}>
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
   if (!dashboard) return null;
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-[22px]">{dashboard.name}</h1>
-          {dashboard.description && (
-            <p className="text-muted-foreground text-sm mt-1">{dashboard.description}</p>
-          )}
-          <div className="flex gap-2 mt-2 flex-wrap">
-            <Badge variant="outline">{businessTypeLabel(dashboard.businessType)}</Badge>
-            <Badge variant="outline">v{dashboard.version}</Badge>
-            {dashboard.assignment?.status === "ACTIVE" ? (
-              <Badge className="bg-green-100 text-green-700">Actif</Badge>
-            ) : dashboard.assignment?.status === "SUPERSEDED" ? (
-              <Badge variant="outline" className="text-muted-foreground">Ancienne version</Badge>
-            ) : dashboard.status === "PUBLISHED" ? (
-              <Badge className="bg-green-100 text-green-700">Publié</Badge>
-            ) : null}
-          </div>
-          <div className="text-xs text-muted-foreground mt-1.5">
-            {dashboard.generatedAt && `Généré le ${formatDate(dashboard.generatedAt)}`}
-            {dashboard.upload?.fileName ? ` · Données : ${dashboard.upload.fileName}` : ""}
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2 items-center">
-          <Button variant="outline" size="sm" onClick={loadData}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Actualiser
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate("/dashboard/bi/requests/new")}>
-            <PenLine className="mr-2 h-4 w-4" /> Demander une évolution
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-5 px-4 py-6 sm:px-8">
+      <Link to="/dashboard/bi?tab=dashboards" className="inline-flex items-center gap-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Mes analyses</Link>
+      <PageHeader
+        title={dashboard.name}
+        text={[businessTypeLabel(dashboard.businessType), dashboard.generatedAt && `Créé le ${formatDate(dashboard.generatedAt)}`, dashboard.assignment?.status === "SUPERSEDED" && "Ancienne version"].filter(Boolean).join(" · ")}
+      >
+        <Button variant="outline" onClick={loadData}><RefreshCw />Actualiser</Button>
+        <Button variant="outline" onClick={() => navigate("/dashboard/bi/requests/new")}><PenLine />Demander un changement</Button>
+      </PageHeader>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        <div className="lg:col-span-3 space-y-4">
-          <EmbeddedDashboardContainer dashboardId={dashboard.id} />
-        </div>
+      <EmbeddedDashboardContainer dashboardId={dashboard.id} />
 
-        <div className="space-y-4">
+      {versionHistory.length > 1 && (
           <Card>
             <Collapsible open={versionHistoryOpen} onOpenChange={setVersionHistoryOpen}>
               <CardHeader className="pb-2">
@@ -266,7 +130,7 @@ export default function BIDashboardViewer() {
                   {versionHistory.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-2">Aucune version disponible.</p>
                   ) : (
-                    <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                       {versionHistory.map((v) => {
                         const status = v.assignment?.status || v.status;
                         const isCurrent = v.id === dashboardId;
@@ -276,13 +140,13 @@ export default function BIDashboardViewer() {
                             type="button"
                             onClick={() => navigate(`/dashboard/bi-dashboard/${v.id}`)}
                             className={cn(
-                              "w-full text-left rounded border p-2 flex items-center gap-2 transition-colors hover:border-primary/50",
+                              "w-full text-left rounded-lg border p-3 flex items-center gap-2 transition-colors hover:border-primary/50",
                               isCurrent ? "border-primary/50 bg-primary/5" : "border-border"
                             )}
                           >
-                            <Badge variant="outline" className="text-[10px] shrink-0">v{v.version}</Badge>
-                            <StatusBadge status={status} label={versionStatusLabel(status)} className="text-[10px] shrink-0" />
-                            <span className="text-[10px] text-muted-foreground ml-auto shrink-0">{formatDate(v.createdAt)}</span>
+                            <Badge variant="outline" className="text-xs shrink-0">Version {v.version}</Badge>
+                            <StatusBadge status={status} label={versionStatusLabel(status)} className="text-xs shrink-0" />
+                            <span className="text-xs text-muted-foreground ml-auto shrink-0">{formatDate(v.createdAt)}</span>
                           </button>
                         );
                       })}
@@ -292,55 +156,7 @@ export default function BIDashboardViewer() {
               </CollapsibleContent>
             </Collapsible>
           </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Bell className="h-4 w-4" />
-                  Notifications
-                </CardTitle>
-                {unreadCount > 0 && (
-                  <Badge>{unreadCount} new</Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {unreadCount > 0 && (
-                <Button variant="outline" size="sm" className="w-full mb-3" onClick={handleMarkAllRead}>
-                  <CheckCircle2 className="mr-2 h-3 w-3" /> Mark all as read
-                </Button>
-              )}
-              {notifications.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">No notifications yet.</p>
-              ) : (
-                <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                  {notifications.map((n) => (
-                    <Card key={n.id} className={`border ${!n.isRead ? "bg-muted/50 border-primary/20" : ""}`}>
-                      <CardContent className="py-2 px-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="text-xs font-medium">{n.title}</p>
-                            <p className="text-[10px] text-muted-foreground">{n.message}</p>
-                            <p className="text-[10px] text-muted-foreground mt-1">
-                              {new Date(n.createdAt).toLocaleDateString("fr-FR")}
-                            </p>
-                          </div>
-                          {!n.isRead && (
-                            <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => handleMarkRead(n.id)} aria-label="Marquer comme lu">
-                              <Eye className="h-3 w-3" />
-                            </Button>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
