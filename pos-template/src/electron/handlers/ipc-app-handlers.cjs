@@ -12,6 +12,8 @@ const { applyEnabledModules } = require('../security/enabledModules.cjs');
 
 const SETTINGS_WRITE_ROLES = ['admin', 'superadmin', 'manager'];
 
+const { MAX_OPEN_ORDERS, isOpenOrdersLimit } = require('../sales/openOrders.cjs');
+
 // What settings:getAll returns WITHOUT a session (the auto-lock of the login and lock
 // screens, AuthContext.jsx). Signed in: every key. See security/channelRules.cjs PUBLIC.
 const PUBLIC_SETTING_KEYS = ['autoLockEnabled', 'autoLockTimeout'];
@@ -28,7 +30,8 @@ const ALLOWED_SETTINGS_KEYS = new Set([
   'notificationEnabled', 'notificationSoundEnabled', 'notificationPersistentAlerts', 'notificationLowStockAlerts',
   'kioskEnabled', 'kioskFullscreen', 'kioskEmergencyExit', 'kioskHideCursor',
   'receiptConfig',
-  'autoLockEnabled', 'autoLockTimeout'
+  'autoLockEnabled', 'autoLockTimeout',
+  'maxOpenOrders'
 ]);
 
 function isAllowedKey(key) {
@@ -97,6 +100,9 @@ function validateSettingsPayload(key, value) {
       break;
     case 'language':
       if (!['fr', 'en', 'es', 'de'].includes(strValue)) return { valid: false, error: 'Unsupported language' };
+      break;
+    case 'maxOpenOrders':
+      if (!isOpenOrdersLimit(strValue)) return { valid: false, error: `Le nombre de commandes en attente va de 1 à ${MAX_OPEN_ORDERS}` };
       break;
     case 'autoLockTimeout': {
       const n = Number(strValue);

@@ -700,7 +700,7 @@ class EtlPipeline {
     const customers = dimRows('customers', 'DimCustomer', (row) => ({
       id: `cust_${tenantId}_${row.customer_id}`,
       customerId: String(row.customer_id),
-      name: row.name || 'Unknown Customer',
+      name: row.name || 'Client sans nom',
       // Contact details stay out of the warehouse (#11): the name is enough for the
       // shop's own "top customers"; email, phone and address are never loaded.
       email: null,
@@ -1370,7 +1370,7 @@ class EtlPipeline {
           tenantId: metadata.clientId,
           exportId: uploadId,
           customerId: String(row.customer_id),
-          name: row.name || 'Unknown Customer',
+          name: row.name || 'Client sans nom',
           email: null,
           phone: null,
           address: null,

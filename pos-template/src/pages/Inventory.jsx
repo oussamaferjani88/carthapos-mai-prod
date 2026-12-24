@@ -164,7 +164,7 @@ function Inventory({ actions }) {
         window.electronAPI.getFamilies?.() || [],
         window.electronAPI.getVatRates?.() || [],
       ]);
-      setProducts(shelfRows(prods || []));
+      setProducts(shelfRows(goodsRows(prods || [])));
       setFamilies((fams || []).map(f => f.name).filter(Boolean));
       setVatRates(vats || []);
     } catch (e) { console.error('[Inventory] Load error:', e); }

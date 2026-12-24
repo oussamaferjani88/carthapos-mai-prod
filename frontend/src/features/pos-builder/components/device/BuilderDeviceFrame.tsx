@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
@@ -16,7 +16,7 @@ import type { DevicePreset } from '../topbar/BuilderTopbar';
 import { PosChromeShell, type ChromeData } from './chrome/PosChromeShell';
 import { SIDEBAR_NAV_ITEMS } from './chrome/sidebarNav';
 import { useLiveClock } from './chrome/useLiveClock';
-import { FrameSizeContext } from './frameSize';
+import { FrameSizeContext, useFrameSize } from './frameSize';
 import { PRESET_SIZES } from './presets';
 import { shellOf, sideOf, type HeaderTone, type SidebarSide, type SidebarTone, type SidebarVariant } from '../../contract/shell';
 
@@ -193,6 +193,11 @@ function PreviewFrameChrome({ tokens, enabledModules, sidebar, tone, side, heade
   const access = usePreviewAccess();
   const clock = useLiveClock({ active: true });
   const user = selectCurrentUser(demo);
+  // The labeled menu folded to its icons: the page is laid out in the wider area.
+  const [menuClosed, setMenuClosed] = useState(false);
+  const outer = useFrameSize();
+  const folded = menuClosed && sidebar === 'labeled';
+  const frame = useMemo(() => (outer && folded ? { ...outer, sidebar: 'rail' as const } : outer), [outer, folded]);
 
   // Only the reference pages the document actually contains are navigable; the
   // rest of the rail stays visible but inert (task A).
@@ -220,8 +225,10 @@ function PreviewFrameChrome({ tokens, enabledModules, sidebar, tone, side, heade
       tone={tone}
       side={side}
       header={header}
+      menuClosed={menuClosed}
+      onMenuClosedChange={setMenuClosed}
     >
-      {children}
+      <FrameSizeContext.Provider value={frame}>{children}</FrameSizeContext.Provider>
     </PosChromeShell>
   );
 }

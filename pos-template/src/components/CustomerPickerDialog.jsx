@@ -12,7 +12,7 @@ import { Label } from './ui/label';
 const draftFrom = (query) => (/^[\d\s+().-]+$/.test(query.trim()) ? { name: '', phone: query.trim() } : { name: query.trim(), phone: '' });
 
 /** Who the ticket is for: found by name or phone in one touch, or added without leaving the sale. */
-export default function CustomerPickerDialog({ open, api, loyalty, onPick, onClose }) {
+export default function CustomerPickerDialog({ open, api, loyalty, hint, onPick, onClose }) {
   const [query, setQuery] = useState('');
   const [found, setFound] = useState(null); // null: loading
   const [adding, setAdding] = useState(null); // { name, phone }
@@ -63,7 +63,7 @@ export default function CustomerPickerDialog({ open, api, loyalty, onPick, onClo
       <DialogContent className="flex max-h-[92vh] flex-col gap-4 sm:max-w-lg" data-testid="customer-picker">
         <DialogHeader>
           <DialogTitle className="text-xl">{adding ? 'Nouveau client' : 'Choisir un client'}</DialogTitle>
-          <DialogDescription>{adding ? 'Le nom suffit. Le téléphone aide à le retrouver la prochaine fois.' : loyalty ? 'La vente lui rapporte des points.' : 'La vente est gardée dans sa fiche.'}</DialogDescription>
+          <DialogDescription>{adding ? 'Le nom suffit. Le téléphone aide à le retrouver la prochaine fois.' : hint ? hint : loyalty ? 'La vente lui rapporte des points.' : 'La vente est gardée dans sa fiche.'}</DialogDescription>
         </DialogHeader>
         {adding ? (
           <form className="space-y-4" onSubmit={create}>

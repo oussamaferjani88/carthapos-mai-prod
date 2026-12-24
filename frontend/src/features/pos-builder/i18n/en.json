@@ -1,6 +1,7 @@
 {
   "chrome": {
     "menu": "Menu",
+    "moreItems": "More sections",
     "navLabel": "Main navigation",
     "nav": {
       "dashboard": "Dashboard",
@@ -571,11 +572,7 @@
       "refund": "Refund",
       "quickClient": "Customer",
       "quickHistory": "History",
-      "quickCalc": "Calc",
-      "quickTill": "Till",
-      "quickOrder": "Order",
-      "quickHide": "Hide",
-      "quickClose": "Close"
+      "quickTill": "Till"
     },
     "quickActions": {
       "name": "Quick actions"

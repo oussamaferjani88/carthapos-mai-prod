@@ -192,7 +192,8 @@ describe('every figure is net, the number of sales is not', () => {
     const saleId = await sell([[1, 2]], 2000, { method: 'card' });
     await giveBack(saleId, [[0, 1]], { method: 'cash' });
 
-    expect(await main.invoke('dashboard:kpis', SENDER.admin)).toEqual(expect.objectContaining({ revenueCents: 2000, orders: 2, averageTicketCents: 1000, profitCents: 800 }));
+    // 20.00 less 3.19 of VAT, less two books bought 6.00
+    expect(await main.invoke('dashboard:kpis', SENDER.admin)).toEqual(expect.objectContaining({ revenueCents: 2000, orders: 2, averageTicketCents: 1000, profitCents: 481 }));
     expect(await main.invoke('dashboard:best-sellers', SENDER.admin, 5)).toEqual([{ id: '1', name: 'Roman', sold: 2, revenueCents: 2000 }]);
 
     const today = { period: 'today' };

@@ -127,6 +127,8 @@ export interface WidgetRendererProps {
 
 const BUSINESS = MOCK_BUSINESS_NAME;
 const APP_TITLE = MOCK_APP_TITLE;
+/** The `cart` variants that show their table themselves (CartOrder, CartComptoir and its skins). */
+const TICKETS_WITH_TABLE: ReadonlySet<string> = new Set(['order', 'comptoir', 'bill', 'ink', 'dense', 'line']);
 
 export function WidgetRenderer({
   instance,
@@ -254,7 +256,7 @@ function renderBody(
       );
     case 'cart':
       return (
-        <TicketArea ownSend={variant === 'order'}>
+        <TicketArea ownSend={variant === 'order'} ownTable={TICKETS_WITH_TABLE.has(variant)}>
         <CartView
           showTotals={bool(props.showTotals, true)}
           showGlyphs={bool(props.showGlyphs, true)}

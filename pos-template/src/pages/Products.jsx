@@ -27,7 +27,7 @@ import ProductBulkToolbar from '../components/ProductBulkToolbar';
 import CatalogueImportDialog from '../components/CatalogueImportDialog';
 import KitchenFamiliesDialog from '../components/KitchenFamiliesDialog';
 import VariantsDialog from '../components/VariantsDialog';
-import { groupRows, newBarcode, soldRows } from '../lib/productVariants';
+import { groupRows, goodsRows, newBarcode, soldRows } from '../lib/productVariants';
 import { reasonOf } from '../lib/stockWork';
 import { toast } from 'sonner';
 import CategoryIconPicker, { getIconComponent } from '../components/CategoryIconPicker';
@@ -172,7 +172,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
         isKitchenEnabled ? Promise.resolve(window.electronAPI.posKitchenFamilies?.() || []).catch(() => []) : []
       ]);
 
-      const prods = isPreviewMode() ? DEMO_PRODUCTS : groupRows(soldRows(productsData || []));
+      const prods = isPreviewMode() ? DEMO_PRODUCTS : groupRows(goodsRows(soldRows(productsData || [])));
       const fams = (familiesData || []).map(f => ({ name: f.name, icon: f.icon || '', product_count: f.product_count || 0 })).filter(f => f.name);
 
       // Compute product counts per family from products if not provided by DB

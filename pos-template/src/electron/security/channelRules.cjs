@@ -110,7 +110,7 @@ const RULES = Object.freeze({
   'add-family': perm(['inventory', 'create']),
   'delete-family': perm(['inventory', 'delete']),
   // Customers (ipc-customer-handlers.cjs)
-  'add-customer': perm(['customers', 'create']),
+  'add-customer': perm(['customers', 'create'], ['appointments', 'create'], ['tables', 'create']),
   'update-customer': perm(['customers', 'update']),
   'delete-customer': perm(['customers', 'delete']),
   'toggle-customer-active': perm(['customers', 'update']),
@@ -144,8 +144,10 @@ const RULES = Object.freeze({
   'delete-supplier': perm(['suppliers', 'delete'], ['inventory', 'delete']),
   // Appointments and services (Appointments.jsx, Services.jsx)
   'add-appointment': perm(['appointments', 'create']),
+  'update-appointment': perm(['appointments', 'update']),
   'update-appointment-status': perm(['appointments', 'update']),
   'add-service': perm(['services', 'create']),
+  'update-service': perm(['services', 'update']),
   'delete-service': perm(['services', 'delete']),
   // BI export (Reports.jsx): a full data export is Écriture on the reports
   'bi:export': perm(['reports', 'create']),
@@ -157,11 +159,12 @@ const RULES = Object.freeze({
   'pos:register': perm(['sales', 'read']),
   'pos:held-tickets': perm(['sales', 'read']),
   'pos:hold-ticket': perm(['sales', 'create']),
+  'pos:appointment-ticket': perm(['sales', 'create']),
   'pos:recall-ticket': perm(['sales', 'update']),
   'pos:table-order': perm(['sales', 'update']),
   'pos:checkout': perm(['sales', 'create']),
   // The ticket's customer and the loyalty programme (ipc-pos-loyalty-handlers.cjs)
-  'pos:sale-customers': perm(['sales', 'read']),
+  'pos:sale-customers': perm(['sales', 'read'], ['appointments', 'read'], ['tables', 'create'], ['tables', 'update']),
   'pos:loyalty': perm(['loyalty', 'read'], ['sales', 'read'], ['customers', 'read']),
   'pos:loyalty-save': perm(['loyalty', 'update']),
   'pos:loyalty-reward-save': perm(['loyalty', 'update']),
@@ -431,7 +434,7 @@ const CHANNEL_MODULES = Object.freeze({
   'get-reservations': ['tables'],
   'get-zones': ['tables'],
   // Customers (Customers.jsx; Loyalty and Appointments read and update them)
-  'add-customer': ['customer-management'],
+  'add-customer': ['customer-management', 'appointments'],
   'update-customer': ['customer-management', 'loyalty'],
   'delete-customer': ['customer-management'],
   'toggle-customer-active': ['customer-management'],
@@ -442,7 +445,7 @@ const CHANNEL_MODULES = Object.freeze({
   'get-customer-favorite-products': ['customer-management'],
   'get-customer-activity': ['customer-management'],
   'find-customer-duplicates': ['customer-management'],
-  'pos:sale-customers': ['customer-management'],
+  'pos:sale-customers': ['customer-management', 'appointments'],
   'pos:loyalty': ['loyalty'],
   'pos:loyalty-save': ['loyalty'],
   'pos:loyalty-reward-save': ['loyalty'],
@@ -451,9 +454,12 @@ const CHANNEL_MODULES = Object.freeze({
   'pos:loyalty-history': ['loyalty'],
   // Appointments and services (Appointments.jsx reads the services)
   'add-appointment': ['appointments'],
+  'update-appointment': ['appointments'],
   'update-appointment-status': ['appointments'],
+  'pos:appointment-ticket': ['appointments'],
   'get-appointments': ['appointments'],
   'add-service': ['services'],
+  'update-service': ['services'],
   'delete-service': ['services'],
   'get-services': ['services', 'appointments'],
   // Suppliers (Suppliers.jsx; the product form of Stock, which every licence has)

@@ -168,3 +168,8 @@ backend/prisma-warehouse-generated/
 # Test screenshots and timing logs
 frontend/e2e-artifacts/
 generation-performance.log
+
+# Clients' BI exports, uploaded at run time: never in git
+backend/uploads/bi-zips/
+backend/uploads/bi-previews/
+backend/uploads/bi-requests/

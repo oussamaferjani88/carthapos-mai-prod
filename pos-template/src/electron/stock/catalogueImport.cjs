@@ -96,7 +96,7 @@ async function importCatalogue(databaseManager, asked, author, { kitchen = false
       else if (!byName.has(fold(product.name))) byName.set(fold(product.name), product);
     };
     const families = new Map();
-    for (const product of await all('SELECT * FROM products ORDER BY id')) {
+    for (const product of await all('SELECT * FROM products WHERE COALESCE(is_service, 0) = 0 ORDER BY id')) {
       remember(product);
       if (product.family) families.set(fold(product.family), product.family);
     }

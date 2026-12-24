@@ -8,7 +8,8 @@ import { POSContent } from './POSContent';
 import { Shield } from 'lucide-react';
 
 export default function Layout({ children, config = {} }) {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // One menu, opened by the navbar's own icon and by the header's.
+  const [menuOpen, setMenuOpen] = useState(false);
   const [navbarHidden, setNavbarHidden] = useState(false);
 
   useEffect(() => {
@@ -71,13 +72,14 @@ export default function Layout({ children, config = {} }) {
     >
       {!navbarHidden && (
         <POSNavbar 
-          onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          menuOpen={menuOpen}
+          onMenuOpenChange={setMenuOpen}
         />
       )}
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <POSHeader 
-          onMobileMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          onMobileMenuToggle={() => setMenuOpen(!menuOpen)}
         />
         
         <POSContent>
@@ -116,13 +118,6 @@ export default function Layout({ children, config = {} }) {
           </div>
         </footer>
       </div>
-
-      {isMobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-foreground bg-opacity-50 z-30 lg:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
     </div>
   );
 }

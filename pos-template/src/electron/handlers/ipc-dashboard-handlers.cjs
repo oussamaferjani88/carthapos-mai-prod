@@ -23,6 +23,7 @@
 const { activeSessions } = require('./ipc-session-store.cjs');
 const { centsFromDb, centsSql } = require('../money.cjs');
 const { saleCountSql } = require('../sales/refundSale.cjs');
+const { saleProfitSql } = require('../sales/profit.cjs');
 
 const PAID = "COALESCE(s.status, 'paid') NOT IN ('pending', 'cancelled')";
 const PERIODS = ['today', 'week', 'month', 'year'];
@@ -75,7 +76,7 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
               COALESCE(SUM(CASE WHEN stock > 0 THEN ${centsSql('price')} * stock ELSE 0 END), 0) AS value,
               SUM(CASE WHEN COALESCE(manage_stock, 1) <> 0 AND min_stock > 0 AND stock > 0 AND stock <= min_stock THEN 1 ELSE 0 END) AS low,
               SUM(CASE WHEN COALESCE(manage_stock, 1) <> 0 AND stock <= 0 THEN 1 ELSE 0 END) AS out_of_stock
-       FROM products WHERE COALESCE(on_sale, 1) <> 0`
+       FROM products WHERE COALESCE(on_sale, 1) <> 0 AND COALESCE(is_service, 0) = 0`
     );
     return {
       totalProducts: toInt(row?.total),
@@ -94,13 +95,8 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
       const current = await dayTotals(localDay(today));
       const previous = await dayTotals(localDay(yesterday));
       const margin = await db.getRow(
-        `SELECT COUNT(*) AS lines,
-                SUM(CASE WHEN p.cost_price IS NULL OR p.cost_price <= 0 THEN 1 ELSE 0 END) AS uncosted,
-                COALESCE(SUM((${centsSql('si.price')} - ${centsSql('p.cost_price')}) * si.quantity), 0) AS profit
-         FROM sale_items si
-         JOIN sales s ON s.id = si.sale_id
-         LEFT JOIN products p ON p.id = si.product_id
-         WHERE DATE(s.created_at, 'localtime') = ? AND ${PAID}`,
+        `SELECT COALESCE(SUM(lines), 0) AS lines, COALESCE(SUM(uncosted), 0) AS uncosted, ROUND(COALESCE(SUM(profit), 0)) AS profit
+         FROM (${saleProfitSql(`DATE(s.created_at, 'localtime') = ? AND ${PAID}`)})`,
         [localDay(today)]
       );
       const tables = await db.getRow("SELECT COUNT(*) AS open FROM restaurant_tables WHERE status = 'occupied'");
@@ -175,7 +171,7 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
       }));
     },
 
-    /** Today's hour-by-hour figures for the KPI sparklines (profit from costed lines only). */
+    /** Today's hour-by-hour figures for the KPI sparklines (profit from the sales whose costs are all known). */
     async intraday() {
       const day = localDay(new Date(now()));
       const sales = await db.getData(
@@ -185,10 +181,8 @@ function createDashboardQueries(db, { now = () => new Date() } = {}) {
         [day]
       );
       const margins = await db.getData(
-        `SELECT CAST(strftime('%H', s.created_at, 'localtime') AS INTEGER) AS hour,
-                SUM((${centsSql('si.price')} - ${centsSql('p.cost_price')}) * si.quantity) AS profit
-         FROM sale_items si JOIN sales s ON s.id = si.sale_id JOIN products p ON p.id = si.product_id
-         WHERE DATE(s.created_at, 'localtime') = ? AND ${PAID} AND p.cost_price > 0 GROUP BY hour`,
+        `SELECT CAST(strftime('%H', created_at, 'localtime') AS INTEGER) AS hour, ROUND(SUM(profit)) AS profit
+         FROM (${saleProfitSql(`DATE(s.created_at, 'localtime') = ? AND ${PAID}`)}) WHERE uncosted = 0 GROUP BY hour`,
         [day]
       );
       const bucket = (hour) => Math.min(INTRADAY_HOURS[INTRADAY_HOURS.length - 1], Math.max(INTRADAY_HOURS[0], toInt(hour)));

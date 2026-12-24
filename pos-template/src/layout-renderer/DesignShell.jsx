@@ -30,6 +30,13 @@ import './pos-ui.css';
 
 registerBuilderI18n();
 
+/** The menu folded to its icons, remembered on this till (a locked screen or a restart keeps it). */
+const MENU_CLOSED_KEY = 'pos_menu_closed';
+function useMenuClosed() {
+  const [closed, setClosed] = useState(() => localStorage.getItem(MENU_CLOSED_KEY) === 'true');
+  return [closed, (value) => { localStorage.setItem(MENU_CLOSED_KEY, String(value)); setClosed(value); }];
+}
+
 /** The template's own role labels (components/POSHeader.jsx). */
 export const ROLE_LABEL = { superadmin: 'Super admin', admin: 'Administrateur', manager: 'Manager', cashier: 'Caissier' };
 
@@ -86,6 +93,7 @@ export default function DesignShell({ config, document: layoutDocument, routeEna
   const location = useLocation();
   const online = useOnline();
   const now = useClock();
+  const [menuClosed, setMenuClosed] = useMenuClosed();
   const theme = config?.theme || {};
   useThemeApplier(mapThemeForApplier(theme));
 
@@ -137,6 +145,8 @@ export default function DesignShell({ config, document: layoutDocument, routeEna
         tone={shell.tone}
         side={shell.side}
         header={shell.header}
+        menuClosed={menuClosed}
+        onMenuClosedChange={setMenuClosed}
       >
         {children}
       </PosChromeShell>

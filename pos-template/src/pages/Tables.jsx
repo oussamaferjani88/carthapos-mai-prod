@@ -6,6 +6,7 @@ import {
   Minus, UserCircle
 } from 'lucide-react';
 import { useAppConfig } from '../hooks/useAppConfig';
+import { useEnabledModules } from '../hooks/useEnabledModules';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -18,10 +19,12 @@ import { ScrollArea } from '../components/ui/scroll-area';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '../components/ui/alert-dialog';
 import { toast } from 'sonner';
+import CustomerPickerDialog from '../components/CustomerPickerDialog';
 import KitchenState from '../components/KitchenState';
 import { ALL_ZONES, FloorPanel, FloorPlan, formatCents } from '../vendor/pos-ui';
 import { resolveLayoutDocument } from '../layout-renderer/LayoutPage';
 import { lineCents, perUnit, quantityText } from '../lib/units';
+import { plainError } from '../lib/loyalty';
 
 const VALID_STATUSES = ['available', 'occupied', 'reserved', 'cleaning', 'merged', 'out_of_service'];
 
@@ -34,6 +37,13 @@ const STATUS_BADGE = {
   merged: 'bg-muted text-muted-foreground',
   out_of_service: 'bg-muted text-muted-foreground',
 };
+/** From an hour before the time booked until the end of it. */
+const isDue = (reservation, now = new Date()) => {
+  const [hours, minutes] = String(reservation.reservation_time).split(':').map(Number);
+  const late = now.getHours() * 60 + now.getMinutes() - (hours * 60 + minutes);
+  return late >= -60 && late <= (Number(reservation.duration_minutes) || 120);
+};
+
 const RESERVATION = {
   confirmed: { label: 'Confirmée', className: 'bg-primary-soft text-primary-text' },
   seated: { label: 'Arrivée', className: 'bg-success-soft text-success' },
@@ -115,10 +125,13 @@ export default function Tables({ config: appConfig } = {}) {
 
   const [formData, setFormData] = useState({ table_number: '', capacity: 2, waiter: '', notes: '', zone: '', shape: 'square' });
   const [bulkFormData, setBulkFormData] = useState({ prefix: 'T', start: 1, end: 10, capacity: 4, zone: '', waiter: '', shape: 'square', notes: '' });
-  const [reservationForm, setReservationForm] = useState({ table_id: '', customer_name: '', customer_phone: '', guests: 2, reservation_date: '', reservation_time: '', duration_minutes: 120, notes: '' });
+  const [reservationForm, setReservationForm] = useState({ table_id: '', customer_id: null, customer_name: '', customer_phone: '', guests: 2, reservation_date: '', reservation_time: '', duration_minutes: 120, notes: '' });
   const [zoneForm, setZoneForm] = useState({ name: '', color: '#3B82F6', description: '', server_id: '' });
 
   const { config: electronConfig } = useAppConfig();
+  const { modules } = useEnabledModules(electronConfig);
+  const withCustomers = modules.includes('customer-management') && Boolean(window.electronAPI);
+  const [pickingCustomer, setPickingCustomer] = useState(false);
   // The design's own choices for this page (« places affichées », tables par ligne) and money format.
   const layout = useMemo(() => resolveLayoutDocument(appConfig || electronConfig), [appConfig, electronConfig]);
   const design = layout.status === 'ok' ? layout.document : null;
@@ -404,7 +417,22 @@ export default function Tables({ config: appConfig } = {}) {
   };
 
   /** Ventes with this table's order on the ticket (a part of it when the bill is split). */
-  const openSales = (table, split) => navigate('/sales', { state: { table: { number: table.table_number, guests: orderOf(table)?.guests || 0, ...(split ? { split } : {}) } } });
+  const openSales = (table, split) => {
+    const booking = orderOf(table) ? null : bookingAt(table);
+    navigate('/sales', { state: { table: {
+      number: table.table_number,
+      guests: orderOf(table)?.guests || Number(booking?.guests) || 0,
+      ...(booking?.customer_id ? { customer: { id: booking.customer_id, name: booking.customer_name } } : {}),
+      ...(split ? { split } : {}),
+    } } });
+  };
+
+  /** Whose table it is now: the guests who arrived, else the ones expected within the hour (at noon, whoever sits there is not the client of the evening). */
+  const bookingAt = (table) => {
+    const mine = reservations.filter((r) => r.table_id === table.id && r.reservation_date === localDay())
+      .sort((a, b) => String(a.reservation_time).localeCompare(String(b.reservation_time)));
+    return (table.status === 'occupied' ? mine.filter((r) => r.status === 'seated').pop() : null) ?? mine.find((r) => r.status === 'confirmed' && isDue(r)) ?? null;
+  };
 
   useEffect(() => {
     if (!mergeMode) setSelectedForMerge([]);
@@ -425,14 +453,23 @@ export default function Tables({ config: appConfig } = {}) {
   const openReservationDialog = (table) => {
     setEditingReservation(null);
     const today = localDay();
-    setReservationForm({ table_id: table?.id?.toString() || '', customer_name: '', customer_phone: '', guests: table?.capacity || 2, reservation_date: today, reservation_time: '19:00', duration_minutes: 120, notes: '' });
+    setReservationForm({ table_id: table?.id?.toString() || '', customer_id: null, customer_name: '', customer_phone: '', guests: table?.capacity || 2, reservation_date: today, reservation_time: '19:00', duration_minutes: 120, notes: '' });
     setReservationDialogOpen(true);
   };
 
   const openReservationEdit = (r) => {
     setEditingReservation(r);
-    setReservationForm({ table_id: r.table_id ? String(r.table_id) : '', customer_name: r.customer_name || '', customer_phone: r.customer_phone || '', guests: r.guests || 2, reservation_date: r.reservation_date, reservation_time: String(r.reservation_time).slice(0, 5), duration_minutes: r.duration_minutes || 120, notes: r.notes || '' });
+    setReservationForm({ table_id: r.table_id ? String(r.table_id) : '', customer_id: r.customer_id || null, customer_name: r.customer_name || '', customer_phone: r.customer_phone || '', guests: r.guests || 2, reservation_date: r.reservation_date, reservation_time: String(r.reservation_time).slice(0, 5), duration_minutes: r.duration_minutes || 120, notes: r.notes || '' });
     setReservationDialogOpen(true);
+  };
+
+  const cancelReservation = async (r) => {
+    try {
+      await window.electronAPI?.updateReservation(r.id, { status: 'cancelled' });
+    } catch (error) {
+      toast.error('La réservation n\'a pas pu être annulée.', { description: plainError(error) });
+    }
+    await Promise.all([loadReservations(), loadTables()]);
   };
 
   /** The guests are here: their table is occupied. */
@@ -448,12 +485,13 @@ export default function Tables({ config: appConfig } = {}) {
 
   const handleReservationSubmit = async (e) => {
     e.preventDefault();
-    if (!reservationForm.customer_name.trim() || !reservationForm.reservation_date || !reservationForm.reservation_time) return;
+    if (!reservationForm.customer_name.trim()) { toast.error('Choisissez un client'); return; }
+    if ( !reservationForm.reservation_date || !reservationForm.reservation_time) return;
     try {
       const data = { ...reservationForm, table_id: reservationForm.table_id ? parseInt(reservationForm.table_id) : null, guests: parseInt(reservationForm.guests) || 2, duration_minutes: parseInt(reservationForm.duration_minutes) || 120 };
       if (editingReservation) {
         if (window.electronAPI) await window.electronAPI.updateReservation(editingReservation.id, data);
-        await loadReservations();
+        await Promise.all([loadReservations(), loadTables()]);
       } else {
         if (window.electronAPI) {
           await window.electronAPI.addReservation(data);
@@ -466,7 +504,7 @@ export default function Tables({ config: appConfig } = {}) {
       setReservationDialogOpen(false);
       setEditingReservation(null);
     } catch (error) {
-      toast.error('La réservation n\'a pas pu être enregistrée.');
+      toast.error('La réservation n\'a pas pu être enregistrée.', { description: plainError(error) });
     }
   };
 
@@ -474,8 +512,9 @@ export default function Tables({ config: appConfig } = {}) {
     try {
       if (window.electronAPI) await window.electronAPI.deleteReservation(id);
       setReservations(prev => prev.filter(r => r.id !== id));
+      await loadTables();
     } catch (error) {
-      console.error('Error deleting reservation:', error);
+      toast.error('La réservation n\'a pas pu être supprimée.', { description: plainError(error) });
     }
   };
 
@@ -558,7 +597,7 @@ export default function Tables({ config: appConfig } = {}) {
         : t.status === 'occupied' ? 'busy'
           : t.status === 'cleaning' ? 'cleaning'
             // A booking for another day leaves the table free today.
-            : reservation || (t.status === 'reserved' && !reservations.some(r => r.table_id === t.id)) ? 'reserved' : 'free';
+            : reservation ? 'reserved' : 'free';
     return {
       id: String(t.id), name: t.table_number, seats: t.capacity || 0, shape: t.shape || 'square', x: t.x ?? 50, y: t.y ?? 50, zone: t.zone || '', status,
       kitchen: order?.kitchen ?? undefined,
@@ -629,10 +668,13 @@ export default function Tables({ config: appConfig } = {}) {
           </DropdownMenuSub>
         ) : null}
         <DropdownMenuSeparator />
-        {!selectedOrder && selectedTable.status !== 'available' ? (
+        {selectedReservation && !selectedOrder && canUpdate ? (
+          <DropdownMenuItem onClick={() => cancelReservation(selectedReservation)}><X className="mr-2 h-4 w-4" /> Annuler la réservation</DropdownMenuItem>
+        ) : null}
+        {!selectedOrder && !['available', 'reserved'].includes(selectedTable.status) ? (
           <DropdownMenuItem onClick={() => updateTableStatus(selectedTable.id, 'available')}><Check className="mr-2 h-4 w-4" /> {selectedTable.status === 'out_of_service' ? 'Remettre en service' : 'Libérer'}</DropdownMenuItem>
         ) : null}
-        {!selectedOrder && selectedTable.status === 'available' ? (
+        {!selectedOrder && ['available', 'reserved'].includes(selectedTable.status) ? (
           <DropdownMenuItem onClick={() => updateTableStatus(selectedTable.id, 'occupied')}><Utensils className="mr-2 h-4 w-4" /> Marquer occupée</DropdownMenuItem>
         ) : null}
         {!selectedOrder && selectedTable.status !== 'cleaning' ? (
@@ -1117,18 +1159,34 @@ export default function Tables({ config: appConfig } = {}) {
         </Dialog>
 
         {/* Reservation Dialog */}
-        <Dialog open={reservationDialogOpen} onOpenChange={setReservationDialogOpen}>
+        <CustomerPickerDialog
+          open={pickingCustomer}
+          api={window.electronAPI}
+          hint="La réservation sera dans sa fiche."
+          onPick={(customer) => { setReservationForm((now) => ({ ...now, customer_id: customer.id, customer_name: customer.name, customer_phone: customer.phone || '' })); setPickingCustomer(false); }}
+          onClose={() => setPickingCustomer(false)}
+        />
+        <Dialog open={reservationDialogOpen && !pickingCustomer} onOpenChange={setReservationDialogOpen}>
           <DialogContent className="max-w-md">
             <DialogHeader>
               <DialogTitle>{editingReservation ? 'Modifier réservation' : 'Nouvelle réservation'}</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleReservationSubmit} className="space-y-4">
-              <div className="grid gap-1.5">
-                <Label>Nom du client *</Label>
-                <Input value={reservationForm.customer_name} onChange={(e) => setReservationForm({ ...reservationForm, customer_name: e.target.value })} required placeholder="Nom complet" />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
+              {withCustomers ? (
                 <div className="grid gap-1.5">
+                  <Label>Client *</Label>
+                  <Button type="button" variant="outline" className="h-11 justify-start" data-testid="reservation-customer" onClick={() => setPickingCustomer(true)}>
+                    <UserCircle className="mr-2 h-4 w-4" />
+                    <span className="truncate">{reservationForm.customer_name ? [reservationForm.customer_name, reservationForm.customer_phone].filter(Boolean).join(', ') : 'Choisir un client'}</span>
+                  </Button>
+                </div>
+              ) : null}
+              <div className={withCustomers ? 'hidden' : 'grid gap-1.5'}>
+                <Label>Nom du client *</Label>
+                <Input value={reservationForm.customer_name} onChange={(e) => setReservationForm({ ...reservationForm, customer_name: e.target.value })} required={!withCustomers} placeholder="Nom complet" />
+              </div>
+              <div className={withCustomers ? 'grid' : 'grid grid-cols-2 gap-3'}>
+                <div className={withCustomers ? 'hidden' : 'grid gap-1.5'}>
                   <Label>Téléphone</Label>
                   <Input value={reservationForm.customer_phone} onChange={(e) => setReservationForm({ ...reservationForm, customer_phone: e.target.value })} placeholder="06..." />
                 </div>

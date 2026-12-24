@@ -21,6 +21,7 @@ const { syncRecipes } = require('../production/recipes.cjs');
 const batches = require('../stock/batches.cjs');
 const { receiveDelivery, cancelDelivery, paySupplier, listDeliveries, supplierAccounts } = require('../stock/purchases.cjs');
 const { fitsUnit, measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
+const { GOODS_SQL } = require('../sales/services.cjs');
 const { SHELF_SQL, saveVariants } = require('../stock/variants.cjs');
 const { importCatalogue } = require('../stock/catalogueImport.cjs');
 const { listFamilies, saveFamilies } = require('../sales/kitchenFamilies.cjs');
@@ -60,7 +61,7 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
   ipcMain.handle('pos:stock-list', async () => {
     // A dish made on order has no stock: its ingredients do (production/recipes.cjs).
     const dishes = await hasModule('production') ? " AND id NOT IN (SELECT product_id FROM recipes WHERE mode = 'sale')" : '';
-    const rows = await db.getData(`SELECT ${COLUMNS} FROM products WHERE ${SHELF_SQL('products')}${dishes} ORDER BY name COLLATE NOCASE`);
+    const rows = await db.getData(`SELECT ${COLUMNS} FROM products WHERE ${SHELF_SQL('products')} AND ${GOODS_SQL('products')}${dishes} ORDER BY name COLLATE NOCASE`);
     return (rows || []).map(rowOf);
   });
 

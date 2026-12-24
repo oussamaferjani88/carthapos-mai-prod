@@ -13,6 +13,7 @@ import { createEmptyDocument } from '../../test/fixtures';
 import type { LayoutDocument } from '../../contract/layoutDocument';
 import { useActivePage } from '../../store/selectors';
 import { BuilderDeviceFrame } from './BuilderDeviceFrame';
+import { gridAreaSize, useFrameSize } from './frameSize';
 
 registerBuilderI18n();
 
@@ -121,5 +122,24 @@ describe('preview sidebar navigation', () => {
     expect(screen.getByTestId('pos-sidebar-item-dashboard')).not.toHaveAttribute('data-pb-active');
     // The whole point: browsing the preview is not an edit.
     expect(screen.getByTestId('doc-dirty').textContent).toBe('false');
+  });
+
+  it('the menu button folds a menu with names, and the page takes the room', () => {
+    const Area = () => {
+      const frame = useFrameSize();
+      return <span data-testid="area">{frame ? gridAreaSize(frame.width, frame.height, frame.sidebar).width : ''}</span>;
+    };
+    render(
+      <BuilderProvider document={{ ...posDocument(), shell: { sidebar: 'labeled' } }}>
+        <AsPreview />
+        <BuilderDeviceFrame preset="standard"><Area /></BuilderDeviceFrame>
+      </BuilderProvider>,
+    );
+    expect(screen.getByTestId('area').textContent).toBe('1182');
+    fireEvent.click(screen.getByTestId('pos-sidebar-toggle'));
+    expect(screen.getByTestId('pos-sidebar').style.width).toBe('64px');
+    expect(screen.getByTestId('area').textContent).toBe('1302');
+    fireEvent.click(screen.getByTestId('pos-sidebar-toggle'));
+    expect(screen.getByTestId('area').textContent).toBe('1182');
   });
 });

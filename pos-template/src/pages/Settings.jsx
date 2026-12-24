@@ -52,8 +52,11 @@ const DEFAULT_SETTINGS = {
   taxEnabled: true, numberFormat: 'fr-FR', language: 'fr', timezone: 'Africa/Tunis',
   printReceipts: true, printKitchen: true, receiptPrinter: '', kitchenPrinter: '',
   paperWidth: '80', soundEnabled: true, theme: 'default',
-  autoLockEnabled: false, autoLockTimeout: 10
+  autoLockEnabled: false, autoLockTimeout: 10,
+  maxOpenOrders: 20
 };
+/** Orders waiting to be paid at the same time: same bounds as electron/sales/openOrders.cjs. */
+const MAX_OPEN_ORDERS = 100;
 
 /** The shop types of the portal's catalogue (backend/config/moduleCatalog.json), as the owner reads them. */
 const SECTOR_LABELS = {
@@ -239,7 +242,8 @@ export default function Settings() {
         soundEnabled: dbSettings.soundEnabled ?? prev.soundEnabled,
         theme: dbSettings.theme ?? prev.theme,
         autoLockEnabled: dbSettings.autoLockEnabled ?? prev.autoLockEnabled,
-        autoLockTimeout: dbSettings.autoLockTimeout ?? prev.autoLockTimeout
+        autoLockTimeout: dbSettings.autoLockTimeout ?? prev.autoLockTimeout,
+        maxOpenOrders: dbSettings.maxOpenOrders ?? prev.maxOpenOrders
       }));
     }
   }, [dbSettings]);
@@ -523,6 +527,25 @@ export default function Settings() {
                   <Button size="sm" className="h-9 px-3" onClick={handleAddVatRate} disabled={!newVatRate.name || !newVatRate.rate}><Plus className="w-4 h-4 mr-1" /> Ajouter</Button>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          <SectionHeader icon={Receipt} title="Commandes en attente" description="Les commandes enregistrées et pas encore payées : tables, à emporter, tickets en attente" />
+          <Card>
+            <CardContent className="p-6">
+              <Field label="Commandes en attente en même temps" helper={`De 1 à ${MAX_OPEN_ORDERS}. Une fois ce nombre atteint, il faut en encaisser une avant d'en enregistrer une autre.`}>
+                <Input
+                  data-testid="max-open-orders"
+                  className="h-11 w-32 text-base tabular-nums"
+                  inputMode="numeric"
+                  value={s.maxOpenOrders ?? DEFAULT_SETTINGS.maxOpenOrders}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '');
+                    handleSettingChange('maxOpenOrders', digits === '' ? '' : Math.min(MAX_OPEN_ORDERS, Number(digits)));
+                  }}
+                  onBlur={() => { if (!Number(s.maxOpenOrders ?? 1)) handleSettingChange('maxOpenOrders', DEFAULT_SETTINGS.maxOpenOrders); }}
+                />
+              </Field>
             </CardContent>
           </Card>
 

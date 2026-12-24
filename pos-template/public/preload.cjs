@@ -317,9 +317,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Services & Rendez-vous
   getServices: () => createIpcHandler('get-services'),
   addService: (service) => createIpcHandler('add-service', service),
+  updateService: (id, service) => createIpcHandler('update-service', id, service),
   deleteService: (id) => createIpcHandler('delete-service', id),
   getAppointments: (date) => createIpcHandler('get-appointments', date),
   addAppointment: (appointment) => createIpcHandler('add-appointment', appointment),
+  updateAppointment: (id, appointment) => createIpcHandler('update-appointment', id, appointment),
+  posAppointmentTicket: (id) => createIpcHandler('pos:appointment-ticket', id),
   updateAppointmentStatus: (id, status) => createIpcHandler('update-appointment-status', id, status),
   
   // Cuisine (Kitchen Display System)

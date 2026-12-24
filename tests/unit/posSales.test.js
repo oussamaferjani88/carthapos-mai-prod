@@ -287,6 +287,35 @@ describe('a table and its open order', () => {
   });
 });
 
+describe('how many orders may wait to be paid', () => {
+  const hold = (tableNumber) => main.invoke('pos:hold-ticket', SENDER.cashier, { lines: lines([1, 1]), tableNumber });
+  const setLimit = (value) => main.invoke('settings:set', SENDER.admin, 'maxOpenOrders', value);
+  const fill = (n) => main.db.runQuery(`WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < ${n}) INSERT INTO held_orders (items, total, table_number) SELECT '[]', 1, 'X' || i FROM c`);
+
+  it('20 until the shop chooses, then its own number, up to 100; all of them are listed', async () => {
+    await fill(20);
+    const refused = await hold('T1');
+    expect([refused.code, refused.message]).toEqual(['hold-limit', expect.stringContaining('maximum : 20')]);
+    expect((await setLimit(100)).success).toBe(true);
+    await fill(79);
+    expect((await hold('T1')).ok).toBe(true);
+    expect(await main.invoke('pos:held-tickets', SENDER.cashier)).toHaveLength(100);
+    expect((await hold('T2')).code).toBe('hold-limit');
+    expect((await hold('T1')).ok).toBe(true); // an order already saved still takes more dishes
+  });
+
+  it('a lower number hides no order; one out of 1 to 100 is refused', async () => {
+    await fill(5);
+    expect((await setLimit(3)).success).toBe(true);
+    expect(await main.invoke('pos:held-tickets', SENDER.cashier)).toHaveLength(5);
+    for (const wrong of [0, 101, -1, '', 'abc', 2.5]) expect([wrong, (await setLimit(wrong)).success]).toEqual([wrong, false]);
+    expect((await hold('T1')).message).toContain('maximum : 3');
+    // the template's own Sales page follows it too
+    expect(await main.invoke('hold-order', SENDER.cashier, { items: [], total: 1 })).toEqual(expect.objectContaining({ ok: false, code: 'hold-limit' }));
+    expect(await main.invoke('pos:held-tickets', SENDER.cashier)).toHaveLength(5);
+  });
+});
+
 describe('hold and recall', () => {
   it('parks a ticket priced from the database and gives its lines back once', async () => {
     const held = await main.invoke('pos:hold-ticket', SENDER.cashier, { lines: lines([1, 2], [3, 1]), discount: { type: 'percent', value: 10 } });

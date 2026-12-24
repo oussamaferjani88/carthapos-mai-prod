@@ -32,7 +32,7 @@ export default function Promotions() {
       const [offers, rows] = await Promise.all([window.electronAPI.posPromotions(), window.electronAPI.getProducts()]);
       setPromotions(offers);
       // An offer on a T-shirt is an offer on all its sizes.
-      setProducts(soldRows(rows || []).filter((row) => !row.parent_id));
+      setProducts(soldRows(rows || []).filter((row) => !row.parent_id && Number(row.on_sale ?? 1) !== 0));
     } catch (error) {
       setPromotions((now) => now ?? []);
       toast.error('Les promotions ne se chargent pas', { description: plainError(error) });

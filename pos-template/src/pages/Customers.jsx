@@ -1086,6 +1086,8 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                 purchase: { bg: 'bg-primary-soft', icon: ShoppingBag, color: 'text-primary-text', label: 'Achat' },
                                 loyalty: { bg: 'bg-purple-500/15', icon: Gift, color: 'text-purple-600 dark:text-purple-300', label: 'Fidélité' },
                                 appointment: { bg: 'bg-warning-soft', icon: CalendarDays, color: 'text-warning', label: 'Rendez-vous' },
+                                reservation: { bg: 'bg-primary-soft', icon: CalendarDays, color: 'text-primary-text', label: 'Réservation' },
+                                refund: { bg: 'bg-destructive-soft', icon: ShoppingBag, color: 'text-destructive', label: 'Retour' },
                                 note: { bg: 'bg-muted', icon: FileText, color: 'text-muted-foreground', label: 'Note' },
                               };
                               const style = typeColors[act.type] || typeColors.sale;

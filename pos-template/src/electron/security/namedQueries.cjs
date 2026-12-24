@@ -16,6 +16,7 @@
 
 const { requirePermission, getSession } = require('./session.cjs');
 const { saleCountSql } = require('../sales/refundSale.cjs');
+const { saleProfitSql } = require('../sales/profit.cjs');
 
 const STATEMENTS = {
   // ── Legacy Dashboard (src/pages/Dashboard.jsx) ─────────────────────────────
@@ -24,38 +25,35 @@ const STATEMENTS = {
   'dashboard.allSales': { module: 'dashboard', params: 0, sql: `SELECT ${saleCountSql()} as count, COALESCE(SUM(total), 0) as revenue FROM sales` },
   'dashboard.recentSales': { module: 'dashboard', params: 0, sql: `SELECT id, total, payment_method, created_at
            FROM sales ORDER BY created_at DESC LIMIT 5` },
-  'dashboard.revenueByMonth': { module: 'dashboard', params: 0, sql: `SELECT strftime('%Y-%m', created_at) as period, COALESCE(SUM(total), 0) as revenue
+  'dashboard.revenueByMonth': { module: 'dashboard', params: 0, sql: `SELECT strftime('%Y-%m', created_at, 'localtime') as period, COALESCE(SUM(total), 0) as revenue
            FROM sales GROUP BY period ORDER BY period ASC` },
-  'dashboard.productCount': { module: 'dashboard', params: 0, sql: 'SELECT COUNT(*) as count FROM products' },
+  'dashboard.productCount': { module: 'dashboard', params: 0, sql: 'SELECT COUNT(*) as count FROM products WHERE COALESCE(is_service, 0) = 0' },
   'dashboard.lowStockCount': { module: 'dashboard', params: 0, sql: 'SELECT COUNT(*) as count FROM products WHERE min_stock > 0 AND stock <= min_stock' },
-  'dashboard.outOfStockCount': { module: 'dashboard', params: 0, sql: 'SELECT COUNT(*) as count FROM products WHERE stock = 0' },
+  'dashboard.outOfStockCount': { module: 'dashboard', params: 0, sql: 'SELECT COUNT(*) as count FROM products WHERE stock = 0 AND COALESCE(is_service, 0) = 0' },
   'dashboard.stockValue': { module: 'dashboard', params: 0, sql: 'SELECT COALESCE(SUM(stock * price), 0) as total_value FROM products WHERE stock > 0' },
   'dashboard.openShift': { module: 'dashboard', params: 0, sql: "SELECT id, user_name, opening_float, opened_at FROM shifts WHERE status = 'open' LIMIT 1" },
   'dashboard.todaySaleCount': { module: 'dashboard', params: 1, sql: "SELECT COUNT(DISTINCT id) as count FROM sales WHERE COALESCE(status, 'paid') != 'refund' AND DATE(created_at, 'localtime') = ?" },
-  'dashboard.todaySaleItems': { module: 'dashboard', params: 1, sql: `SELECT si.quantity, si.price, p.cost_price, p.price as unit_price
-           FROM sale_items si
-           JOIN sales s ON si.sale_id = s.id
-           LEFT JOIN products p ON si.product_id = p.id
-           WHERE DATE(s.created_at, 'localtime') = ?` },
+  'dashboard.todayProfit': { module: 'dashboard', params: 1, sql: `SELECT ROUND(COALESCE(SUM(profit), 0)) as cents, COALESCE(SUM(uncosted), 0) as uncosted
+           FROM (${saleProfitSql("DATE(s.created_at, 'localtime') = ? AND COALESCE(s.status, 'paid') NOT IN ('pending', 'cancelled')")})` },
   'dashboard.saleItemCount': { module: 'dashboard', params: 1, sql: 'SELECT ROUND(SUM(quantity), 3) as items FROM sale_items WHERE sale_id = ?' },
-  'dashboard.chartToday': { module: 'dashboard', params: 0, sql: `SELECT strftime('%H:00', created_at) as period, COALESCE(SUM(total), 0) as revenue
-                 FROM sales WHERE DATE(created_at, 'localtime') = date('now')
+  'dashboard.chartToday': { module: 'dashboard', params: 0, sql: `SELECT strftime('%H:00', created_at, 'localtime') as period, COALESCE(SUM(total), 0) as revenue
+                 FROM sales WHERE DATE(created_at, 'localtime') = DATE('now', 'localtime')
                  GROUP BY period ORDER BY period ASC` },
-  'dashboard.chartWeek': { module: 'dashboard', params: 0, sql: `SELECT strftime('%w', created_at) as day_num,
-                 CASE strftime('%w', created_at) WHEN '0' THEN 'Dim' WHEN '1' THEN 'Lun' WHEN '2' THEN 'Mar'
+  'dashboard.chartWeek': { module: 'dashboard', params: 0, sql: `SELECT strftime('%w', created_at, 'localtime') as day_num,
+                 CASE strftime('%w', created_at, 'localtime') WHEN '0' THEN 'Dim' WHEN '1' THEN 'Lun' WHEN '2' THEN 'Mar'
                    WHEN '3' THEN 'Mer' WHEN '4' THEN 'Jeu' WHEN '5' THEN 'Ven' WHEN '6' THEN 'Sam' END as period,
                  COALESCE(SUM(total), 0) as revenue
-                 FROM sales WHERE created_at >= date('now', '-7 days')
+                 FROM sales WHERE DATE(created_at, 'localtime') > DATE('now', 'localtime', '-7 days')
                  GROUP BY day_num, period ORDER BY day_num ASC` },
-  'dashboard.chartYear': { module: 'dashboard', params: 0, sql: `SELECT strftime('%m', created_at) as month_num,
-                 CASE strftime('%m', created_at) WHEN '01' THEN 'Jan' WHEN '02' THEN 'Fév' WHEN '03' THEN 'Mar'
+  'dashboard.chartYear': { module: 'dashboard', params: 0, sql: `SELECT strftime('%m', created_at, 'localtime') as month_num,
+                 CASE strftime('%m', created_at, 'localtime') WHEN '01' THEN 'Jan' WHEN '02' THEN 'Fév' WHEN '03' THEN 'Mar'
                    WHEN '04' THEN 'Avr' WHEN '05' THEN 'Mai' WHEN '06' THEN 'Jun'
                    WHEN '07' THEN 'Jul' WHEN '08' THEN 'Aoû' WHEN '09' THEN 'Sep'
                    WHEN '10' THEN 'Oct' WHEN '11' THEN 'Nov' WHEN '12' THEN 'Déc' END as period,
                  COALESCE(SUM(total), 0) as revenue
-                 FROM sales WHERE strftime('%Y', created_at) = strftime('%Y', 'now')
+                 FROM sales WHERE strftime('%Y', created_at, 'localtime') = strftime('%Y', 'now', 'localtime')
                  GROUP BY month_num, period ORDER BY month_num ASC` },
-  'dashboard.chartMonths': { module: 'dashboard', params: 0, sql: `SELECT strftime('%Y-%m', created_at) as period, COALESCE(SUM(total), 0) as revenue
+  'dashboard.chartMonths': { module: 'dashboard', params: 0, sql: `SELECT strftime('%Y-%m', created_at, 'localtime') as period, COALESCE(SUM(total), 0) as revenue
                  FROM sales GROUP BY period ORDER BY period DESC LIMIT 12` },
   'dashboard.bestSellers': { module: 'dashboard', params: 0, sql: `SELECT p.name, ROUND(SUM(si.quantity), 3) as total_sold, SUM(si.quantity * si.price - COALESCE(si.promo_amount, 0)) as total_revenue
        FROM sale_items si JOIN products p ON si.product_id = p.id

@@ -8,6 +8,9 @@ const offSale = (row) => Number(row.on_sale ?? 1) === 0;
 /** An ingredient is in the stock, but nobody buys it (electron/production/recipes.cjs). */
 export const soldRows = (rows) => rows.filter((row) => Number(row.is_ingredient ?? 0) === 0);
 
+/** What has a shelf: a service is sold, and managed on its own page (electron/sales/services.cjs). */
+export const goodsRows = (rows) => rows.filter((row) => Number(row.is_service ?? 0) === 0);
+
 /** Rows of the products table -> one per item, with its sizes in `variants` and their stock added up. */
 export function groupRows(rows) {
   const sizes = new Map();

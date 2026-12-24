@@ -27,8 +27,8 @@ const SCHEMA = [
      can_create BOOLEAN DEFAULT 0, can_update BOOLEAN DEFAULT 0, can_delete BOOLEAN DEFAULT 0)`,
   `CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price DECIMAL(10,2), cost_price DECIMAL(10,2) DEFAULT 0,
      stock INTEGER DEFAULT 0, min_stock INTEGER DEFAULT 0,
-     manage_stock INTEGER DEFAULT 1, on_sale INTEGER DEFAULT 1, parent_id INTEGER DEFAULT NULL)`,
-  `CREATE TABLE sales (id INTEGER PRIMARY KEY, total DECIMAL(10,2), payment_method TEXT DEFAULT 'cash', customer_id INTEGER,
+     manage_stock INTEGER DEFAULT 1, on_sale INTEGER DEFAULT 1, parent_id INTEGER DEFAULT NULL, is_service INTEGER DEFAULT 0)`,
+  `CREATE TABLE sales (id INTEGER PRIMARY KEY, total DECIMAL(10,2), tax DECIMAL(10,2) DEFAULT 0, payment_method TEXT DEFAULT 'cash', customer_id INTEGER,
      user_id INTEGER, status TEXT DEFAULT 'paid', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)`,
   `CREATE TABLE sale_items (id INTEGER PRIMARY KEY, sale_id INTEGER, product_id INTEGER, quantity INTEGER, price DECIMAL(10,2), promo_amount DECIMAL(10,2) DEFAULT 0)`,
   `CREATE TABLE restaurant_tables (id INTEGER PRIMARY KEY, status TEXT DEFAULT 'available')`,
@@ -102,7 +102,7 @@ describe('permission: Lecture on dashboard', () => {
     ['superadmin', {}, true],
     ['admin', {}, true],
     ['manager', {}, true], // no rows: role default (everything but user-management)
-    ['cashier', {}, false], // no rows: role default (sales + reports only)
+    ['cashier', {}, false], // no rows: role default (sales, tables, kitchen)
     ['server', {}, false],
     ['cashier', { modules: [['dashboard', 1]] }, true],
     ['cashier', { modules: [['dashboard', 0], ['sales', 1]] }, false],

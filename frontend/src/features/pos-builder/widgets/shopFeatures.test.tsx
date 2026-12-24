@@ -6,6 +6,7 @@ import { registerBuilderI18n } from '../i18n/register';
 import { CartComptoir } from './variants/CartComptoir';
 import { CartOrder } from './variants/CartOrder';
 import { SalesContext, unitsInCart, type SalesView } from './salesData';
+import { PaymentPad } from './PaymentPad';
 import { TicketArea } from './TicketArea';
 import { ShopFeaturesContext, shopFeatures } from './shopFeatures';
 import { TICKET_DEFAULTS } from './ticketOptions';
@@ -139,5 +140,50 @@ describe('the ticket’s customer', () => {
     expect(screen.getByTestId('ticket-reward')).toHaveTextContent('Café offert−3.50 DT');
     fireEvent.click(screen.getByTestId('ticket-reward-clear'));
     expect(customerActions.clearReward).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('la table, au-dessus du ticket', () => {
+  const live = (over: object) => ({ dispatch: vi.fn(), source: 'live', capabilities: { tables: true }, products: [], cart: [], table: null, ...over }) as unknown as SalesView;
+  const draw = (sales: SalesView | null, ownTable = false) => {
+    cleanup();
+    const area = <TicketArea ownTable={ownTable}><p>ticket</p></TicketArea>;
+    render(sales ? <SalesContext.Provider value={sales}>{area}</SalesContext.Provider> : <ShopFeaturesContext.Provider value={shopFeatures(['tables'])}>{area}</ShopFeaturesContext.Provider>);
+    return screen.queryByTestId('ticket-table');
+  };
+
+  it('is there in a shop with tables, unless the ticket shows it itself or the order leaves', () => {
+    const onPickTable = vi.fn();
+    expect(draw(null)).not.toBeNull();
+    expect(draw(live({ onPickTable }))).not.toBeNull();
+    expect(draw(live({ onPickTable }), true)).toBeNull();
+    expect(draw(live({}))).toBeNull();
+    expect(draw(live({ onPickTable, capabilities: { tables: false } }))).toBeNull();
+    expect(draw(live({ onPickTable, order: { type: 'takeaway' } }))).toBeNull();
+  });
+
+  it('one touch opens the plan of the shop, and it names the table chosen', () => {
+    const onPickTable = vi.fn();
+    fireEvent.click(draw(live({ onPickTable }))!);
+    expect(onPickTable).toHaveBeenCalledTimes(1);
+    expect(draw(live({ onPickTable, table: { number: 'T4', covers: 0 } }))).toHaveTextContent('T4');
+  });
+});
+
+describe('the keypad has only buttons that work', () => {
+  const pad = (over: object) => {
+    cleanup();
+    const sales = { dispatch: vi.fn(), source: 'live', capabilities: { customers: true }, products: [], cart: [], sales: [], register: { status: 'open', payments: [] }, totals: { total: 0, subtotal: 0, discount: 0 }, ...over } as unknown as SalesView;
+    render(<SalesContext.Provider value={sales}><PaymentPad columns={2} showTotal={false} title="" quickActions showOperators /></SalesContext.Provider>);
+    return screen.queryAllByTestId(/^payment-pad-quick-/).map((node) => node.getAttribute('data-testid')!.slice(18)).filter((id) => id !== 'actions');
+  };
+  it('« Client » opens the choice of the customer, and is not there without customers', () => {
+    const choose = vi.fn();
+    const customerActions = { choose, remove: vi.fn() };
+    expect(pad({ customerActions })).toEqual(['client', 'history', 'till']);
+    fireEvent.click(screen.getByTestId('payment-pad-quick-client'));
+    expect(choose).toHaveBeenCalledTimes(1);
+    expect(pad({ capabilities: { customers: false } })).toEqual(['history', 'till']);
+    expect(pad({})).toEqual(['history', 'till']);
   });
 });

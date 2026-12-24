@@ -152,7 +152,7 @@
     },
     {
       "id": "appointments", "category": "appointments", "order": 2, "mandatory": false, "availability": "real",
-      "route": "/appointments", "permission": "appointments", "dependencies": ["services"],
+      "route": "/appointments", "permission": "appointments", "dependencies": ["services", "customer-management"],
       "name": { "fr": "Rendez-vous", "en": "Appointments" },
       "description": { "fr": "Agenda des rendez-vous par prestation", "en": "Appointment diary per service" }
     },

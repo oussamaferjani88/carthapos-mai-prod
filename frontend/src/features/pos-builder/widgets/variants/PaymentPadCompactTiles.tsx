@@ -6,18 +6,20 @@ import { ArrowLeft, Calculator } from 'lucide-react';
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { HistoryDialog, PaymentPad, TillDialog, type PaymentPadProps } from '../PaymentPad';
-import { QUICK_ACTIONS, quickActionTextColor } from '../paymentPadActions';
+import { quickActionTextColor, quickActionsFor } from '../paymentPadActions';
+import { useShopFeatures } from '../shopFeatures';
 import { cardStyle, truncateStyle } from '../styles';
 
 /**
- * `payment-pad` / `compact-tiles`: the quick actions as a 2 x 4 grid of big icon
- * tiles, the eighth tile ("Amount") expanding the CLASSIC keypad in place (with a
+ * `payment-pad` / `compact-tiles`: the quick actions as a grid of big icon
+ * tiles, the last tile ("Amount") expanding the CLASSIC keypad in place (with a
  * way back). The actions open the same history / till dialogs as the classic pad,
  * and the keypad is the classic one, so the demo behaves identically.
  */
 export function PaymentPadCompactTiles(props: PaymentPadProps) {
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const sales = useSales();
+  const features = useShopFeatures(sales);
   const [keypad, setKeypad] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tillOpen, setTillOpen] = useState(false);
@@ -54,7 +56,7 @@ export function PaymentPadCompactTiles(props: PaymentPadProps) {
   }
 
   const tiles = [
-    ...QUICK_ACTIONS.map((action) => ({
+    ...quickActionsFor(sales, features).map((action) => ({
       id: action.id,
       icon: action.icon,
       token: action.token,
@@ -63,8 +65,8 @@ export function PaymentPadCompactTiles(props: PaymentPadProps) {
         if (!sales) return;
         if (action.id === 'history') setHistoryOpen(true);
         else if (action.id === 'till') setTillOpen(true);
-        else if (action.id === 'client') toast(t('demo.clientNone'));
-        else toast(t('chrome.comingSoon'));
+        else if (sales.customerActions) sales.customerActions.choose();
+        else toast(t('demo.clientNone'));
       },
     })),
     {

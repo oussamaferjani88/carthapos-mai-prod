@@ -10,7 +10,8 @@ const BOOLEAN_KEYS = new Set([
 ]);
 
 const NUMBER_KEYS = new Set([
-  'autoLockTimeout'
+  'autoLockTimeout',
+  'maxOpenOrders'
 ]);
 
 export function deserializeSettingValue(key, rawValue) {

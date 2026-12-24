@@ -136,7 +136,7 @@ async function listProduction(db) {
   const all = (sql, params) => db.getData(sql, params);
   const [recipes, rows, made, lost] = await Promise.all([
     readRecipes(all),
-    all(`SELECT id, name, unit, stock, min_stock, price, cost_price, manage_stock, is_ingredient, COALESCE(NULLIF(family, ''), category, '') AS family, barcode FROM products WHERE ${SHELF_SQL('products')} ORDER BY name COLLATE NOCASE`, []),
+    all(`SELECT id, name, unit, stock, min_stock, price, cost_price, manage_stock, is_ingredient, COALESCE(NULLIF(family, ''), category, '') AS family, barcode FROM products WHERE ${SHELF_SQL('products')} AND NOT (COALESCE(is_service, 0) = 1 AND COALESCE(on_sale, 1) = 0) ORDER BY name COLLATE NOCASE`, []),
     all("SELECT *, DATE(created_at, 'localtime') = DATE('now', 'localtime') AS today FROM productions ORDER BY id DESC LIMIT 200", []),
     all(`SELECT m.id, m.product_name, m.quantity, m.reason, m.created_at, m.user_name, p.unit, p.cost_price, DATE(m.created_at, 'localtime') = DATE('now', 'localtime') AS today
       FROM stock_movements m LEFT JOIN products p ON p.id = m.product_id WHERE m.movement_type = 'waste' ORDER BY m.id DESC LIMIT 200`, []),

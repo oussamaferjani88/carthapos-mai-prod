@@ -8,6 +8,9 @@ import { MOCK_CUSTOMERS } from './mockData';
 import { useSales, type TicketCustomerView } from './salesData';
 import { truncateStyle } from './styles';
 
+/** The width under which a bar above the ticket takes a row of its own. */
+export const TICKET_BAR_WIDTH = 165;
+
 const barStyle = (dashed: boolean): CSSProperties => ({
   display: 'flex',
   alignItems: 'center',
@@ -62,16 +65,18 @@ export function CustomerBar({ loyalty }: { readonly loyalty: boolean }) {
   const open = till ? till.choose : sales ? () => setSample(true) : undefined;
   const clear = till ? till.clear : () => setSample(false);
   const icon = { width: 16, height: 16, flexShrink: 0 };
+  const withReward = customer !== null && loyalty && (customer.reward !== null || customer.rewards > 0);
+  const bars = withReward ? 2 : 1;
 
   return (
-    <div className="flex shrink-0" style={{ gap: 6 }} data-testid="customer-bar">
+    <div className="flex min-w-0" style={{ gap: 6, flex: `${bars} 1 ${bars * TICKET_BAR_WIDTH}px` }} data-testid="customer-bar">
       <Bar testId="ticket-customer" icon={<UserRound aria-hidden style={icon} />} onOpen={open} onClear={customer ? clear : undefined} clearLabel={t('widgets.ticketCustomer.remove')} dashed={!customer}>
         <span className="min-w-0 flex-1">
           <span style={{ ...truncateStyle, display: 'block' }}>{customer ? customer.name : t('widgets.ticketCustomer.choose')}</span>
           {customer && loyalty ? <span className="tabular-nums" data-testid="ticket-points" style={detailStyle}>{t('widgets.ticketCustomer.points', { count: customer.points })}</span> : null}
         </span>
       </Bar>
-      {customer && loyalty && (customer.reward || customer.rewards > 0) ? (
+      {withReward ? (
         <Bar testId="ticket-reward" icon={<Gift aria-hidden style={{ ...icon, color: 'var(--pb-primary)' }} />} onOpen={till?.chooseReward} onClear={customer.reward ? till?.clearReward : undefined} clearLabel={t('widgets.ticketCustomer.removeReward')}>
           <span className="min-w-0 flex-1">
             <span style={{ ...truncateStyle, display: 'block' }}>{customer.reward ? customer.reward.name : t('widgets.ticketCustomer.rewards', { count: customer.rewards })}</span>

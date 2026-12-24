@@ -28,7 +28,7 @@ describe('posBuilder i18n bundles', () => {
     const enPaths = leafPaths(en).sort();
     // The order types, the kitchen before payment, the stock blocks' deliveries and count,
     // the added designs and the till's « Choisir une table »: 1294.
-    // Code-barres and Service rapide are no longer pages: 1289. The ticket's customer: 1297. « Changer la quantité »: 1298. Promotions, recipes, batches: 1315.
+    // Code-barres and Service rapide are no longer pages: 1289. The ticket's customer: 1297. « Changer la quantité »: 1298. Promotions, recipes, batches: 1315. The dead keypad buttons went, the menu's arrow came: 1312.
     expect(frPaths.length).toBeGreaterThan(0);
     expect(frPaths).toEqual(enPaths);
   });
@@ -214,8 +214,8 @@ describe('posBuilder i18n bundles', () => {
     // The canvas moves cards inside their section: no free mode, layers or alignment: 1280.
     // One panel per card: the tabs, rules and technical settings went, nine styles, photo
     // sizes and button shapes came.
-    expect(frPaths.length).toBe(1315);
-    expect(enPaths.length).toBe(1315);
+    expect(frPaths.length).toBe(1312);
+    expect(enPaths.length).toBe(1312);
 
     const groups: Record<string, number> = {};
     for (const path of frPaths) {
@@ -227,7 +227,7 @@ describe('posBuilder i18n bundles', () => {
       appearance: 39,
       brand: 35,
       canvas: 4,
-      chrome: 33,
+      chrome: 34,
       command: 10,
       common: 3,
       demo: 15,
@@ -264,7 +264,7 @@ describe('posBuilder i18n bundles', () => {
       visibility: 1,
       variants: 42,
       welcome: 5,
-      widgets: 374,
+      widgets: 370,
     });
   });
 

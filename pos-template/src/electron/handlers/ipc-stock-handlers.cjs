@@ -110,6 +110,7 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
          LEFT JOIN stock_movements sm ON p.id = sm.product_id
            AND sm.movement_type IN ('out', 'sale', 'waste')
            AND sm.created_at >= datetime('now', '-90 days')
+         WHERE COALESCE(p.is_service, 0) = 0
          GROUP BY p.id
          ORDER BY total_consumed ASC
          LIMIT 50`,
@@ -128,7 +129,7 @@ function registerStockHandlers(ipcMainInstance, databaseManager) {
          FROM products p
          WHERE p.id NOT IN (
            SELECT DISTINCT si.product_id FROM sale_items si
-         )
+         ) AND COALESCE(p.is_service, 0) = 0
          ORDER BY p.name ASC`,
         [],
         (err, rows) => { if (err) { reject(err); } else { resolve(rows || []); } }

@@ -80,7 +80,7 @@ function SalesPage(props) {
   // Opened from the floor plan (Gestion des tables): that table's order, and back to the
   // plan once it is saved.
   // The same for a takeaway order opened from its list.
-  const from = state?.table?.ticketId ? '/takeaway' : '/tables';
+  const from = state?.table?.appointmentId ? '/appointments' : state?.table?.ticketId ? '/takeaway' : '/tables';
   const backToTables = useCallback(() => navigate(from), [navigate, from]);
   return <DesignPage {...props} canWriteSales={canCreate} canRefund={canUpdate} openTable={state?.table ?? null} onTableSaved={backToTables} />;
 }

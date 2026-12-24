@@ -51,6 +51,9 @@ export interface PosChromeShellProps {
   readonly side?: SidebarSide;
   /** The header's colour (`document.shell.header`); the card colour when absent. */
   readonly header?: HeaderTone;
+  /** The labeled sidebar folded to its icons, and its menu icon pressed (see `PosSidebar`). */
+  readonly menuClosed?: boolean;
+  readonly onMenuClosedChange?: (closed: boolean) => void;
   /** The page area (scrolls; the layout renderer measures it). */
   readonly children?: ReactNode;
 }
@@ -68,6 +71,8 @@ export function PosChromeShell({
   tone = 'brand',
   side = 'left',
   header = 'light',
+  menuClosed,
+  onMenuClosedChange,
   children,
 }: PosChromeShellProps) {
   const besidePage = sidebar !== 'top';
@@ -83,6 +88,8 @@ export function PosChromeShell({
       variant={sidebar}
       tone={tone}
       side={onRight ? 'right' : 'left'}
+      closed={menuClosed}
+      onClosedChange={onMenuClosedChange}
     />
   );
   return (

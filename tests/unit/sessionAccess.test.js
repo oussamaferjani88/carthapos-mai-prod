@@ -44,12 +44,14 @@ describe('session:access', () => {
     expect(Object.values(access.modules).every((rights) => rights.read && rights.create && rights.update && rights.delete)).toBe(true);
   });
 
-  it('a cashier with no rows: the role defaults (sales all, reports Lecture)', async () => {
+  it('a cashier with no rows: the role defaults (sales all, tables Lecture, kitchen Lecture and update)', async () => {
     const access = await main.invoke('session:access', SENDER.cashier);
     expect(access).toEqual(expect.objectContaining({ role: 'cashier', isAdmin: false }));
-    expect(reads(access)).toEqual(['sales', 'reports']);
+    expect(reads(access).sort()).toEqual(['kitchen', 'sales', 'tables']);
     expect(access.modules.sales).toEqual({ read: true, create: true, update: true, delete: true });
-    expect(access.modules.reports).toEqual({ read: true, create: false, update: false, delete: false });
+    expect(access.modules.reports.read).toBe(false);
+    expect(access.modules.tables).toEqual({ read: true, create: false, update: false, delete: false });
+    expect(access.modules.kitchen).toEqual({ read: true, create: false, update: true, delete: false });
   });
 
   it('a user with rows: exactly the rows', async () => {

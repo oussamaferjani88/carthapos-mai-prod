@@ -5,7 +5,7 @@
  * renderer's model, documented in frontend/src/features/pos-builder/RBAC_SPEC.md):
  *   - admin and superadmin may do everything;
  *   - a user with NO user_modules rows gets the role defaults (manager: everything but
- *     user-management; cashier and server: sales (all) and reports (read));
+ *     user-management; cashier and server: sales (all), tables (read) and kitchen (read, update));
  *   - a user WITH rows is strict: the canonical module's row, a missing module = nothing.
  * Module names go through the same aliases (pos → sales, products → inventory...).
  * Keep the two files in step; tests/unit/mainPermissions.test.js pins the table.
@@ -27,7 +27,7 @@ const ACTIONS = ['read', 'create', 'update', 'delete'];
 const ALL = Object.freeze({ read: true, create: true, update: true, delete: true });
 const NONE = Object.freeze({ read: false, create: false, update: false, delete: false });
 const READ_ONLY = Object.freeze({ read: true, create: false, update: false, delete: false });
-const CASHIER_DEFAULTS = { sales: ALL, reports: READ_ONLY };
+const CASHIER_DEFAULTS = { sales: ALL, tables: READ_ONLY, kitchen: Object.freeze({ read: true, create: false, update: true, delete: false }) };
 
 function canonicalModule(name) {
   const seen = new Set();

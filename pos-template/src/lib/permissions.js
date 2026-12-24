@@ -36,11 +36,14 @@ const NONE = { read: false, create: false, update: false, delete: false };
 const READ_ONLY = { read: true, create: false, update: false, delete: false };
 
 // Cashier role defaults (no explicit permission rows configured): only the
-// caisse (sales, lecture + écriture so a cashier can finalize sales) and
-// reports (lecture seule). Everything else is off until the admin grants it.
+// caisse (sales, lecture + écriture so a cashier can finalize sales), the floor
+// plan (lecture: taking and paying orders goes with the sales) and the kitchen
+// screen (dishes marked ready). The shop's figures (reports) and everything else
+// are off until the admin grants them.
 const CASHIER_DEFAULTS = {
   sales: { ...ALL },
-  reports: { ...READ_ONLY },
+  tables: { ...READ_ONLY },
+  kitchen: { read: true, create: false, update: true, delete: false },
 };
 
 // Role-based fallback — used ONLY when a user has zero per-module permission

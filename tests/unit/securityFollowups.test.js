@@ -102,11 +102,11 @@ describe('(b) module Lecture on the reads', () => {
     }
   });
 
-  it('a cashier (sales + reports): the till\'s reads and the reports; not the stock or customer files', async () => {
-    for (const channel of ['get-products', 'get-families', 'get-vat-rates', 'get-customers', 'get-held-orders', 'caisse:get-active-shift', 'report:dashboard', 'report:transactions']) {
+  it('a cashier (sales, tables, kitchen): the till\'s reads; not the reports, stock or customer files', async () => {
+    for (const channel of ['get-products', 'get-families', 'get-vat-rates', 'get-customers', 'get-held-orders', 'caisse:get-active-shift', 'get-tables', 'get-active-kitchen-orders']) {
       expect([channel, await allowed(channel, SENDER.cashier, {})]).toEqual([channel, true]);
     }
-    for (const channel of ['stock:get-summary', 'stock:get-movements', 'get-customer-stats', 'get-customer-purchases']) {
+    for (const channel of ['stock:get-summary', 'stock:get-movements', 'get-customer-stats', 'get-customer-purchases', 'report:dashboard', 'report:transactions']) {
       expect([channel, (await outcome(channel, SENDER.cashier, 1)).thrown]).toEqual([channel, expect.stringContaining('Accès refusé: permission')]);
     }
   });

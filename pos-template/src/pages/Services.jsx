@@ -6,14 +6,12 @@ import {
   Edit2, 
   Trash2, 
   Clock,
-  DollarSign,
   Tag,
-  Search,
   MoreHorizontal
 } from 'lucide-react';
-import { POSConfiguration } from '../lib/POSConfiguration';
-import { useAppConfig } from '../hooks/useAppConfig';
-import { getCurrencySymbol } from '../utils/currency';
+import { toast } from 'sonner';
+import { useMoney } from '../hooks/useMoney';
+import { plainError } from '../lib/loyalty';
 
 // Components
 import { ListFrame, PageHeader, SearchField, StatStrip } from '../components/PageKit';
@@ -23,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { Badge } from '../components/ui/badge';
+import { Switch } from '../components/ui/switch';
 import { 
   Select,
   SelectContent,
@@ -45,40 +44,20 @@ import {
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
 
+const EMPTY = { name: '', description: '', duration: '60', price: '', category: '', is_active: true };
+
 export default function Services() {
-  const { config: electronConfig } = useAppConfig();
+  const { moneyCents, currency } = useMoney();
   const { canCreate, canUpdate, canDelete } = usePermissions('services');
   const permsRef = useRef({ canCreate, canUpdate, canDelete });
   permsRef.current = { canCreate, canUpdate, canDelete };
   const permGuard = (action) => {
     const p = permsRef.current;
     const ok = action === 'create' ? p.canCreate : action === 'delete' ? p.canDelete : p.canUpdate;
-    if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur les services.");
+    if (!ok) toast.error("Action non autorisée : vous avez un accès en lecture seule sur les services.");
     return ok;
   };
-  const getConfig = () => {
-    if (electronConfig?.theme) {
-      return POSConfiguration.createConfig(electronConfig.theme);
-    }
-    return POSConfiguration.createConfig({
-      primaryColor: '#3b82f6',
-      backgroundColor: '#ffffff',
-      textColor: '#1f2937',
-      currency: 'DT',
-      currencyPosition: 'after',
-      taxRate: 19
-    });
-  };
-  const config = getConfig();
-  // Any price the page holds (a number from SQLite, a string from a form or the average)
-  // is formatted the same way; a non-number shows 0.00 rather than crashing the page.
-  const formatPrice = (price) => {
-    const amount = Number.isFinite(Number(price)) ? Number(price).toFixed(2) : '0.00';
-    if (config.currencyPosition === 'before') {
-      return `${getCurrencySymbol(config.currency)}${amount}`;
-    }
-    return `${amount} ${getCurrencySymbol(config.currency)}`;
-  };
+  const formatPrice = (price) => moneyCents(Math.round((Number(price) || 0) * 100));
 
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,13 +65,8 @@ export default function Services() {
   const [editingService, setEditingService] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    duration: 60,
-    price: 0,
-    category: 'General'
-  });
+  const [formData, setFormData] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     loadServices();
@@ -105,6 +79,8 @@ export default function Services() {
       if (window.electronAPI) {
         const servicesData = await window.electronAPI.getServices();
         setServices(servicesData);
+        // The category being shown may have lost its last service.
+        setSelectedCategory((now) => (now === 'all' || servicesData.some((service) => service.category === now) ? now : 'all'));
       } else {
         // Fallback pour le développement web
         setServices([
@@ -179,36 +155,27 @@ export default function Services() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    if (!formData.name || !formData.price) {
-      alert('Veuillez remplir tous les champs obligatoires');
-      return;
-    }
-    if (!permGuard(editingService ? 'update' : 'create')) return;
-
+    if (busy || !permGuard(editingService ? 'update' : 'create')) return;
+    const price = Number(String(formData.price).trim().replace(',', '.'));
+    if (String(formData.price).trim() === '' || !Number.isFinite(price) || price < 0) { toast.error('Prix invalide'); return; }
+    const service = { ...formData, price, duration: Number(formData.duration) };
+    setBusy(true);
     try {
-      if (editingService) {
-        // Pour la mise à jour, on utiliserait updateService si disponible
-        console.log('Update service:', formData);
-      } else {
-        if (window.electronAPI) {
-          await window.electronAPI.addService(formData);
-        }
-      }
-      
+      if (editingService) await window.electronAPI.updateService(editingService.id, service);
+      else await window.electronAPI.addService(service);
       setDialogOpen(false);
-      setEditingService(null);
-      setFormData({ name: '', description: '', duration: 60, price: 0, category: 'General' });
+      toast.success(editingService ? 'Service modifié' : 'Service créé');
       loadServices();
     } catch (error) {
-      console.error('Error saving service:', error);
-      alert('Erreur lors de la sauvegarde');
+      toast.error(plainError(error));
+    } finally {
+      setBusy(false);
     }
   };
 
   const openCreateDialog = () => {
     setEditingService(null);
-    setFormData({ name: '', description: '', duration: 60, price: 0, category: 'General' });
+    setFormData(EMPTY);
     setDialogOpen(true);
   };
 
@@ -217,25 +184,23 @@ export default function Services() {
     setFormData({
       name: service.name,
       description: service.description || '',
-      duration: service.duration,
-      price: service.price,
-      category: service.category
+      duration: String(service.duration ?? 30),
+      price: String(service.price ?? 0),
+      category: service.category || '',
+      is_active: Number(service.is_active ?? 1) === 1,
     });
     setDialogOpen(true);
   };
 
-  const deleteService = async (serviceId) => {
+  const deleteService = async (service) => {
     if (!permGuard('delete')) return;
-    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce service ?')) {
-      try {
-        if (window.electronAPI) {
-          await window.electronAPI.deleteService(serviceId);
-        }
-        loadServices();
-      } catch (error) {
-        console.error('Error deleting service:', error);
-        alert('Erreur lors de la suppression');
-      }
+    if (!window.confirm(`Supprimer « ${service.name} » ? Les ventes et les rendez-vous passés restent.`)) return;
+    try {
+      await window.electronAPI.deleteService(service.id);
+      toast.success('Service supprimé');
+      loadServices();
+    } catch (error) {
+      toast.error(plainError(error), { duration: 8000 });
     }
   };
 
@@ -249,13 +214,13 @@ export default function Services() {
   });
 
   // Get unique categories
-  const categories = ['all', ...new Set(services.map(s => s.category))];
+  const categories = ['all', ...new Set(services.map(s => s.category).filter(Boolean))];
 
   // Calculate stats
   const stats = {
     total: services.length,
     active: services.filter(s => s.is_active).length,
-    categories: new Set(services.map(s => s.category)).size,
+    categories: categories.length - 1,
     avgPrice: services.length > 0 ? services.reduce((sum, s) => sum + Number(s.price || 0), 0) / services.length : 0
   };
 
@@ -327,15 +292,17 @@ export default function Services() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">
-                        <Tag className="h-3 w-3 mr-1" />
-                        {service.category}
-                      </Badge>
+                      {service.category ? (
+                        <Badge variant="outline">
+                          <Tag className="h-3 w-3 mr-1" />
+                          {service.category}
+                        </Badge>
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center text-sm">
                         <Clock className="h-3 w-3 mr-1" />
-                        {service.duration}min
+                        {service.duration} min
                       </div>
                     </TableCell>
                     <TableCell>
@@ -351,7 +318,7 @@ export default function Services() {
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
+                          <Button variant="ghost" className="h-10 w-10 p-0" aria-label={`Actions pour ${service.name}`}>
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -364,7 +331,7 @@ export default function Services() {
                           )}
                           {canDelete && (
                             <DropdownMenuItem
-                              onClick={() => deleteService(service.id)}
+                              onClick={() => deleteService(service)}
                               className="text-destructive"
                             >
                               <Trash2 className="mr-2 h-4 w-4" />
@@ -438,8 +405,11 @@ export default function Services() {
                 id="category"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="Catégorie du service"
+                placeholder="Coiffure, Soins…"
+                list="service-categories"
+                maxLength={40}
               />
+              <datalist id="service-categories">{categories.slice(1).map((category) => <option key={category} value={category} />)}</datalist>
             </div>
             
             <div className="grid grid-cols-2 gap-4">
@@ -449,26 +419,30 @@ export default function Services() {
                   id="duration"
                   type="number"
                   value={formData.duration}
-                  onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value) || 60 })}
+                  onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                   min="5"
-                  max="480"
+                  max="1440"
                   required
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="price">Prix ({getCurrencySymbol(config?.currency || 'TND')}) *</Label>
+                <Label htmlFor="price">Prix ({currency}) *</Label>
                 <Input
                   id="price"
-                  type="number"
-                  step="0.01"
+                  type="text"
+                  inputMode="decimal"
                   value={formData.price}
-                  onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
-                  min="0"
+                  onChange={(e) => setFormData({ ...formData, price: e.target.value })}
                   required
                 />
               </div>
             </div>
             
+            <div className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3">
+              <Label htmlFor="service-active" className="leading-snug">Proposé à la vente et aux rendez-vous</Label>
+              <Switch id="service-active" checked={formData.is_active} onCheckedChange={(value) => setFormData({ ...formData, is_active: value })} />
+            </div>
+
             <div className="flex justify-end space-x-2">
               <Button
                 type="button"
@@ -477,8 +451,8 @@ export default function Services() {
               >
                 Annuler
               </Button>
-              <Button type="submit">
-                {editingService ? 'Modifier' : 'Créer'}
+              <Button type="submit" disabled={busy}>
+                {editingService ? 'Enregistrer' : 'Créer'}
               </Button>
             </div>
           </form>

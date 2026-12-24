@@ -25,7 +25,7 @@ beforeEach(async () => {
   await registerTemplateApp(main);
   ids.admin = await main.createUser({ username: 'boss', role: 'admin' });
   ids.manager = await main.createUser({ username: 'mia', role: 'manager' }); // defaults: all but user-management
-  ids.cashier = await main.createUser({ username: 'kim', role: 'cashier' }); // defaults: sales (all) + reports (read)
+  ids.cashier = await main.createUser({ username: 'kim', role: 'cashier' }); // defaults: sales (all), tables (read), kitchen (read, update)
   ids.reportsOnly = await main.createUser({ username: 'rita', role: 'cashier', modules: [moduleRow('reports')] });
   ids.cook = await main.createUser({ username: 'chef', role: 'cashier', modules: [moduleRow('kitchen', { read: 1, create: 1, update: 1, del: 1 })] });
   ids.stockClerk = await main.createUser({ username: 'sam', role: 'cashier', modules: [moduleRow('inventory', { read: 1, create: 1, update: 1, del: 1 })] });
@@ -119,10 +119,12 @@ describe('tables, zones and reservations', () => {
 describe('kitchen', () => {
   const order = { table_number: '5', items: [{ name: 'Couscous', quantity: 1 }] };
 
-  it('the till sends an order; the cook moves it; the cashier cannot change its status', async () => {
+  it('the till sends an order; the cashier and the cook move it, somebody without the kitchen cannot', async () => {
     const created = await main.invoke('add-kitchen-order', SENDER.cashier, order);
     const orderId = created?.id ?? (await main.db.getRow('SELECT id FROM kitchen_orders ORDER BY id DESC LIMIT 1')).id;
-    expect(await outcome('update-kitchen-order-status', SENDER.cashier, orderId, 'preparing')).toMatch('Accès refusé: permission « kitchen »');
+    expect(await outcome('update-kitchen-order-status', SENDER.reportsOnly, orderId, 'preparing')).toMatch('Accès refusé: permission « kitchen »');
+    expect(await outcome('update-kitchen-order-status', SENDER.cashier, orderId, 'preparing')).not.toMatch(ACCESS);
+    expect(await outcome('kitchen:delete-order', SENDER.cashier, orderId)).toMatch('Accès refusé: permission « kitchen »');
     expect(await outcome('update-kitchen-order-status', SENDER.nobody, orderId, 'preparing')).toMatch('Non authentifié');
     expect(await outcome('update-kitchen-order-status', SENDER.cook, orderId, 'preparing')).not.toMatch(ACCESS);
     expect(await outcome('add-kitchen-order', SENDER.reportsOnly, order)).toMatch('Accès refusé: permission');

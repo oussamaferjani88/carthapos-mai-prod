@@ -6,6 +6,7 @@
 const { ipcMain } = require('electron');
 // A return is a negative sale: sums are net by themselves, counts leave it out.
 const { averageSaleSql, saleCountSql } = require('../sales/refundSale.cjs');
+const { dateRange, previousRange } = require('../reports/dateRange.cjs');
 
 function registerReportsHandlers(ipcMainInstance, databaseManager) {
   // The passed instance (main: the guarded one, security/channelRules.cjs), else Electron's.
@@ -24,78 +25,13 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
     });
   }
 
-  // ── Date helpers ────────────────────────────────────────────────
-  function dateRange(period, customStart, customEnd) {
-    const now = new Date();
-    let start, end;
-    switch (period) {
-      case 'today':
-        start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        end = now;
-        break;
-      case 'yesterday':
-        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-        end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        break;
-      case 'this_week': {
-        const day = now.getDay() || 7;
-        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day + 1);
-        end = now;
-        break;
-      }
-      case 'last_week': {
-        const day = now.getDay() || 7;
-        start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day - 6);
-        end = new Date(now.getFullYear(), now.getMonth(), now.getDate() - day + 1);
-        break;
-      }
-      case 'this_month':
-        start = new Date(now.getFullYear(), now.getMonth(), 1);
-        end = now;
-        break;
-      case 'last_month':
-        start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        end = new Date(now.getFullYear(), now.getMonth(), 0);
-        break;
-      case 'this_year':
-        start = new Date(now.getFullYear(), 0, 1);
-        end = now;
-        break;
-      case 'last_year':
-        start = new Date(now.getFullYear() - 1, 0, 1);
-        end = new Date(now.getFullYear() - 1, 11, 31);
-        break;
-      case 'custom':
-        start = customStart ? new Date(customStart) : new Date(now.getFullYear(), now.getMonth(), 1);
-        end = customEnd ? new Date(customEnd) : now;
-        break;
-      default:
-        start = new Date(now.getFullYear(), now.getMonth(), 1);
-        end = now;
-    }
-    const fmt = (d) => d.toISOString().slice(0, 10);
-    return { start: fmt(start), end: fmt(end), startFull: start.toISOString(), endFull: end.toISOString() };
-  }
-
-  function prevRange(range) {
-    const s = new Date(range.start);
-    const e = new Date(range.end);
-    const days = Math.round((e - s) / 86400000) + 1;
-    const ps = new Date(s);
-    ps.setDate(ps.getDate() - days);
-    const pe = new Date(s);
-    pe.setDate(pe.getDate() - 1);
-    const fmt = (d) => d.toISOString().slice(0, 10);
-    return { start: fmt(ps), end: fmt(pe) };
-  }
-
   // ════════════════════════════════════════════════════════════════════
   // REPORT: Dashboard Summary
   // ════════════════════════════════════════════════════════════════════
   ipcMain.handle('report:dashboard', async (_event, opts = {}) => {
     try {
       const r = dateRange(opts.period, opts.start, opts.end);
-      const pr = prevRange(r);
+      const pr = previousRange(r);
 
       const current = await get(
         `SELECT ${saleCountSql()} as totalSales, COALESCE(SUM(total),0) as totalRevenue,

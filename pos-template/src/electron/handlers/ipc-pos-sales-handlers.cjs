@@ -33,13 +33,15 @@ const { SOLD_SQL } = require('../production/recipes.cjs');
 const { saleableRows } = require('../stock/variants.cjs');
 const { listFamilies } = require('../sales/kitchenFamilies.cjs');
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
+const { guestsArrived } = require('../sales/reservations.cjs');
+const { GOODS_SQL, appointmentTicket, payAppointment, requireUnpaid } = require('../sales/services.cjs');
+const { openOrdersRefusal } = require('../sales/openOrders.cjs');
 const promotions = require('../sales/promotions.cjs');
 const { readProgram, readReward, receiptPoints, requirePoints } = require('../sales/loyalty.cjs');
 const { ticketCustomer } = require('./ipc-pos-loyalty-handlers.cjs');
 const { findRefundable, loadRefundable, recordRefund, refundableView } = require('../sales/refundSale.cjs');
 
 const FIND_LIMIT = 50;
-const HELD_LIMIT = 20;
 const RECENT_LIMIT = 10;
 
 /** Lowercase, accents folded, so "the" matches "Thé" (as the editor's search). */
@@ -67,11 +69,12 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
 
   const cookedRow = (row, groups) => Number(row.requires_kitchen) === 1 || (groups.get(row.id) || []).some((group) => group.options.some((option) => option.cooked));
   async function loadProducts() {
+    const goodsOnly = await hasModule('services') ? '' : ` AND ${GOODS_SQL('p')}`;
     const rows = await db.getData(
       `SELECT p.id, p.name, p.price, p.category, p.family, p.barcode, p.stock, p.min_stock, p.manage_stock, p.requires_kitchen,
-              p.parent_id, p.size, p.color, p.variant_position, p.price_type, p.unit, v.rate AS vat_rate, v.is_active AS vat_active
+              p.parent_id, p.size, p.color, p.variant_position, p.price_type, p.unit, p.is_service, v.rate AS vat_rate, v.is_active AS vat_active
        FROM products p LEFT JOIN vat_rates v ON v.id = p.vat_rate_id
-       WHERE COALESCE(p.on_sale, 1) <> 0 AND ${SOLD_SQL('p')}
+       WHERE COALESCE(p.on_sale, 1) <> 0 AND ${SOLD_SQL('p')}${goodsOnly}
        ORDER BY p.name COLLATE NOCASE`
     );
     const groups = await loadGroups(db);
@@ -92,6 +95,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       vatRate: row.vat_rate !== null && row.vat_rate !== undefined && Number(row.vat_active) !== 0 ? Number(row.vat_rate) || 0 : 0,
       priceType: row.price_type === 'ht' ? 'ht' : 'ttc',
       ...(cookedRow(row, groups) ? { kitchen: true } : {}),
+      ...(Number(row.is_service) === 1 ? { service: true } : {}),
       ...(groups.has(row.id) ? { optionGroups: groups.get(row.id).map(({ id, name, min, max, options }) => ({
         id, name, min, max, options: options.map(({ productId, cooked, ...option }) => option),
       })) } : {}),
@@ -122,7 +126,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     const ordered = (categoryRows || []).map((row) => row.name).filter((name) => used.has(name));
     const categories = [...ordered, ...[...used].filter((name) => !ordered.includes(name)).sort((a, b) => a.localeCompare(b))];
     const taxEnabled = !taxRow || taxRow.value === 'true' || taxRow.value === '1';
-    return { promotions: (await offersOf()).all, products: products.map(({ vatRate, ...product }) => ({ ...product, ...(!product.kitchen && unsaid.has(product.category) && !product.optionGroups?.length ? { kitchenUnsaid: true } : {}), vatRate: taxEnabled ? vatRate : 0 })), categories, taxEnabled };
+    return { promotions: (await offersOf()).all, products: products.map(({ vatRate, ...product }) => ({ ...product, ...(!product.kitchen && !product.service && unsaid.has(product.category) && !product.optionGroups?.length ? { kitchenUnsaid: true } : {}), vatRate: taxEnabled ? vatRate : 0 })), categories, taxEnabled };
   });
 
   ipcMain.handle('pos:find-products', async (_event, query) => {
@@ -262,7 +266,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
 
   ipcMain.handle('pos:held-tickets', async () => {
     const [states, cooked] = await Promise.all([kitchenStates(db), cookedProducts(db)]);
-    const rows = await db.getData(`SELECT id, items, total, created_at, table_number, guests, bill_requested, order_type, contact_name, contact_phone, contact_address, sent, customer_name FROM held_orders ORDER BY created_at ASC, id ASC LIMIT ${HELD_LIMIT}`);
+    const rows = await db.getData(`SELECT id, items, total, created_at, table_number, guests, bill_requested, order_type, contact_name, contact_phone, contact_address, sent, customer_name FROM held_orders ORDER BY created_at ASC, id ASC`);
     return (rows || []).map((row) => ({
       id: row.id,
       createdAt: row.created_at,
@@ -322,8 +326,8 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           [...heldValues(priced, notes), guests || Number(current.guests) || 0, ...contact, ...customer, current.id]
         );
       } else {
-        const held = await db.getRow('SELECT COUNT(*) AS n FROM held_orders');
-        if ((held?.n || 0) >= HELD_LIMIT) return { ok: false, code: 'hold-limit', message: `Mise en attente refusée: ${HELD_LIMIT} tickets au plus` };
+        const full = await openOrdersRefusal(db);
+        if (full) return full;
         const result = await db.runQuery(
           `INSERT INTO held_orders (items, total, subtotal, tax, discount, discount_percentage, notes, table_id, table_number, guests, order_type, contact_name, contact_phone, contact_address, customer_id, customer_name)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -331,11 +335,14 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
         );
         id = result?.lastID ?? result?.id ?? null;
       }
+      // The appointment this ticket is for stays with it, to be paid when it is.
+      if (ticket?.appointmentId) await db.runQuery('UPDATE held_orders SET appointment_id = (SELECT id FROM appointments WHERE id = ?) WHERE id = ?', [Number(ticket.appointmentId), id]);
       // A takeaway order given a table became that table's.
       const before = reopened && table ? await db.getRow('SELECT id FROM held_orders WHERE id = ? AND table_number IS NULL', [reopened]) : null;
       const moved = opened && opened !== table;
       await mergeInto(db, id, [...(before ? [before.id] : []), ...(moved ? await heldIdsOf(opened) : [])]);
       if (table) await setTableStatus(table, 'occupied');
+      if (table && customer[0]) await guestsArrived(db, table, customer[0]);
       if (moved) await releaseTable(opened);
       const kitchen = await updateKitchen(db, {
         heldId: id, lines: kitchenLines(priced, notes), send: ticket?.send === true, place: placeOf(table, order.type), server: author.name, customer: order.name,
@@ -350,7 +357,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
   ipcMain.handle('pos:recall-ticket', async (_event, id) => {
     const heldId = Number(id);
     if (!Number.isInteger(heldId) || heldId <= 0) return { ok: false, code: 'no-held', message: 'Aucun ticket en attente' };
-    const row = await db.getRow('SELECT id, items, discount, discount_percentage, table_number, guests, order_type, contact_name, contact_phone, contact_address, sent, customer_id FROM held_orders WHERE id = ?', [heldId]);
+    const row = await db.getRow('SELECT id, items, discount, discount_percentage, table_number, guests, order_type, contact_name, contact_phone, contact_address, sent, customer_id, appointment_id FROM held_orders WHERE id = ?', [heldId]);
     if (!row) return { ok: false, code: 'no-held', message: 'Aucun ticket en attente' };
     // A table's or a takeaway order stays saved while it is on screen (it is paid or replaced
     // later); so does any order the kitchen has, to know what was sent.
@@ -361,6 +368,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       ok: true,
       tableNumber: row.table_number || null,
       heldId: stays && !row.table_number ? row.id : null,
+      ...(row.appointment_id ? { appointmentId: row.appointment_id } : {}),
       order: orderOf(row),
       customer: await customerOf(row.customer_id).catch(() => null),
       guests: Number(row.guests) || 0,
@@ -399,6 +407,17 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       return { ok: true };
     }
     return { ok: false, code: 'invalid', message: 'Action inconnue' };
+  });
+
+  // An appointment to be paid (sales/services.cjs): its service and its customer.
+  ipcMain.handle('pos:appointment-ticket', async (_event, id) => {
+    try {
+      const { customerId, ...ticket } = await appointmentTicket(db, id);
+      return { ok: true, ...ticket, customer: await customerOf(customerId).catch(() => null) };
+    } catch (error) {
+      if (error instanceof SaleRefusal) return refusal(error);
+      throw error;
+    }
   });
 
   // ── Returns (sales/refundSale.cjs): find the ticket, see what is left of it, give back ──
@@ -504,6 +523,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
         : reopened ? await db.getRow('SELECT id, sent FROM held_orders WHERE id = ? AND table_number IS NULL', [reopened]) : null;
       const sent = readSent(saved?.sent);
       const lineNotes = notesOf(payment?.lines);
+      const appointmentId = payment?.appointmentId && await hasModule('appointments') ? Number(payment.appointmentId) : null;
 
       const result = await recordSale(db, {
         userId: author.id,
@@ -541,6 +561,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
         check: async ({ all, get }) => {
           if (reward) await requirePoints(get, customer.id, reward);
           if (offers.coupon) await promotions.requireCoupon(get, offers.coupon);
+          if (appointmentId) await requireUnpaid(get, appointmentId);
           const units = unitsOf(priced.lines);
           const ids = [...units.keys()];
           const rows = await all(`SELECT id, name, stock, manage_stock FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
@@ -554,6 +575,17 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
           }
         },
       });
+
+      if (appointmentId) {
+        await payAppointment(db, appointmentId, { saleId: result.id, lines: priced.lines })
+          .catch((error) => console.error(`[pos:checkout] sale ${result.id} recorded, appointment ${appointmentId} not marked:`, error.message));
+      }
+
+      const paidAt = opened || tableName(payment?.tableNumber);
+      if (paidAt && customer) {
+        await guestsArrived(db, paidAt, customer.id)
+          .catch((error) => console.error(`[pos:checkout] sale ${result.id} recorded, reservation not marked:`, error.message));
+      }
 
       // The paid ticket was a table's open order: it is closed, or only the paid part of a
       // split bill leaves it. Never fails the sale, which is already recorded.
@@ -631,4 +663,4 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
   });
 }
 
-module.exports = { registerPosSalesHandlers, FIND_LIMIT, HELD_LIMIT };
+module.exports = { registerPosSalesHandlers, FIND_LIMIT };

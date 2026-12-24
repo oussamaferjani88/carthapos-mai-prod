@@ -94,7 +94,8 @@ const Dashboard = () => {
     if (!window.electronAPI) return;
     try {
       setLoading(true);
-      const today = new Date().toISOString().split('T')[0];
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
       const [todaySalesRes, allSalesRes, recentRes, chartRes, productsRes, lowStockRes,
         outOfStockRes, stockValueRes, shiftRes, todayCustomersRes] = await Promise.all([
@@ -116,13 +117,10 @@ const Dashboard = () => {
       const todayOrders = parseInt(todaySalesRes?.[0]?.count) || 0;
       const averageTicket = todayOrders > 0 ? todayRevenue / todayOrders : 0;
 
-      let todayProfit = 0;
+      let todayProfit = null; // a product without a purchase price: no profit can be told
       try {
-        const saleItems = await window.electronAPI.query('dashboard.todaySaleItems', [today]);
-        saleItems.forEach(item => {
-          const cost = parseFloat(item.cost_price) || parseFloat(item.unit_price) || 0;
-          todayProfit += (parseFloat(item.price) - cost) * (Number(item.quantity) || 0);
-        });
+        const [profit] = await window.electronAPI.query('dashboard.todayProfit', [today]);
+        if (!(Number(profit?.uncosted) > 0)) todayProfit = (Number(profit?.cents) || 0) / 100;
       } catch (e) {
         console.error('[DASHBOARD] Profit calc error:', e);
       }
@@ -281,7 +279,7 @@ const Dashboard = () => {
           { title: "Revenus du jour", value: formatCurrency(stats.todayRevenue), icon: Euro, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
           { title: "Commandes", value: stats.todayOrders.toString(), icon: ShoppingCart, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
           { title: "Ticket moyen", value: formatCurrency(stats.averageTicket), icon: Receipt, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
-          { title: "Profit du jour", value: formatCurrency(stats.todayProfit), icon: TrendingUp, color: '#14b8a6', bg: 'color-mix(in srgb, #14b8a6 15%, transparent)' },
+          { title: "Profit du jour", value: stats.todayProfit === null ? '—' : formatCurrency(stats.todayProfit), icon: TrendingUp, color: '#14b8a6', bg: 'color-mix(in srgb, #14b8a6 15%, transparent)' },
           { title: "Clients", value: stats.todayCustomers.toString(), icon: Users, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' },
           { title: "Stock faible", value: stats.lowStockCount.toString(), icon: AlertTriangle, color: stats.lowStockCount > 0 ? '#ef4444' : '#6b7280', bg: stats.lowStockCount > 0 ? '#fee2e2' : '#f3f4f6' }
         ].map((kpi, idx) => {

@@ -15,6 +15,7 @@
     "db:create-admin": "node scripts/create-admin.js",
     "db:seed-permissions": "node scripts/seed-permissions.js",
     "seed:bi-templates": "node scripts/seed-bi-templates.js",
+    "bi:sync-masters": "node scripts/sync-bi-masters.js",
     "db:reset": "npx prisma migrate reset",
     "db:studio": "npx prisma studio"
   },

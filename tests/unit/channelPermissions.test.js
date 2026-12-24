@@ -29,7 +29,7 @@ beforeEach(async () => {
   H('ipc-customer-handlers.cjs').registerCustomerHandlers(ipc, main.db);
   H('ipc-reports-handlers.cjs').registerReportsHandlers(ipc, main.db);
   H('ipc-printing-handlers.cjs').registerPrintingHandlers(ipc, main.db, { hasModule: async () => true });
-  H('ipc-database-handlers.cjs').registerDatabaseHandlers(() => main.db.db, ipc);
+  H('ipc-database-handlers.cjs').registerDatabaseHandlers(() => main.db.db, ipc, main.db);
 
   ids.admin = await main.createUser({ username: 'boss', role: 'admin' });
   ids.manager = await main.createUser({ username: 'mia', role: 'manager' }); // no rows: everything but user-management

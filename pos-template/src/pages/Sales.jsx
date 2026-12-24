@@ -1,5 +1,6 @@
 import { shelfRows, soldRows } from '../lib/productVariants';
 import { fromDb } from '../lib/dbTime';
+import { useLocation } from 'react-router-dom';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { printLines } from '../lib/receiptPrint';
 import { 
@@ -391,13 +392,30 @@ const Sales = () => {
     try {
       if (window.electronAPI) {
         const data = await window.electronAPI.getProducts();
-        setProducts(shelfRows(soldRows(data)));
+        setProducts(shelfRows(soldRows(data)).filter((row) => Number(row.on_sale ?? 1) !== 0));
       }
     } catch (error) {
       console.error('Failed to load products:', error);
       setProducts([]);
     }
   };
+
+  // Opened from Rendez-vous to have one paid: its service and its customer are on the ticket.
+  const { state: opened } = useLocation();
+  const appointmentRef = useRef(null);
+  const openedRef = useRef(null);
+  useEffect(() => {
+    const id = opened?.table?.appointmentId;
+    if (!id || products.length === 0 || openedRef.current === id) return;
+    openedRef.current = id;
+    window.electronAPI?.posAppointmentTicket?.(id).then((ticket) => {
+      const product = ticket?.ok ? products.find((row) => String(row.id) === ticket.productId) : null;
+      if (!product) { setLocalNotification(ticket?.message || 'Service introuvable'); return; }
+      appointmentRef.current = ticket.appointmentId;
+      setCart([{ ...product, quantity: 1 }]);
+      if (ticket.customer) setSelectedCustomer(ticket.customer);
+    }, (error) => setLocalNotification(String(error?.message || error)));
+  }, [opened, products]);
 
   const loadTablesFromDB = async () => {
     try {
@@ -495,6 +513,7 @@ const Sales = () => {
 
   const clearCart = () => {
     setCart([]);
+    appointmentRef.current = null;
     setLocalNotification("Panier vidé");
     setTimeout(() => setLocalNotification(null), 2000);
   };
@@ -693,10 +712,12 @@ const Sales = () => {
           table_id: selectedTableForOrder?.id || null,
           shift_id: activeShift?.id || null,
           notes: '',
+          appointment_id: appointmentRef.current,
           status: isPending ? 'pending' : 'paid'
         };
         try {
           saleResult = await window.electronAPI.addSale(saleData);
+          appointmentRef.current = null;
         } catch (saleError) {
           console.error('Sale creation failed:', saleError);
           setLocalNotification(`Erreur: ${saleError.message}`);
@@ -827,7 +848,7 @@ const Sales = () => {
     if (cart.length === 0) return;
     try {
       if (window.electronAPI && window.electronAPI.holdOrder) {
-        await window.electronAPI.holdOrder({
+        const held = await window.electronAPI.holdOrder({
           items: [...cart],
           table_id: selectedTableForOrder?.id || null,
           table_number: selectedTableForOrder?.table_number || null,
@@ -839,6 +860,11 @@ const Sales = () => {
           customer_id: selectedCustomer?.id || null,
           notes: ''
         });
+        if (held?.ok === false) { // the shop's limit of waiting orders: the ticket stays on screen
+          setLocalNotification(held.message);
+          setTimeout(() => setLocalNotification(null), 8000);
+          return;
+        }
       }
       setCart([]);
       setSelectedTableForOrder(null);

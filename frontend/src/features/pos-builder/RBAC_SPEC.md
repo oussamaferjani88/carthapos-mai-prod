@@ -84,7 +84,7 @@ is not gated.
 |---|---|
 | super admin, admin | all (and admins ignore stored rows anyway) |
 | manager | Lecture + Écriture on every module **except** `user-management` |
-| cashier | `sales` Lecture + Écriture, `reports` Lecture |
+| cashier | `sales` Lecture + Écriture, `tables` Lecture, `kitchen` Lecture + update (dishes marked ready); no `reports` |
 
 `user-management` is never granted by default; only explicitly. Once the admin
 saves a user's permissions, the stored rows replace the defaults completely. The

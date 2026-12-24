@@ -17,7 +17,8 @@ import { selectRegister, selectSales } from '../demo/demoState';
 import { formatCents } from '../demo/money';
 import { MOCK_CART_TOTAL } from './mockData';
 import { keyHeightFor, quickActionsFit } from './paymentPadLayout';
-import { QUICK_ACTIONS, quickActionTextColor } from './paymentPadActions';
+import { quickActionTextColor, quickActionsFor } from './paymentPadActions';
+import { useShopFeatures } from './shopFeatures';
 import { cardStyle, mutedTextStyle, truncateStyle } from './styles';
 import { useMeasuredBox } from './useMeasuredBox';
 
@@ -37,7 +38,7 @@ import { useMeasuredBox } from './useMeasuredBox';
  *
  * IN PREVIEW the keys are real buttons that drive the demo's integer-safe
  * calculator, and the quick actions act: History lists the day's sales, Till shows
- * the register, Customer reports that none is attached. With no demo mounted the
+ * the register, Customer opens the till's own choice (the demo has none to choose). With no demo mounted the
  * keys are static `div`s exactly as before.
  */
 export interface PaymentPadProps {
@@ -70,6 +71,7 @@ export function PaymentPad({
 }: PaymentPadProps) {
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const sales = useSales();
+  const features = useShopFeatures(sales);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [tillOpen, setTillOpen] = useState(false);
 
@@ -114,14 +116,14 @@ export function PaymentPad({
             gap: 'calc(var(--pb-gap) / 2)',
           }}
         >
-          {QUICK_ACTIONS.map((action) => {
+          {quickActionsFor(sales, features).map((action) => {
             const Icon = action.icon;
             const onClick = sales
               ? () => {
                   if (action.id === 'history') setHistoryOpen(true);
                   else if (action.id === 'till') setTillOpen(true);
-                  else if (action.id === 'client') toast(t('demo.clientNone'));
-                  else toast(t('chrome.comingSoon'));
+                  else if (sales.customerActions) sales.customerActions.choose();
+                  else toast(t('demo.clientNone'));
                 }
               : undefined;
             const common = {

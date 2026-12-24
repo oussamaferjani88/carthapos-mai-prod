@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useContext } from 'react';
+import React, { useMemo, useContext } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Shield,
@@ -65,10 +65,10 @@ const ICONS_BY_ID = {
 const navigationConfig = navigationRoutes.map(item => ({ ...item, icon: ICONS_BY_ID[item.id] }));
 
 export const POSNavbar = ({ 
-  onMobileMenuToggle,
+  menuOpen: isOverlayOpen = false,
+  onMenuOpenChange: setIsOverlayOpen = () => {},
   className = ''
 }) => {
-  const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const location = useLocation();
   const { user } = useAuth();
   const { config, loading } = useAppConfig();
@@ -191,6 +191,13 @@ export const POSNavbar = ({
         </div>
       </div>
 
+      {renderOpenMenu()}
+    </>
+  );
+
+  // The menu with the names, over the page: the same one whatever the navbar's position.
+  const renderOpenMenu = () => (
+    <>
       {/* Overlay Background - Covers entire screen */}
       {isOverlayOpen && (
         <div 
@@ -202,7 +209,7 @@ export const POSNavbar = ({
       {/* Expanded Sidebar Overlay - Only when open */}
       {isOverlayOpen && (
         <div 
-          className="fixed left-0 top-0 h-full w-64 z-50 shadow-2xl transition-all duration-300"
+          className={`fixed ${navbarPosition === 'right' ? 'right-0' : 'left-0'} top-0 h-full w-64 z-50 shadow-2xl transition-all duration-300`}
           style={{ backgroundColor: backgroundColor }}
         >
           {/* Header */}
@@ -281,6 +288,7 @@ export const POSNavbar = ({
 
   // Top navbar mode
   const renderTopNavbar = () => (
+    <>
     <div 
       className={`flex flex-row items-center border-b shadow-sm w-full ${className}`}
       style={{ 
@@ -329,11 +337,14 @@ export const POSNavbar = ({
       {/* Mobile menu button */}
       <button
         className="lg:hidden p-2 mr-4"
-        onClick={onMobileMenuToggle}
+        title="Menu"
+        onClick={() => setIsOverlayOpen(!isOverlayOpen)}
       >
         <Menu className="w-6 h-6" />
       </button>
     </div>
+    {renderOpenMenu()}
+    </>
   );
 
   // Render according to navbar position

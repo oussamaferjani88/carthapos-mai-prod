@@ -12,6 +12,7 @@ const { checkScaleCode } = require('../scale/scaleLabels.cjs');
 
 /** { get, run } promises over a raw sqlite3 handle. */
 const { renameFamily } = require('../sales/kitchenFamilies.cjs');
+const reservations = require('../sales/reservations.cjs');
 const { renamePromotedFamily } = require('../sales/promotions.cjs');
 
 function promisedDb(db) {
@@ -23,7 +24,7 @@ function promisedDb(db) {
 }
 
 // Functional export for electron-modular.cjs (ipcMainOverride: tests only).
-function registerDatabaseHandlers(getDatabase, ipcMainOverride) {
+function registerDatabaseHandlers(getDatabase, ipcMainOverride, databaseManager) {
   const ipcMain = ipcMainOverride || require('electron').ipcMain;
   
   // Get products
@@ -184,22 +185,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
    });
 
   // Get tables
-  ipcMain.handle('get-tables', async () => {
-    try {
-      const db = getDatabase();
-      if (!db) throw new Error('Database not initialized');
-      
-      return new Promise((resolve, reject) => {
-        db.all('SELECT * FROM restaurant_tables ORDER BY id ASC', [], (err, rows) => {
-          if (err) reject(err);
-          else resolve(rows || []);
-        });
-      });
-    } catch (error) {
-      console.error('❌ Error fetching tables:', error);
-      return [];
-    }
-  });
+  ipcMain.handle('get-tables', () => reservations.listTables(databaseManager));
 
   // Add table
   ipcMain.handle('add-table', async (event, table) => {
@@ -458,128 +444,10 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
   });
 
   // === Reservations CRUD ===
-  ipcMain.handle('get-reservations', async (event, filters = {}) => {
-    try {
-      const db = getDatabase();
-      if (!db) throw new Error('Database not initialized');
-
-      let sql = `SELECT r.*, t.table_number 
-                  FROM table_reservations r 
-                  LEFT JOIN restaurant_tables t ON r.table_id = t.id 
-                  WHERE 1=1`;
-      const params = [];
-
-      if (filters.date) {
-        sql += ` AND r.reservation_date = ?`;
-        params.push(filters.date);
-      }
-      if (filters.status) {
-        sql += ` AND r.status = ?`;
-        params.push(filters.status);
-      }
-      if (filters.table_id) {
-        sql += ` AND r.table_id = ?`;
-        params.push(filters.table_id);
-      }
-
-      sql += ` ORDER BY r.reservation_date DESC, r.reservation_time ASC`;
-
-      return new Promise((resolve, reject) => {
-        db.all(sql, params, (err, rows) => {
-          if (err) reject(err);
-          else resolve(rows || []);
-        });
-      });
-    } catch (error) {
-      console.error('❌ Error getting reservations:', error);
-      throw error;
-    }
-  });
-
-  ipcMain.handle('add-reservation', async (event, reservation) => {
-    try {
-      const db = getDatabase();
-      if (!db) throw new Error('Database not initialized');
-
-      const { table_id, customer_name, customer_phone, guests, reservation_date, reservation_time, duration_minutes, notes } = reservation;
-
-      return new Promise((resolve, reject) => {
-        db.run(
-          `INSERT INTO table_reservations (table_id, customer_name, customer_phone, guests, reservation_date, reservation_time, duration_minutes, notes, status) 
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')`,
-          [table_id || null, customer_name, customer_phone || '', guests || 2, reservation_date, reservation_time, duration_minutes || 120, notes || ''],
-          function(err) {
-            if (err) { reject(err); return; }
-
-            // If table_id provided, mark table as reserved
-            if (table_id) {
-              db.run(`UPDATE restaurant_tables SET status = 'reserved' WHERE id = ?`, [table_id], () => {
-                resolve({ id: this.lastID, ...reservation });
-              });
-            } else {
-              resolve({ id: this.lastID, ...reservation });
-            }
-          }
-        );
-      });
-    } catch (error) {
-      console.error('❌ Error adding reservation:', error);
-      throw error;
-    }
-  });
-
-  ipcMain.handle('update-reservation', async (event, id, reservation) => {
-    try {
-      const db = getDatabase();
-      if (!db) throw new Error('Database not initialized');
-
-      const fields = ['table_id', 'customer_name', 'customer_phone', 'guests', 'reservation_date', 'reservation_time', 'duration_minutes', 'notes', 'status'];
-      const setClauses = [];
-      const params = [];
-
-      for (const field of fields) {
-        if (reservation[field] !== undefined) {
-          setClauses.push(`${field} = ?`);
-          params.push(reservation[field]);
-        }
-      }
-
-      if (setClauses.length === 0) return { success: false, reason: 'No fields to update' };
-
-      params.push(id);
-
-      return new Promise((resolve, reject) => {
-        db.run(
-          `UPDATE table_reservations SET ${setClauses.join(', ')} WHERE id = ?`,
-          params,
-          function(err) {
-            if (err) { reject(err); return; }
-            resolve({ success: true });
-          }
-        );
-      });
-    } catch (error) {
-      console.error('❌ Error updating reservation:', error);
-      throw error;
-    }
-  });
-
-  ipcMain.handle('delete-reservation', async (event, id) => {
-    try {
-      const db = getDatabase();
-      if (!db) throw new Error('Database not initialized');
-
-      return new Promise((resolve, reject) => {
-        db.run('DELETE FROM table_reservations WHERE id = ?', [id], function(err) {
-          if (err) { reject(err); return; }
-          resolve({ success: true });
-        });
-      });
-    } catch (error) {
-      console.error('❌ Error deleting reservation:', error);
-      throw error;
-    }
-  });
+  ipcMain.handle('get-reservations', (_event, filters) => reservations.listReservations(databaseManager, filters));
+  ipcMain.handle('add-reservation', (_event, reservation) => reservations.addReservation(databaseManager, reservation));
+  ipcMain.handle('update-reservation', (_event, id, reservation) => reservations.updateReservation(databaseManager, id, reservation));
+  ipcMain.handle('delete-reservation', (_event, id) => reservations.removeReservation(databaseManager, id));
 
   // === Zones CRUD ===
   ipcMain.handle('get-zones', async () => {

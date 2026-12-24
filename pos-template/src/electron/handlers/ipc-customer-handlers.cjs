@@ -286,6 +286,8 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
           reject(err);
         } else {
           db.run('DELETE FROM loyalty_movements WHERE customer_id = ?', [id]);
+          // Their reservations keep the name and the phone.
+          db.run('UPDATE table_reservations SET customer_id = NULL WHERE customer_id = ?', [id]);
           logAudit(0, 'System', 'CUSTOMER_DELETE', id, null, `Client #${id} supprimé`);
           console.log('✅ Customer deleted:', id);
           resolve({ success: true });
@@ -404,14 +406,21 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
       const activities = await new Promise((resolve, reject) => {
         db.all(
           `SELECT CASE WHEN s.status = 'refund' THEN 'refund' ELSE 'purchase' END as type, s.id as ref_id, s.total as amount, s.payment_method,
-                  s.created_at, s.notes
+                  NULL as service_name, s.created_at, s.notes
            FROM sales s WHERE s.customer_id = ?
            UNION ALL
-           SELECT 'appointment' as type, a.id as ref_id, a.price as amount, a.service_name,
-                  a.created_at, a.notes
+           SELECT 'appointment' as type, a.id as ref_id, a.price as amount, NULL,
+                  a.service_name, a.created_at, a.notes
            FROM appointments a WHERE a.customer_id = ?
+           UNION ALL
+           SELECT 'reservation', r.id, NULL, NULL,
+                  'Le ' || strftime('%d/%m/%Y', r.reservation_date) || ' à ' || substr(r.reservation_time, 1, 5) || ', ' || r.guests || ' pers.'
+                    || COALESCE(', table ' || t.table_number, '')
+                    || CASE r.status WHEN 'cancelled' THEN ' (annulée)' WHEN 'no_show' THEN ' (client absent)' ELSE '' END,
+                  r.created_at, r.notes
+           FROM table_reservations r LEFT JOIN restaurant_tables t ON t.id = r.table_id WHERE r.customer_id = ?
            ORDER BY created_at DESC LIMIT 50`,
-          [customerId, customerId],
+          [customerId, customerId, customerId],
           (err, rows) => err ? reject(err) : resolve(rows || [])
         );
       });

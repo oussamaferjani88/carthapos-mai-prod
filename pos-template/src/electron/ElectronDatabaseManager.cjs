@@ -11,6 +11,8 @@ const { PURCHASE_SCHEMA } = require('./stock/purchases.cjs');
 const { LOYALTY_SCHEMA } = require('./sales/loyalty.cjs');
 const { PROMOTION_SCHEMA } = require('./sales/promotions.cjs');
 const { RECIPE_SCHEMA } = require('./production/recipes.cjs');
+const { SERVICE_SCHEMA, linkOldServices } = require('./sales/services.cjs');
+const { RESERVATION_SCHEMA, freeStoredReservations } = require('./sales/reservations.cjs');
 const { SCALE_SCHEMA } = require('./scale/scaleLabels.cjs');
 const { BATCH_SCHEMA } = require('./stock/batches.cjs');
 const { COUNT_SCHEMA } = require('./stock/stockCounts.cjs');
@@ -1577,6 +1579,8 @@ class ElectronDatabaseManager {
       ...RECIPE_SCHEMA,
       ...COUNT_SCHEMA,
       ...VARIANT_SCHEMA,
+      ...SERVICE_SCHEMA,
+      ...RESERVATION_SCHEMA,
       ...['sales', 'held_orders'].flatMap((table) => ['order_type', 'contact_name', 'contact_phone', 'contact_address']
         .map((column) => `ALTER TABLE ${table} ADD COLUMN ${column} TEXT DEFAULT NULL`)),
     ]) {
@@ -1918,6 +1922,9 @@ class ElectronDatabaseManager {
     } catch (e) {
       console.warn(`⚠️ Default VAT rate: ${e.message}`);
     }
+    // After the VAT rate, which a new product takes.
+    await linkOldServices(this).catch((e) => console.warn(`⚠️ Services: ${e.message}`));
+    await freeStoredReservations(this).catch((e) => console.warn(`⚠️ Reservations: ${e.message}`));
 
     console.log('✅ Database tables and indexes created successfully');
     } catch (error) {

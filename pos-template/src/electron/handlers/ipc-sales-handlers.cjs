@@ -8,6 +8,7 @@
  *          This prevents duplicate kitchen orders for the same sale.
  */
 
+const { openOrdersRefusal } = require('../sales/openOrders.cjs');
 const { createKitchenOrder } = require('./ipc-kitchen-handlers.cjs');
 const { sessionAuthor } = require('../security/session.cjs');
 const { recordSale } = require('../sales/recordSale.cjs');
@@ -15,6 +16,8 @@ const { takeSold } = require('../production/recipes.cjs');
 const { settleBatches } = require('../stock/batches.cjs');
 const { applySale, readProgram } = require('../sales/loyalty.cjs');
 const { checkLegacySale, stockCheck } = require('../sales/legacySaleCheck.cjs');
+
+const { payAppointment, requireUnpaid } = require('../sales/services.cjs');
 
 function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = async () => false) {
   /** Points are earned only in a shop with the loyalty module. */
@@ -48,15 +51,23 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
     // stock: sales/legacySaleCheck.cjs) before anything is written.
     const lines = await checkLegacySale(databaseManager, sale, { userId: user_id });
     const isPaid = (status || 'paid') !== 'pending';
+    // The appointment this sale pays (sales/services.cjs).
+    const appointmentId = isPaid && sale.appointment_id && await hasModule('appointments') ? Number(sale.appointment_id) : null;
+    const check = isPaid ? stockCheck(lines) : undefined;
 
     // One place writes a sale (sales/recordSale.cjs); pos:checkout uses it too.
-    return recordSale(databaseManager, {
+    const recorded = await recordSale(databaseManager, {
       userId: user_id, items: lines, subtotal, total, tax, discount,
       payment_method, customer_id, table_id, notes, status, loyalty: await loyaltyOf(customer_id),
-      check: isPaid ? stockCheck(lines) : undefined,
+      check: appointmentId ? async (tx) => { await requireUnpaid(tx.get, appointmentId); await check(tx); } : check,
       batches: await hasModule('serial-batch'),
       recipes: await hasModule('production'),
     });
+    if (appointmentId) {
+      await payAppointment(databaseManager, appointmentId, { saleId: recorded.id, lines: lines.map((line) => ({ productId: line.id, unitPriceCents: Math.round(Number(line.price) * 100) })) })
+        .catch((error) => console.error(`[add-sale] sale ${recorded.id} recorded, appointment ${appointmentId} not marked:`, error.message));
+    }
+    return recorded;
   });
 
   // ── Get Sales ──────────────────────────────────────────────────────
@@ -139,6 +150,8 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
   // ── Hold Order ─────────────────────────────────────────────────────
   ipcMainInstance.handle('hold-order', async (event, order) => {
     const { items, table_id, table_number, total, subtotal, tax, discount, discount_percentage, customer_id, notes } = order;
+    const full = await openOrdersRefusal(databaseManager);
+    if (full) return full;
     return databaseManager.runQuery(
       `INSERT INTO held_orders (items, table_id, table_number, total, subtotal, tax, discount, discount_percentage, customer_id, notes)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

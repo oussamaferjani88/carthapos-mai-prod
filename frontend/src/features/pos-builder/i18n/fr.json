@@ -1,6 +1,7 @@
 {
   "chrome": {
     "menu": "Menu",
+    "moreItems": "Voir la suite du menu",
     "navLabel": "Navigation principale",
     "nav": {
       "dashboard": "Tableau de bord",
@@ -571,11 +572,7 @@
       "refund": "Rembourser",
       "quickClient": "Client",
       "quickHistory": "Historique",
-      "quickCalc": "Calc",
-      "quickTill": "Caisse",
-      "quickOrder": "Commande",
-      "quickHide": "Masquer",
-      "quickClose": "Fermer"
+      "quickTill": "Caisse"
     },
     "quickActions": {
       "name": "Actions rapides"

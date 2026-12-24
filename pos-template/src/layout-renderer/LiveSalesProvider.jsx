@@ -92,7 +92,6 @@ const REFUSAL_KEYS = {
   'register-closed': 'widgets.sales.notices.registerClosed',
   'total-mismatch': 'widgets.sales.notices.totalMismatch',
   'insufficient-payment': 'widgets.sales.notices.insufficientPayment',
-  'hold-limit': 'demo.noticeHoldLimit',
   'no-held': 'demo.noticeNoHeld',
   'empty-cart': 'demo.noticeEmptyCart',
 };
@@ -392,7 +391,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   const [picking, setPicking] = useState(null); // an item whose size or colour is asked
   const setOrder = useCallback((next) => {
     const { type = NO_ORDER, customer: who = null, ...rest } = next;
-    orderRef.current = { table: null, opened: null, split: false, saved: '', heldId: null, ...rest };
+    orderRef.current = { table: null, opened: null, split: false, saved: '', heldId: null, appointmentId: null, ...rest };
     setTableState(orderRef.current.table);
     typeRef.current = type;
     setTypeState(type);
@@ -650,6 +649,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         customerId: customerRef.current?.id,
         rewardId: rewardRef.current?.id,
         coupon: couponRef.current?.code,
+        appointmentId: order.appointmentId ?? undefined,
       });
       if (result?.ok) {
         const receipt = result.receipt;
@@ -692,6 +692,8 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         // The rewards or the points changed since: offer what the shop really gives.
         if (code === 'no-reward' || code === 'not-enough-points') { setReward(null); refreshRewards(); }
         if (code === 'no-customer') setCustomer(null);
+        // Paid from another till meanwhile: the ticket is an ordinary one from here.
+        if (code === 'appointment-paid') orderRef.current = { ...orderRef.current, appointmentId: null };
         if (String(code).startsWith('coupon-') || code === 'no-coupon') setCoupon(null);
         setCashOpen(false);
       }
@@ -737,6 +739,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       ...(order.heldId ? { openedHeld: order.heldId } : {}),
       ...(takeaway ? { order: typeRef.current } : {}),
       ...(customerRef.current ? { customerId: customerRef.current.id } : {}),
+      ...(order.appointmentId ? { appointmentId: order.appointmentId } : {}),
     };
   };
   const payloadRef = useRef(ticketPayload);
@@ -757,7 +760,9 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     try {
       const result = await call(api, 'posHoldTicket', { ...payloadRef.current(), ...(send ? { send: true } : {}) });
       if (!result?.ok) {
-        toast.error(REFUSAL_KEYS[result?.code] ? t(REFUSAL_KEYS[result.code]) : t('widgets.sales.notices.refused', { reason: result?.message }), { id: 'pos-sales-refusal' });
+        // The shop's own limit: the message says how many and where to change it.
+        if (result?.code === 'hold-limit') toast.error(result.message, { id: 'pos-sales-refusal', duration: 10000 });
+        else toast.error(REFUSAL_KEYS[result?.code] ? t(REFUSAL_KEYS[result.code]) : t('widgets.sales.notices.refused', { reason: result?.message }), { id: 'pos-sales-refusal' });
         return false;
       }
       base({ type: 'live/cart', cart: [], discount: null });
@@ -797,8 +802,8 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     // `added`: what was on screen joins the order; it is not saved yet, so leaving saves it.
     base({ type: 'live/cart', cart: addLines(cart, added), discount: discount ?? (added.length > 0 ? stateRef.current.discount : null) });
     setOrder(result.tableNumber
-      ? { table: { number: result.tableNumber, covers: result.guests || 0 }, opened: result.tableNumber, split: Boolean(part), saved: signature(cart, discount, result.tableNumber, type, saved), type, customer: who }
-      : { heldId: result.heldId ?? null, saved: signature(cart, discount, 0, type, saved), type, customer: who });
+      ? { table: { number: result.tableNumber, covers: result.guests || 0 }, opened: result.tableNumber, split: Boolean(part), saved: signature(cart, discount, result.tableNumber, type, saved), type, customer: who, appointmentId: result.appointmentId ?? null }
+      : { heldId: result.heldId ?? null, saved: signature(cart, discount, 0, type, saved), type, customer: who, appointmentId: result.appointmentId ?? null });
     return true;
   }, [api, setOrder]);
 
@@ -843,25 +848,45 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
     }
   }, [hold, refreshHeld, showTicket]);
 
+  // Opened from Rendez-vous: its service and its customer, or the ticket it was saved on.
+  const payAppointment = async (id) => {
+    const asked = await call(api, 'posAppointmentTicket', id);
+    if (!asked?.ok) { toast.error(asked?.message, { id: 'pos-sales-refusal', duration: 10000 }); return; }
+    if (asked.ticketId) { await showTicket({ id: asked.ticketId }); return; }
+    setOrder({ customer: asked.customer ?? null, appointmentId: asked.appointmentId });
+    addRef.current(asked.productId);
+  };
+  const payAppointmentRef = useRef(payAppointment);
+  payAppointmentRef.current = payAppointment;
+
   // Opened from the floor plan: the table's order, the part of it to pay, or a new ticket.
   const openedFor = useRef(null);
   useEffect(() => {
-    if (!(openTable?.number || openTable?.ticketId) || !catalog.loaded || openedFor.current === openTable) return;
+    if (!(openTable?.number || openTable?.ticketId || openTable?.appointmentId) || !catalog.loaded || openedFor.current === openTable) return;
     openedFor.current = openTable;
     (async () => {
       try {
+        if (openTable.appointmentId) { await payAppointmentRef.current(openTable.appointmentId); return; }
         const tickets = await call(api, 'posHeldTickets');
         const ticket = tickets.find((candidate) => (openTable.ticketId ? candidate.id === openTable.ticketId : candidate.tableNumber === openTable.number));
         if (ticket) await showTicket(ticket, openTable.split);
         else if (openTable.ticketId) toast(t('demo.noticeNoHeld'), { id: 'pos-sales-notice' });
-        else setOrder({ table: { number: openTable.number, covers: openTable.guests || 0 } });
+        else {
+          setOrder({ table: { number: openTable.number, covers: openTable.guests || 0 } });
+          // The table was reserved by a client of the shop: the ticket is theirs.
+          if (openTable.customer && customers) {
+            const found = await call(api, 'posSaleCustomers', openTable.customer.name);
+            const known = found.find((one) => String(one.id) === String(openTable.customer.id));
+            if (known) setCustomer(known);
+          }
+        }
       } catch (error) {
         toast.error(noticeForError(error), { id: 'pos-sales-refusal' });
       } finally {
         refreshHeld();
       }
     })();
-  }, [api, catalog.loaded, openTable, refreshHeld, setOrder, showTicket]);
+  }, [api, catalog.loaded, customers, openTable, refreshHeld, setCustomer, setOrder, showTicket]);
 
   // Leaving the screen with a table's ticket saves it on its table: an order taken at the
   // table is never lost because someone opened another page.
@@ -967,7 +992,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         base(action);
         setCoupon(null);
         // A new order for another customer; the saved one it was opened from is untouched until held.
-        if (!orderRef.current.opened && !orderRef.current.heldId) { setCustomer(null); setType(NO_ORDER); }
+        if (!orderRef.current.opened && !orderRef.current.heldId) { setCustomer(null); setType(NO_ORDER); orderRef.current = { ...orderRef.current, appointmentId: null }; }
         return;
       case 'order/setType':
       {

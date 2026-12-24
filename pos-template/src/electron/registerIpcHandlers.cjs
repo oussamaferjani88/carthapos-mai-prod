@@ -40,7 +40,7 @@ function registerIpcHandlers({ ipcMain, app, loadAppConfig, authManager, databas
   installIpcGuard(ipcMain, undefined, { licence });
   registerAuthHandlers(ipcMain, authManager, databaseManager);
   // Functional export expects a getter function returning the raw sqlite3 db instance
-  registerDatabaseHandlers(() => databaseManager.getDatabase(), ipcMain);
+  registerDatabaseHandlers(() => databaseManager.getDatabase(), ipcMain, databaseManager);
   // The signed licence decides the enabled modules (security/enabledModules.cjs).
   const { moduleSource } = registerLicenseHandlers({ app, loadAppConfig, ipcMainOverride: ipcMain, verifier: licenseVerifier });
   licence.source = moduleSource;

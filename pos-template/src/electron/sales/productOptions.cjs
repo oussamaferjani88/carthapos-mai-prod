@@ -138,7 +138,7 @@ const cents = (value, what) => {
 
 async function listSetup(db) {
   const [products, families, groups, links] = await Promise.all([
-    db.getData('SELECT id, name, price, COALESCE(family, category, \'\') AS family, on_sale FROM products WHERE COALESCE(is_ingredient, 0) = 0 AND NOT (parent_id IS NOT NULL AND COALESCE(on_sale, 1) = 0) AND id NOT IN (SELECT parent_id FROM products WHERE parent_id IS NOT NULL AND COALESCE(on_sale, 1) <> 0) ORDER BY name COLLATE NOCASE'),
+    db.getData('SELECT id, name, price, COALESCE(family, category, \'\') AS family, on_sale FROM products WHERE COALESCE(is_ingredient, 0) = 0 AND NOT (COALESCE(is_service, 0) = 1 AND COALESCE(on_sale, 1) = 0) AND NOT (parent_id IS NOT NULL AND COALESCE(on_sale, 1) = 0) AND id NOT IN (SELECT parent_id FROM products WHERE parent_id IS NOT NULL AND COALESCE(on_sale, 1) <> 0) ORDER BY name COLLATE NOCASE'),
     db.getData('SELECT name FROM categories ORDER BY id'),
     db.getData('SELECT id, name, kind, min_select, max_select FROM option_groups ORDER BY position, id'),
     db.getData('SELECT product_id, group_id FROM product_option_groups'),
