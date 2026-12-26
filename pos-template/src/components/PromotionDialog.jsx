@@ -9,15 +9,16 @@ import { Checkbox } from './ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { tr } from '@/lib/i18n';
 
 /** What the owner chooses first. `kind` alone does not tell « 3 pour 2 » from « le 2e à −50 % ». */
 const OFFERS = [
-  { id: 'percent', kind: 'percent', label: 'Remise en %', example: '20 % sur les boissons' },
-  { id: 'amount', kind: 'amount', label: 'Remise en montant', example: '5.00 de moins par article' },
-  { id: 'free', kind: 'bundle', label: 'Articles offerts', example: '3 pour le prix de 2' },
-  { id: 'second', kind: 'bundle', label: 'Le 2e moins cher', example: 'Le 2e à −50 %' },
-  { id: 'lot', kind: 'lot', label: 'Lot à prix fixe', example: '3 pour 10.00' },
-  { id: 'ticket', kind: 'ticket_percent', label: 'Sur le ticket', example: '10 % dès 50.00' },
+  { id: 'percent', kind: 'percent', label: tr('Remise en %'), example: tr('20 % sur les boissons') },
+  { id: 'amount', kind: 'amount', label: tr('Remise en montant'), example: tr('5.00 de moins par article') },
+  { id: 'free', kind: 'bundle', label: tr('Articles offerts'), example: tr('3 pour le prix de 2') },
+  { id: 'second', kind: 'bundle', label: tr('Le 2e moins cher'), example: tr('Le 2e à −50 %') },
+  { id: 'lot', kind: 'lot', label: tr('Lot à prix fixe'), example: tr('3 pour 10.00') },
+  { id: 'ticket', kind: 'ticket_percent', label: tr('Sur le ticket'), example: tr('10 % dès 50.00') },
 ];
 const offerOf = (promotion) => {
   if (!promotion) return 'percent';
@@ -25,7 +26,7 @@ const offerOf = (promotion) => {
   if (promotion.kind === 'bundle') return promotion.value === 100 ? 'free' : 'second';
   return promotion.kind;
 };
-const SCOPES = [{ id: 'all', label: 'Tout le magasin' }, { id: 'family', label: 'Des familles' }, { id: 'product', label: 'Des produits' }];
+const SCOPES = [{ id: 'all', label: tr('Tout le magasin') }, { id: 'family', label: tr('Des familles') }, { id: 'product', label: tr('Des produits') }];
 const LISTED = 60;
 const wholeFrom = (text) => (/^\d{1,6}$/.test(String(text).trim()) ? Number(text) : null);
 
@@ -44,7 +45,7 @@ function Choices({ label, options, value, onChange, className }) {
   return (
     <div role="radiogroup" aria-label={label} className={`grid gap-2 ${className}`}>
       {options.map(({ id, label: text, example }) => (
-        <button key={id} type="button" role="radio" aria-checked={value === id} data-testid={`choice-${id}`} onClick={() => onChange(id)} className={`min-h-12 rounded-lg border px-3 py-2 text-left text-sm ${value === id ? 'border-primary bg-primary-soft text-primary-text' : 'hover:bg-muted'}`}>
+        <button key={id} type="button" role="radio" aria-checked={value === id} data-testid={`choice-${id}`} onClick={() => onChange(id)} className={`min-h-12 rounded-lg border px-3 py-2 text-start text-sm ${value === id ? 'border-primary bg-primary-soft text-primary-text' : 'hover:bg-muted'}`}>
           <span className="block font-semibold">{text}</span>
           {example ? <span className={`block ${value === id ? '' : 'text-muted-foreground'}`}>{example}</span> : null}
         </button>
@@ -101,8 +102,8 @@ export default function PromotionDialog({ promotion, products, families, currenc
 
   const submit = async (event) => {
     event.preventDefault();
-    if (withCode && !code.trim()) { setError('Écrivez le code à donner au client'); return; }
-    if (withCode && maxUses.trim() && !wholeFrom(maxUses)) { setError("Le nombre d'utilisations est un nombre entier"); return; }
+    if (withCode && !code.trim()) { setError(tr('Écrivez le code à donner au client')); return; }
+    if (withCode && maxUses.trim() && !wholeFrom(maxUses)) { setError(tr('Le nombre d\'utilisations est un nombre entier')); return; }
     setBusy(true);
     setError('');
     try {
@@ -123,29 +124,29 @@ export default function PromotionDialog({ promotion, products, families, currenc
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl" data-testid="promotion-dialog">
         <DialogHeader>
-          <DialogTitle>{promotion ? 'Modifier la promotion' : 'Nouvelle promotion'}</DialogTitle>
-          <DialogDescription>La caisse l'applique toute seule, sur les articles et aux heures que vous choisissez.</DialogDescription>
+          <DialogTitle>{promotion ? tr('Modifier la promotion') : tr('Nouvelle promotion')}</DialogTitle>
+          <DialogDescription>{tr('La caisse l\'applique toute seule, sur les articles et aux heures que vous choisissez.')}</DialogDescription>
         </DialogHeader>
         <form className="space-y-5" onSubmit={submit}>
-          <Choices label="Type de promotion" options={OFFERS} value={offer} onChange={setOffer} className="grid-cols-2 sm:grid-cols-3" />
+          <Choices label={tr('Type de promotion')} options={OFFERS} value={offer} onChange={setOffer} className="grid-cols-2 sm:grid-cols-3" />
 
-          {onTicket ? <Choices label="Remise du ticket" options={[{ id: 'percent-off', label: 'En pourcentage' }, { id: 'money-off', label: 'En montant' }]} value={inMoney ? 'money-off' : 'percent-off'} onChange={(id) => setInMoney(id === 'money-off')} className="grid-cols-2" /> : null}
+          {onTicket ? <Choices label={tr('Remise du ticket')} options={[{ id: 'percent-off', label: tr('En pourcentage') }, { id: 'money-off', label: tr('En montant') }]} value={inMoney ? 'money-off' : 'percent-off'} onChange={(id) => setInMoney(id === 'money-off')} className="grid-cols-2" /> : null}
           <div className="grid gap-4 sm:grid-cols-2">
-            {offer === 'free' || offer === 'lot' ? <Field id="promo-buy" label="Nombre d'articles à prendre">{input('promo-buy', buy, setBuy, { inputMode: 'numeric', placeholder: '3' })}</Field> : null}
-            {offer === 'free' ? <Field id="promo-free" label="Dont offerts (les moins chers)">{input('promo-free', free, setFree, { inputMode: 'numeric', placeholder: '1' })}</Field> : null}
-            {usesMoney ? <Field id="promo-amount" label={offer === 'lot' ? `Prix du lot (${currency})` : onTicket ? `Remise (${currency})` : `Remise par article (${currency})`}>{input('promo-amount', amount, setAmount, { inputMode: 'decimal', placeholder: '5.00' })}</Field>
-              : offer !== 'free' ? <Field id="promo-percent" label={offer === 'second' ? 'Remise sur le 2e article (%)' : 'Remise (%)'}>{input('promo-percent', percent, setPercent, { inputMode: 'numeric', placeholder: offer === 'second' ? '50' : '20' })}</Field> : null}
-            {onTicket ? <Field id="promo-minimum" label={`Dès un ticket de (${currency})`} hint="Vide : tous les tickets.">{input('promo-minimum', minimum, setMinimum, { inputMode: 'decimal', placeholder: '50.00' })}</Field> : null}
+            {offer === 'free' || offer === 'lot' ? <Field id="promo-buy" label={tr('Nombre d\'articles à prendre')}>{input('promo-buy', buy, setBuy, { inputMode: 'numeric', placeholder: '3' })}</Field> : null}
+            {offer === 'free' ? <Field id="promo-free" label={tr('Dont offerts (les moins chers)')}>{input('promo-free', free, setFree, { inputMode: 'numeric', placeholder: '1' })}</Field> : null}
+            {usesMoney ? <Field id="promo-amount" label={offer === 'lot' ? tr('Prix du lot ({currency})', { currency }) : onTicket ? tr('Remise ({currency})', { currency }) : tr('Remise par article ({currency})', { currency })}>{input('promo-amount', amount, setAmount, { inputMode: 'decimal', placeholder: '5.00' })}</Field>
+              : offer !== 'free' ? <Field id="promo-percent" label={offer === 'second' ? tr('Remise sur le 2e article (%)') : tr('Remise (%)')}>{input('promo-percent', percent, setPercent, { inputMode: 'numeric', placeholder: offer === 'second' ? '50' : '20' })}</Field> : null}
+            {onTicket ? <Field id="promo-minimum" label={tr('Dès un ticket de ({currency})', { currency })} hint={tr('Vide : tous les tickets.')}>{input('promo-minimum', minimum, setMinimum, { inputMode: 'decimal', placeholder: '50.00' })}</Field> : null}
           </div>
-          {kind === 'lot' || isBundle ? <p className="text-sm text-muted-foreground">Le client peut mélanger les articles choisis ci-dessous. Les produits vendus au poids et les suppléments n'entrent pas dans un lot.</p> : null}
+          {kind === 'lot' || isBundle ? <p className="text-sm text-muted-foreground">{tr('Le client peut mélanger les articles choisis ci-dessous. Les produits vendus au poids et les suppléments n\'entrent pas dans un lot.')}</p> : null}
 
           {onTicket ? null : (
             <div className="space-y-2">
-              <Label>Sur quoi</Label>
-              <Choices label="Sur quoi" options={SCOPES} value={scope} onChange={pickScope} className="grid-cols-3" />
+              <Label>{tr('Sur quoi')}</Label>
+              <Choices label={tr('Sur quoi')} options={SCOPES} value={scope} onChange={pickScope} className="grid-cols-3" />
               {scope === 'all' ? null : (
                 <>
-                  {scope === 'product' || families.length > 12 ? <SearchField value={query} onChange={setQuery} placeholder={scope === 'family' ? 'Chercher une famille…' : 'Chercher un produit…'} className="max-w-none" /> : null}
+                  {scope === 'product' || families.length > 12 ? <SearchField value={query} onChange={setQuery} placeholder={scope === 'family' ? tr('Chercher une famille…') : tr('Chercher un produit…')} className="max-w-none" /> : null}
                   <ul className="max-h-52 overflow-y-auto rounded-lg border" data-testid="promotion-targets">
                     {choices.slice(0, LISTED).map((one) => (
                       <li key={one.id}>
@@ -156,45 +157,45 @@ export default function PromotionDialog({ promotion, products, families, currenc
                         </label>
                       </li>
                     ))}
-                    {choices.length === 0 ? <li className="px-3 py-4 text-sm text-muted-foreground">Rien à ce nom</li> : null}
-                    {choices.length > LISTED ? <li className="border-t px-3 py-2 text-sm text-muted-foreground">Cherchez un nom pour voir les autres.</li> : null}
+                    {choices.length === 0 ? <li className="px-3 py-4 text-sm text-muted-foreground">{tr('Rien à ce nom')}</li> : null}
+                    {choices.length > LISTED ? <li className="border-t px-3 py-2 text-sm text-muted-foreground">{tr('Cherchez un nom pour voir les autres.')}</li> : null}
                   </ul>
-                  <p className="text-sm text-muted-foreground">{targets.length === 0 ? 'Rien de choisi' : scope === 'family' ? `${targets.length} famille${targets.length > 1 ? 's' : ''}` : `${targets.length} produit${targets.length > 1 ? 's' : ''}, toutes les tailles comprises`}</p>
+                  <p className="text-sm text-muted-foreground">{targets.length === 0 ? tr('Rien de choisi') : scope === 'family' ? tr('{length} famille{v}', { length: targets.length, v: targets.length > 1 ? 's' : '' }) : tr('{length} produit{v}, toutes les tailles comprises', { length: targets.length, v: targets.length > 1 ? 's' : '' })}</p>
                 </>
               )}
             </div>
           )}
 
           <div className="space-y-2">
-            <Label>Quand (vide : tout le temps)</Label>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Jours">
+            <Label>{tr('Quand (vide : tout le temps)')}</Label>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Jours')}>
               {DAYS.map((label, index) => {
                 const on = days.includes(index + 1);
                 return <button key={label} type="button" aria-pressed={on} onClick={() => setDays((now) => (on ? now.filter((day) => day !== index + 1) : [...now, index + 1].sort()))} className={`h-11 min-w-14 rounded-lg border px-3 text-sm font-medium ${on ? 'border-primary bg-primary-soft text-primary-text' : 'hover:bg-muted'}`}>{label}</button>;
               })}
             </div>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[['startsOn', 'Du', 'date'], ['endsOn', 'Au', 'date'], ['fromTime', 'De', 'time'], ['toTime', 'À', 'time']].map(([key, label, type]) => (
+              {[['startsOn', tr('Du'), 'date'], ['endsOn', tr('Au'), 'date'], ['fromTime', tr('De'), 'time'], ['toTime', 'À', 'time']].map(([key, label, type]) => (
                 <Field key={key} id={`promo-${key}`} label={label}>{input(`promo-${key}`, when[key], (value) => setWhen((now) => ({ ...now, [key]: value })), { type })}</Field>
               ))}
             </div>
           </div>
 
           <div className="space-y-3">
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"><Checkbox data-testid="promotion-with-code" checked={withCode} onCheckedChange={(on) => setWithCode(on === true)} /> Seulement avec un code promo</label>
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium"><Checkbox data-testid="promotion-with-code" checked={withCode} onCheckedChange={(on) => setWithCode(on === true)} />{' '}{tr('Seulement avec un code promo')}</label>
             {withCode ? (
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="promo-code" label="Code à donner au client">{input('promo-code', code, setCode, { maxLength: 40, placeholder: 'BIENVENUE', autoComplete: 'off' })}</Field>
-                <Field id="promo-uses" label="Utilisations au total" hint="Vide : sans limite.">{input('promo-uses', maxUses, setMaxUses, { inputMode: 'numeric', placeholder: '100' })}</Field>
+                <Field id="promo-code" label={tr('Code à donner au client')}>{input('promo-code', code, setCode, { maxLength: 40, placeholder: 'BIENVENUE', autoComplete: 'off' })}</Field>
+                <Field id="promo-uses" label={tr('Utilisations au total')} hint={tr('Vide : sans limite.')}>{input('promo-uses', maxUses, setMaxUses, { inputMode: 'numeric', placeholder: '100' })}</Field>
               </div>
             ) : null}
           </div>
 
-          <Field id="promo-name" label="Nom, imprimé sur le ticket">{input('promo-name', name, setName, { maxLength: 60, placeholder: suggested || 'Heure creuse' })}</Field>
+          <Field id="promo-name" label={tr('Nom, imprimé sur le ticket')}>{input('promo-name', name, setName, { maxLength: 60, placeholder: suggested || tr('Heure creuse') })}</Field>
           {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-12" onClick={onClose}>Annuler</Button>
-            <Button type="submit" className="h-12" data-testid="promotion-save" disabled={busy}>Enregistrer</Button>
+            <Button type="button" variant="outline" className="h-12" onClick={onClose}>{tr('Annuler')}</Button>
+            <Button type="submit" className="h-12" data-testid="promotion-save" disabled={busy}>{tr('Enregistrer')}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

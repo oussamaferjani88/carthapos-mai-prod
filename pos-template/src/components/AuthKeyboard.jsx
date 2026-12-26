@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { ArrowLeft, Delete, Check, Loader2, Eye, EyeOff, ArrowUp } from 'lucide-react'
+import { tr } from '@/lib/i18n';
 
 const LAYOUTS = {
   lower: [
@@ -75,7 +76,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
     <div className="flex flex-col items-center w-full max-w-sm mx-auto">
       {userName && (
         <p className="text-sm text-muted-foreground mb-3 text-center">
-          Connexion en tant que <span className="font-semibold text-foreground">{userName}</span>
+          {tr('Connexion en tant que')}{' '}<span className="font-semibold text-foreground">{userName}</span>
         </p>
       )}
 
@@ -87,7 +88,8 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
             type={showPassword ? 'text' : 'password'}
             value={password}
             onChange={(e) => { if (!loading) setPassword(e.target.value) }}
-            placeholder="Tapez votre mot de passe..."
+            placeholder={tr('Tapez votre mot de passe...')}
+            dir="ltr"
             className="w-full h-12 px-4 pr-20 rounded-xl bg-background border border-border/50 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all tracking-wider"
             autoFocus
           />
@@ -106,7 +108,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
       </div>
 
       {/* Keyboard */}
-      <div className="w-full space-y-1.5">
+      <div dir="ltr" className="w-full space-y-1.5">
         {/* Layout tabs */}
         <div className="flex gap-1 mb-2">
           {TABS.map(tab => (
@@ -167,14 +169,14 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
             disabled={loading}
             className="h-11 flex-1 rounded-xl bg-muted/30 text-muted-foreground text-xs font-medium hover:bg-muted/50 active:scale-[0.98] transition-all disabled:opacity-30"
           >
-            Espace
+            {tr('Espace')}
           </button>
           <button
             onClick={confirm}
             disabled={loading || password.length < 1}
             className="h-11 flex-1 rounded-xl bg-primary text-primary-foreground font-semibold text-sm flex items-center justify-center gap-1.5 hover:bg-primary/90 active:scale-[0.98] transition-all shadow-lg shadow-primary/20 disabled:opacity-40"
           >
-            {loading ? <Loader2 size={18} className="animate-spin" /> : <><Check size={18} /> Entrer</>}
+            {loading ? <Loader2 size={18} className="animate-spin" /> : <><Check size={18} />{' '}{tr('Entrer')}</>}
           </button>
         </div>
       </div>
@@ -185,7 +187,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
         className="mt-4 text-sm text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors disabled:opacity-40"
       >
         <ArrowLeft size={14} />
-        Choisir un autre utilisateur
+        {tr('Choisir un autre utilisateur')}
       </button>
     </div>
   )

@@ -10,6 +10,7 @@
  * So the owner chooses a folder (USB stick, synced folder): each automatic copy goes there
  * too, and the till reminds the owner when nothing has left the PC for a week.
  */
+const { tr } = require('../i18n/index.cjs');
 const fs = require('fs');
 const path = require('path');
 const { EXTENSION, BackupError, explain, writeBackup, deliver, inspect, setAside, leavePending } = require('./backupFiles.cjs');
@@ -33,7 +34,7 @@ const exists = (file) => { try { return fs.existsSync(file); } catch { return fa
  */
 function createBackups(manager, { shopName, now = () => new Date() }) {
   const home = () => {
-    if (!manager.dbPath) throw new BackupError('not-ready', 'La caisse n\'est pas encore prête.');
+    if (!manager.dbPath) throw new BackupError('not-ready', tr('La caisse n\'est pas encore prête.'));
     const folder = path.join(path.dirname(manager.dbPath), 'backups');
     fs.mkdirSync(folder, { recursive: true });
     return folder;
@@ -133,13 +134,13 @@ function createBackups(manager, { shopName, now = () => new Date() }) {
     }
   });
   const prepareCopy = (id) => {
-    if (!copies().some((copy) => copy.id === id)) return Promise.reject(new BackupError('missing', 'Cette sauvegarde n\'existe plus.'));
+    if (!copies().some((copy) => copy.id === id)) return Promise.reject(new BackupError('missing', tr('Cette sauvegarde n\'existe plus.')));
     return prepare(path.join(home(), id));
   };
 
   /** Keeps today's data, then leaves the prepared file for the next start. */
   const restore = (ticket, author) => alone(async () => {
-    if (!drafts().includes(ticket)) throw new BackupError('missing', 'Choisissez à nouveau la sauvegarde à restaurer.');
+    if (!drafts().includes(ticket)) throw new BackupError('missing', tr('Choisissez à nouveau la sauvegarde à restaurer.'));
     const draft = path.join(path.dirname(manager.dbPath), ticket);
     const content = await inspect(draft);
     const kept = path.join(home(), `avant-restauration-${dayOf(now())}-${two(now().getHours())}${two(now().getMinutes())}${two(now().getSeconds())}${EXTENSION}`);

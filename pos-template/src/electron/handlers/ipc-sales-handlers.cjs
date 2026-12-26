@@ -8,6 +8,7 @@
  *          This prevents duplicate kitchen orders for the same sale.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { openOrdersRefusal } = require('../sales/openOrders.cjs');
 const { createKitchenOrder } = require('./ipc-kitchen-handlers.cjs');
 const { sessionAuthor } = require('../security/session.cjs');
@@ -110,7 +111,7 @@ function registerSalesHandlers(ipcMainInstance, databaseManager, hasModule = asy
     if (!sale) throw new Error('Sale not found');
     if (sale.status === 'cancelled') throw new Error('Sale already cancelled');
     // A paid ticket is never erased: the money and the stock come back through a return.
-    if (sale.status !== 'pending') throw new Error('Ticket payé: faites un retour (sales/refundSale.cjs)');
+    if (sale.status !== 'pending') throw new Error(tr('Ticket payé: faites un retour (sales/refundSale.cjs)'));
 
     await databaseManager.runTransaction(async ({ run, get, all }) => {
       // 1. Mark sale as cancelled

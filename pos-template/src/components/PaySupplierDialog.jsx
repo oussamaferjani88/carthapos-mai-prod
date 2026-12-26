@@ -8,12 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { tr } from '@/lib/i18n';
 
 /** How the money left: the same choices everywhere. */
 export function PaymentMethod({ value, onChange }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full data-[size=default]:h-11" aria-label="Moyen de paiement"><SelectValue /></SelectTrigger>
+      <SelectTrigger className="w-full data-[size=default]:h-11" aria-label={tr('Moyen de paiement')}><SelectValue /></SelectTrigger>
       <SelectContent>{PAYMENT_METHODS.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>
     </Select>
   );
@@ -38,10 +39,10 @@ export default function PaySupplierDialog({ debt, onPaid, onClose }) {
     try {
       const result = await window.electronAPI.posSupplierPay({ supplierId: debt.supplierId, purchaseId: debt.purchaseId, amountCents: cents, method });
       if (!result.ok) { toast.error(result.message); return; }
-      toast.success(`${moneyCents(cents)} payés à ${debt.supplierName}`);
+      toast.success(tr('{cents} payés à {supplierName}', { cents: moneyCents(cents), supplierName: debt.supplierName }));
       onPaid();
     } catch (error) {
-      toast.error('Paiement non enregistré', { description: reasonOf(error) });
+      toast.error(tr('Paiement non enregistré'), { description: reasonOf(error) });
     } finally {
       setBusy(false);
     }
@@ -51,19 +52,19 @@ export default function PaySupplierDialog({ debt, onPaid, onClose }) {
     <Dialog open={Boolean(debt)} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent className="sm:max-w-md" data-testid="pay-supplier">
         <DialogHeader>
-          <DialogTitle>Payer {debt?.supplierName}</DialogTitle>
-          <DialogDescription>Reste à payer : {moneyCents(debt?.dueCents ?? 0)}</DialogDescription>
+          <DialogTitle>{tr('Payer {supplierName}', { supplierName: debt?.supplierName })}</DialogTitle>
+          <DialogDescription>{tr('Reste à payer : {v}', { v: moneyCents(debt?.dueCents ?? 0) })}</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={pay}>
           <div className="space-y-1.5">
-            <Label htmlFor="pay-amount">Montant ({currency})</Label>
+            <Label htmlFor="pay-amount">{tr('Montant ({currency})', { currency })}</Label>
             <Input id="pay-amount" className="h-12 text-lg font-semibold" inputMode="decimal" autoFocus value={amount} onChange={(event) => setAmount(event.target.value)} />
-            {tooMuch ? <p className="text-sm text-destructive">Le montant dépasse ce qui est dû.</p> : null}
+            {tooMuch ? <p className="text-sm text-destructive">{tr('Le montant dépasse ce qui est dû.')}</p> : null}
           </div>
           <PaymentMethod value={method} onChange={setMethod} />
           <div className="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" className="h-12" onClick={onClose}>Annuler</Button>
-            <Button type="submit" className="h-12" disabled={busy || !cents || tooMuch}>Enregistrer le paiement</Button>
+            <Button type="button" variant="outline" className="h-12" onClick={onClose}>{tr('Annuler')}</Button>
+            <Button type="submit" className="h-12" disabled={busy || !cents || tooMuch}>{tr('Enregistrer le paiement')}</Button>
           </div>
         </form>
       </DialogContent>

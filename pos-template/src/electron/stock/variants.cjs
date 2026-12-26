@@ -10,6 +10,7 @@
  * and comes back as it was when the owner adds it again.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { moveStock } = require('./stockLevel.cjs');
 const { StockRefusal } = require('./stockRefusal.cjs');
@@ -41,23 +42,23 @@ function cleanVariant(raw) {
   const size = word(raw?.size);
   const color = word(raw?.color);
   const label = variantLabel(size, color);
-  if (!label) refuse('invalid', 'Chaque ligne a besoin d\'une taille ou d\'une couleur');
+  if (!label) refuse('invalid', tr('Chaque ligne a besoin d\'une taille ou d\'une couleur'));
   const cents = (value, what) => {
     const number = Number(value ?? 0);
-    if (!Number.isInteger(number) || number < 0 || number > MAX_CENTS) refuse('invalid-amount', `« ${label} » : ${what} invalide`);
+    if (!Number.isInteger(number) || number < 0 || number > MAX_CENTS) refuse('invalid-amount', tr('« {label} » : {what} invalide', { label, what }));
     return number;
   };
   const units = (value, what) => {
     const number = Number(value);
-    if (!Number.isInteger(number) || number < 0 || number > MAX_QUANTITY) refuse('invalid-quantity', `« ${label} » : ${what} invalide`);
+    if (!Number.isInteger(number) || number < 0 || number > MAX_QUANTITY) refuse('invalid-quantity', tr('« {label} » : {what} invalide', { label, what }));
     return number;
   };
-  const priceCents = cents(raw.priceCents, 'prix');
-  if (priceCents === 0) refuse('invalid-amount', `« ${label} » : donnez un prix`);
+  const priceCents = cents(raw.priceCents, tr('prix'));
+  if (priceCents === 0) refuse('invalid-amount', tr('« {label} » : donnez un prix', { label }));
   return {
     size, color, label, priceCents,
-    costCents: cents(raw.costCents, 'prix d\'achat'),
-    minStock: units(raw.minStock ?? 0, 'stock minimum'),
+    costCents: cents(raw.costCents, tr('prix d\'achat')),
+    minStock: units(raw.minStock ?? 0, tr('stock minimum')),
     // Left out: the stock is not touched (a sale may have moved it since the list was read).
     stock: raw.stock === undefined || raw.stock === null ? null : units(raw.stock, 'stock'),
     barcode: String(raw.barcode ?? '').trim().slice(0, 60) || null,
@@ -85,9 +86,9 @@ async function writeVariants(tx, item, rawVariants, userName, { keep = false } =
   const codes = new Set(item.barcode ? [item.barcode] : []);
   for (const variant of wanted) {
     const key = keyOf(variant.size, variant.color);
-    if (seen.has(key)) refuse('duplicate', `« ${variant.label} » est deux fois dans la liste`);
+    if (seen.has(key)) refuse('duplicate', tr('« {label} » est deux fois dans la liste', { label: variant.label }));
     seen.add(key);
-    if (variant.barcode && codes.has(variant.barcode)) refuse('barcode-used', `Le code-barres ${variant.barcode} est utilisé deux fois`);
+    if (variant.barcode && codes.has(variant.barcode)) refuse('barcode-used', tr('Le code-barres {barcode} est utilisé deux fois', { barcode: variant.barcode }));
     if (variant.barcode) codes.add(variant.barcode);
   }
 
@@ -106,7 +107,7 @@ async function writeVariants(tx, item, rawVariants, userName, { keep = false } =
   for (const [position, variant] of wanted.entries()) {
     if (variant.barcode) {
       const other = await get('SELECT name FROM products WHERE barcode = ?', [variant.barcode]);
-      if (other) refuse('barcode-used', `Le code-barres ${variant.barcode} est déjà celui de « ${other.name} »`);
+      if (other) refuse('barcode-used', tr('Le code-barres {barcode} est déjà celui de « {name} »', { barcode: variant.barcode, name: other.name }));
     }
     const row = known.get(keyOf(variant.size, variant.color));
     const shared = SHARED.map((column) => item[column] ?? null);
@@ -149,10 +150,10 @@ function saleableRows(rows) {
 async function saveVariants(databaseManager, asked, author) {
   return databaseManager.runTransaction(async (tx) => {
     const item = await tx.get('SELECT * FROM products WHERE id = ?', [Number(asked?.productId) || 0]);
-    if (!item) refuse('unknown-product', 'Article introuvable');
-    if (item.parent_id) refuse('invalid', `« ${item.name} » est déjà une taille d'un autre article`);
+    if (!item) refuse('unknown-product', tr('Article introuvable'));
+    if (item.parent_id) refuse('invalid', tr('« {name} » est déjà une taille d\'un autre article', { name: item.name }));
     const menu = await tx.get("SELECT 1 AS yes FROM product_option_groups l JOIN option_groups g ON g.id = l.group_id WHERE l.product_id = ? AND g.kind = 'menu'", [item.id]);
-    if (menu) refuse('invalid', `« ${item.name} » est un menu : il n'a pas de tailles`);
+    if (menu) refuse('invalid', tr('« {name} » est un menu : il n\'a pas de tailles', { name: item.name }));
     return { productId: item.id, ...(await writeVariants(tx, item, asked.variants, author?.name || '')) };
   });
 }

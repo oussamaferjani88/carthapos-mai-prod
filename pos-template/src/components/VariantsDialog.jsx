@@ -9,11 +9,12 @@ import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { tr } from '@/lib/i18n';
 
 const SIZE_SETS = [
-  { label: 'S à XXL', values: ['S', 'M', 'L', 'XL', 'XXL'] },
-  { label: '36 à 46', values: ['36', '38', '40', '42', '44', '46'] },
-  { label: 'Pointures 36 à 45', values: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'] },
+  { label: tr('S à XXL'), values: ['S', 'M', 'L', 'XL', 'XXL'] },
+  { label: tr('36 à 46'), values: ['36', '38', '40', '42', '44', '46'] },
+  { label: tr('Pointures 36 à 45'), values: ['36', '37', '38', '39', '40', '41', '42', '43', '44', '45'] },
 ];
 
 const cents = (price) => Math.round((Number(price) || 0) * 100);
@@ -32,12 +33,12 @@ function WordList({ id, label, placeholder, values, onAdd, onRemove }) {
       <Label htmlFor={id}>{label}</Label>
       <div className="flex gap-2">
         <Input id={id} className="h-11" placeholder={placeholder} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } }} />
-        <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={`Ajouter : ${label}`} disabled={!text.trim()} onClick={add}><Plus className="h-4 w-4" /></Button>
+        <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" aria-label={tr('Ajouter : {label}', { label })} disabled={!text.trim()} onClick={add}><Plus className="h-4 w-4" /></Button>
       </div>
       {values.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 pt-1">
           {values.map((value) => (
-            <button key={value} type="button" aria-label={`Retirer ${value}`} onClick={() => onRemove(value)} className="flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium hover:border-destructive">
+            <button key={value} type="button" aria-label={tr('Retirer {value}', { value })} onClick={() => onRemove(value)} className="flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-sm font-medium hover:border-destructive">
               {value}<X className="h-3.5 w-3.5 text-muted-foreground" />
             </button>
           ))}
@@ -84,7 +85,7 @@ export default function VariantsDialog({ item, variants, showBarcode, onSaved, o
   const remove = (gone) => {
     const held = rows.filter((row) => gone(row) && row.before > 0);
     const units = held.reduce((sum, row) => sum + row.before, 0);
-    if (units > 0 && !window.confirm(`${held.map(labelOf).join(', ')} : ${units} en stock ${units > 1 ? 'seront retirés' : 'sera retiré'} à l'enregistrement. Continuer ?`)) return;
+    if (units > 0 && !window.confirm(tr('{v} : {units} en stock {v2} à l\'enregistrement. Continuer ?', { v: held.map(labelOf).join(', '), units, v2: units > 1 ? tr('seront retirés') : tr('sera retiré') }))) return;
     setRows(rows.filter((row) => !gone(row)));
   };
   const edit = (target, change) => setRows(rows.map((row) => (row === target ? { ...row, ...change } : row)));
@@ -104,8 +105,8 @@ export default function VariantsDialog({ item, variants, showBarcode, onSaved, o
           ...(row.id && row.units === row.before ? {} : { stock: row.units }),
         })),
       });
-      if (!result?.ok) { toast.error(result?.message || 'Enregistrement impossible'); return; }
-      toast.success(result.count > 0 ? `${item.name} : ${result.count} ${result.count > 1 ? 'tailles et couleurs' : 'taille ou couleur'}` : `${item.name} n'a plus de tailles ni de couleurs`);
+      if (!result?.ok) { toast.error(result?.message || tr('Enregistrement impossible')); return; }
+      toast.success(result.count > 0 ? tr('{name} : {count} {v}', { name: item.name, count: result.count, v: result.count > 1 ? tr('tailles et couleurs') : tr('taille ou couleur') }) : tr('{name} n\'a plus de tailles ni de couleurs', { name: item.name }));
       onSaved();
       onClose();
     } catch (error) {
@@ -119,33 +120,33 @@ export default function VariantsDialog({ item, variants, showBarcode, onSaved, o
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
       <DialogContent className="flex max-h-[94vh] flex-col gap-4 sm:max-w-3xl" data-testid="variants-dialog" onInteractOutside={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className="text-xl">Tailles et couleurs : {item.name}</DialogTitle>
-          <DialogDescription>Chacune a son stock, son prix et son code-barres. Remplissez les tailles, les couleurs, ou les deux.</DialogDescription>
+          <DialogTitle className="text-xl">{tr('Tailles et couleurs : {name}', { name: item.name })}</DialogTitle>
+          <DialogDescription>{tr('Chacune a son stock, son prix et son code-barres. Remplissez les tailles, les couleurs, ou les deux.')}</DialogDescription>
         </DialogHeader>
         <div className="-mx-2 min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-1">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <WordList id="variant-sizes" label="Tailles" placeholder="Ex. S, M, L" values={sizes} onAdd={(words) => extend('size', words)} onRemove={(size) => remove((row) => same(row.size, size))} />
+              <WordList id="variant-sizes" label={tr('Tailles')} placeholder={tr('Ex. S, M, L')} values={sizes} onAdd={(words) => extend('size', words)} onRemove={(size) => remove((row) => same(row.size, size))} />
               {sizes.length === 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {SIZE_SETS.map((set) => <Button key={set.label} type="button" variant="outline" size="sm" className="h-9" onClick={() => extend('size', set.values)}>{set.label}</Button>)}
                 </div>
               ) : null}
             </div>
-            <WordList id="variant-colors" label="Couleurs" placeholder="Ex. Noir, Blanc" values={colors} onAdd={(words) => extend('color', words)} onRemove={(color) => remove((row) => same(row.color, color))} />
+            <WordList id="variant-colors" label={tr('Couleurs')} placeholder={tr('Ex. Noir, Blanc')} values={colors} onAdd={(words) => extend('color', words)} onRemove={(color) => remove((row) => same(row.color, color))} />
           </div>
           {rows.length > 0 ? (
             <div className="rounded-xl border">
               <div className="flex items-center gap-2 border-b bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                <span className="min-w-0 flex-1">{rows.length} {rows.length > 1 ? 'lignes' : 'ligne'}, {total} en stock</span>
+                <span className="min-w-0 flex-1">{tr('{length} {v}, {total} en stock', { length: rows.length, v: rows.length > 1 ? tr('lignes') : tr('ligne'), total })}</span>
                 {showBarcode && rows.some((row) => !row.barcode) ? (
                   <Button type="button" variant="outline" size="sm" className="h-9" onClick={() => setRows(rows.map((row) => (row.barcode ? row : { ...row, barcode: newBarcode() })))}>
-                    <Barcode className="mr-1 h-4 w-4" /> Créer les codes manquants
+                    <Barcode className="me-1 h-4 w-4" />{' '}{tr('Créer les codes manquants')}
                   </Button>
                 ) : null}
               </div>
               <div className={`grid items-center gap-x-2 px-3 pt-2 text-xs text-muted-foreground ${showBarcode ? 'grid-cols-[1fr_5.5rem_6.5rem_10.5rem_2.5rem]' : 'grid-cols-[1fr_6rem_7rem_2.5rem]'}`}>
-                <span>Taille / couleur</span><span className="text-center">Stock</span><span className="text-center">Prix ({currency})</span>{showBarcode ? <span>Code-barres</span> : null}<span />
+                <span>{tr('Taille / couleur')}</span><span className="text-center">{tr('Stock')}</span><span className="text-center">{tr('Prix ({currency})', { currency })}</span>{showBarcode ? <span>{tr('Code-barres')}</span> : null}<span />
               </div>
               <ul>
                 {rows.map((row, index) => {
@@ -153,10 +154,10 @@ export default function VariantsDialog({ item, variants, showBarcode, onSaved, o
                   return (
                     <li key={`${row.size}|${row.color}`} data-testid="variant-row" className={`grid items-center gap-x-2 px-3 py-1.5 ${showBarcode ? 'grid-cols-[1fr_5.5rem_6.5rem_10.5rem_2.5rem]' : 'grid-cols-[1fr_6rem_7rem_2.5rem]'}`}>
                       <span className="truncate font-medium">{label}</span>
-                      <Input className="h-10 text-center tabular-nums" inputMode="numeric" aria-label={`Stock : ${label}`} aria-invalid={read[index].units === null} value={row.stock} onFocus={(event) => event.target.select()} onChange={(event) => edit(row, { stock: event.target.value })} />
-                      <Input className="h-10 text-center tabular-nums" inputMode="decimal" aria-label={`Prix : ${label}`} aria-invalid={!(read[index].priceCents > 0)} value={row.price} onFocus={(event) => event.target.select()} onChange={(event) => edit(row, { price: event.target.value })} />
-                      {showBarcode ? <Input className="h-10 font-mono text-sm" aria-label={`Code-barres : ${label}`} placeholder="Scanner ou vide" value={row.barcode} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} onChange={(event) => edit(row, { barcode: event.target.value.trim() })} /> : null}
-                      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-destructive" aria-label={`Supprimer ${label}`} onClick={() => remove((other) => other === row)}><Trash2 className="h-4 w-4" /></Button>
+                      <Input className="h-10 text-center tabular-nums" inputMode="numeric" aria-label={tr('Stock : {label}', { label })} aria-invalid={read[index].units === null} value={row.stock} onFocus={(event) => event.target.select()} onChange={(event) => edit(row, { stock: event.target.value })} />
+                      <Input className="h-10 text-center tabular-nums" inputMode="decimal" aria-label={tr('Prix : {label}', { label })} aria-invalid={!(read[index].priceCents > 0)} value={row.price} onFocus={(event) => event.target.select()} onChange={(event) => edit(row, { price: event.target.value })} />
+                      {showBarcode ? <Input className="h-10 font-mono text-sm" aria-label={tr('Code-barres : {label}', { label })} placeholder={tr('Scanner ou vide')} value={row.barcode} onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault(); }} onChange={(event) => edit(row, { barcode: event.target.value.trim() })} /> : null}
+                      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 text-destructive" aria-label={tr('Supprimer {label}', { label })} onClick={() => remove((other) => other === row)}><Trash2 className="h-4 w-4" /></Button>
                     </li>
                   );
                 })}
@@ -164,12 +165,12 @@ export default function VariantsDialog({ item, variants, showBarcode, onSaved, o
             </div>
           ) : null}
           {variants.length === 0 && item.stock > 0 && rows.length > 0 ? (
-            <p className="text-sm text-muted-foreground">Cet article a {item.stock} en stock : répartissez-les entre les lignes. Ce nombre sera remplacé par leur total.</p>
+            <p className="text-sm text-muted-foreground">{tr('Cet article a {stock} en stock : répartissez-les entre les lignes. Ce nombre sera remplacé par leur total.', { stock: item.stock })}</p>
           ) : null}
         </div>
         <div className="flex gap-2 border-t pt-4">
-          <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={onClose}>Annuler</Button>
-          <Button type="button" className="h-12 flex-1" disabled={busy || !valid || (rows.length === 0 && variants.length === 0)} onClick={save}>Enregistrer</Button>
+          <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={onClose}>{tr('Annuler')}</Button>
+          <Button type="button" className="h-12 flex-1" disabled={busy || !valid || (rows.length === 0 && variants.length === 0)} onClick={save}>{tr('Enregistrer')}</Button>
         </div>
       </DialogContent>
     </Dialog>

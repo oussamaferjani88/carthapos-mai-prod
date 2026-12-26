@@ -77,7 +77,7 @@ export function ActionRow({
         {glyph}
       </span>
       <span style={truncateStyle}>{label}</span>
-      {trailing ? <span style={{ marginLeft: 'auto', flexShrink: 0 }}>{trailing}</span> : null}
+      {trailing ? <span style={{ marginInlineStart: 'auto', flexShrink: 0 }}>{trailing}</span> : null}
     </div>
   );
 }
@@ -110,7 +110,7 @@ export function SummaryRow({ label, value }: { readonly label: string; readonly 
       <span className="truncate" style={{ color: 'var(--pb-muted)' }}>
         {label}
       </span>
-      <strong className="ml-auto truncate text-right">{value}</strong>
+      <strong className="ms-auto truncate text-end">{value}</strong>
     </div>
   );
 }
@@ -152,7 +152,7 @@ export function StatHeader({ label, value }: { readonly label: string; readonly 
         {label}
       </span>
       <strong
-        className="ml-auto truncate"
+        className="ms-auto truncate"
         style={{ fontSize: 'calc(var(--pb-font-size) * var(--pb-type-scale) * 1.2)' }}
       >
         {value}

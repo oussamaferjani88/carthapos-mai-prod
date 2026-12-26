@@ -3,6 +3,7 @@
  * Handles supplier management operations
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { ipcMain } = require('electron');
 
 function registerSupplierHandlers(ipcMainInstance, databaseManager) {
@@ -87,7 +88,7 @@ function registerSupplierHandlers(ipcMainInstance, databaseManager) {
   ipcMainInstance.handle('delete-supplier', async (event, id) => {
     // Its deliveries and what is owed need their supplier: it can only be switched off.
     if (await databaseManager.getRow('SELECT id FROM purchases WHERE supplier_id = ? LIMIT 1', [id])) {
-      return { success: false, error: 'Ce fournisseur a des réceptions : désactivez-le au lieu de le supprimer.' };
+      return { success: false, error: tr('Ce fournisseur a des réceptions : désactivez-le au lieu de le supprimer.') };
     }
     return new Promise((resolve, reject) => {
       db.run(

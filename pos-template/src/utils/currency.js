@@ -1,3 +1,5 @@
+import { figures } from '../lib/i18n.js';
+
 const CURRENCY_SYMBOLS = {
   TND: 'DT',
   EUR: '\u20AC',
@@ -32,9 +34,9 @@ function formatCurrency(amount, currency, currencyPosition) {
   const symbol = getCurrencySymbol(code);
   const position = currencyPosition || 'after';
 
-  return position === 'before'
+  return figures(position === 'before'
     ? `${symbol}${val.toFixed(2)}`
-    : `${val.toFixed(2)} ${symbol}`;
+    : `${val.toFixed(2)} ${symbol}`);
 }
 
 function formatCurrencyShort(amount, currency, currencyPosition) {
@@ -45,20 +47,20 @@ function formatCurrencyShort(amount, currency, currencyPosition) {
 
   if (val >= 1000000) {
     const shortened = (val / 1000000).toFixed(1);
-    return position === 'before'
+    return figures(position === 'before'
       ? `${symbol}${shortened}M`
-      : `${shortened}M ${symbol}`;
+      : `${shortened}M ${symbol}`);
   }
   if (val >= 1000) {
     const shortened = (val / 1000).toFixed(1);
-    return position === 'before'
+    return figures(position === 'before'
       ? `${symbol}${shortened}K`
-      : `${shortened}K ${symbol}`;
+      : `${shortened}K ${symbol}`);
   }
 
-  return position === 'before'
+  return figures(position === 'before'
     ? `${symbol}${val.toFixed(2)}`
-    : `${val.toFixed(2)} ${symbol}`;
+    : `${val.toFixed(2)} ${symbol}`);
 }
 
 function makeFormatter(currency, currencyPosition) {

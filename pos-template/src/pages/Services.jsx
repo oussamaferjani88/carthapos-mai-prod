@@ -43,6 +43,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
+import { tr } from '@/lib/i18n';
 
 const EMPTY = { name: '', description: '', duration: '60', price: '', category: '', is_active: true };
 
@@ -54,7 +55,7 @@ export default function Services() {
   const permGuard = (action) => {
     const p = permsRef.current;
     const ok = action === 'create' ? p.canCreate : action === 'delete' ? p.canDelete : p.canUpdate;
-    if (!ok) toast.error("Action non autorisée : vous avez un accès en lecture seule sur les services.");
+    if (!ok) toast.error(tr('Action non autorisée : vous avez un accès en lecture seule sur les services.'));
     return ok;
   };
   const formatPrice = (price) => moneyCents(Math.round((Number(price) || 0) * 100));
@@ -87,7 +88,7 @@ export default function Services() {
           {
             id: 1,
             name: 'Coupe Homme',
-            description: 'Coupe de cheveux classique pour homme',
+            description: tr('Coupe de cheveux classique pour homme'),
             duration: 30,
             price: 25,
             category: 'Coiffure',
@@ -97,7 +98,7 @@ export default function Services() {
           {
             id: 2,
             name: 'Coupe Femme',
-            description: 'Coupe de cheveux pour femme avec shampoing',
+            description: tr('Coupe de cheveux pour femme avec shampoing'),
             duration: 45,
             price: 35,
             category: 'Coiffure',
@@ -107,7 +108,7 @@ export default function Services() {
           {
             id: 3,
             name: 'Coloration',
-            description: 'Coloration complète avec produits professionnels',
+            description: tr('Coloration complète avec produits professionnels'),
             duration: 120,
             price: 80,
             category: 'Coloration',
@@ -117,7 +118,7 @@ export default function Services() {
           {
             id: 4,
             name: 'Manucure',
-            description: 'Soin complet des ongles avec vernis',
+            description: tr('Soin complet des ongles avec vernis'),
             duration: 60,
             price: 40,
             category: 'Beauté',
@@ -127,7 +128,7 @@ export default function Services() {
           {
             id: 5,
             name: 'Massage Relaxant',
-            description: 'Massage de détente de 60 minutes',
+            description: tr('Massage de détente de 60 minutes'),
             duration: 60,
             price: 70,
             category: 'Bien-être',
@@ -137,7 +138,7 @@ export default function Services() {
           {
             id: 6,
             name: 'Consultation Médicale',
-            description: 'Consultation générale avec médecin',
+            description: tr('Consultation générale avec médecin'),
             duration: 30,
             price: 50,
             category: 'Médical',
@@ -157,14 +158,14 @@ export default function Services() {
     e.preventDefault();
     if (busy || !permGuard(editingService ? 'update' : 'create')) return;
     const price = Number(String(formData.price).trim().replace(',', '.'));
-    if (String(formData.price).trim() === '' || !Number.isFinite(price) || price < 0) { toast.error('Prix invalide'); return; }
+    if (String(formData.price).trim() === '' || !Number.isFinite(price) || price < 0) { toast.error(tr('Prix invalide')); return; }
     const service = { ...formData, price, duration: Number(formData.duration) };
     setBusy(true);
     try {
       if (editingService) await window.electronAPI.updateService(editingService.id, service);
       else await window.electronAPI.addService(service);
       setDialogOpen(false);
-      toast.success(editingService ? 'Service modifié' : 'Service créé');
+      toast.success(editingService ? tr('Service modifié') : tr('Service créé'));
       loadServices();
     } catch (error) {
       toast.error(plainError(error));
@@ -194,10 +195,10 @@ export default function Services() {
 
   const deleteService = async (service) => {
     if (!permGuard('delete')) return;
-    if (!window.confirm(`Supprimer « ${service.name} » ? Les ventes et les rendez-vous passés restent.`)) return;
+    if (!window.confirm(tr('Supprimer « {name} » ? Les ventes et les rendez-vous passés restent.', { name: service.name }))) return;
     try {
       await window.electronAPI.deleteService(service.id);
-      toast.success('Service supprimé');
+      toast.success(tr('Service supprimé'));
       loadServices();
     } catch (error) {
       toast.error(plainError(error), { duration: 8000 });
@@ -234,27 +235,27 @@ export default function Services() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Services" subtitle="Vos prestations, leur durée et leur prix">
-        {canCreate ? <Button className="h-11" onClick={openCreateDialog}><Plus className="mr-1.5 h-4 w-4" /> Nouveau service</Button> : null}
+      <PageHeader title={tr('Services')} subtitle={tr('Vos prestations, leur durée et leur prix')}>
+        {canCreate ? <Button className="h-11" onClick={openCreateDialog}><Plus className="me-1.5 h-4 w-4" />{' '}{tr('Nouveau service')}</Button> : null}
       </PageHeader>
 
       <StatStrip
         items={[
-          { label: 'Services', value: stats.total },
-          { label: 'Actifs', value: stats.active },
-          { label: 'Catégories', value: stats.categories },
-          { label: 'Prix moyen', value: formatPrice(stats.avgPrice) },
+          { label: tr('Services'), value: stats.total },
+          { label: tr('Actifs'), value: stats.active },
+          { label: tr('Catégories'), value: stats.categories },
+          { label: tr('Prix moyen'), value: formatPrice(stats.avgPrice) },
         ]}
       />
 
       <div className="flex flex-wrap gap-2">
-        <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Rechercher un service…" />
+        <SearchField value={searchTerm} onChange={setSearchTerm} placeholder={tr('Rechercher un service…')} />
             <Select value={selectedCategory} onValueChange={setSelectedCategory}>
               <SelectTrigger className="h-11 w-[210px] bg-card">
-                <SelectValue placeholder="Toutes les catégories" />
+                <SelectValue placeholder={tr('Toutes les catégories')} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Toutes les catégories</SelectItem>
+                <SelectItem value="all">{tr('Toutes les catégories')}</SelectItem>
                 {categories.filter(cat => cat !== 'all').map((category) => (
                   <SelectItem key={category} value={category}>
                     {category}
@@ -270,12 +271,12 @@ export default function Services() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Service</TableHead>
-                  <TableHead>Catégorie</TableHead>
-                  <TableHead>Durée</TableHead>
-                  <TableHead>Prix</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{tr('Service')}</TableHead>
+                  <TableHead>{tr('Catégorie')}</TableHead>
+                  <TableHead>{tr('Durée')}</TableHead>
+                  <TableHead>{tr('Prix')}</TableHead>
+                  <TableHead>{tr('Statut')}</TableHead>
+                  <TableHead className="text-end">{tr('Actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -294,15 +295,15 @@ export default function Services() {
                     <TableCell>
                       {service.category ? (
                         <Badge variant="outline">
-                          <Tag className="h-3 w-3 mr-1" />
+                          <Tag className="h-3 w-3 me-1" />
                           {service.category}
                         </Badge>
                       ) : null}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center text-sm">
-                        <Clock className="h-3 w-3 mr-1" />
-                        {service.duration} min
+                        <Clock className="h-3 w-3 me-1" />
+                        {tr('{duration} min', { duration: service.duration })}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -312,21 +313,21 @@ export default function Services() {
                     </TableCell>
                     <TableCell>
                       <Badge variant={service.is_active ? "default" : "secondary"}>
-                        {service.is_active ? 'Actif' : 'Inactif'}
+                        {service.is_active ? tr('Actif') : tr('Inactif')}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-10 w-10 p-0" aria-label={`Actions pour ${service.name}`}>
+                          <Button variant="ghost" className="h-10 w-10 p-0" aria-label={tr('Actions pour {name}', { name: service.name })}>
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {canUpdate && (
                             <DropdownMenuItem onClick={() => openEditDialog(service)}>
-                              <Edit2 className="mr-2 h-4 w-4" />
-                              Modifier
+                              <Edit2 className="me-2 h-4 w-4" />
+                              {tr('Modifier')}
                             </DropdownMenuItem>
                           )}
                           {canDelete && (
@@ -334,12 +335,12 @@ export default function Services() {
                               onClick={() => deleteService(service)}
                               className="text-destructive"
                             >
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Supprimer
+                              <Trash2 className="me-2 h-4 w-4" />
+                              {tr('Supprimer')}
                             </DropdownMenuItem>
                           )}
                           {!canUpdate && !canDelete && (
-                            <DropdownMenuItem disabled>Lecture seule</DropdownMenuItem>
+                            <DropdownMenuItem disabled>{tr('Lecture seule')}</DropdownMenuItem>
                           )}
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -351,17 +352,17 @@ export default function Services() {
           ) : (
             <div className="text-center py-12">
               <Briefcase className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-medium mb-2">Aucun service</h3>
+              <h3 className="text-lg font-medium mb-2">{tr('Aucun service')}</h3>
               <p className="text-muted-foreground mb-4">
                 {searchTerm || selectedCategory !== 'all' 
-                  ? 'Aucun service ne correspond à vos critères de recherche'
-                  : 'Commencez par ajouter votre premier service'
+                  ? tr('Aucun service ne correspond à vos critères de recherche')
+                  : tr('Commencez par ajouter votre premier service')
                 }
               </p>
               {(!searchTerm && selectedCategory === 'all') && canCreate && (
                 <Button onClick={openCreateDialog}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Créer un service
+                  <Plus className="me-2 h-4 w-4" />
+                  {tr('Créer un service')}
                 </Button>
               )}
             </div>
@@ -373,39 +374,39 @@ export default function Services() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingService ? 'Modifier le service' : 'Nouveau service'}
+              {editingService ? tr('Modifier le service') : tr('Nouveau service')}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-2">
-              <Label htmlFor="name">Nom du service *</Label>
+              <Label htmlFor="name">{tr('Nom du service *')}</Label>
               <Input
                 id="name"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Nom du service"
+                placeholder={tr('Nom du service')}
                 required
               />
             </div>
             
             <div className="grid gap-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{tr('Description')}</Label>
               <Textarea
                 id="description"
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Description détaillée du service"
+                placeholder={tr('Description détaillée du service')}
                 rows={3}
               />
             </div>
             
             <div className="grid gap-2">
-              <Label htmlFor="category">Catégorie</Label>
+              <Label htmlFor="category">{tr('Catégorie')}</Label>
               <Input
                 id="category"
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                placeholder="Coiffure, Soins…"
+                placeholder={tr('Coiffure, Soins…')}
                 list="service-categories"
                 maxLength={40}
               />
@@ -414,7 +415,7 @@ export default function Services() {
             
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="duration">Durée (min) *</Label>
+                <Label htmlFor="duration">{tr('Durée (min) *')}</Label>
                 <Input
                   id="duration"
                   type="number"
@@ -426,7 +427,7 @@ export default function Services() {
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="price">Prix ({currency}) *</Label>
+                <Label htmlFor="price">{tr('Prix ({currency}) *', { currency })}</Label>
                 <Input
                   id="price"
                   type="text"
@@ -439,7 +440,7 @@ export default function Services() {
             </div>
             
             <div className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3">
-              <Label htmlFor="service-active" className="leading-snug">Proposé à la vente et aux rendez-vous</Label>
+              <Label htmlFor="service-active" className="leading-snug">{tr('Proposé à la vente et aux rendez-vous')}</Label>
               <Switch id="service-active" checked={formData.is_active} onCheckedChange={(value) => setFormData({ ...formData, is_active: value })} />
             </div>
 
@@ -449,10 +450,10 @@ export default function Services() {
                 variant="outline"
                 onClick={() => setDialogOpen(false)}
               >
-                Annuler
+                {tr('Annuler')}
               </Button>
               <Button type="submit" disabled={busy}>
-                {editingService ? 'Enregistrer' : 'Créer'}
+                {editingService ? tr('Enregistrer') : tr('Créer')}
               </Button>
             </div>
           </form>

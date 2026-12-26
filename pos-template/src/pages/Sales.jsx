@@ -48,6 +48,7 @@ import { getImageStyle } from '../utils/imageSettings';
 import { Label } from '../components/ui/label';
 import { Separator } from '../components/ui/separator';
 import { Switch } from '../components/ui/switch';
+import { figures, tr, getLocale } from '@/lib/i18n';
 
 const FamilyIcon = ({ iconName, className = 'w-5 h-5' }) => {
   const IconComponent = getIconComponent(iconName);
@@ -339,7 +340,7 @@ const Sales = () => {
       if (window.electronAPI?.openShift) {
         const shift = await window.electronAPI.openShift({
           user_id: user?.id || null,
-          user_name: user?.full_name || user?.name || 'Caissier',
+          user_name: user?.full_name || user?.name || tr('Caissier'),
           opening_float: parseFloat(openingFloat) || 0
         });
         if (shift) {
@@ -410,7 +411,7 @@ const Sales = () => {
     openedRef.current = id;
     window.electronAPI?.posAppointmentTicket?.(id).then((ticket) => {
       const product = ticket?.ok ? products.find((row) => String(row.id) === ticket.productId) : null;
-      if (!product) { setLocalNotification(ticket?.message || 'Service introuvable'); return; }
+      if (!product) { setLocalNotification(ticket?.message || tr('Service introuvable')); return; }
       appointmentRef.current = ticket.appointmentId;
       setCart([{ ...product, quantity: 1 }]);
       if (ticket.customer) setSelectedCustomer(ticket.customer);
@@ -491,7 +492,7 @@ const Sales = () => {
       setAnimatingCard(null);
       setSelectedCard(null);
     }, 300);
-    setLocalNotification(`${product.name} ajouté`);
+    setLocalNotification(tr('{name} ajouté', { name: product.name }));
     setTimeout(() => setLocalNotification(null), 2000);
   };
 
@@ -514,7 +515,7 @@ const Sales = () => {
   const clearCart = () => {
     setCart([]);
     appointmentRef.current = null;
-    setLocalNotification("Panier vidé");
+    setLocalNotification(tr('Panier vidé'));
     setTimeout(() => setLocalNotification(null), 2000);
   };
 
@@ -584,9 +585,9 @@ const Sales = () => {
   const formatPrice = (price) => {
     const p = typeof price === 'number' && !isNaN(price) ? price : 0;
     if (config.currencyPosition === 'before') {
-      return `${getCurrencySymbol(config.currency)}${p.toFixed(2)}`;
+      return figures(`${getCurrencySymbol(config.currency)}${p.toFixed(2)}`);
     }
-    return `${p.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
+    return figures(`${p.toFixed(2)} ${getCurrencySymbol(config.currency)}`);
   };
 
   const printReceipt = async (saleId, method) => {
@@ -613,21 +614,21 @@ const Sales = () => {
 
       if (cfg.showBusinessName && cfg.businessName) p(cfg.businessName.toUpperCase());
       if (cfg.showAddress && cfg.address) p(cfg.address);
-      if (cfg.showPhone && cfg.phone) p(`Tél: ${cfg.phone}`);
+      if (cfg.showPhone && cfg.phone) p(tr('Tél: {phone}', { phone: cfg.phone }));
       if (cfg.showTaxId && cfg.taxId) p(`N°: ${cfg.taxId}`);
       sep();
 
       if (contentCfg.showDate !== false) {
-        p(new Date().toLocaleString('fr-FR'));
+        p(new Date().toLocaleString(getLocale()));
       }
-      if (contentCfg.showReceiptNumber !== false) p(`Reçu #${saleId}`);
-      if (contentCfg.showCashier !== false && user) p(`Caissier: ${user.fullName || user.username}`);
+      if (contentCfg.showReceiptNumber !== false) p(tr('Reçu #{saleId}', { saleId }));
+      if (contentCfg.showCashier !== false && user) p(tr('Caissier: {v}', { v: user.fullName || user.username }));
       if (contentCfg.showTable !== false && selectedTableForOrder) {
-        p(`Table: ${selectedTableForOrder.table_number}`);
+        p(tr('Table: {table_number}', { table_number: selectedTableForOrder.table_number }));
       }
       sep();
 
-      p('Qté  Article', 'left');
+      p(tr('Qté  Article'), 'left');
       p('', 'left');
       cart.forEach(item => {
         const { vatRate, vatAmount, priceType } = getVatForItem(item);
@@ -637,10 +638,10 @@ const Sales = () => {
           const pt = priceType || 'ttc';
           if (pt === 'ht') {
             priceCol(`  HT (${vatRate}%)`, itemTotal);
-            priceCol('  TVA', vatAmount);
+            priceCol(`  ${tr('TVA')}`, vatAmount);
           } else {
             priceCol(`  TTC (${vatRate}%)`, itemTotal);
-            priceCol('  dont TVA', vatAmount);
+            priceCol(`  ${tr('dont TVA')}`, vatAmount);
           }
         } else {
           priceCol('', itemTotal);
@@ -649,16 +650,16 @@ const Sales = () => {
       sep();
 
       const footerCfg = receiptConfig.footer || {};
-      if (footerCfg.showSubtotal !== false) priceCol('Sous-total', subtotal);
-      if (calculatedDiscount > 0 && footerCfg.showDiscount !== false) priceCol('Réduction', -calculatedDiscount);
-      if (footerCfg.showTax !== false && tax > 0) priceCol('TVA', tax);
+      if (footerCfg.showSubtotal !== false) priceCol(tr('Sous-total'), subtotal);
+      if (calculatedDiscount > 0 && footerCfg.showDiscount !== false) priceCol(tr('Réduction'), -calculatedDiscount);
+      if (footerCfg.showTax !== false && tax > 0) priceCol(tr('TVA'), tax);
       sep();
       if (footerCfg.showTotal !== false) {
-        p('TOTAL', 'left');
+        p(tr('TOTAL'), 'left');
         p(formatPrice(finalTotal), 'right');
         p('');
       }
-      if (footerCfg.showPaymentMethod !== false) p(`Paiement: ${method}`);
+      if (footerCfg.showPaymentMethod !== false) p(tr('Paiement: {method}', { method }));
 
       (receiptConfig.footer?.customMessages || []).filter(m => m.enabled).forEach(m => {
         if (m.text) p(m.text, m.align || 'center');
@@ -666,7 +667,7 @@ const Sales = () => {
 
       await printLines(window.electronAPI, lines, receiptConfig.paperWidth || 80);
     } catch (e) {
-      setLocalNotification(`Le ticket n'est pas sorti : ${e.message}`);
+      setLocalNotification(tr('Le ticket n\'est pas sorti : {message}', { message: e.message }));
       setTimeout(() => setLocalNotification(null), 6000);
     }
   };
@@ -679,7 +680,7 @@ const Sales = () => {
   const confirmPayment = async (method) => {
     if (isProcessingPayment) return;
     if (!salesPerms.canCreate) {
-      setLocalNotification("Action non autorisée : accès en lecture seule sur le point de vente.");
+      setLocalNotification(tr('Action non autorisée : accès en lecture seule sur le point de vente.'));
       setShowPaymentMethods(false);
       setTimeout(() => setLocalNotification(null), 4000);
       return;
@@ -687,7 +688,7 @@ const Sales = () => {
     const isPending = method === 'À payer';
     try {
       if (!activeShift && !isPending) {
-        setLocalNotification('⚠️ Ouvrez la caisse d\'abord');
+        setLocalNotification(tr('⚠️ Ouvrez la caisse d\'abord'));
         setShowPaymentMethods(false);
         setShowOpenShiftDialog(true);
         return;
@@ -720,7 +721,7 @@ const Sales = () => {
           appointmentRef.current = null;
         } catch (saleError) {
           console.error('Sale creation failed:', saleError);
-          setLocalNotification(`Erreur: ${saleError.message}`);
+          setLocalNotification(tr('Erreur: {message}', { message: saleError.message }));
           setShowPaymentMethods(false);
           setIsProcessingPayment(false);
           setTimeout(() => setLocalNotification(null), 4000);
@@ -756,7 +757,7 @@ const Sales = () => {
       });
 
       if (isPending) {
-        setLocalNotification(`Commande en attente: ${formatPrice(finalTotal)}`);
+        setLocalNotification(tr('Commande en attente: {finalTotal}', { finalTotal: formatPrice(finalTotal) }));
         setShowPaymentMethods(false);
         setPaymentAmountReceived('');
         setCart([]);
@@ -769,7 +770,7 @@ const Sales = () => {
         if (saleResult && saleResult.id) {
           await printReceipt(saleResult.id, method);
         }
-        setLocalNotification(`Paiement ${method}: ${formatPrice(finalTotal)}`);
+        setLocalNotification(tr('Paiement {method}: {finalTotal}', { method, finalTotal: formatPrice(finalTotal) }));
         setShowPaymentMethods(false);
         setPaymentAmountReceived('');
         setCart([]);
@@ -794,7 +795,7 @@ const Sales = () => {
       console.error('Payment error:', error);
       setShowPaymentMethods(false);
       setIsProcessingPayment(false);
-      setLocalNotification('Erreur lors du paiement');
+      setLocalNotification(tr('Erreur lors du paiement'));
       setTimeout(() => setLocalNotification(null), 3000);
     }
   };
@@ -803,7 +804,7 @@ const Sales = () => {
     if (print && pendingPrintSale) {
       await printReceipt(pendingPrintSale.id, pendingPrintSale.payment_method);
     }
-    setLocalNotification(pendingPrintSale?.status === 'pending' ? 'Commande en attente' : `Paiement: ${formatPrice(pendingPrintSale?.total || 0)}`);
+    setLocalNotification(pendingPrintSale?.status === 'pending' ? tr('Commande en attente') : tr('Paiement: {v}', { v: formatPrice(pendingPrintSale?.total || 0) }));
     setPendingPrintSale(null);
     setShowPrintDialog(false);
     setCart([]);
@@ -822,7 +823,7 @@ const Sales = () => {
         const result = new Function('return ' + (keypadValue || "0"))();
         setKeypadValue(result.toString());
       } catch {
-        setLocalNotification("Erreur de calcul");
+        setLocalNotification(tr('Erreur de calcul'));
         setTimeout(() => setLocalNotification(null), 2000);
       }
     } else {
@@ -840,7 +841,7 @@ const Sales = () => {
         console.error('Error updating table status:', e);
       }
     }
-    setLocalNotification(`Table ${table.table_number} sélectionnée`);
+    setLocalNotification(tr('Table {table_number} sélectionnée', { table_number: table.table_number }));
     setTimeout(() => setLocalNotification(null), 2000);
   };
 
@@ -870,7 +871,7 @@ const Sales = () => {
       setSelectedTableForOrder(null);
       setDiscountAmount(0);
       setDiscountPercentage(0);
-      setLocalNotification('Commande mise en attente');
+      setLocalNotification(tr('Commande mise en attente'));
       setTimeout(() => setLocalNotification(null), 2000);
       loadHeldOrdersFromDB();
       activityLog.log({
@@ -883,7 +884,7 @@ const Sales = () => {
       });
     } catch (error) {
       console.error('Error holding order:', error);
-      setLocalNotification('Erreur lors de la mise en attente');
+      setLocalNotification(tr('Erreur lors de la mise en attente'));
       setTimeout(() => setLocalNotification(null), 3000);
     }
   };
@@ -903,7 +904,7 @@ const Sales = () => {
         await window.electronAPI.deleteHeldOrder(order.id);
       }
       setShowHeldOrders(false);
-      setLocalNotification('Commande restaurée');
+      setLocalNotification(tr('Commande restaurée'));
       setTimeout(() => setLocalNotification(null), 2000);
       loadHeldOrdersFromDB();
       activityLog.log({
@@ -916,7 +917,7 @@ const Sales = () => {
       });
     } catch (error) {
       console.error('Error restoring order:', error);
-      setLocalNotification('Erreur lors de la restauration');
+      setLocalNotification(tr('Erreur lors de la restauration'));
       setTimeout(() => setLocalNotification(null), 3000);
     }
   };
@@ -1050,7 +1051,7 @@ const Sales = () => {
       }
     } catch (error) {
       console.error('Reprint error:', error);
-      setLocalNotification('Erreur lors de la réimpression');
+      setLocalNotification(tr('Erreur lors de la réimpression'));
       setTimeout(() => setLocalNotification(null), 3000);
     }
   };
@@ -1070,7 +1071,7 @@ const Sales = () => {
           sale_id: pendingSaleToComplete.id,
           payment_method: pendingPaymentMethod
         });
-        setLocalNotification(`Vente #${pendingSaleToComplete.receipt_number || pendingSaleToComplete.id} payée`);
+        setLocalNotification(tr('Vente #{v} payée', { v: pendingSaleToComplete.receipt_number || pendingSaleToComplete.id }));
         setTimeout(() => setLocalNotification(null), 3000);
         setShowPendingComplete(false);
         setPendingSaleToComplete(null);
@@ -1078,7 +1079,7 @@ const Sales = () => {
       }
     } catch (error) {
       console.error('Complete pending sale error:', error);
-      setLocalNotification('Erreur: ' + (error.message || 'Inconnue'));
+      setLocalNotification(tr('Erreur: ') + (error.message || tr('Inconnue')));
       setTimeout(() => setLocalNotification(null), 4000);
     }
   };
@@ -1092,18 +1093,18 @@ const Sales = () => {
         const result = await window.electronAPI.openCashDrawer();
         if (result?.success) {
           setDrawerStatus('open');
-          setLocalNotification(result.message || 'Tiroir ouvert');
+          setLocalNotification(result.message || tr('Tiroir ouvert'));
           setTimeout(() => { setDrawerStatus('closed'); setLocalNotification(null); }, 3000);
         } else {
-          setLocalNotification('Erreur: ' + (result?.error || 'Impossible d\'ouvrir le tiroir'));
+          setLocalNotification(tr('Erreur: ') + (result?.error || tr('Impossible d\'ouvrir le tiroir')));
           setTimeout(() => setLocalNotification(null), 4000);
         }
       } else {
-        setLocalNotification('Tiroir-caisse non configuré');
+        setLocalNotification(tr('Tiroir-caisse non configuré'));
         setTimeout(() => setLocalNotification(null), 3000);
       }
     } catch (error) {
-      setLocalNotification('Erreur: ' + (error.message || 'Tiroir indisponible'));
+      setLocalNotification(tr('Erreur: ') + (error.message || tr('Tiroir indisponible')));
       setTimeout(() => setLocalNotification(null), 4000);
     } finally {
       setIsOpeningDrawer(false);
@@ -1120,7 +1121,7 @@ const Sales = () => {
     setDiscountAmount(discPct > 0 ? 0 : (order.discount || 0));
     setSessionOrders(prev => prev.filter(o => o.id !== order.id));
     setShowSessionOrders(false);
-    setLocalNotification('Commande restaurée dans le panier');
+    setLocalNotification(tr('Commande restaurée dans le panier'));
     setTimeout(() => setLocalNotification(null), 2000);
     activityLog.log({
       userId: user?.id || 0,
@@ -1168,11 +1169,11 @@ const Sales = () => {
 
   const getTableStatusLabel = (status) => {
     switch(status) {
-      case 'available': return 'Libre';
-      case 'occupied': return 'Fermée';
-      case 'reserved': return 'Réservée';
-      case 'cleaning': return 'Nettoyage';
-      default: return 'Inconnue';
+      case 'available': return tr('Libre');
+      case 'occupied': return tr('Fermée');
+      case 'reserved': return tr('Réservée');
+      case 'cleaning': return tr('Nettoyage');
+      default: return tr('Inconnue');
     }
   };
 
@@ -1191,9 +1192,9 @@ const Sales = () => {
             <div className="w-20 h-20 bg-warning-soft rounded-2xl flex items-center justify-center mx-auto mb-6">
               <Lock className="w-10 h-10 text-warning" />
             </div>
-            <h2 className="text-2xl font-bold text-foreground mb-2">Caisse fermée</h2>
+            <h2 className="text-2xl font-bold text-foreground mb-2">{tr('Caisse fermée')}</h2>
             <p className="text-sm text-muted-foreground mb-8 leading-relaxed">
-              Veuillez ouvrir votre caisse avant de commencer les ventes.
+              {tr('Veuillez ouvrir votre caisse avant de commencer les ventes.')}
             </p>
             <button
               onClick={(e) => {
@@ -1202,7 +1203,7 @@ const Sales = () => {
               }}
               className="w-full py-3.5 bg-success hover:bg-success/90 text-success-foreground rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 active:scale-[0.98]"
             >
-              Ouvrir la caisse
+              {tr('Ouvrir la caisse')}
             </button>
           </div>
         </div>
@@ -1210,11 +1211,11 @@ const Sales = () => {
 
       {/* Shift Status Badge */}
       {activeShift && (
-        <div className="fixed top-4 right-4 z-50">
+        <div className="fixed top-4 end-4 z-50">
           <div className="bg-white/90 backdrop-blur-sm border border-success/30 px-3 py-1.5 rounded-xl shadow-sm flex items-center gap-2">
             <span className="w-2 h-2 bg-success rounded-full animate-pulse" />
             <span className="text-xs font-medium text-success">
-              Caisse ouverte — {formatPrice(activeShift.opening_float)}
+              {tr('Caisse ouverte — {v}', { v: formatPrice(activeShift.opening_float) })}
             </span>
           </div>
         </div>
@@ -1239,17 +1240,17 @@ const Sales = () => {
                 <div>
                   <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
                     <Utensils className="w-5 h-5 text-success" />
-                    Sélection de Table
+                    {tr('Sélection de Table')}
                   </h2>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    Choisissez une table pour commencer la commande
+                    {tr('Choisissez une table pour commencer la commande')}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-success" /> Libre</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-primary" /> Réservée</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-destructive" /> Fermée</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-success" />{' '}{tr('Libre')}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-primary" />{' '}{tr('Réservée')}</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-destructive" />{' '}{tr('Fermée')}</span>
                   </div>
                   <button
                     onClick={() => setShowTableSelector(false)}
@@ -1266,8 +1267,8 @@ const Sales = () => {
               {availableTables.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <Utensils className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-muted-foreground">Aucune table configurée</p>
-                  <p className="text-sm mt-1">Ajoutez des tables dans la section Gestion</p>
+                  <p className="text-lg font-medium text-muted-foreground">{tr('Aucune table configurée')}</p>
+                  <p className="text-sm mt-1">{tr('Ajoutez des tables dans la section Gestion')}</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -1293,7 +1294,7 @@ const Sales = () => {
                         }`}
                       >
                         {/* Status Badge */}
-                        <div className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold shadow-sm ${
+                        <div className={`absolute top-2 end-2 px-2 py-0.5 rounded-full text-[10px] font-semibold shadow-sm ${
                           isAvailable ? 'bg-success text-success-foreground' :
                           isReserved ? 'bg-primary text-primary-foreground' :
                           isOccupied ? 'bg-destructive text-destructive-foreground' :
@@ -1315,11 +1316,11 @@ const Sales = () => {
                         {/* Info */}
                         <div className="text-center">
                           <div className="font-semibold text-sm text-foreground">
-                            Table {table.table_number}
+                            {tr('Table {table_number}', { table_number: table.table_number })}
                           </div>
                           <div className="text-xs text-muted-foreground mt-0.5 flex items-center justify-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-border inline-block" />
-                            {table.capacity} places
+                            {tr('{capacity} places', { capacity: table.capacity })}
                           </div>
                         </div>
 
@@ -1347,10 +1348,10 @@ const Sales = () => {
                 <div>
                   <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
                     <User className="w-5 h-5 text-purple-600 dark:text-purple-300" />
-                    Sélection de Client
+                    {tr('Sélection de Client')}
                   </h2>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    {selectedCustomer ? `Client actuel : ${selectedCustomer.name}` : 'Associer un client à cette vente'}
+                    {selectedCustomer ? tr('Client actuel : {name}', { name: selectedCustomer.name }) : tr('Associer un client à cette vente')}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -1359,7 +1360,7 @@ const Sales = () => {
                       onClick={() => { setSelectedCustomer(null); setShowCustomerSelector(false); }}
                       className="text-xs text-destructive hover:text-destructive px-2 py-1 rounded-lg hover:bg-destructive-soft transition-colors"
                     >
-                      Déselectionner
+                      {tr('Déselectionner')}
                     </button>
                   )}
                   <button onClick={() => { setShowCustomerSelector(false); setShowQuickCreateCustomer(false); }} className="p-2 rounded-xl hover:bg-muted transition-colors">
@@ -1368,13 +1369,13 @@ const Sales = () => {
                 </div>
               </div>
               <div className="mt-3 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Rechercher par nom, email ou téléphone..."
+                  placeholder={tr('Rechercher par nom, email ou téléphone...')}
                   value={customerSearch}
                   onChange={(e) => setCustomerSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-300"
+                  className="w-full ps-10 pe-4 py-2.5 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-purple-300 focus:border-purple-300"
                   autoFocus
                 />
               </div>
@@ -1383,38 +1384,38 @@ const Sales = () => {
             {/* Quick Create Form */}
             {showQuickCreateCustomer && (
               <div className="px-6 py-4 bg-purple-500/15 border-b border-purple-500/30 flex-shrink-0">
-                <p className="text-xs font-semibold text-purple-600 dark:text-purple-300 mb-2">Création rapide</p>
+                <p className="text-xs font-semibold text-purple-600 dark:text-purple-300 mb-2">{tr('Création rapide')}</p>
                 <div className="grid grid-cols-3 gap-2">
                   <input
                     type="text"
-                    placeholder="Nom *"
+                    placeholder={tr('Nom *')}
                     value={quickCustomerForm.name}
                     onChange={(e) => setQuickCustomerForm({ ...quickCustomerForm, name: e.target.value })}
                     className="px-3 py-2 bg-card border border-purple-500/30 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
                   />
                   <input
                     type="text"
-                    placeholder="Téléphone"
+                    placeholder={tr('Téléphone')}
                     value={quickCustomerForm.phone}
                     onChange={(e) => setQuickCustomerForm({ ...quickCustomerForm, phone: e.target.value })}
                     className="px-3 py-2 bg-card border border-purple-500/30 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
                   />
                   <input
                     type="email"
-                    placeholder="Email"
+                    placeholder={tr('Email')}
                     value={quickCustomerForm.email}
                     onChange={(e) => setQuickCustomerForm({ ...quickCustomerForm, email: e.target.value })}
                     className="px-3 py-2 bg-card border border-purple-500/30 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-300"
                   />
                 </div>
                 <div className="flex justify-end gap-2 mt-2">
-                  <button onClick={() => setShowQuickCreateCustomer(false)} className="text-xs px-3 py-1.5 text-muted-foreground hover:text-foreground">Annuler</button>
+                  <button onClick={() => setShowQuickCreateCustomer(false)} className="text-xs px-3 py-1.5 text-muted-foreground hover:text-foreground">{tr('Annuler')}</button>
                   <button
                     onClick={handleQuickCreateCustomer}
                     disabled={!quickCustomerForm.name.trim()}
                     className="text-xs px-3 py-1.5 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
-                    Créer et sélectionner
+                    {tr('Créer et sélectionner')}
                   </button>
                 </div>
               </div>
@@ -1425,20 +1426,20 @@ const Sales = () => {
               {filteredCustomersList.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
                   <User className="w-12 h-12 mb-3 opacity-30" />
-                  <p className="font-medium text-muted-foreground">Aucun client trouvé</p>
-                  <p className="text-sm mt-1">Créez un nouveau client ou modifiez votre recherche</p>
+                  <p className="font-medium text-muted-foreground">{tr('Aucun client trouvé')}</p>
+                  <p className="text-sm mt-1">{tr('Créez un nouveau client ou modifiez votre recherche')}</p>
                 </div>
               ) : (
                 <div className="space-y-1">
                   {filteredCustomersList.map((customer) => {
                     const isSelected = selectedCustomer?.id === customer.id;
-                    const loyalty = customer.loyalty_points >= 500 ? 'VIP' : customer.loyalty_points >= 200 ? 'Gold' : customer.loyalty_points >= 50 ? 'Silver' : 'Bronze';
+                    const loyalty = customer.loyalty_points >= 500 ? 'VIP' : customer.loyalty_points >= 200 ? tr('Gold') : customer.loyalty_points >= 50 ? tr('Silver') : tr('Bronze');
                     const loyaltyColor = loyalty === 'VIP' ? 'text-purple-600 dark:text-purple-300 bg-purple-500/15' : loyalty === 'Gold' ? 'text-warning bg-warning-soft' : loyalty === 'Silver' ? 'text-muted-foreground bg-muted' : 'text-warning bg-warning-soft';
                     return (
                       <button
                         key={customer.id}
                         onClick={() => { setSelectedCustomer(customer); setShowCustomerSelector(false); }}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all ${
+                        className={`w-full flex items-center gap-3 p-3 rounded-xl text-start transition-all ${
                           isSelected ? 'bg-purple-500/15 ring-2 ring-purple-500/40' : 'hover:bg-muted'
                         }`}
                       >
@@ -1451,12 +1452,12 @@ const Sales = () => {
                             <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${loyaltyColor}`}>{loyalty}</span>
                           </div>
                           <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-                            {customer.phone && <span>{customer.phone}</span>}
+                            {customer.phone && <span dir="ltr">{customer.phone}</span>}
                             {customer.email && <span className="truncate">{customer.email}</span>}
                           </div>
                         </div>
-                        <div className="text-right flex-shrink-0">
-                          <p className="text-xs font-medium text-muted-foreground">{customer.loyalty_points || 0} pts</p>
+                        <div className="text-end flex-shrink-0">
+                          <p className="text-xs font-medium text-muted-foreground">{tr('{v} pts', { v: customer.loyalty_points || 0 })}</p>
                           <p className="text-[10px] text-muted-foreground">{(customer.total_spent || 0).toFixed(0)}{getCurrencySymbol(config.currency || 'TND')}</p>
                         </div>
                       </button>
@@ -1473,7 +1474,7 @@ const Sales = () => {
                 className="w-full flex items-center justify-center gap-2 py-2.5 border-2 border-dashed border-purple-500/30 rounded-xl text-sm font-medium text-purple-600 dark:text-purple-300 hover:bg-purple-50 hover:border-purple-300 transition-all"
               >
                 <Plus className="w-4 h-4" />
-                Nouveau client rapide
+                {tr('Nouveau client rapide')}
               </button>
             </div>
           </div>
@@ -1490,30 +1491,30 @@ const Sales = () => {
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 font-semibold text-foreground">
                   <ShoppingCart className="w-4 h-4 text-muted-foreground" />
-                  Commande
+                  {tr('Commande')}
                   {selectedTableForOrder ? (
-                    <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg ml-1">
-                      Table {selectedTableForOrder.table_number}
+                    <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg ms-1">
+                      {tr('Table {table_number}', { table_number: selectedTableForOrder.table_number })}
                     </span>
                   ) : isTablesEnabled && (
-                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-lg ml-1">
-                      Sans table
+                    <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-lg ms-1">
+                      {tr('Sans table')}
                     </span>
                   )}
                   {heldOrders.length > 0 && (
                       <button
                         onClick={() => setShowHeldOrders(true)}
-                        className="text-xs font-medium bg-warning-soft text-warning px-2 py-0.5 rounded-lg ml-1 hover:bg-warning-soft transition-colors flex items-center gap-1"
+                        className="text-xs font-medium bg-warning-soft text-warning px-2 py-0.5 rounded-lg ms-1 hover:bg-warning-soft transition-colors flex items-center gap-1"
                       >
                         <PauseCircle className="w-3 h-3" />
                         {heldOrders.length}
                       </button>
                     )}
                     {selectedCustomer && (
-                      <span className="text-xs font-medium bg-purple-500/15 text-purple-600 dark:text-purple-300 px-2 py-0.5 rounded-lg ml-1 flex items-center gap-1">
+                      <span className="text-xs font-medium bg-purple-500/15 text-purple-600 dark:text-purple-300 px-2 py-0.5 rounded-lg ms-1 flex items-center gap-1">
                         <User className="w-3 h-3" />
                         {selectedCustomer.name}
-                        <button onClick={() => setSelectedCustomer(null)} className="hover:text-purple-800 ml-0.5"><X className="w-3 h-3" /></button>
+                        <button onClick={() => setSelectedCustomer(null)} className="hover:text-purple-800 ms-0.5"><X className="w-3 h-3" /></button>
                       </span>
                     )}
                 </span>
@@ -1523,7 +1524,7 @@ const Sales = () => {
                   className="flex-1 py-2 px-3 rounded-xl bg-warning-soft hover:bg-warning-soft text-warning text-xs font-medium transition-all flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <PauseCircle className="w-3.5 h-3.5" />
-                  Attente
+                  {tr('Attente')}
                 </button>
               </div>
             </div>
@@ -1533,8 +1534,8 @@ const Sales = () => {
               {cart.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                   <ShoppingCart className="w-10 h-10 mb-2 opacity-30" />
-                  <p className="text-sm font-medium">Panier vide</p>
-                  <p className="text-xs mt-0.5">Cliquez sur un produit</p>
+                  <p className="text-sm font-medium">{tr('Panier vide')}</p>
+                  <p className="text-xs mt-0.5">{tr('Cliquez sur un produit')}</p>
                 </div>
               ) : (
                 cart.map((item) => (
@@ -1543,7 +1544,7 @@ const Sales = () => {
                     className="p-2.5 bg-muted rounded-xl border border-border hover:border-border transition-colors"
                   >
                     <div className="flex items-center justify-between mb-1.5">
-                      <div className="font-medium text-sm text-foreground truncate flex-1 mr-2">
+                      <div className="font-medium text-sm text-foreground truncate flex-1 me-2">
                         {item.name}
                       </div>
                       <div className="text-sm font-semibold text-primary-text whitespace-nowrap">
@@ -1579,7 +1580,7 @@ const Sales = () => {
                         </button>
                         <button
                           onClick={() => removeFromCart(item.id)}
-                          className="w-7 h-7 bg-card border border-border rounded-lg hover:bg-destructive-soft hover:border-destructive/30 hover:text-destructive flex items-center justify-center text-muted-foreground transition-all ml-0.5"
+                          className="w-7 h-7 bg-card border border-border rounded-lg hover:bg-destructive-soft hover:border-destructive/30 hover:text-destructive flex items-center justify-center text-muted-foreground transition-all ms-0.5"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -1596,7 +1597,7 @@ const Sales = () => {
               {(calculatedDiscount > 0 || discountPercentage > 0) && (
                 <div className="bg-warning-soft rounded-xl p-2.5 border border-warning/30">
                   <div className="flex items-center gap-2 justify-between text-xs">
-                    <span className="font-medium text-warning">Réduction</span>
+                    <span className="font-medium text-warning">{tr('Réduction')}</span>
                     <div className="flex gap-1.5 items-center">
                       <input
                         type="number"
@@ -1625,18 +1626,18 @@ const Sales = () => {
               {/* Subtotal / Tax */}
               <div className="space-y-1 text-xs">
                 <div className="flex justify-between text-muted-foreground">
-                  <span>Sous-total</span>
+                  <span>{tr('Sous-total')}</span>
                   <span className="font-medium text-foreground">{formatPrice(subtotal)}</span>
                 </div>
                 {calculatedDiscount > 0 && (
                   <div className="flex justify-between text-warning">
-                    <span>Réduction</span>
-                    <span className="font-medium">-{formatPrice(calculatedDiscount)}</span>
+                    <span>{tr('Réduction')}</span>
+                    <span className="font-medium">{figures(`-${formatPrice(calculatedDiscount)}`)}</span>
                   </div>
                 )}
                 {taxEnabled && tax > 0 && (
                   <div className="flex justify-between text-muted-foreground">
-                    <span>TVA</span>
+                    <span>{tr('TVA')}</span>
                     <span className="font-medium text-success">{formatPrice(tax)}</span>
             </div>
               )}
@@ -1651,22 +1652,22 @@ const Sales = () => {
                 <div>
                   <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
                     <History className="w-5 h-5 text-primary-text" />
-                    Historique des ventes
+                    {tr('Historique des ventes')}
                   </h2>
-                  <p className="text-sm text-muted-foreground mt-0.5">{salesHistoryTotal} vente(s) trouvée(s)</p>
+                  <p className="text-sm text-muted-foreground mt-0.5">{tr('{salesHistoryTotal} vente(s) trouvée(s)', { salesHistoryTotal })}</p>
                 </div>
                 <button onClick={() => { setShowTicketHistory(false); setSelectedSaleDetail(null); setShowSaleDetail(false); }} className="p-2 rounded-xl hover:bg-muted transition-colors">
                   <X className="w-5 h-5 text-muted-foreground" />
                 </button>
               </div>
               <div className="mt-3 relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Rechercher par n° reçu, client ou méthode..."
+                  placeholder={tr('Rechercher par n° reçu, client ou méthode...')}
                   value={salesHistorySearch}
                   onChange={(e) => { setSalesHistorySearch(e.target.value); loadSalesHistory(0, e.target.value); }}
-                  className="w-full pl-10 pr-4 py-2.5 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-primary/30"
+                  className="w-full ps-10 pe-4 py-2.5 bg-muted border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ring focus:border-primary/30"
                   autoFocus
                 />
               </div>
@@ -1677,7 +1678,7 @@ const Sales = () => {
               ) : salesHistory.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <Receipt className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-muted-foreground">Aucune vente trouvée</p>
+                  <p className="text-lg font-medium text-muted-foreground">{tr('Aucune vente trouvée')}</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -1690,7 +1691,7 @@ const Sales = () => {
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-sm text-foreground">{sale.receipt_number || `#${String(sale.id).padStart(6, '0')}`}</span>
                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${sale.status === 'pending' ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
-                             {sale.status === 'pending' ? 'En attente' : 'Payé'}
+                             {sale.status === 'pending' ? tr('En attente') : tr('Payé')}
                            </span>
                            {sale.kitchen_status && sale.kitchen_status !== 'completed' && sale.kitchen_status !== 'cancelled' && (
                              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${
@@ -1700,27 +1701,27 @@ const Sales = () => {
                                sale.kitchen_status === 'served' ? 'bg-success-soft text-success border-success/30' :
                                'bg-muted text-muted-foreground border-border'
                              }`}>
-                               {sale.kitchen_status === 'order_received' ? '🟡 En attente' :
-                                sale.kitchen_status === 'preparing' ? '🔵 En cours' :
-                                sale.kitchen_status === 'ready' ? '🟢 Prêt' :
-                                sale.kitchen_status === 'served' ? '✅ Servi' : sale.kitchen_status}
+                               {sale.kitchen_status === 'order_received' ? tr('🟡 En attente') :
+                                sale.kitchen_status === 'preparing' ? tr('🔵 En cours') :
+                                sale.kitchen_status === 'ready' ? tr('🟢 Prêt') :
+                                sale.kitchen_status === 'served' ? tr('✅ Servi') : sale.kitchen_status}
                              </span>
                            )}
                           <span className="text-[10px] font-medium bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">{sale.payment_method}</span>
                         </div>
                         <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5">
-                          <span>{fromDb(sale.created_at).toLocaleString('fr-FR')}</span>
+                          <span>{fromDb(sale.created_at).toLocaleString(getLocale())}</span>
                           {sale.customer_name && <span className="text-purple-600 dark:text-purple-300">{sale.customer_name}</span>}
                           <span>{sale.user_name}</span>
                         </div>
                       </div>
-                      <div className="text-right flex-shrink-0">
+                      <div className="text-end flex-shrink-0">
                         <p className="font-bold text-sm text-foreground">{formatPrice(sale.total)}</p>
                         <div className="flex items-center gap-1 mt-1">
-                          <button onClick={() => viewSaleDetail(sale)} className="p-1 rounded-lg hover:bg-primary-soft text-primary-text transition-colors" title="Voir"><Eye className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => handleReprintReceipt(sale)} className="p-1 rounded-lg hover:bg-muted text-muted-foreground transition-colors" title="Réimprimer"><Printer className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => viewSaleDetail(sale)} className="p-1 rounded-lg hover:bg-primary-soft text-primary-text transition-colors" title={tr('Voir')}><Eye className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => handleReprintReceipt(sale)} className="p-1 rounded-lg hover:bg-muted text-muted-foreground transition-colors" title={tr('Réimprimer')}><Printer className="w-3.5 h-3.5" /></button>
                           {sale.status === 'pending' && (
-                            <button onClick={() => handleCompletePending(sale)} className="p-1 rounded-lg hover:bg-success-soft text-success transition-colors" title="Encaisser"><CircleDollarSign className="w-3.5 h-3.5" /></button>
+                            <button onClick={() => handleCompletePending(sale)} className="p-1 rounded-lg hover:bg-success-soft text-success transition-colors" title={tr('Encaisser')}><CircleDollarSign className="w-3.5 h-3.5" /></button>
                           )}
                         </div>
                       </div>
@@ -1731,9 +1732,9 @@ const Sales = () => {
             </div>
             {salesHistoryTotal > 30 && (
               <div className="px-6 py-3 border-t border-border flex items-center justify-between flex-shrink-0">
-                <button onClick={() => loadSalesHistory(Math.max(0, salesHistoryPage - 1))} disabled={salesHistoryPage === 0} className="px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted disabled:opacity-40 transition-colors">← Précédent</button>
-                <span className="text-xs text-muted-foreground">Page {salesHistoryPage + 1} / {Math.ceil(salesHistoryTotal / 30)}</span>
-                <button onClick={() => loadSalesHistory(salesHistoryPage + 1)} disabled={(salesHistoryPage + 1) * 30 >= salesHistoryTotal} className="px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted disabled:opacity-40 transition-colors">Suivant →</button>
+                <button onClick={() => loadSalesHistory(Math.max(0, salesHistoryPage - 1))} disabled={salesHistoryPage === 0} className="px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted disabled:opacity-40 transition-colors">{tr('← Précédent')}</button>
+                <span className="text-xs text-muted-foreground">{tr('Page {v} / {v2}', { v: salesHistoryPage + 1, v2: Math.ceil(salesHistoryTotal / 30) })}</span>
+                <button onClick={() => loadSalesHistory(salesHistoryPage + 1)} disabled={(salesHistoryPage + 1) * 30 >= salesHistoryTotal} className="px-3 py-1.5 text-sm rounded-lg bg-muted hover:bg-muted disabled:opacity-40 transition-colors">{tr('Suivant →')}</button>
               </div>
             )}
           </div>
@@ -1746,8 +1747,8 @@ const Sales = () => {
           <div className="bg-card w-full max-w-md max-h-[85vh] overflow-auto relative rounded-2xl shadow-2xl">
             <div className="sticky top-0 bg-card z-10 px-6 py-4 border-b border-border rounded-t-2xl flex items-center justify-between">
               <div>
-                <h2 className="font-bold text-foreground">{selectedSaleDetail.receipt_number || `Vente #${selectedSaleDetail.id}`}</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">{fromDb(selectedSaleDetail.created_at).toLocaleString('fr-FR')}</p>
+                <h2 className="font-bold text-foreground">{selectedSaleDetail.receipt_number || tr('Vente #{number}', { number: selectedSaleDetail.id })}</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">{fromDb(selectedSaleDetail.created_at).toLocaleString(getLocale())}</p>
               </div>
               <button onClick={() => { setShowSaleDetail(false); setSelectedSaleDetail(null); }} className="p-2 rounded-xl hover:bg-muted transition-colors">
                 <X className="w-5 h-5 text-muted-foreground" />
@@ -1755,51 +1756,51 @@ const Sales = () => {
             </div>
             <div className="px-6 py-4 space-y-4">
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-muted-foreground">Client</span><p className="font-medium">{selectedSaleDetail.customer_name || 'Client comptoir'}</p></div>
-                <div><span className="text-muted-foreground">Caissier</span><p className="font-medium">{selectedSaleDetail.user_name}</p></div>
-                <div><span className="text-muted-foreground">Paiement</span><p className="font-medium capitalize">{selectedSaleDetail.payment_method}</p></div>
-                <div><span className="text-muted-foreground">Statut</span><p className={`font-medium ${selectedSaleDetail.status === 'pending' ? 'text-warning' : 'text-success'}`}>{selectedSaleDetail.status === 'pending' ? 'En attente' : 'Payé'}</p></div>
+                <div><span className="text-muted-foreground">{tr('Client')}</span><p className="font-medium">{selectedSaleDetail.customer_name || tr('Client comptoir')}</p></div>
+                <div><span className="text-muted-foreground">{tr('Caissier')}</span><p className="font-medium">{selectedSaleDetail.user_name}</p></div>
+                <div><span className="text-muted-foreground">{tr('Paiement')}</span><p className="font-medium capitalize">{selectedSaleDetail.payment_method}</p></div>
+                <div><span className="text-muted-foreground">{tr('Statut')}</span><p className={`font-medium ${selectedSaleDetail.status === 'pending' ? 'text-warning' : 'text-success'}`}>{selectedSaleDetail.status === 'pending' ? tr('En attente') : tr('Payé')}</p></div>
                 {selectedSaleDetail.kitchen_status && (
-                  <div><span className="text-muted-foreground">Cuisine</span><p className={`font-medium ${
+                  <div><span className="text-muted-foreground">{tr('Cuisine')}</span><p className={`font-medium ${
                     selectedSaleDetail.kitchen_status === 'preparing' ? 'text-primary-text' :
                     selectedSaleDetail.kitchen_status === 'ready' ? 'text-success' :
                     selectedSaleDetail.kitchen_status === 'served' ? 'text-success' :
                     selectedSaleDetail.kitchen_status === 'order_received' ? 'text-warning' :
                     selectedSaleDetail.kitchen_status === 'cancelled' ? 'text-destructive' : 'text-muted-foreground'
                   }`}>{
-                    selectedSaleDetail.kitchen_status === 'order_received' ? '🟡 En attente' :
-                    selectedSaleDetail.kitchen_status === 'preparing' ? '🔵 En cours' :
-                    selectedSaleDetail.kitchen_status === 'ready' ? '🟢 Prêt' :
-                    selectedSaleDetail.kitchen_status === 'served' ? '✅ Servi' :
-                    selectedSaleDetail.kitchen_status === 'completed' ? 'Terminé' :
-                    selectedSaleDetail.kitchen_status === 'cancelled' ? '❌ Annulé' : selectedSaleDetail.kitchen_status
+                    selectedSaleDetail.kitchen_status === 'order_received' ? tr('🟡 En attente') :
+                    selectedSaleDetail.kitchen_status === 'preparing' ? tr('🔵 En cours') :
+                    selectedSaleDetail.kitchen_status === 'ready' ? tr('🟢 Prêt') :
+                    selectedSaleDetail.kitchen_status === 'served' ? tr('✅ Servi') :
+                    selectedSaleDetail.kitchen_status === 'completed' ? tr('Terminé') :
+                    selectedSaleDetail.kitchen_status === 'cancelled' ? tr('❌ Annulé') : selectedSaleDetail.kitchen_status
                   }</p></div>
                 )}
               </div>
               <div className="border-t pt-3">
-                <p className="text-xs text-muted-foreground mb-2">Articles</p>
+                <p className="text-xs text-muted-foreground mb-2">{tr('Articles')}</p>
                 <div className="space-y-1.5">
                   {(selectedSaleDetail.items || []).map((item, idx) => (
                     <div key={idx} className="flex justify-between text-sm py-1.5 border-b border-border last:border-0">
-                      <span className="text-foreground">{item.product_name || `Produit #${item.product_id}`} ×{item.quantity}</span>
+                      <span className="text-foreground">{item.product_name || tr('Produit #{product_id}', { product_id: item.product_id })} ×{item.quantity}</span>
                       <span className="font-medium">{formatPrice(item.price * item.quantity)}</span>
                     </div>
                   ))}
                 </div>
               </div>
               <div className="border-t pt-3 space-y-1">
-                <div className="flex justify-between text-sm text-muted-foreground"><span>Sous-total</span><span>{formatPrice(selectedSaleDetail.subtotal)}</span></div>
-                {selectedSaleDetail.discount > 0 && <div className="flex justify-between text-sm text-warning"><span>Réduction</span><span>-{formatPrice(selectedSaleDetail.discount)}</span></div>}
-                {selectedSaleDetail.tax > 0 && <div className="flex justify-between text-sm text-muted-foreground"><span>TVA</span><span>{formatPrice(selectedSaleDetail.tax)}</span></div>}
-                <div className="flex justify-between text-lg font-bold pt-1"><span>Total</span><span>{formatPrice(selectedSaleDetail.total)}</span></div>
+                <div className="flex justify-between text-sm text-muted-foreground"><span>{tr('Sous-total')}</span><span>{formatPrice(selectedSaleDetail.subtotal)}</span></div>
+                {selectedSaleDetail.discount > 0 && <div className="flex justify-between text-sm text-warning"><span>{tr('Réduction')}</span><span>{figures(`-${formatPrice(selectedSaleDetail.discount)}`)}</span></div>}
+                {selectedSaleDetail.tax > 0 && <div className="flex justify-between text-sm text-muted-foreground"><span>{tr('TVA')}</span><span>{formatPrice(selectedSaleDetail.tax)}</span></div>}
+                <div className="flex justify-between text-lg font-bold pt-1"><span>{tr('Total')}</span><span>{formatPrice(selectedSaleDetail.total)}</span></div>
               </div>
               <div className="flex gap-2 pt-2">
                 <button onClick={() => handleReprintReceipt(selectedSaleDetail)} className="flex-1 py-2.5 rounded-xl bg-primary-soft hover:bg-primary-soft text-primary-text text-sm font-medium flex items-center justify-center gap-1.5 transition-colors">
-                  <Printer className="w-4 h-4" /> Réimprimer
+                  <Printer className="w-4 h-4" />{' '}{tr('Réimprimer')}
                 </button>
                 {selectedSaleDetail.status === 'pending' && (
                   <button onClick={() => { setShowSaleDetail(false); handleCompletePending(selectedSaleDetail); }} className="flex-1 py-2.5 rounded-xl bg-success hover:bg-success/90 text-success-foreground text-sm font-medium flex items-center justify-center gap-1.5 transition-colors">
-                    <CircleDollarSign className="w-4 h-4" /> Encaisser
+                    <CircleDollarSign className="w-4 h-4" />{' '}{tr('Encaisser')}
                   </button>
                 )}
               </div>
@@ -1816,13 +1817,13 @@ const Sales = () => {
               <div className="w-14 h-14 bg-primary-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <Receipt className="w-7 h-7 text-primary-text" />
               </div>
-              <h3 className="text-lg font-bold text-foreground">Imprimer le reçu ?</h3>
-              <p className="text-sm text-muted-foreground mt-1">Voulez-vous imprimer le reçu de cette vente ?</p>
+              <h3 className="text-lg font-bold text-foreground">{tr('Imprimer le reçu ?')}</h3>
+              <p className="text-sm text-muted-foreground mt-1">{tr('Voulez-vous imprimer le reçu de cette vente ?')}</p>
             </div>
             <div className="flex gap-3">
-              <button onClick={() => handlePrintChoice(false)} className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all">Passer</button>
+              <button onClick={() => handlePrintChoice(false)} className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all">{tr('Passer')}</button>
               <button onClick={() => handlePrintChoice(true)} className="flex-1 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5">
-                <Printer className="w-4 h-4" /> Imprimer
+                <Printer className="w-4 h-4" />{' '}{tr('Imprimer')}
               </button>
             </div>
           </div>
@@ -1837,16 +1838,16 @@ const Sales = () => {
               <div className="w-14 h-14 bg-success-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <CircleDollarSign className="w-7 h-7 text-success" />
               </div>
-              <h3 className="text-lg font-bold text-foreground">Encaisser la vente</h3>
+              <h3 className="text-lg font-bold text-foreground">{tr('Encaisser la vente')}</h3>
               <p className="text-sm text-muted-foreground mt-1">{pendingSaleToComplete.receipt_number || `Vente #${pendingSaleToComplete.id}`} — {formatPrice(pendingSaleToComplete.total)}</p>
             </div>
             <div className="space-y-3">
               <div>
-                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Méthode de paiement</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">{tr('Méthode de paiement')}</Label>
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   {['Espèces', 'Carte', 'Chèque', 'Mobile'].map(method => (
                     <button
-                      key={method}
+                      key={tr(method)}
                       onClick={() => setPendingPaymentMethod(method)}
                       className={`py-2.5 rounded-xl text-sm font-medium transition-all border-2 ${
                         pendingPaymentMethod === method
@@ -1860,9 +1861,9 @@ const Sales = () => {
                 </div>
               </div>
               <div className="flex gap-3 pt-2">
-                <button onClick={() => { setShowPendingComplete(false); setPendingSaleToComplete(null); }} className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all">Annuler</button>
+                <button onClick={() => { setShowPendingComplete(false); setPendingSaleToComplete(null); }} className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all">{tr('Annuler')}</button>
                 <button onClick={confirmCompletePending} className="flex-1 py-2.5 bg-success hover:bg-success/90 text-success-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md flex items-center justify-center gap-1.5">
-                  <Check className="w-4 h-4" /> Confirmer
+                  <Check className="w-4 h-4" />{' '}{tr('Confirmer')}
                 </button>
               </div>
             </div>
@@ -1872,7 +1873,7 @@ const Sales = () => {
 
               {/* Total */}
               <div className="flex justify-between items-center bg-gradient-to-r from-primary to-primary rounded-xl px-4 py-3 shadow-sm">
-                <span className="text-white font-semibold text-sm">TOTAL</span>
+                <span className="text-white font-semibold text-sm">{tr('TOTAL')}</span>
                 <span className="text-white font-bold text-lg">{formatPrice(finalTotal)}</span>
               </div>
 
@@ -1882,7 +1883,7 @@ const Sales = () => {
                   <div className={`w-6 h-6 rounded-md flex items-center justify-center transition-colors ${autoPrint ? 'bg-primary-soft' : 'bg-muted'}`}>
                     <Printer className={`w-3.5 h-3.5 ${autoPrint ? 'text-primary-text' : 'text-muted-foreground'}`} />
                   </div>
-                  <span className={`text-xs font-medium transition-colors ${autoPrint ? 'text-primary-text' : 'text-muted-foreground'}`}>Impression auto</span>
+                  <span className={`text-xs font-medium transition-colors ${autoPrint ? 'text-primary-text' : 'text-muted-foreground'}`}>{tr('Impression auto')}</span>
                 </div>
                 <Switch
                   checked={autoPrint}
@@ -1913,13 +1914,13 @@ const Sales = () => {
                   className="py-2.5 px-3 rounded-xl font-semibold text-sm transition-all hover:shadow-md hover:scale-[1.01] active:scale-[0.99] disabled:opacity-40 disabled:hover:shadow-none disabled:hover:scale-100 text-white"
                   style={{ backgroundColor: config.primaryColor }}
                 >
-                  ENCAISSER
+                  {tr('ENCAISSER')}
                 </button>
                 <button
                   onClick={clearCart}
                   className="py-2.5 px-3 rounded-xl bg-muted hover:bg-destructive-soft text-muted-foreground hover:text-destructive font-semibold text-sm transition-all"
                 >
-                  VIDER
+                  {tr('VIDER')}
                 </button>
               </div>
 
@@ -1933,7 +1934,7 @@ const Sales = () => {
             <div className="px-3 py-2.5 border-b border-border">
               <span className="flex items-center gap-2 font-semibold text-foreground text-sm">
                 <Calculator className="w-4 h-4 text-muted-foreground" />
-                {editingQuantityId !== null ? 'Modifier quantité' : 'Pavé numérique'}
+                {editingQuantityId !== null ? tr('Modifier quantité') : tr('Pavé numérique')}
               </span>
               {editingQuantityId !== null && (
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -1947,10 +1948,10 @@ const Sales = () => {
                 <button
                   onClick={() => setShowTableSelector(true)}
                   className="bg-success-soft hover:bg-success-soft text-success rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
-                  title="Sélectionner Table"
+                  title={tr('Sélectionner Table')}
                 >
                   <Utensils className="w-4 h-4" />
-                  <span>Table</span>
+                  <span>{tr('Table')}</span>
                 </button>
               )}
               {isCustomersEnabled && (
@@ -1961,27 +1962,27 @@ const Sales = () => {
                       ? 'bg-purple-500/15 hover:bg-purple-200 text-purple-600 dark:text-purple-300 ring-2 ring-purple-500/40'
                       : 'bg-purple-500/15 hover:bg-purple-100 text-purple-600 dark:text-purple-300'
                   }`}
-                  title="Sélectionner Client"
+                  title={tr('Sélectionner Client')}
                 >
                   <User className="w-4 h-4" />
-                  <span>{selectedCustomer ? selectedCustomer.name.split(' ')[0] : 'Client'}</span>
+                  <span>{selectedCustomer ? selectedCustomer.name.split(' ')[0] : tr('Client')}</span>
                 </button>
               )}
               <button
                 onClick={() => { loadSalesHistory(0); setShowTicketHistory(true); }}
                 className="bg-primary-soft hover:bg-primary-soft text-primary-text rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
-                title="Historique des ventes"
+                title={tr('Historique des ventes')}
               >
                 <History className="w-4 h-4" />
-                <span>Historique</span>
+                <span>{tr('Historique')}</span>
               </button>
               <button
                 onClick={() => setShowCalculator(true)}
                 className="bg-muted hover:bg-muted text-muted-foreground rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
-                title="Calculatrice"
+                title={tr('Calculatrice')}
               >
                 <Calculator className="w-4 h-4" />
-                <span>Calc</span>
+                <span>{tr('Calc')}</span>
               </button>
               <button
                 onClick={handleOpenDrawer}
@@ -1993,20 +1994,20 @@ const Sales = () => {
                     ? 'bg-success-soft text-success'
                     : 'bg-muted hover:bg-muted text-muted-foreground'
                 }`}
-                title="Ouvrir le tiroir-caisse"
+                title={tr('Ouvrir le tiroir-caisse')}
               >
                 <Wallet className="w-4 h-4" />
-                <span>{isOpeningDrawer ? 'Ouverture...' : 'Caisse'}</span>
+                <span>{isOpeningDrawer ? tr('Ouverture...') : tr('Caisse')}</span>
               </button>
               <button
                 onClick={() => setShowSessionOrders(true)}
                 className="relative bg-teal-500/15 hover:bg-teal-100 text-teal-600 dark:text-teal-300 rounded-xl font-medium text-xs h-11 flex flex-col items-center justify-center gap-0.5 transition-all"
-                title="Commandes"
+                title={tr('Commandes')}
               >
                 <ListOrdered className="w-4 h-4" />
-                <span>Commande</span>
+                <span>{tr('Commande')}</span>
                 {sessionOrders.length > 0 && (
-                  <span className="absolute -top-1 -right-1 bg-teal-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                  <span className="absolute -top-1 -end-1 bg-teal-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
                     {sessionOrders.length}
                   </span>
                 )}
@@ -2018,10 +2019,10 @@ const Sales = () => {
                     ? 'bg-violet-500/15 hover:bg-violet-200 text-violet-600 dark:text-violet-300'
                     : 'bg-muted hover:bg-muted text-muted-foreground'
                 }`}
-                title={navHidden ? 'Afficher la navigation' : 'Masquer la navigation'}
+                title={navHidden ? tr('Afficher la navigation') : tr('Masquer la navigation')}
               >
                 {navHidden ? <ChevronRight className="w-4 h-4" /> : <MenuSquare className="w-4 h-4" />}
-                <span>{navHidden ? 'Menu' : 'Masquer'}</span>
+                <span>{navHidden ? tr('Menu') : tr('Masquer')}</span>
               </button>
               <button
                 onClick={() => activeShift && setShowCloseShiftDialog(true)}
@@ -2031,10 +2032,10 @@ const Sales = () => {
                     ? 'bg-destructive-soft hover:bg-destructive-soft text-destructive'
                     : 'bg-muted text-muted-foreground cursor-not-allowed'
                 }`}
-                title={activeShift ? 'Fermer la caisse' : 'Aucun shift actif'}
+                title={activeShift ? tr('Fermer la caisse') : tr('Aucun shift actif')}
               >
                 <Lock className="w-4 h-4" />
-                <span>Fermer</span>
+                <span>{tr('Fermer')}</span>
               </button>
             </div>
             <div className="flex-1 p-3 flex flex-col justify-end">
@@ -2057,15 +2058,15 @@ const Sales = () => {
             <div className="px-4 py-3 flex-shrink-0 border-b border-border space-y-3">
               {/* Search */}
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Rechercher un produit..."
+                  placeholder={tr('Rechercher un produit...')}
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-sm bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all"
+                  className="w-full ps-9 pe-3 py-2.5 text-sm bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-primary-text bg-primary-soft px-2 py-0.5 rounded-lg">
+                <span className="absolute end-3 top-1/2 -translate-y-1/2 text-xs font-medium text-primary-text bg-primary-soft px-2 py-0.5 rounded-lg">
                   {filteredProducts.length}
                 </span>
               </div>
@@ -2091,7 +2092,7 @@ const Sales = () => {
                       ) : (
                         <Grid3x3 className="w-5 h-5 opacity-60" />
                       )}
-                      <span>{category === 'Tout' ? 'Tout' : category}</span>
+                      <span>{category === 'Tout' ? tr('Tout') : category}</span>
                     </button>
                   );
                 })}
@@ -2106,16 +2107,16 @@ const Sales = () => {
                     <Package className="w-10 h-10 text-muted-foreground" />
                   </div>
                   <h3 className="text-lg font-semibold text-foreground mb-1">
-                    Aucun produit disponible
+                    {tr('Aucun produit disponible')}
                   </h3>
                   <p className="text-sm text-muted-foreground mb-6 max-w-md">
-                    Ajoutez des produits dans la section Produits pour commencer les ventes
+                    {tr('Ajoutez des produits dans la section Produits pour commencer les ventes')}
                   </p>
                   <button
                     onClick={() => window.location.hash = '#/products'}
                     className="px-6 py-2.5 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 transition-all shadow-sm hover:shadow-md text-sm font-medium"
                   >
-                    Aller aux produits
+                    {tr('Aller aux produits')}
                   </button>
                 </div>
               ) : (
@@ -2163,7 +2164,7 @@ const Sales = () => {
                           )}
                           {product.stock === 0 && (
                             <span className="text-[9px] text-destructive bg-destructive-soft px-1.5 py-0.5 rounded-lg font-medium">
-                              Rupture
+                              {tr('Rupture')}
                             </span>
                           )}
                           {product.stock < 0 && (
@@ -2190,10 +2191,10 @@ const Sales = () => {
               <div>
                 <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
                   <Clock className="w-5 h-5 text-warning" />
-                  Commandes en attente
+                  {tr('Commandes en attente')}
                 </h2>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  {heldOrders.length} commande(s) en attente
+                  {tr('{length} commande(s) en attente', { length: heldOrders.length })}
                 </p>
               </div>
               <button
@@ -2207,7 +2208,7 @@ const Sales = () => {
               {heldOrders.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <Clock className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-muted-foreground">Aucune commande en attente</p>
+                  <p className="text-lg font-medium text-muted-foreground">{tr('Aucune commande en attente')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -2217,15 +2218,15 @@ const Sales = () => {
                           <div>
                             <div className="flex items-center gap-2">
                               <h3 className="font-semibold text-foreground">
-                                Commande #{order.id.toString().slice(-6)}
+                                {tr('Commande #{v}', { v: order.id.toString().slice(-6) })}
                               </h3>
                               {order.table_number && (
                                 <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg">
-                                  Table {order.table_number}
+                                  {tr('Table {table_number}', { table_number: order.table_number })}
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-muted-foreground mt-0.5">{fromDb(order.created_at).toLocaleString('fr-FR')}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">{fromDb(order.created_at).toLocaleString(getLocale())}</p>
                           </div>
                         <span className="text-lg font-bold text-primary-text">
                           {formatPrice(order.total)}
@@ -2237,7 +2238,7 @@ const Sales = () => {
                           <div key={item.id} className="flex justify-between text-sm">
                             <span className="text-foreground">
                               {item.name}
-                              <span className="text-muted-foreground ml-1">×{item.quantity}</span>
+                              <span className="text-muted-foreground ms-1">×{item.quantity}</span>
                             </span>
                             <span className="font-medium text-foreground">
                               {formatPrice(item.price * item.quantity)}
@@ -2252,7 +2253,7 @@ const Sales = () => {
                           className="flex-1 py-2 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all flex items-center justify-center gap-1.5"
                         >
                           <Play className="w-4 h-4" />
-                          Reprendre
+                          {tr('Reprendre')}
                         </button>
                         <button
                           onClick={() => removeHeldOrder(order.id)}
@@ -2278,10 +2279,10 @@ const Sales = () => {
               <div>
                 <h2 className="flex items-center gap-2.5 text-xl font-bold text-foreground">
                   <ListOrdered className="w-5 h-5 text-teal-600 dark:text-teal-300" />
-                  Commandes
+                  {tr('Commandes')}
                 </h2>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  {sessionOrders.length} commande(s) cette session
+                  {tr('{length} commande(s) cette session', { length: sessionOrders.length })}
                 </p>
               </div>
               <button
@@ -2295,8 +2296,8 @@ const Sales = () => {
               {sessionOrders.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
                   <ListOrdered className="w-16 h-16 mb-4 opacity-30" />
-                  <p className="text-lg font-medium text-muted-foreground">Aucune commande</p>
-                  <p className="text-sm mt-1">Les commandes validées apparaîtront ici</p>
+                  <p className="text-lg font-medium text-muted-foreground">{tr('Aucune commande')}</p>
+                  <p className="text-sm mt-1">{tr('Les commandes validées apparaîtront ici')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -2306,18 +2307,18 @@ const Sales = () => {
                         <div>
                           <div className="flex items-center gap-2">
                             <h3 className="font-semibold text-foreground">
-                              Commande #{String(sessionOrders.indexOf(order) + 1).padStart(3, '0')}
+                              {tr('Commande #{v}', { v: String(sessionOrders.indexOf(order) + 1).padStart(3, '0') })}
                             </h3>
                             {order.table_number && (
                               <span className="text-xs font-medium bg-primary-soft text-primary-text px-2 py-0.5 rounded-lg">
-                                Table {order.table_number}
+                                {tr('Table {table_number}', { table_number: order.table_number })}
                               </span>
                             )}
                             <span className="text-xs font-medium bg-muted text-muted-foreground px-2 py-0.5 rounded-lg">
                               {order.payment_method}
                             </span>
                           </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">{fromDb(order.created_at).toLocaleString('fr-FR')}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{fromDb(order.created_at).toLocaleString(getLocale())}</p>
                         </div>
                         <span className="text-lg font-bold text-foreground">
                           {formatPrice(order.total)}
@@ -2329,7 +2330,7 @@ const Sales = () => {
                           <div key={idx} className="flex justify-between text-sm">
                             <span className="text-foreground">
                               {item.name}
-                              <span className="text-muted-foreground ml-1">×{item.quantity}</span>
+                              <span className="text-muted-foreground ms-1">×{item.quantity}</span>
                             </span>
                             <span className="font-medium text-foreground">
                               {formatPrice(item.price * item.quantity)}
@@ -2344,7 +2345,7 @@ const Sales = () => {
                           className="flex-1 py-2 px-3 rounded-xl bg-warning hover:bg-warning/90 text-warning-foreground text-sm font-medium transition-all flex items-center justify-center gap-1.5"
                         >
                           <RotateCcw className="w-4 h-4" />
-                          Modifier
+                          {tr('Modifier')}
                         </button>
                         <button
                           onClick={() => deleteSessionOrder(order.id)}
@@ -2371,14 +2372,14 @@ const Sales = () => {
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-card w-full max-w-sm rounded-2xl shadow-2xl p-6 animate-in zoom-in-95 duration-200">
             <div className="text-center mb-5">
-              <p className="text-sm text-muted-foreground">Total à payer</p>
+              <p className="text-sm text-muted-foreground">{tr('Total à payer')}</p>
               <p className="text-3xl font-bold text-foreground mt-1">{formatPrice(finalTotal)}</p>
             </div>
 
             {/* Amount Received */}
             <div className="mb-5 space-y-3">
               <div>
-                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Montant reçu</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">{tr('Montant reçu')}</Label>
                 <div className="relative mt-1">
                   <input
                     type="number"
@@ -2386,8 +2387,8 @@ const Sales = () => {
                     min="0"
                     value={paymentAmountReceived}
                     onChange={(e) => setPaymentAmountReceived(e.target.value)}
-                    placeholder={`Ex: ${finalTotal.toFixed(2)}`}
-                    className={`w-full px-4 py-3 text-lg font-mono text-right border-2 rounded-xl focus:outline-none focus:ring-0 transition-colors ${
+                    placeholder={tr('Ex: {v}', { v: finalTotal.toFixed(2) })}
+                    className={`w-full px-4 py-3 text-lg font-mono text-end border-2 rounded-xl focus:outline-none focus:ring-0 transition-colors ${
                       insufficient
                         ? 'border-destructive/30 bg-destructive-soft focus:border-destructive'
                         : change > 0
@@ -2404,16 +2405,16 @@ const Sales = () => {
                 }`}>
                   {insufficient ? (
                     <div>
-                      <p className="text-xs text-destructive uppercase tracking-wide">Insuffisant</p>
-                      <p className="text-lg font-bold text-destructive">{formatPrice(finalTotal - received)} restant</p>
+                      <p className="text-xs text-destructive uppercase tracking-wide">{tr('Insuffisant')}</p>
+                      <p className="text-lg font-bold text-destructive">{tr('{v} restant', { v: formatPrice(finalTotal - received) })}</p>
                     </div>
                   ) : change > 0 ? (
                     <div>
-                      <p className="text-xs text-success uppercase tracking-wide">Monnaie à rendre</p>
+                      <p className="text-xs text-success uppercase tracking-wide">{tr('Monnaie à rendre')}</p>
                       <p className="text-lg font-bold text-success">{formatPrice(change)}</p>
                     </div>
                   ) : received === finalTotal ? (
-                    <p className="text-sm font-medium text-success">Montant exact ✓</p>
+                    <p className="text-sm font-medium text-success">{tr('Montant exact ✓')}</p>
                   ) : null}
                 </div>
               )}
@@ -2421,11 +2422,11 @@ const Sales = () => {
 
             <div className="space-y-2">
               {[
-                { label: 'Espèces', color: 'bg-success hover:bg-success/90', icon: '💵' },
-                { label: 'Carte', color: 'bg-primary hover:bg-primary/90', icon: '💳' },
-                { label: 'Chèque', color: 'bg-purple-500 hover:bg-purple-600', icon: '📝' },
-                { label: 'Mobile', color: 'bg-warning hover:bg-warning/90', icon: '📱' },
-                { label: 'À payer', color: 'bg-muted-foreground hover:bg-foreground', icon: '🕐', small: true }
+                { label: tr('Espèces'), color: 'bg-success hover:bg-success/90', icon: '💵' },
+                { label: tr('Carte'), color: 'bg-primary hover:bg-primary/90', icon: '💳' },
+                { label: tr('Chèque'), color: 'bg-purple-500 hover:bg-purple-600', icon: '📝' },
+                { label: tr('Mobile'), color: 'bg-warning hover:bg-warning/90', icon: '📱' },
+                { label: tr('À payer'), color: 'bg-muted-foreground hover:bg-foreground', icon: '🕐', small: true }
               ].map(method => (
                 <button
                   key={method.label}
@@ -2446,7 +2447,7 @@ const Sales = () => {
               onClick={() => { setShowPaymentMethods(false); setPaymentAmountReceived(''); }}
               className="w-full py-2.5 mt-3 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all"
             >
-              Annuler
+              {tr('Annuler')}
             </button>
           </div>
         </div>
@@ -2461,12 +2462,12 @@ const Sales = () => {
               <div className="w-14 h-14 bg-success-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <Unlock className="w-7 h-7 text-success" />
               </div>
-              <h3 className="text-lg font-bold text-foreground">Ouvrir la caisse</h3>
-              <p className="text-sm text-muted-foreground mt-1">Entrez le montant d'ouverture</p>
+              <h3 className="text-lg font-bold text-foreground">{tr('Ouvrir la caisse')}</h3>
+              <p className="text-sm text-muted-foreground mt-1">{tr('Entrez le montant d\'ouverture')}</p>
             </div>
             <div className="space-y-4">
               <div>
-                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Montant d'ouverture (Fond)</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">{tr('Montant d\'ouverture (Fond)')}</Label>
                 <div className="relative mt-1.5">
                   <input
                     type="number"
@@ -2474,7 +2475,7 @@ const Sales = () => {
                     min="0"
                     value={openingFloat}
                     onChange={(e) => setOpeningFloat(e.target.value)}
-                    className="w-full px-4 py-3 text-lg font-mono text-right border-2 border-border rounded-xl focus:outline-none focus:border-primary transition-colors"
+                    className="w-full px-4 py-3 text-lg font-mono text-end border-2 border-border rounded-xl focus:outline-none focus:border-primary transition-colors"
                     autoFocus
                     onKeyDown={(e) => e.key === 'Enter' && handleOpenShift()}
                   />
@@ -2485,13 +2486,13 @@ const Sales = () => {
                   onClick={() => setShowOpenShiftDialog(false)}
                   className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all"
                 >
-                  Annuler
+                  {tr('Annuler')}
                 </button>
                 <button
                   onClick={handleOpenShift}
                   className="flex-1 py-2.5 bg-success hover:bg-success/90 text-success-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
                 >
-                  Ouvrir la caisse
+                  {tr('Ouvrir la caisse')}
                 </button>
               </div>
             </div>
@@ -2507,24 +2508,24 @@ const Sales = () => {
               <div className="w-14 h-14 bg-destructive-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <Lock className="w-7 h-7 text-destructive" />
               </div>
-              <h3 className="text-lg font-bold text-foreground">Fermer la caisse</h3>
-              <p className="text-sm text-muted-foreground mt-1">Comptez le montant réel en caisse</p>
+              <h3 className="text-lg font-bold text-foreground">{tr('Fermer la caisse')}</h3>
+              <p className="text-sm text-muted-foreground mt-1">{tr('Comptez le montant réel en caisse')}</p>
             </div>
             <div className="space-y-4">
               {activeShift && (
                 <div className="bg-muted rounded-xl p-3 text-sm">
                   <div className="flex justify-between text-muted-foreground">
-                    <span>Fond d'ouverture</span>
+                    <span>{tr('Fond d\'ouverture')}</span>
                     <span className="font-mono font-medium">{formatPrice(activeShift.opening_float)}</span>
                   </div>
                   <div className="flex justify-between text-muted-foreground mt-1">
-                    <span>Shift ouvert depuis</span>
-                    <span className="text-xs">{fromDb(activeShift.opened_at).toLocaleString('fr-FR')}</span>
+                    <span>{tr('Shift ouvert depuis')}</span>
+                    <span className="text-xs">{fromDb(activeShift.opened_at).toLocaleString(getLocale())}</span>
                   </div>
                 </div>
               )}
               <div>
-                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Montant réel compté</Label>
+                <Label className="text-xs text-muted-foreground uppercase tracking-wide">{tr('Montant réel compté')}</Label>
                 <div className="relative mt-1.5">
                   <input
                     type="number"
@@ -2532,8 +2533,8 @@ const Sales = () => {
                     min="0"
                     value={closingActual}
                     onChange={(e) => setClosingActual(e.target.value)}
-                    placeholder="Montant compté"
-                    className="w-full px-4 py-3 text-lg font-mono text-right border-2 border-border rounded-xl focus:outline-none focus:border-primary transition-colors"
+                    placeholder={tr('Montant compté')}
+                    className="w-full px-4 py-3 text-lg font-mono text-end border-2 border-border rounded-xl focus:outline-none focus:border-primary transition-colors"
                     autoFocus
                     onKeyDown={(e) => e.key === 'Enter' && handleCloseShift()}
                   />
@@ -2544,14 +2545,14 @@ const Sales = () => {
                   onClick={() => { setShowCloseShiftDialog(false); setClosingActual(''); }}
                   className="flex-1 py-2.5 bg-muted hover:bg-muted text-muted-foreground rounded-xl text-sm font-medium transition-all"
                 >
-                  Annuler
+                  {tr('Annuler')}
                 </button>
                 <button
                   onClick={handleCloseShift}
                   disabled={!closingActual}
                   className="flex-1 py-2.5 bg-destructive hover:bg-destructive/90 disabled:bg-muted disabled:text-muted-foreground text-destructive-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
                 >
-                  Fermer le shift
+                  {tr('Fermer le shift')}
                 </button>
               </div>
             </div>
@@ -2567,33 +2568,33 @@ const Sales = () => {
               <div className="w-14 h-14 bg-primary-soft rounded-2xl flex items-center justify-center mx-auto mb-3">
                 <Receipt className="w-7 h-7 text-primary-text" />
               </div>
-              <h3 className="text-lg font-bold text-foreground">Résumé du shift</h3>
+              <h3 className="text-lg font-bold text-foreground">{tr('Résumé du shift')}</h3>
             </div>
             <div className="space-y-2 bg-muted rounded-xl p-4 text-sm">
               <div className="flex justify-between text-muted-foreground">
-                <span>Fond d'ouverture</span>
+                <span>{tr('Fond d\'ouverture')}</span>
                 <span className="font-mono font-medium">{formatPrice(shiftSummary.opening_float)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <span>Ventes totales</span>
+                <span>{tr('Ventes totales')}</span>
                 <span className="font-mono font-medium">{formatPrice(shiftSummary.total_sales || 0)}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <span>Nombre de ventes</span>
+                <span>{tr('Nombre de ventes')}</span>
                 <span className="font-mono font-medium">{shiftSummary.sales_count || 0}</span>
               </div>
               <Separator />
               <div className="flex justify-between text-muted-foreground">
-                <span>Montant attendu</span>
+                <span>{tr('Montant attendu')}</span>
                 <span className="font-mono font-medium">{formatPrice((shiftSummary.opening_float || 0) + (shiftSummary.total_sales || 0))}</span>
               </div>
               <div className="flex justify-between text-muted-foreground">
-                <span>Montant réel</span>
+                <span>{tr('Montant réel')}</span>
                 <span className="font-mono font-medium">{formatPrice(shiftSummary.closing_amount)}</span>
               </div>
               <Separator />
               <div className="flex justify-between font-bold text-base">
-                <span>Écart</span>
+                <span>{tr('Écart')}</span>
                 <span className={`font-mono ${
                   (shiftSummary.closing_amount - (shiftSummary.opening_float || 0) - (shiftSummary.total_sales || 0)) === 0
                     ? 'text-success'
@@ -2607,7 +2608,7 @@ const Sales = () => {
               onClick={() => { setShowShiftSummary(false); setShiftSummary(null); }}
               className="w-full py-2.5 mt-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold transition-all shadow-sm hover:shadow-md"
             >
-              Fermer
+              {tr('Fermer')}
             </button>
           </div>
         </div>
@@ -2636,7 +2637,7 @@ const Sales = () => {
           <div className="bg-primary text-primary-foreground px-3 py-2.5 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Calculator className="w-4 h-4" />
-              <span className="font-semibold text-sm">Calculatrice</span>
+              <span className="font-semibold text-sm">{tr('Calculatrice')}</span>
             </div>
             <button
               onClick={() => { setShowCalculator(false); setKeypadValue(""); }}
@@ -2648,14 +2649,14 @@ const Sales = () => {
 
           {/* Display */}
           <div className="p-3 bg-muted">
-            <div className="bg-foreground text-success px-3 py-2.5 rounded-xl font-mono text-right text-lg min-h-[42px] flex items-center justify-end">
+            <div className="bg-foreground text-success px-3 py-2.5 rounded-xl font-mono text-end text-lg min-h-[42px] flex items-center justify-end">
               {keypadValue || "0"}
             </div>
           </div>
 
           {/* Buttons */}
           <div className="p-3">
-            <div className="grid grid-cols-4 gap-1.5">
+            <div dir="ltr" className="grid grid-cols-4 gap-1.5">
               {['C', '←', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '-', '1', '2', '3', '+', '0', '.', '=', '='].map((btn, index) => (
                 <button
                   key={index}

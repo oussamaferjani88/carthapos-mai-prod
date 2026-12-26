@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useDashboardData } from '../dashboardData';
+import { dateLocale } from '../dates';
 import { cardStyle, truncateStyle } from '../styles';
 import { useNow } from '../useNow';
 import type { GreetingHeaderProps } from '../GreetingHeader';
@@ -14,11 +15,11 @@ const pad = (value: number) => String(value).padStart(2, '0');
  * header.
  */
 export function GreetingCompact({ greeting, showClock, showStatus, statusLabel }: GreetingHeaderProps) {
-  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
+  const { t, i18n } = useTranslation(POS_BUILDER_NAMESPACE);
   const data = useDashboardData();
   const now = useNow(false);
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const date = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const date = now.toLocaleDateString(dateLocale(i18n.language), { weekday: 'long', day: 'numeric', month: 'long' });
   const label = greeting.trim() || t('widgets.greetingHeader.greeting');
   const open = data ? data.register?.status === 'open' : true;
   const status =

@@ -10,6 +10,7 @@
  *     return gives back what was paid for it; `sale_promotions` holds one row per offer used.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { SaleRefusal } = require('./saleRefusal.cjs');
 const { LINE_KINDS, TICKET_KINDS, isRunning } = require('./promotionRules.cjs');
 
@@ -81,38 +82,38 @@ const promotionOf = (row) => ({
 
 /** The owner's offer, checked; a refusal in words when something is missing. */
 function cleanPromotion(raw) {
-  const kind = [...LINE_KINDS, ...TICKET_KINDS].includes(raw?.kind) ? raw.kind : refuse('invalid-kind', 'Choisissez le type de promotion');
+  const kind = [...LINE_KINDS, ...TICKET_KINDS].includes(raw?.kind) ? raw.kind : refuse('invalid-kind', tr('Choisissez le type de promotion'));
   const onTicket = TICKET_KINDS.includes(kind);
-  const name = text(raw.name, 60) || refuse('no-name', 'Donnez un nom à la promotion');
+  const name = text(raw.name, 60) || refuse('no-name', tr('Donnez un nom à la promotion'));
   const percent = ['percent', 'bundle', 'ticket_percent'].includes(kind);
   const value = whole(raw.value, 1, percent ? 100 : MAX_CENTS);
-  if (value === null) refuse('invalid-value', percent ? 'Indiquez un pourcentage entre 1 et 100' : kind === 'lot' ? 'Indiquez le prix du lot' : 'Indiquez le montant de la remise');
+  if (value === null) refuse('invalid-value', percent ? tr('Indiquez un pourcentage entre 1 et 100') : kind === 'lot' ? tr('Indiquez le prix du lot') : tr('Indiquez le montant de la remise'));
   let buy = 0;
   let free = 0;
   if (kind === 'bundle' || kind === 'lot') {
-    buy = whole(raw.buy, 2, 100) ?? refuse('invalid-count', "Indiquez combien d'articles il faut prendre (2 au moins)");
+    buy = whole(raw.buy, 2, 100) ?? refuse('invalid-count', tr('Indiquez combien d\'articles il faut prendre (2 au moins)'));
     if (kind === 'bundle') {
-      free = whole(raw.free, 1, 99) ?? refuse('invalid-count', "Indiquez combien d'articles sont en promotion");
-      if (free >= buy) refuse('invalid-count', "Il faut prendre plus d'articles qu'il n'y en a en promotion");
+      free = whole(raw.free, 1, 99) ?? refuse('invalid-count', tr('Indiquez combien d\'articles sont en promotion'));
+      if (free >= buy) refuse('invalid-count', tr('Il faut prendre plus d\'articles qu\'il n\'y en a en promotion'));
     }
   }
   const scope = onTicket ? 'all' : ['all', 'family', 'product'].includes(raw.scope) ? raw.scope : 'all';
   const targets = scope === 'all' ? [] : [...new Set((Array.isArray(raw.targets) ? raw.targets : []).map((one) => String(one).slice(0, 120)).filter(Boolean))].slice(0, 1000);
-  if (scope !== 'all' && targets.length === 0) refuse('no-target', scope === 'family' ? 'Choisissez au moins une famille' : 'Choisissez au moins un produit');
-  const date = (one) => (one ? (/^\d{4}-\d{2}-\d{2}$/.test(one) && !Number.isNaN(Date.parse(one)) ? one : refuse('invalid-date', 'Date incorrecte')) : null);
-  const time = (one) => (one ? (/^([01]\d|2[0-3]):[0-5]\d$/.test(one) ? one : refuse('invalid-time', 'Heure incorrecte')) : null);
+  if (scope !== 'all' && targets.length === 0) refuse('no-target', scope === 'family' ? tr('Choisissez au moins une famille') : tr('Choisissez au moins un produit'));
+  const date = (one) => (one ? (/^\d{4}-\d{2}-\d{2}$/.test(one) && !Number.isNaN(Date.parse(one)) ? one : refuse('invalid-date', tr('Date incorrecte'))) : null);
+  const time = (one) => (one ? (/^([01]\d|2[0-3]):[0-5]\d$/.test(one) ? one : refuse('invalid-time', tr('Heure incorrecte'))) : null);
   const startsOn = date(raw.startsOn);
   const endsOn = date(raw.endsOn);
-  if (startsOn && endsOn && endsOn < startsOn) refuse('invalid-date', 'La promotion finit avant de commencer');
+  if (startsOn && endsOn && endsOn < startsOn) refuse('invalid-date', tr('La promotion finit avant de commencer'));
   const fromTime = time(raw.fromTime);
   const toTime = time(raw.toTime);
-  if (fromTime && fromTime === toTime) refuse('invalid-time', "L'heure de fin est la même que l'heure de début");
+  if (fromTime && fromTime === toTime) refuse('invalid-time', tr('L\'heure de fin est la même que l\'heure de début'));
   const days = [...new Set((Array.isArray(raw.days) ? raw.days : []).map(Number).filter((day) => day >= 1 && day <= 7 && Number.isInteger(day)))].sort();
   const code = codeOf(raw.code) || null;
   return {
-    name, kind, value, buy, free, scope, targets, minCents: onTicket ? whole(raw.minCents ?? 0, 0, MAX_CENTS) ?? refuse('invalid-value', 'Montant minimum incorrect') : 0,
+    name, kind, value, buy, free, scope, targets, minCents: onTicket ? whole(raw.minCents ?? 0, 0, MAX_CENTS) ?? refuse('invalid-value', tr('Montant minimum incorrect')) : 0,
     startsOn, endsOn, days: days.length === 7 ? [] : days, fromTime, toTime, code,
-    maxUses: code && raw.maxUses ? whole(raw.maxUses, 1, 1000000) ?? refuse('invalid-value', "Nombre d'utilisations incorrect") : null,
+    maxUses: code && raw.maxUses ? whole(raw.maxUses, 1, 1000000) ?? refuse('invalid-value', tr('Nombre d\'utilisations incorrect')) : null,
     active: raw.active !== false,
   };
 }
@@ -121,7 +122,7 @@ async function savePromotion(db, raw) {
   const next = cleanPromotion(raw);
   const id = whole(raw.id, 1, Number.MAX_SAFE_INTEGER);
   if (next.code && (await db.getRow('SELECT id FROM promotions WHERE code = ? AND id <> ?', [next.code, id ?? 0]))) {
-    refuse('code-taken', `Le code « ${next.code} » sert déjà à une autre promotion`);
+    refuse('code-taken', tr('Le code « {code} » sert déjà à une autre promotion', { code: next.code }));
   }
   const values = [next.name, next.kind, next.value, next.buy, next.free, next.scope, JSON.stringify(next.targets), next.minCents, next.startsOn, next.endsOn,
     JSON.stringify(next.days), next.fromTime, next.toTime, next.code, next.maxUses, next.active ? 1 : 0];
@@ -131,7 +132,7 @@ async function savePromotion(db, raw) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, values);
     return { id: result?.lastID ?? result?.id ?? null };
   }
-  if (!(await db.getRow('SELECT id FROM promotions WHERE id = ?', [id]))) refuse('no-promotion', 'Promotion introuvable');
+  if (!(await db.getRow('SELECT id FROM promotions WHERE id = ?', [id]))) refuse('no-promotion', tr('Promotion introuvable'));
   await db.runQuery(
     `UPDATE promotions SET name = ?, kind = ?, value = ?, buy_count = ?, free_count = ?, scope = ?, targets = ?, min_total = ?, starts_on = ?, ends_on = ?,
        days = ?, from_time = ?, to_time = ?, code = ?, max_uses = ?, active = ? WHERE id = ?`, [...values, id]);
@@ -162,17 +163,17 @@ const usesOf = async (get, id) => Number((await get('SELECT COUNT(*) AS n FROM s
 async function readCoupon(db, rawCode, now = new Date()) {
   const code = codeOf(rawCode);
   const row = code ? await db.getRow('SELECT * FROM promotions WHERE code = ? AND active = 1', [code]) : null;
-  if (!row) refuse('no-coupon', `Le code « ${code || '?'} » n'existe pas`);
+  if (!row) refuse('no-coupon', tr('Le code « {v} » n\'existe pas', { v: code || '?' }));
   const promotion = promotionOf(row);
-  if (promotion.endsOn && !isRunning({ endsOn: promotion.endsOn }, now)) refuse('coupon-over', `Le code « ${code} » n'est plus valable`);
-  if (!isRunning(promotion, now)) refuse('coupon-not-now', `Le code « ${code} » n'est pas valable maintenant`);
-  if (promotion.maxUses !== null && (await usesOf((...args) => db.getRow(...args), promotion.id)) >= promotion.maxUses) refuse('coupon-used', `Le code « ${code} » a déjà été utilisé`);
+  if (promotion.endsOn && !isRunning({ endsOn: promotion.endsOn }, now)) refuse('coupon-over', tr('Le code « {code} » n\'est plus valable', { code }));
+  if (!isRunning(promotion, now)) refuse('coupon-not-now', tr('Le code « {code} » n\'est pas valable maintenant', { code }));
+  if (promotion.maxUses !== null && (await usesOf((...args) => db.getRow(...args), promotion.id)) >= promotion.maxUses) refuse('coupon-used', tr('Le code « {code} » a déjà été utilisé', { code }));
   return promotion;
 }
 
 /** Inside the sale's transaction: the last use of a code is given once. */
 async function requireCoupon(get, promotion) {
-  if (promotion.maxUses !== null && (await usesOf(get, promotion.id)) >= promotion.maxUses) refuse('coupon-used', `Vente refusée: le code « ${promotion.code} » a déjà été utilisé`);
+  if (promotion.maxUses !== null && (await usesOf(get, promotion.id)) >= promotion.maxUses) refuse('coupon-used', tr('Vente refusée: le code « {code} » a déjà été utilisé', { code: promotion.code }));
 }
 
 /** Writes what a sale's offers took off, in its transaction. `applied`: [{ id, name, code, cents }]. */

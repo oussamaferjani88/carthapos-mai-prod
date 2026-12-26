@@ -13,6 +13,7 @@
  * translated notice; the guard's refusals (no session, no permission) are thrown.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { requirePermission, sessionAuthor } = require('../security/session.cjs');
 const { setStockLevel } = require('../stock/stockLevel.cjs');
@@ -69,12 +70,12 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
     const author = sessionAuthor(event, 'pos:stock-adjust', change?.user_id);
     const id = idOf(change?.productId);
     const delta = Number(change?.delta);
-    if (!id) return refuse('unknown-product', 'Article introuvable');
-    if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > MAX_QUANTITY) return refuse('invalid-quantity', 'Quantité invalide');
+    if (!id) return refuse('unknown-product', tr('Article introuvable'));
+    if (!Number.isFinite(delta) || delta === 0 || Math.abs(delta) > MAX_QUANTITY) return refuse('invalid-quantity', tr('Quantité invalide'));
     const product = await productRow(id);
-    if (!product) return refuse('unknown-product', 'Article introuvable');
-    if (!fitsUnit(delta, product.unit)) return refuse('invalid-quantity', 'Quantité invalide');
-    if (roundQuantity(product.stock + delta) < 0) return refuse('below-zero', `Stock insuffisant: ${product.name} (${quantityText(product.stock, product.unit)})`);
+    if (!product) return refuse('unknown-product', tr('Article introuvable'));
+    if (!fitsUnit(delta, product.unit)) return refuse('invalid-quantity', tr('Quantité invalide'));
+    if (roundQuantity(product.stock + delta) < 0) return refuse('below-zero', tr('Stock insuffisant: {name} ({stock})', { name: product.name, stock: quantityText(product.stock, product.unit) }));
     await setStockLevel(db, {
       productId: id,
       newStock: product.stock + delta,
@@ -88,10 +89,10 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
   ipcMain.handle('pos:stock-restock', async (event, request) => {
     const author = sessionAuthor(event, 'pos:stock-restock', request?.user_id);
     const id = idOf(request?.productId);
-    if (!id) return refuse('unknown-product', 'Article introuvable');
+    if (!id) return refuse('unknown-product', tr('Article introuvable'));
     const product = await productRow(id);
-    if (!product) return refuse('unknown-product', 'Article introuvable');
-    if (product.threshold <= 0) return refuse('no-threshold', `Aucun seuil d'alerte pour ${product.name}`);
+    if (!product) return refuse('unknown-product', tr('Article introuvable'));
+    if (product.threshold <= 0) return refuse('no-threshold', tr('Aucun seuil d\'alerte pour {name}', { name: product.name }));
     const target = Math.max(product.stock, product.threshold * RESTOCK_MULTIPLIER);
     if (target === product.stock) return { ok: true, product, noChange: true };
     await setStockLevel(db, {
@@ -109,11 +110,11 @@ function registerPosStockHandlers(ipcMain, databaseManager, hasModule = async ()
     const author = sessionAuthor(event, 'pos:stock-set-threshold', change?.user_id);
     const id = idOf(change?.productId);
     const threshold = Number(change?.threshold);
-    if (!id) return refuse('unknown-product', 'Article introuvable');
-    if (!(threshold >= 0) || threshold > MAX_QUANTITY) return refuse('invalid-quantity', 'Seuil invalide');
+    if (!id) return refuse('unknown-product', tr('Article introuvable'));
+    if (!(threshold >= 0) || threshold > MAX_QUANTITY) return refuse('invalid-quantity', tr('Seuil invalide'));
     const product = await productRow(id);
-    if (!product) return refuse('unknown-product', 'Article introuvable');
-    if (!fitsUnit(threshold, product.unit)) return refuse('invalid-quantity', 'Seuil invalide');
+    if (!product) return refuse('unknown-product', tr('Article introuvable'));
+    if (!fitsUnit(threshold, product.unit)) return refuse('invalid-quantity', tr('Seuil invalide'));
     if (product.threshold === threshold) return { ok: true, product, noChange: true };
     await db.runQuery('UPDATE products SET min_stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [threshold, id]);
     await db.runQuery(

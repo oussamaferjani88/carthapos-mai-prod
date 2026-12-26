@@ -13,19 +13,20 @@ import { fromDb } from '../../lib/dbTime';
 import { countSummary, fold, quantityOf, reasonOf } from '../../lib/stockWork';
 import { cn } from '../../lib/utils';
 import { quantityText, roundQuantity } from '../../lib/units';
+import { figures, tr, getLocale } from '@/lib/i18n';
 
 const WHOLE_SHOP = '__all__';
 /** Rows drawn at once: a shop of thousands stays quick to type in. */
 const PAGE = 100;
 
-const when = (stamp) => fromDb(stamp).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-const plural = (count, word) => `${count} ${word}${count > 1 ? 's' : ''}`;
+const when = (stamp) => fromDb(stamp).toLocaleString(getLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const plural = (count) => tr('{length} produit{v}', { length: count, v: count > 1 ? 's' : '' });
 
 /** « 2 manquants, 18.00 DT de moins ». */
 function gapText({ missing, surplus, valueCents }, moneyCents) {
-  if (missing === 0 && surplus === 0) return 'Aucun écart';
-  const parts = [missing > 0 ? plural(missing, 'manquant') : null, surplus > 0 ? `${surplus} en trop` : null].filter(Boolean);
-  if (valueCents !== 0) parts.push(`${moneyCents(Math.abs(valueCents))} ${valueCents < 0 ? 'de moins' : 'de plus'}`);
+  if (missing === 0 && surplus === 0) return tr('Aucun écart');
+  const parts = [missing > 0 ? tr('{missing} manquant{v}', { missing, v: missing > 1 ? 's' : '' }) : null, surplus > 0 ? tr('{surplus} en trop', { surplus }) : null].filter(Boolean);
+  if (valueCents !== 0) parts.push(`${moneyCents(Math.abs(valueCents))} ${valueCents < 0 ? tr('de moins') : tr('de plus')}`);
   return parts.join(', ');
 }
 
@@ -46,7 +47,7 @@ export default function StockCount({ onBack }) {
       setCount(current);
     } catch (error) {
       setCount((now) => now ?? null);
-      toast.error("L'inventaire ne se charge pas", { description: reasonOf(error) });
+      toast.error(tr('L\'inventaire ne se charge pas'), { description: reasonOf(error) });
     }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -57,7 +58,7 @@ export default function StockCount({ onBack }) {
       if (!result.ok) toast.error(result.message);
       await load();
     } catch (error) {
-      toast.error("L'inventaire ne démarre pas", { description: reasonOf(error) });
+      toast.error(tr('L\'inventaire ne démarre pas'), { description: reasonOf(error) });
     }
   };
 
@@ -66,45 +67,45 @@ export default function StockCount({ onBack }) {
 
   return (
     <div className="space-y-4" data-testid="stock-count">
-      <PageHeader title="Compter le stock" subtitle="Comparez ce qu'il y a en rayon avec ce que dit la caisse">
-        <Button variant="outline" className="h-11" onClick={onBack}><ArrowLeft className="mr-1.5 h-4 w-4" /> Stock</Button>
+      <PageHeader title={tr('Compter le stock')} subtitle={tr('Comparez ce qu\'il y a en rayon avec ce que dit la caisse')}>
+        <Button variant="outline" className="h-11" onClick={onBack}><ArrowLeft className="me-1.5 h-4 w-4" />{' '}{tr('Stock')}</Button>
       </PageHeader>
 
       {canUpdate ? (
         <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-5">
           <ClipboardCheck className="h-9 w-9 shrink-0 text-primary-text" />
           <div className="min-w-[240px] flex-1">
-            <p className="text-lg font-semibold">Nouveau comptage</p>
-            <p className="text-sm text-muted-foreground">Le stock ne change qu'à la fin. Vous pouvez vous arrêter et reprendre plus tard, et continuer à vendre pendant ce temps.</p>
+            <p className="text-lg font-semibold">{tr('Nouveau comptage')}</p>
+            <p className="text-sm text-muted-foreground">{tr('Le stock ne change qu\'à la fin. Vous pouvez vous arrêter et reprendre plus tard, et continuer à vendre pendant ce temps.')}</p>
           </div>
           <Select value={family} onValueChange={setFamily}>
-            <SelectTrigger className="w-56 data-[size=default]:h-11" aria-label="Que compter"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-56 data-[size=default]:h-11" aria-label={tr('Que compter')}><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value={WHOLE_SHOP}>Tout le magasin</SelectItem>
+              <SelectItem value={WHOLE_SHOP}>{tr('Tout le magasin')}</SelectItem>
               {families.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button className="h-11 px-6" onClick={start}>Commencer</Button>
+          <Button className="h-11 px-6" onClick={start}>{tr('Commencer')}</Button>
         </div>
-      ) : <p className="rounded-xl border bg-card p-5 text-muted-foreground">{count ? 'Un comptage est en cours.' : 'Vous pouvez consulter les comptages, pas en faire.'}</p>}
+      ) : <p className="rounded-xl border bg-card p-5 text-muted-foreground">{count ? tr('Un comptage est en cours.') : tr('Vous pouvez consulter les comptages, pas en faire.')}</p>}
 
       {history.length > 0 ? (
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Comptages terminés</h2>
+          <h2 className="text-base font-semibold">{tr('Comptages terminés')}</h2>
           <div className="overflow-hidden rounded-xl border bg-card">
             {history.map((done) => (
               <details key={done.id} className="border-b last:border-b-0" data-testid="count-done">
                 <summary className="flex min-h-14 cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 hover:bg-muted/60">
                   <span className="font-semibold tabular-nums">{when(done.closedAt)}</span>
-                  <span className="text-muted-foreground">{done.family || 'Tout le magasin'}, {plural(done.counted, 'produit')}{done.by ? `, par ${done.by}` : ''}</span>
-                  <span className={cn('ml-auto font-semibold', done.missing > 0 ? 'text-destructive' : 'text-success')}>{gapText(done, moneyCents)}</span>
+                  <span className="text-muted-foreground">{done.family || tr('Tout le magasin')}, {plural(done.counted)}{done.by ? tr(', par {by}', { by: done.by }) : ''}</span>
+                  <span className={cn('ms-auto font-semibold', done.missing > 0 ? 'text-destructive' : 'text-success')}>{gapText(done, moneyCents)}</span>
                 </summary>
                 {done.differences.length > 0 ? (
                   <div className="border-t bg-muted/30 px-4 py-2 text-sm">
                     {done.differences.map((line) => (
                       <p key={line.productId} className="flex justify-between gap-4 py-1">
                         <span className="truncate">{line.name}</span>
-                        <span className="shrink-0 tabular-nums text-muted-foreground">{quantityText(line.expected, line.unit)} attendus, {quantityText(line.counted, line.unit)} trouvés</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{tr('{v} attendus, {v2} trouvés', { v: quantityText(line.expected, line.unit), v2: quantityText(line.counted, line.unit) })}</span>
                       </p>
                     ))}
                   </div>
@@ -138,7 +139,7 @@ function OpenCount({ count, onBack, onFinished }) {
         if (!result.ok) { toast.error(result.message, { id: 'count' }); return; }
         setProducts((now) => now.map((product) => (product.id === result.productId ? { ...product, counted: result.counted, expected: result.expected } : product)));
       } catch (error) {
-        toast.error('Quantité non enregistrée', { id: 'count', description: reasonOf(error) });
+        toast.error(tr('Quantité non enregistrée'), { id: 'count', description: reasonOf(error) });
       }
     });
     return queue.current;
@@ -175,7 +176,7 @@ function OpenCount({ count, onBack, onFinished }) {
         setQuery('');
         return;
       }
-      toast.error(`Aucun produit à compter pour « ${code} »`, { id: 'count' });
+      toast.error(tr('Aucun produit à compter pour « {code} »', { code }), { id: 'count' });
     }
   };
   // A product found by name is counted: straight to the next one.
@@ -188,10 +189,10 @@ function OpenCount({ count, onBack, onFinished }) {
     try {
       const result = await window.electronAPI.posCountClose({ zeroMissing });
       if (!result.ok) { toast.error(result.message); return; }
-      toast.success('Inventaire terminé, le stock est à jour', { description: gapText(result, moneyCents) });
+      toast.success(tr('Inventaire terminé, le stock est à jour'), { description: gapText(result, moneyCents) });
       onFinished();
     } catch (error) {
-      toast.error('Le stock n\'a pas été corrigé', { description: reasonOf(error) });
+      toast.error(tr('Le stock n\'a pas été corrigé'), { description: reasonOf(error) });
     } finally {
       setBusy(false);
       setEnding(null);
@@ -203,24 +204,24 @@ function OpenCount({ count, onBack, onFinished }) {
       await window.electronAPI.posCountCancel();
       onFinished();
     } catch (error) {
-      toast.error('Comptage non abandonné', { description: reasonOf(error) });
+      toast.error(tr('Comptage non abandonné'), { description: reasonOf(error) });
     }
   };
 
   return (
     <div className="space-y-4" data-testid="count-open">
-      <PageHeader title={count.family ? `Comptage : ${count.family}` : 'Comptage du magasin'} subtitle={`Commencé le ${when(count.startedAt)}${count.by ? ` par ${count.by}` : ''}. Chaque quantité est enregistrée tout de suite.`}>
-        <Button variant="outline" className="h-11" onClick={onBack}>Continuer plus tard</Button>
-        <Button variant="outline" className="h-11" onClick={() => setEnding('abandon')}>Abandonner</Button>
-        <Button className="h-11" disabled={summary.counted === 0} onClick={() => setEnding('finish')}>Terminer</Button>
+      <PageHeader title={count.family ? tr('Comptage : {family}', { family: count.family }) : tr('Comptage du magasin')} subtitle={tr('Commencé le {v}{v2}. Chaque quantité est enregistrée tout de suite.', { v: when(count.startedAt), v2: count.by ? tr(' par {by}', { by: count.by }) : '' })}>
+        <Button variant="outline" className="h-11" onClick={onBack}>{tr('Continuer plus tard')}</Button>
+        <Button variant="outline" className="h-11" onClick={() => setEnding('abandon')}>{tr('Abandonner')}</Button>
+        <Button className="h-11" disabled={summary.counted === 0} onClick={() => setEnding('finish')}>{tr('Terminer')}</Button>
       </PageHeader>
 
       <StatStrip
         items={[
-          { label: 'Comptés', value: `${summary.counted} / ${products.length}` },
-          { label: 'Manquants', value: summary.missing, tone: 'danger' },
-          { label: 'En trop', value: summary.surplus, tone: 'warning' },
-          { label: 'Écart au prix d\'achat', value: moneyCents(summary.valueCents) },
+          { label: tr('Comptés'), value: `${summary.counted} / ${products.length}` },
+          { label: tr('Manquants'), value: summary.missing, tone: 'danger' },
+          { label: tr('En trop'), value: summary.surplus, tone: 'warning' },
+          { label: tr('Écart au prix d\'achat'), value: moneyCents(summary.valueCents) },
         ]}
       />
 
@@ -228,11 +229,11 @@ function OpenCount({ count, onBack, onFinished }) {
       <PageTabs
         value={show}
         onChange={(id) => { setShow(id); setLimit(PAGE); }}
-        tabs={[{ id: 'all', label: 'Tous', count: products.length }, { id: 'left', label: 'À compter', count: summary.left }, { id: 'gaps', label: 'Écarts', count: summary.gaps }]}
+        tabs={[{ id: 'all', label: tr('Tous'), count: products.length }, { id: 'left', label: tr('À compter'), count: summary.left }, { id: 'gaps', label: tr('Écarts'), count: summary.gaps }]}
       >
         <div className="relative min-w-[260px] flex-1">
-          <ScanLine className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-          <Input ref={search} autoFocus aria-label="Scanner ou chercher" className="h-12 bg-card pl-11 text-base" placeholder="Scanner un article (+1) ou chercher un nom" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(PAGE); }} onKeyDown={onScan} />
+          <ScanLine className="pointer-events-none absolute start-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          <Input ref={search} autoFocus aria-label={tr('Scanner ou chercher')} className="h-12 bg-card ps-11 text-base" placeholder={tr('Scanner un article (+1) ou chercher un nom')} value={query} onChange={(event) => { setQuery(event.target.value); setLimit(PAGE); }} onKeyDown={onScan} />
         </div>
       </PageTabs>
       </div>
@@ -246,35 +247,35 @@ function OpenCount({ count, onBack, onFinished }) {
 
       <div className="overflow-hidden rounded-xl border bg-card">
         <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-2 text-[13px] font-medium text-muted-foreground">
-          <span className="min-w-0 flex-1">Produit</span>
-          <span className="w-24 text-right">Dans la caisse</span>
-          <span className="w-28 text-center">En rayon</span>
-          <span className="w-24 text-right">Écart</span>
+          <span className="min-w-0 flex-1">{tr('Produit')}</span>
+          <span className="w-24 text-end">{tr('Dans la caisse')}</span>
+          <span className="w-28 text-center">{tr('En rayon')}</span>
+          <span className="w-24 text-end">{tr('Écart')}</span>
         </div>
         {shown.slice(0, limit).map((product) => <CountRow key={product.id} product={product} onCount={(quantity) => send({ productId: Number(product.id), quantity })} onNext={needle ? backToSearch : null} />)}
-        {shown.length === 0 ? <p className="px-6 py-12 text-center text-muted-foreground">{show === 'left' && needle === '' ? 'Tout est compté.' : show === 'gaps' && needle === '' ? 'Aucun écart pour le moment.' : 'Aucun produit ne correspond.'}</p> : null}
-        {shown.length > limit ? <button type="button" className="h-12 w-full text-sm font-medium text-primary-text hover:bg-muted" onClick={() => setLimit(limit + PAGE)}>Afficher la suite ({shown.length - limit})</button> : null}
+        {shown.length === 0 ? <p className="px-6 py-12 text-center text-muted-foreground">{show === 'left' && needle === '' ? tr('Tout est compté.') : show === 'gaps' && needle === '' ? tr('Aucun écart pour le moment.') : tr('Aucun produit ne correspond.')}</p> : null}
+        {shown.length > limit ? <button type="button" className="h-12 w-full text-sm font-medium text-primary-text hover:bg-muted" onClick={() => setLimit(limit + PAGE)}>{tr('Afficher la suite ({v})', { v: shown.length - limit })}</button> : null}
       </div>
 
       <Dialog open={ending !== null} onOpenChange={(open) => { if (!open) setEnding(null); }}>
         <DialogContent className="sm:max-w-md" data-testid="count-end">
           <DialogHeader>
-            <DialogTitle>{ending === 'abandon' ? 'Abandonner ce comptage ?' : 'Corriger le stock ?'}</DialogTitle>
+            <DialogTitle>{ending === 'abandon' ? tr('Abandonner ce comptage ?') : tr('Corriger le stock ?')}</DialogTitle>
             <DialogDescription>
-              {ending === 'abandon' ? 'Les quantités saisies seront perdues. Le stock ne change pas.' : `${plural(summary.counted, 'produit')} compté${summary.counted > 1 ? 's' : ''}. ${gapText(summary, moneyCents)}.`}
+              {ending === 'abandon' ? tr('Les quantités saisies seront perdues. Le stock ne change pas.') : tr('{v} compté{v2}. {summary}.', { v: plural(summary.counted), v2: summary.counted > 1 ? 's' : '', summary: gapText(summary, moneyCents) })}
             </DialogDescription>
           </DialogHeader>
           {ending === 'abandon' ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" className="h-12" onClick={() => setEnding(null)}>Garder</Button>
-              <Button variant="destructive" className="h-12" onClick={abandon}>Abandonner</Button>
+              <Button variant="outline" className="h-12" onClick={() => setEnding(null)}>{tr('Garder')}</Button>
+              <Button variant="destructive" className="h-12" onClick={abandon}>{tr('Abandonner')}</Button>
             </div>
           ) : (
             <div className="space-y-2">
-              {summary.left > 0 ? <p className="text-sm">{plural(summary.left, 'produit')} {summary.left > 1 ? "n'ont pas été comptés" : "n'a pas été compté"}.</p> : null}
-              <Button className="h-12 w-full" disabled={busy} onClick={() => finish(false)}>{summary.left > 0 ? 'Corriger seulement ce qui est compté' : 'Corriger le stock'}</Button>
-              {summary.left > 0 ? <Button variant="outline" className="h-12 w-full" disabled={busy} onClick={() => finish(true)}>Corriger et mettre le reste à zéro</Button> : null}
-              <Button variant="ghost" className="h-11 w-full" onClick={() => setEnding(null)}>Continuer à compter</Button>
+              {summary.left > 0 ? <p className="text-sm">{plural(summary.left)} {summary.left > 1 ? tr('n\'ont pas été comptés') : tr('n\'a pas été compté')}.</p> : null}
+              <Button className="h-12 w-full" disabled={busy} onClick={() => finish(false)}>{summary.left > 0 ? tr('Corriger seulement ce qui est compté') : tr('Corriger le stock')}</Button>
+              {summary.left > 0 ? <Button variant="outline" className="h-12 w-full" disabled={busy} onClick={() => finish(true)}>{tr('Corriger et mettre le reste à zéro')}</Button> : null}
+              <Button variant="ghost" className="h-11 w-full" onClick={() => setEnding(null)}>{tr('Continuer à compter')}</Button>
             </div>
           )}
         </DialogContent>
@@ -308,9 +309,9 @@ function CountRow({ product, onCount, onNext }) {
         <p className="truncate font-semibold">{product.name}</p>
         {product.family ? <p className="truncate text-[13px] text-muted-foreground">{product.family}</p> : null}
       </div>
-      <span className="w-24 text-right tabular-nums text-muted-foreground">{quantityText(product.expected, product.unit)}</span>
-      <Input id={`count-${product.id}`} data-count-field="" aria-label={`En rayon : ${product.name}`} inputMode="decimal" className="h-11 w-28 text-center text-base font-semibold" placeholder={product.unit ?? '—'} value={text} onChange={(event) => setText(event.target.value)} onBlur={commit} onKeyDown={onKey} onFocus={(event) => event.target.select()} />
-      <span className={cn('w-24 text-right font-semibold tabular-nums', gap === null || gap === 0 ? 'text-muted-foreground' : gap < 0 ? 'text-destructive' : 'text-warning')}>{gap === null ? '' : gap === 0 ? 'Juste' : gap > 0 ? `+${gap}` : `−${-gap}`}</span>
+      <span className="w-24 text-end tabular-nums text-muted-foreground">{quantityText(product.expected, product.unit)}</span>
+      <Input id={`count-${product.id}`} data-count-field="" aria-label={tr('En rayon : {name}', { name: product.name })} inputMode="decimal" className="h-11 w-28 text-center text-base font-semibold" placeholder={product.unit ?? '—'} value={text} onChange={(event) => setText(event.target.value)} onBlur={commit} onKeyDown={onKey} onFocus={(event) => event.target.select()} />
+      <span className={cn('w-24 text-end font-semibold tabular-nums', gap === null || gap === 0 ? 'text-muted-foreground' : gap < 0 ? 'text-destructive' : 'text-warning')}>{gap === null ? '' : gap === 0 ? tr('Juste') : figures(gap > 0 ? `+${gap}` : `−${-gap}`)}</span>
     </div>
   );
 }

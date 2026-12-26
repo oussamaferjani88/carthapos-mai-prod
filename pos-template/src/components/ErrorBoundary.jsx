@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertCircle, RefreshCw, Home } from 'lucide-react';
+import { tr } from '@/lib/i18n';
 
 export class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -64,15 +65,15 @@ export class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-gradient-to-br from-destructive-soft to-warning-soft flex items-center justify-center p-4">
-          <div className="bg-card rounded-lg shadow-2xl max-w-2xl w-full border-l-4 border-destructive p-6">
+          <div className="bg-card rounded-lg shadow-2xl max-w-2xl w-full border-s-4 border-destructive p-6">
             {/* Header */}
             <div className="flex items-center gap-3 mb-4">
               <div className="p-3 bg-destructive-soft rounded-lg">
                 <AlertCircle className="w-6 h-6 text-destructive" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-destructive">Application Error</h1>
-                <p className="text-sm text-muted-foreground">Something went wrong in the application</p>
+                <h1 className="text-2xl font-bold text-destructive">{tr('Application Error')}</h1>
+                <p className="text-sm text-muted-foreground">{tr('Something went wrong in the application')}</p>
               </div>
             </div>
 
@@ -87,12 +88,12 @@ export class ErrorBoundary extends React.Component {
             {this.state.errorInfo && (
               <details className="mb-4 cursor-pointer">
                 <summary className="font-semibold text-foreground hover:text-foreground py-2">
-                  📋 Technical Details (Click to expand)
+                  {tr('📋 Technical Details (Click to expand)')}
                 </summary>
                 <div className="mt-2 bg-foreground text-background p-4 rounded text-xs overflow-auto max-h-48 font-mono">
-                  <p className="text-destructive mb-2">Stack Trace:</p>
+                  <p className="text-destructive mb-2">{tr('Stack Trace:')}</p>
                   <p className="whitespace-pre-wrap">{this.state.error?.stack}</p>
-                  <p className="text-primary-text mt-4 mb-2">Component Stack:</p>
+                  <p className="text-primary-text mt-4 mb-2">{tr('Component Stack:')}</p>
                   <p className="whitespace-pre-wrap">{this.state.errorInfo.componentStack}</p>
                 </div>
               </details>
@@ -101,9 +102,9 @@ export class ErrorBoundary extends React.Component {
             {/* Error Count */}
             <div className="bg-warning-soft border border-warning/30 rounded-lg p-3 mb-4">
               <p className="text-sm text-warning">
-                <strong>Errors Caught:</strong> {this.state.errorCount}
+                <strong>{tr('Errors Caught:')}</strong> {this.state.errorCount}
                 {this.state.errorCount > 3 && (
-                  <span className="ml-2 text-destructive">⚠️ Multiple errors detected. Please check console.</span>
+                  <span className="ms-2 text-destructive">{tr('⚠️ Multiple errors detected. Please check console.')}</span>
                 )}
               </p>
             </div>
@@ -111,7 +112,7 @@ export class ErrorBoundary extends React.Component {
             {/* Debug Info */}
             <div className="bg-primary-soft border border-primary/30 rounded-lg p-3 mb-4">
               <p className="text-sm text-primary-text">
-                💡 <strong>Debug Tip:</strong> Press <code className="bg-primary-soft px-2 py-1 rounded">Ctrl+Shift+I</code> to open DevTools and check the Console for detailed logs.
+                💡 <strong>{tr('Debug Tip:')}</strong>{' '}{tr('Press')}{' '}<code className="bg-primary-soft px-2 py-1 rounded">Ctrl+Shift+I</code>{' '}{tr('to open DevTools and check the Console for detailed logs.')}
               </p>
             </div>
 
@@ -122,27 +123,27 @@ export class ErrorBoundary extends React.Component {
                 className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition"
               >
                 <RefreshCw className="w-4 h-4" />
-                Try Again
+                {tr('Try Again')}
               </button>
               <button
                 onClick={this.handleHome}
                 className="flex items-center gap-2 px-4 py-2 bg-success text-success-foreground rounded-lg hover:bg-success/90 transition"
               >
                 <Home className="w-4 h-4" />
-                Go Home
+                {tr('Go Home')}
               </button>
               <button
                 onClick={this.handleReload}
                 className="flex items-center gap-2 px-4 py-2 bg-muted-foreground text-white rounded-lg hover:bg-foreground transition"
               >
                 <RefreshCw className="w-4 h-4" />
-                Reload App
+                {tr('Reload App')}
               </button>
             </div>
 
             {/* Footer */}
             <p className="text-xs text-muted-foreground mt-4 text-center">
-              If the problem persists, please check the console logs (Ctrl+Shift+I) and report the error.
+              {tr('If the problem persists, please check the console logs (Ctrl+Shift+I) and report the error.')}
             </p>
           </div>
         </div>

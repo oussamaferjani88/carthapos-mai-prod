@@ -129,8 +129,6 @@ const BrandPanel = ({ formData, setFormData }) => {
           <SelectContent>
             <SelectItem value="fr">Français</SelectItem>
             <SelectItem value="en">English</SelectItem>
-            <SelectItem value="es">Español</SelectItem>
-            <SelectItem value="de">Deutsch</SelectItem>
             <SelectItem value="ar">العربية</SelectItem>
           </SelectContent>
         </Select>

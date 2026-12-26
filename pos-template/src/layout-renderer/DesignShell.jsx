@@ -26,9 +26,12 @@ import { openRefund } from '../lib/refund';
 import { useThemeApplier } from '../hooks/useThemeApplier';
 import { mapThemeForApplier } from '../lib/mapThemeForApplier';
 import { activeIdFor, navigationFor, DESTINATIONS } from './designNavigation';
+import { registerTillLanguages } from './tillLanguages';
 import './pos-ui.css';
+import { tr } from '@/lib/i18n';
 
 registerBuilderI18n();
+registerTillLanguages();
 
 /** The menu folded to its icons, remembered on this till (a locked screen or a restart keeps it). */
 const MENU_CLOSED_KEY = 'pos_menu_closed';
@@ -38,7 +41,13 @@ function useMenuClosed() {
 }
 
 /** The template's own role labels (components/POSHeader.jsx). */
-export const ROLE_LABEL = { superadmin: 'Super admin', admin: 'Administrateur', manager: 'Manager', cashier: 'Caissier' };
+export const ROLE_LABEL = { superadmin: tr('Super admin'), admin: tr('Administrateur'), manager: tr('Manager'), cashier: tr('Caissier') };
+
+/** The footer written by the generator (« Powered by … ») in the till's language; the owner's own text as it is. */
+const poweredBy = (text) => {
+  const name = /^Powered by (.+)$/.exec(text ?? '')?.[1];
+  return name ? tr('Powered by {v}', { v: name }) : text || undefined;
+};
 
 const t = (key) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE });
 
@@ -106,13 +115,13 @@ export default function DesignShell({ config, document: layoutDocument, routeEna
     businessName: theme.businessName || tokens.business?.name || 'POS',
     logo: theme.logo || tokens.business?.logo || undefined,
     primaryColor: tokens.color?.primary,
-    footerText: tokens.business?.footerText || theme.footerText || undefined,
+    footerText: poweredBy(tokens.business?.footerText || theme.footerText),
     user: user ? { name: user.fullName || user.full_name || user.username, role: ROLE_LABEL[user.role] || user.role } : undefined,
     now,
     version: config?.appVersion || undefined,
     online,
     menu: [
-      ...(canRefund && navigation.allowed.includes('sales') ? [{ id: 'refund', label: 'Retour client', onSelect: () => openRefund() }] : []),
+      ...(canRefund && navigation.allowed.includes('sales') ? [{ id: 'refund', label: tr('Retour client'), onSelect: () => openRefund() }] : []),
       { id: 'lock', label: t('chrome.userMenu.lock'), onSelect: () => lock?.() },
       { id: 'switch-user', label: t('chrome.userMenu.switchUser'), onSelect: () => logout() },
       { id: 'logout', label: t('chrome.userMenu.logout'), onSelect: () => logout(), danger: true },

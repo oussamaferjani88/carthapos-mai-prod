@@ -4,24 +4,25 @@
  */
 
 import { fitsUnit } from './units';
+import { tr } from '@/lib/i18n';
 
 const fold = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** In the order they are shown. `module`: only for a shop that has it. */
 export const FIELDS = [
-  { id: 'name', label: 'Nom', required: true, titles: ['nom', 'nom du produit', 'produit', 'article', 'designation', 'libelle', 'name', 'product', 'product name', 'titre', 'title'] },
-  { id: 'price', label: 'Prix de vente', required: true, titles: ['prix', 'prix de vente', 'prix vente', 'prix ttc', 'prix de vente ttc', 'prix vente ttc', 'pv', 'pv ttc', 'pvttc', 'prix unitaire', 'tarif', 'price', 'sale price', 'selling price'] },
-  { id: 'family', label: 'Famille', titles: ['famille', 'categorie', 'rayon', 'type', 'category', 'family', 'groupe'] },
-  { id: 'stock', label: 'Stock', titles: ['stock', 'quantite', 'qte', 'qte en stock', 'quantite en stock', 'stock actuel', 'quantity', 'qty'] },
-  { id: 'barcode', label: 'Code-barres', titles: ['code barres', 'code barre', 'codebarre', 'codebarres', 'cab', 'ean', 'ean13', 'gencod', 'isbn', 'barcode', 'code ean', 'upc'] },
-  { id: 'cost', label: 'Prix d\'achat', titles: ['cout', 'prix achat', 'prix d achat', 'prix d achat ttc', 'prix achat ht', 'prix d achat ht', 'pa', 'pa ht', 'prix de revient', 'cost', 'cost price', 'purchase price'] },
-  { id: 'size', label: 'Taille', module: 'variants', titles: ['taille', 'pointure', 'size'] },
-  { id: 'color', label: 'Couleur', module: 'variants', titles: ['couleur', 'coloris', 'color', 'colour'] },
-  { id: 'minStock', label: 'Stock minimum', titles: ['stock min', 'stock minimum', 'stock mini', 'seuil', 'seuil d alerte', 'stock alerte', 'min stock'] },
-  { id: 'unit', label: 'Unité', titles: ['unite', 'unit'] },
-  { id: 'supplier', label: 'Fournisseur', module: 'suppliers', titles: ['fournisseur', 'supplier', 'vendor'] },
-  { id: 'kitchen', label: 'Cuisine', module: 'kitchen', titles: ['cuisine', 'en cuisine', 'prepare en cuisine', 'kitchen'] },
-  { id: 'description', label: 'Description', titles: ['description', 'details', 'note', 'notes'] },
+  { id: 'name', label: tr('Nom'), required: true, titles: ['nom', 'nom du produit', 'produit', 'article', 'designation', 'libelle', 'name', 'product', 'product name', 'titre', 'title'] },
+  { id: 'price', label: tr('Prix de vente'), required: true, titles: ['prix', 'prix de vente', 'prix vente', 'prix ttc', 'prix de vente ttc', 'prix vente ttc', 'pv', 'pv ttc', 'pvttc', 'prix unitaire', 'tarif', 'price', 'sale price', 'selling price'] },
+  { id: 'family', label: tr('Famille'), titles: ['famille', 'categorie', 'rayon', 'type', 'category', 'family', 'groupe'] },
+  { id: 'stock', label: tr('Stock'), titles: ['stock', 'quantite', 'qte', 'qte en stock', 'quantite en stock', 'stock actuel', 'quantity', 'qty'] },
+  { id: 'barcode', label: tr('Code-barres'), titles: ['code barres', 'code barre', 'codebarre', 'codebarres', 'cab', 'ean', 'ean13', 'gencod', 'isbn', 'barcode', 'code ean', 'upc'] },
+  { id: 'cost', label: tr('Prix d\'achat'), titles: ['cout', 'prix achat', 'prix d achat', 'prix d achat ttc', 'prix achat ht', 'prix d achat ht', 'pa', 'pa ht', 'prix de revient', 'cost', 'cost price', 'purchase price'] },
+  { id: 'size', label: tr('Taille'), module: 'variants', titles: ['taille', 'pointure', 'size'] },
+  { id: 'color', label: tr('Couleur'), module: 'variants', titles: ['couleur', 'coloris', 'color', 'colour'] },
+  { id: 'minStock', label: tr('Stock minimum'), titles: ['stock min', 'stock minimum', 'stock mini', 'seuil', 'seuil d alerte', 'stock alerte', 'min stock'] },
+  { id: 'unit', label: tr('Unité'), titles: ['unite', 'unit'] },
+  { id: 'supplier', label: tr('Fournisseur'), module: 'suppliers', titles: ['fournisseur', 'supplier', 'vendor'] },
+  { id: 'kitchen', label: tr('Cuisine'), module: 'kitchen', titles: ['cuisine', 'en cuisine', 'prepare en cuisine', 'kitchen'] },
+  { id: 'description', label: tr('Description'), titles: ['description', 'details', 'note', 'notes'] },
 ];
 
 export const fieldsFor = (modules = []) => FIELDS.filter((field) => !field.module || modules.includes(field.module));
@@ -80,15 +81,15 @@ export function readCatalogue(rows, titles, columns) {
   return rows.flatMap((row, index) => {
     if (index <= titles || !row.some(Boolean)) return [];
     const numbers = { priceCents: centsFromCell(cell(row, 'price')), costCents: centsFromCell(cell(row, 'cost')), stock: unitsFromCell(cell(row, 'stock')), minStock: unitsFromCell(cell(row, 'minStock')) };
-    const wrong = [['priceCents', 'price', 'Prix'], ['costCents', 'cost', 'Prix d\'achat'], ['stock', 'stock', 'Stock'], ['minStock', 'minStock', 'Stock minimum']].find(([key]) => numbers[key] === undefined);
+    const wrong = [['priceCents', 'price', tr('Prix')], ['costCents', 'cost', tr('Prix d\'achat')], ['stock', 'stock', tr('Stock')], ['minStock', 'minStock', tr('Stock minimum')]].find(([key]) => numbers[key] === undefined);
     const barcode = codeFromCell(cell(row, 'barcode'));
     return [{
       line: index + 1,
       ...Object.fromEntries(['name', 'family', 'supplier', 'unit', 'description', 'size', 'color', 'kitchen'].map((field) => [field, cell(row, field)])),
       ...numbers,
       barcode: barcode ?? '',
-      ...(barcode === undefined ? { problem: `Code-barres abîmé par Excel : « ${cell(row, 'barcode')} ». Mettez la colonne au format Texte.` } : {}),
-      ...(wrong ? { problem: `${wrong[2]} illisible : « ${cell(row, wrong[1]).slice(0, 30)} »` } : {}),
+      ...(barcode === undefined ? { problem: tr('Code-barres abîmé par Excel : « {row} ». Mettez la colonne au format Texte.', { row: cell(row, 'barcode') }) } : {}),
+      ...(wrong ? { problem: tr('{v} illisible : « {v2} »', { v: wrong[2], v2: cell(row, wrong[1]).slice(0, 30) }) } : {}),
     }];
   });
 }

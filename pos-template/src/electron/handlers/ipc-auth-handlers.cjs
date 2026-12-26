@@ -16,6 +16,7 @@
  *   update-admin-password, update-security-settings.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
 const sessions = require('../security/session.cjs');
@@ -69,10 +70,10 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
     let target = null;
     if (targetId !== undefined && targetId !== null) {
       target = await dbManager.getRow('SELECT id, role, is_active FROM users WHERE id = ?', [targetId]);
-      if (!target) throw new Error('Utilisateur non trouvé');
+      if (!target) throw new Error(tr('Utilisateur non trouvé'));
     }
     const refusal = checkUserAction({ actor, target, action, changes });
-    if (refusal) throw new Error(`Accès refusé: ${refusal}`);
+    if (refusal) throw new Error(tr('Accès refusé: {refusal}', { refusal }));
   }
 
   function getCurrentUserId(event) {
@@ -91,7 +92,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   // the superadmin role is reserved to the super admin itself.
   function requireSuperAdmin(event) {
     if (Number(getCurrentUserId(event)) !== 1) {
-      throw new Error('Accès refusé: réservé au super administrateur');
+      throw new Error(tr('Accès refusé: réservé au super administrateur'));
     }
   }
 
@@ -103,7 +104,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   function requireAdmin(event) {
     const role = getCurrentUserRole(event);
     if (!role || (role !== 'admin' && role !== 'superadmin' && role !== 'manager')) {
-      throw new Error('Accès refusé: droits administrateur requis');
+      throw new Error(tr('Accès refusé: droits administrateur requis'));
     }
   }
 
@@ -112,7 +113,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   function requireAdminRole(event) {
     const role = getCurrentUserRole(event);
     if (!isAdminRole(role)) {
-      throw new Error('Accès refusé: réservé au rôle administrateur');
+      throw new Error(tr('Accès refusé: réservé au rôle administrateur'));
     }
   }
 
@@ -122,11 +123,11 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
   async function requireUserManagement(event, action) {
     const currentUserId = getCurrentUserId(event);
     const role = getCurrentUserRole(event);
-    if (!currentUserId) throw new Error('Non authentifié');
+    if (!currentUserId) throw new Error(tr('Non authentifié'));
     if (isAdminRole(role)) return;
     await ensureManagers();
     const granted = await authManager.checkUserPermission(currentUserId, 'user-management', action);
-    if (!granted) throw new Error('Accès refusé: permission « gestion des utilisateurs » requise');
+    if (!granted) throw new Error(tr('Accès refusé: permission « gestion des utilisateurs » requise'));
   }
 
   async function targetRole(userId) {
@@ -222,7 +223,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
       const userId = getCurrentUserId(event);
       const role = getCurrentUserRole(event);
       if (userId && !isAdminRole(role)) {
-        throw new Error('Accès refusé: seuls les administrateurs peuvent modifier le mot de passe admin');
+        throw new Error(tr('Accès refusé: seuls les administrateurs peuvent modifier le mot de passe admin'));
       }
       if (!userId && !(await authManager.needsFirstTimeSetup()) && !(await authManager.needsAdminPasswordReset())) {
         throw new Error(sessions.NOT_SIGNED_IN);
@@ -241,7 +242,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
       // 'already exists' and falls back to update-admin-password): otherwise admins are
       // created through add-user, which checks the caller.
       if (!(await authManager.needsFirstTimeSetup()) && !(await authManager.needsAdminPasswordReset())) {
-        throw new Error('Accès refusé: la configuration initiale est déjà faite');
+        throw new Error(tr('Accès refusé: la configuration initiale est déjà faite'));
       }
       const user = await authManager.createAdminUser(userData);
       const sessionToken = await openSession(event, user.id);
@@ -518,7 +519,7 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
     const session = sessions.requireSession(event);
     if (Number(userId) === Number(session.userId) || isAdminRole(session.role) || can(session, 'user-management', 'read')) return;
     console.warn(`[SECURITY] ${channel}: user ${session.userId} asked about user ${userId}`);
-    throw new Error('Accès refusé: vous ne pouvez consulter que vos propres permissions');
+    throw new Error(tr('Accès refusé: vous ne pouvez consulter que vos propres permissions'));
   }
 
   ipcMainInstance.handle('get-user-modules', async (event, userId) => {
@@ -542,17 +543,17 @@ function registerAuthHandlers(ipcMainInstance, externalAuthManager, externalData
       // - manager / cashier: nobody.
       const currentUserId = getCurrentUserId(event);
       const role = getCurrentUserRole(event);
-      if (!currentUserId) throw new Error('Non authentifié');
+      if (!currentUserId) throw new Error(tr('Non authentifié'));
       if (Number(userId) === Number(currentUserId)) {
-        throw new Error('Impossible de modifier ses propres permissions');
+        throw new Error(tr('Impossible de modifier ses propres permissions'));
       }
       if (Number(currentUserId) !== 1) {
         if (!isAdminRole(role)) {
-          throw new Error('Accès refusé: réservé au rôle administrateur');
+          throw new Error(tr('Accès refusé: réservé au rôle administrateur'));
         }
         const target = await targetRole(userId);
         if (isAdminRole(target)) {
-          throw new Error('Accès refusé: un administrateur ne peut modifier les permissions que des managers et caissiers');
+          throw new Error(tr('Accès refusé: un administrateur ne peut modifier les permissions que des managers et caissiers'));
         }
       }
       const grantedBy = currentUserId;

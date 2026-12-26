@@ -105,7 +105,7 @@ export function ProductGridComptoir({
             aria-label={`${tile.name}${showPrices ? `, ${tile.priceLabel}` : ''}${tile.inCart ? `, ${t('widgets.variants.inTicket', { count: tile.inCart })}` : ''}`}
             onClick={tile.onSelect}
             disabled={!tile.inStock}
-            className="flex min-w-0 flex-col justify-between text-left transition-transform active:scale-[0.97]"
+            className="flex min-w-0 flex-col justify-between text-start transition-transform active:scale-[0.97]"
             style={{
               gap: 10,
               padding: 12,

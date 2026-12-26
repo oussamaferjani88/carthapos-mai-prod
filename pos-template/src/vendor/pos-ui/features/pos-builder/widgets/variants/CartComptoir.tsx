@@ -9,7 +9,7 @@ import { useSales } from '../salesData';
 import { useShopFeatures } from '../shopFeatures';
 import { useSampleShop } from '../tradeSamples';
 import { DEMO_TABLE } from '../../demo/demoData';
-import { formatCents, withCurrency } from '../../demo/money';
+import { figures, formatCents, withCurrency } from '../../demo/money';
 import { articlesOf, lineCents, perUnit, quantityText } from '../../demo/quantity';
 import { MOCK_CART_TAX, MOCK_CART_TOTAL } from '../mockData';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
@@ -72,7 +72,7 @@ export function CartComptoir({ currency, currencyPosition, options = TICKET_DEFA
         detail: line.detail,
         quantity: line.quantity,
         measure: line.unit,
-        unit: `${money(line.unitPriceCents)}${perUnit(line.unit)}`,
+        unit: figures(`${money(line.unitPriceCents)}${perUnit(line.unit)}`),
         amount: money(lineCents(line)),
       }))
     : samples.cart.map((line) => ({

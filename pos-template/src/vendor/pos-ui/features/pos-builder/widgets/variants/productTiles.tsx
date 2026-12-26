@@ -37,7 +37,7 @@ export function TileButton({
       aria-label={spoken.join(', ')}
       onClick={tile.onSelect}
       aria-disabled={tile.inStock ? undefined : true}
-      className={`min-w-0 text-left transition-transform active:scale-[0.97] ${className}`}
+      className={`min-w-0 text-start transition-transform active:scale-[0.97] ${className}`}
       style={{ fontFamily: 'inherit', color: 'var(--pb-text)', border: 'none', cursor: tile.onSelect ? 'pointer' : 'default', ...style }}
     >
       {children}

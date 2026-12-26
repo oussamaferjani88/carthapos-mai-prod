@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { useDashboardData } from './dashboardData';
+import { dateLocale } from './dates';
 import { cardStyle, mutedTextStyle, truncateStyle } from './styles';
 import { useNow } from './useNow';
 
@@ -41,11 +42,11 @@ const DATE_FORMAT: Intl.DateTimeFormatOptions = {
 const pad = (value: number) => String(value).padStart(2, '0');
 
 export function GreetingHeader({ greeting, showClock, showStatus, statusLabel }: GreetingHeaderProps) {
-  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
+  const { t, i18n } = useTranslation(POS_BUILDER_NAMESPACE);
   const data = useDashboardData();
   const now = useNow(showClock);
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  const longDate = now.toLocaleDateString('fr-FR', DATE_FORMAT);
+  const longDate = now.toLocaleDateString(dateLocale(i18n.language), DATE_FORMAT);
   const label = greeting.trim() || t('widgets.greetingHeader.greeting');
   // With a data provider (the demo, or the POS) the pill is the live till status;
   // with none it is the authored label, or the open default.

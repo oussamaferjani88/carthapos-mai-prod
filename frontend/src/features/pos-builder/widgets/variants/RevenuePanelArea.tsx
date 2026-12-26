@@ -98,7 +98,8 @@ export function RevenuePanelArea({ title, subtitle, defaultPeriod, showGrid, int
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1" style={{ gap: 8 }}>
+      {/* Time runs left to right on a chart, in Arabic too. */}
+      <div dir="ltr" className="flex min-h-0 flex-1" style={{ gap: 8 }}>
         <div className="flex shrink-0 flex-col justify-between tabular-nums" aria-hidden style={mutedTextStyle({ fontSize: 10, padding: '2px 0 18px' })}>
           <span>{Math.round(max)}</span>
           <span>{Math.round(max / 2)}</span>

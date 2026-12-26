@@ -2,6 +2,7 @@ import { Shield } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../../../i18n/register';
+import { dateLocale } from '../../../widgets/dates';
 
 import { CHROME_FOOTER_HEIGHT } from '../frameSize';
 
@@ -37,8 +38,8 @@ export function PosFooter({
   online = true,
   now,
 }: PosFooterProps) {
-  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
-  const time = (now ?? new Date()).toLocaleTimeString('fr-FR', {
+  const { t, i18n } = useTranslation(POS_BUILDER_NAMESPACE);
+  const time = (now ?? new Date()).toLocaleTimeString(dateLocale(i18n.language), {
     hour: '2-digit',
     minute: '2-digit',
   });

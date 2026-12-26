@@ -3,6 +3,7 @@
  * Handles user authentication, permissions, and audit logging
  */
 
+const { tr } = require('./i18n/index.cjs');
 const bcrypt = require('bcryptjs');
 const SALT_ROUNDS = 10;
 
@@ -288,16 +289,16 @@ class ElectronAuthManager {
     const settings = await this.getSecuritySettings();
     const errors = [];
     if (!password || password.length < (settings.password_min_length || 6)) {
-      errors.push(`Le mot de passe doit contenir au moins ${settings.password_min_length || 6} caractères`);
+      errors.push(tr('Le mot de passe doit contenir au moins {v} caractères', { v: settings.password_min_length || 6 }));
     }
     if (settings.password_require_uppercase && !/[A-Z]/.test(password)) {
-      errors.push('Le mot de passe doit contenir au moins une majuscule');
+      errors.push(tr('Le mot de passe doit contenir au moins une majuscule'));
     }
     if (settings.password_require_numbers && !/[0-9]/.test(password)) {
-      errors.push('Le mot de passe doit contenir au moins un chiffre');
+      errors.push(tr('Le mot de passe doit contenir au moins un chiffre'));
     }
     if (settings.password_require_special && !/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
-      errors.push('Le mot de passe doit contenir au moins un caractère spécial');
+      errors.push(tr('Le mot de passe doit contenir au moins un caractère spécial'));
     }
     return { valid: errors.length === 0, errors };
   }
@@ -312,23 +313,23 @@ class ElectronAuthManager {
     const errors = [];
     if (!isEdit) {
       if (!userData.username || userData.username.trim().length < 2) {
-        errors.push("Le nom d'utilisateur doit contenir au moins 2 caractères");
+        errors.push(tr('Le nom d\'utilisateur doit contenir au moins 2 caractères'));
       }
       if (userData.username && /[^a-zA-Z0-9._\-]/.test(userData.username)) {
-        errors.push("Le nom d'utilisateur ne peut contenir que des lettres, chiffres, points, tirets");
+        errors.push(tr('Le nom d\'utilisateur ne peut contenir que des lettres, chiffres, points, tirets'));
       }
       if (!userData.password || userData.password.length < 6) {
-        errors.push('Le mot de passe doit contenir au moins 6 caractères');
+        errors.push(tr('Le mot de passe doit contenir au moins 6 caractères'));
       }
     }
     if (userData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userData.email)) {
-      errors.push("Format d'email invalide");
+      errors.push(tr('Format d\'email invalide'));
     }
     if (userData.phone && !/^[\d\s\+\-\(\)]{6,}$/.test(userData.phone)) {
-      errors.push("Format de téléphone invalide");
+      errors.push(tr('Format de téléphone invalide'));
     }
     if (userData.role && !['admin', 'superadmin', 'cashier', 'manager', 'server'].includes(userData.role)) {
-      errors.push('Rôle invalide');
+      errors.push(tr('Rôle invalide'));
     }
     return { valid: errors.length === 0, errors };
   }
@@ -353,7 +354,7 @@ class ElectronAuthManager {
       const user = await this.db.getRow('SELECT * FROM users WHERE username = ?', [username]);
 
       // Generic error — never reveal whether username exists or password is wrong
-      const AUTH_ERROR = 'Échec de l\'authentification. Vérifiez vos identifiants.';
+      const AUTH_ERROR = tr('Échec de l\'authentification. Vérifiez vos identifiants.');
 
       if (!user) {
         // Still run bcrypt to prevent timing attacks
@@ -362,7 +363,7 @@ class ElectronAuthManager {
       }
 
       if (!user.is_active) {
-        throw new Error('Compte désactivé. Contactez un administrateur.');
+        throw new Error(tr('Compte désactivé. Contactez un administrateur.'));
       }
 
       const settings = await this.getSecuritySettings();
@@ -374,7 +375,7 @@ class ElectronAuthManager {
         const lockExpiry = new Date(user.locked_until);
         if (lockExpiry > new Date()) {
           const remaining = Math.ceil((lockExpiry - new Date()) / 60000);
-          throw new Error(`Compte verrouillé. Réessayez dans ${remaining} minute(s).`);
+          throw new Error(tr('Compte verrouillé. Réessayez dans {remaining} minute(s).', { remaining }));
         }
         // Lock expired, reset (atomic)
         await this.db.runQuery('UPDATE users SET login_attempts = 0, locked_until = NULL WHERE id = ?', [user.id]);
@@ -392,7 +393,7 @@ class ElectronAuthManager {
             [newAttempts, lockUntil, user.id]
           );
           await this.logAuditEvent({ user_id: user.id, user_name: username, action_type: 'ACCOUNT_LOCKED', entity_type: 'user', entity_id: user.id, notes: `Compte verrouillé après ${newAttempts} tentatives échouées` });
-          throw new Error(`Compte verrouillé après ${maxAttempts} tentatives. Réessayez dans ${lockoutMinutes} minutes.`);
+          throw new Error(tr('Compte verrouillé après {maxAttempts} tentatives. Réessayez dans {lockoutMinutes} minutes.', { maxAttempts, lockoutMinutes }));
         }
         await this.db.runQuery('UPDATE users SET login_attempts = ? WHERE id = ?', [newAttempts, user.id]);
         await this.logAuditEvent({ user_id: user.id, user_name: username, action_type: 'LOGIN_FAILED', entity_type: 'user', entity_id: user.id, notes: `Tentative de connexion échouée (${newAttempts}/${maxAttempts})` });
@@ -441,10 +442,10 @@ class ElectronAuthManager {
   async changePassword(userId, oldPassword, newPassword) {
     try {
       const user = await this.db.getRow('SELECT * FROM users WHERE id = ?', [userId]);
-      if (!user) throw new Error('Utilisateur non trouvé');
+      if (!user) throw new Error(tr('Utilisateur non trouvé'));
 
       const isValid = await bcrypt.compare(oldPassword, user.password_hash);
-      if (!isValid) throw new Error('Mot de passe actuel incorrect');
+      if (!isValid) throw new Error(tr('Mot de passe actuel incorrect'));
 
       const pwValidation = await this.validatePassword(newPassword);
       if (!pwValidation.valid) throw new Error(pwValidation.errors[0]);
@@ -469,7 +470,7 @@ class ElectronAuthManager {
   async adminResetPassword(userId, newPassword) {
     try {
       const user = await this.db.getRow('SELECT * FROM users WHERE id = ?', [userId]);
-      if (!user) throw new Error('Utilisateur non trouvé');
+      if (!user) throw new Error(tr('Utilisateur non trouvé'));
 
       const pwValidation = await this.validatePassword(newPassword);
       if (!pwValidation.valid) throw new Error(pwValidation.errors[0]);
@@ -596,7 +597,7 @@ class ElectronAuthManager {
     try {
       // The super administrator's permissions are fixed and cannot be revoked
       if (this.isSuperAdmin(userId)) {
-        throw new Error("Impossible de modifier les permissions du compte de super administrateur");
+        throw new Error(tr('Impossible de modifier les permissions du compte de super administrateur'));
       }
 
       // Delete existing permissions
@@ -859,18 +860,18 @@ class ElectronAuthManager {
 
       // Check username uniqueness
       const existingUsername = await this.db.getRow('SELECT id FROM users WHERE username = ?', [userData.username]);
-      if (existingUsername) throw new Error("Ce nom d'utilisateur existe déjà");
+      if (existingUsername) throw new Error(tr('Ce nom d\'utilisateur existe déjà'));
 
       // Check email uniqueness
       if (userData.email) {
         const existingEmail = await this.db.getRow('SELECT id FROM users WHERE email = ?', [userData.email]);
-        if (existingEmail) throw new Error("Cet email est déjà utilisé");
+        if (existingEmail) throw new Error(tr('Cet email est déjà utilisé'));
       }
 
       // Check badge_id uniqueness
       if (userData.badge_id) {
         const existingBadge = await this.db.getRow('SELECT id FROM users WHERE badge_id = ?', [userData.badge_id]);
-        if (existingBadge) throw new Error("Ce numéro de badge est déjà utilisé");
+        if (existingBadge) throw new Error(tr('Ce numéro de badge est déjà utilisé'));
       }
 
       // Get creator username for audit
@@ -907,7 +908,7 @@ class ElectronAuthManager {
   async updateUser(userId, userData, updatedBy) {
     try {
       const oldUser = await this.db.getRow('SELECT * FROM users WHERE id = ?', [userId]);
-      if (!oldUser) throw new Error('Utilisateur non trouvé');
+      if (!oldUser) throw new Error(tr('Utilisateur non trouvé'));
 
       // Input validation (skip username/password for edits)
       const validation = this.validateUserInput(userData, true);
@@ -917,30 +918,30 @@ class ElectronAuthManager {
       // changed by anyone. Only profile details and the password may be updated.
       if (this.isSuperAdmin(userId)) {
         const protectedFields = [];
-        if (userData.role !== undefined && userData.role !== oldUser.role) protectedFields.push('le rôle');
-        if (userData.is_active !== undefined && !!userData.is_active !== !!oldUser.is_active) protectedFields.push('le statut');
-        if (userData.is_server !== undefined && !!userData.is_server !== !!oldUser.is_server) protectedFields.push('le statut serveur');
+        if (userData.role !== undefined && userData.role !== oldUser.role) protectedFields.push(tr('le rôle'));
+        if (userData.is_active !== undefined && !!userData.is_active !== !!oldUser.is_active) protectedFields.push(tr('le statut'));
+        if (userData.is_server !== undefined && !!userData.is_server !== !!oldUser.is_server) protectedFields.push(tr('le statut serveur'));
         if (protectedFields.length > 0) {
-          throw new Error(`Impossible de modifier ${protectedFields.join(', ')} du compte de super administrateur`);
+          throw new Error(tr('Impossible de modifier {v} du compte de super administrateur', { v: protectedFields.join(', ') }));
         }
       }
 
       // Prevent deactivating last admin
       if (userData.is_active === false && this.isAdminRole(oldUser.role)) {
         const adminCount = await this.countActiveAdmins();
-        if (adminCount <= 1) throw new Error("Impossible de désactiver le dernier administrateur");
+        if (adminCount <= 1) throw new Error(tr('Impossible de désactiver le dernier administrateur'));
       }
 
       // Check email uniqueness (excluding self)
       if (userData.email && userData.email !== oldUser.email) {
         const existingEmail = await this.db.getRow('SELECT id FROM users WHERE email = ? AND id != ?', [userData.email, userId]);
-        if (existingEmail) throw new Error("Cet email est déjà utilisé");
+        if (existingEmail) throw new Error(tr('Cet email est déjà utilisé'));
       }
 
       // Check badge_id uniqueness (excluding self)
       if (userData.badge_id && userData.badge_id !== oldUser.badge_id) {
         const existingBadge = await this.db.getRow('SELECT id FROM users WHERE badge_id = ? AND id != ?', [userData.badge_id, userId]);
-        if (existingBadge) throw new Error("Ce numéro de badge est déjà utilisé");
+        if (existingBadge) throw new Error(tr('Ce numéro de badge est déjà utilisé'));
       }
 
       const creator = await this.db.getRow('SELECT username FROM users WHERE id = ?', [updatedBy]);
@@ -997,21 +998,21 @@ class ElectronAuthManager {
   async deleteUser(userId, deletedBy) {
     try {
       const user = await this.db.getRow('SELECT * FROM users WHERE id = ?', [userId]);
-      if (!user) throw new Error('Utilisateur non trouvé');
+      if (!user) throw new Error(tr('Utilisateur non trouvé'));
 
       // The super administrator can never be deleted or deactivated
       if (this.isSuperAdmin(userId)) {
-        throw new Error("Impossible de supprimer le compte de super administrateur");
+        throw new Error(tr('Impossible de supprimer le compte de super administrateur'));
       }
 
       // Prevent deleting last admin
       if (this.isAdminRole(user.role)) {
         const adminCount = await this.countActiveAdmins();
-        if (adminCount <= 1) throw new Error("Impossible de supprimer le dernier administrateur");
+        if (adminCount <= 1) throw new Error(tr('Impossible de supprimer le dernier administrateur'));
       }
 
       // Prevent self-deletion
-      if (userId === deletedBy) throw new Error("Vous ne pouvez pas supprimer votre propre compte");
+      if (userId === deletedBy) throw new Error(tr('Vous ne pouvez pas supprimer votre propre compte'));
 
       const deleter = await this.db.getRow('SELECT username FROM users WHERE id = ?', [deletedBy]);
       const deleterName = deleter ? deleter.username : 'system';
@@ -1106,7 +1107,7 @@ class ElectronAuthManager {
   async authenticateByPin(userId, pin) {
     try {
       const user = await this.db.getRow('SELECT * FROM users WHERE id = ? AND is_active = 1', [userId]);
-      const AUTH_ERROR = 'Échec de l\'authentification. PIN incorrect.';
+      const AUTH_ERROR = tr('Échec de l\'authentification. PIN incorrect.');
 
       if (!user) {
         await bcrypt.hash('dummy', SALT_ROUNDS);
@@ -1114,11 +1115,11 @@ class ElectronAuthManager {
       }
 
       if (!user.is_active) {
-        throw new Error('Compte désactivé. Contactez un administrateur.');
+        throw new Error(tr('Compte désactivé. Contactez un administrateur.'));
       }
 
       if (!user.pin_hash || !user.use_pin) {
-        throw new Error('PIN non configuré pour cet utilisateur.');
+        throw new Error(tr('PIN non configuré pour cet utilisateur.'));
       }
 
       // Check lockout
@@ -1130,7 +1131,7 @@ class ElectronAuthManager {
         const lockExpiry = new Date(user.locked_until);
         if (lockExpiry > new Date()) {
           const remaining = Math.ceil((lockExpiry - new Date()) / 60000);
-          throw new Error(`Compte verrouillé. Réessayez dans ${remaining} minute(s).`);
+          throw new Error(tr('Compte verrouillé. Réessayez dans {remaining} minute(s).', { remaining }));
         }
         await this.db.runQuery('UPDATE users SET login_attempts = 0, locked_until = NULL WHERE id = ?', [user.id]);
         user.login_attempts = 0;
@@ -1143,7 +1144,7 @@ class ElectronAuthManager {
           const lockUntil = new Date(Date.now() + lockoutMinutes * 60000).toISOString();
           await this.db.runQuery('UPDATE users SET login_attempts = ?, locked_until = ? WHERE id = ?', [newAttempts, lockUntil, user.id]);
           await this.logAuditEvent({ user_id: user.id, user_name: user.username, action_type: 'ACCOUNT_LOCKED', entity_type: 'user', entity_id: user.id, notes: `Compte verrouillé après ${newAttempts} tentatives PIN échouées` });
-          throw new Error(`Compte verrouillé après ${maxAttempts} tentatives. Réessayez dans ${lockoutMinutes} minutes.`);
+          throw new Error(tr('Compte verrouillé après {maxAttempts} tentatives. Réessayez dans {lockoutMinutes} minutes.', { maxAttempts, lockoutMinutes }));
         }
         await this.db.runQuery('UPDATE users SET login_attempts = ? WHERE id = ?', [newAttempts, user.id]);
         await this.logAuditEvent({ user_id: user.id, user_name: user.username, action_type: 'LOGIN_FAILED', entity_type: 'user', entity_id: user.id, notes: `Tentative PIN échouée (${newAttempts}/${maxAttempts})` });
@@ -1221,7 +1222,7 @@ class ElectronAuthManager {
   async setUserPin(userId, pin, usePin = true) {
     try {
       const user = await this.db.getRow('SELECT id FROM users WHERE id = ?', [userId]);
-      if (!user) throw new Error('Utilisateur non trouvé');
+      if (!user) throw new Error(tr('Utilisateur non trouvé'));
 
       let pinHash = null;
       if (pin && usePin) {
@@ -1256,28 +1257,28 @@ class ElectronAuthManager {
     const settings = await this.getSecuritySettings();
     const errors = [];
     const checks = {
-      minLength: { label: `${settings.password_min_length || 6} caractères minimum`, passed: false },
-      uppercase: { label: 'Majuscule', passed: false },
-      lowercase: { label: 'Minuscule', passed: false },
-      numbers: { label: 'Chiffre', passed: false },
-      special: { label: 'Caractère spécial', passed: false },
+      minLength: { label: tr('{count} caractères minimum', { count: settings.password_min_length || 6 }), passed: false },
+      uppercase: { label: tr('Majuscule'), passed: false },
+      lowercase: { label: tr('Minuscule'), passed: false },
+      numbers: { label: tr('Chiffre'), passed: false },
+      special: { label: tr('Caractère spécial'), passed: false },
     };
 
     const minLen = settings.password_min_length || 6;
     checks.minLength.passed = password && password.length >= minLen;
-    if (!checks.minLength.passed) errors.push(`Minimum ${minLen} caractères`);
+    if (!checks.minLength.passed) errors.push(tr('Minimum {minLen} caractères', { minLen }));
 
     checks.uppercase.passed = /[A-Z]/.test(password);
-    if (settings.password_require_uppercase && !checks.uppercase.passed) errors.push('Majuscule requise');
+    if (settings.password_require_uppercase && !checks.uppercase.passed) errors.push(tr('Majuscule requise'));
 
     checks.lowercase.passed = /[a-z]/.test(password);
-    if (!checks.lowercase.passed) errors.push('Minuscule requise');
+    if (!checks.lowercase.passed) errors.push(tr('Minuscule requise'));
 
     checks.numbers.passed = /[0-9]/.test(password);
-    if (settings.password_require_numbers && !checks.numbers.passed) errors.push('Chiffre requis');
+    if (settings.password_require_numbers && !checks.numbers.passed) errors.push(tr('Chiffre requis'));
 
     checks.special.passed = /[!@#$%^&*(),.?":{}|<>]/.test(password);
-    if (settings.password_require_special && !checks.special.passed) errors.push('Caractère spécial requis');
+    if (settings.password_require_special && !checks.special.passed) errors.push(tr('Caractère spécial requis'));
 
     return { valid: errors.length === 0, errors, checks };
   }

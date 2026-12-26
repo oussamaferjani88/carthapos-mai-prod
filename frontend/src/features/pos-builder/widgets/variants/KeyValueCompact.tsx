@@ -6,6 +6,7 @@ import { KEY_VALUE_SOURCE_VARIANT, keyValueRowsFor, liveTillLabelKey } from '../
 import { iconFor } from '../icons';
 import { MOCK_KEY_VALUE_CARDS, type MockValueTone } from '../mockData';
 import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
+import { summaryLabel } from '../summaryLabel';
 import type { KeyValueCardProps } from '../KeyValueCard';
 
 const TONE_VARS: Readonly<Record<MockValueTone, string>> = {
@@ -27,7 +28,7 @@ export function KeyValueCompact({ title, variant, statusLabel, source = '' }: Ke
   const data = useDashboardData();
   const card = MOCK_KEY_VALUE_CARDS[source !== '' ? KEY_VALUE_SOURCE_VARIANT[source] : variant];
   const rows = keyValueRowsFor(source, card.rows, data);
-  const heading = title.trim() || card.title;
+  const heading = summaryLabel(title.trim() || card.title, t);
   const showStatus = variant === 'status' || statusLabel.trim() !== '';
 
   return (
@@ -65,7 +66,7 @@ export function KeyValueCompact({ title, variant, statusLabel, source = '' }: Ke
                 <span aria-hidden style={{ width: 6, height: 6, borderRadius: 999, flexShrink: 0, background: tone }} />
               )}
               <span className="min-w-0 flex-1" style={mutedTextStyle({ ...truncateStyle, fontSize: 13 })}>
-                {row.label}
+                {summaryLabel(row.label, t)}
               </span>
               <span className="shrink-0 tabular-nums" style={{ fontWeight: 600, fontSize: 13 }}>
                 {row.value}

@@ -144,21 +144,21 @@ export function RecentTransactions({
           <caption className="sr-only">{heading}</caption>
           <thead>
             <tr style={{ height: TRANSACTION_HEADER_HEIGHT_PX }}>
-              <th scope="col" style={{ ...cellStyle, textAlign: 'left', fontWeight: 500 }}>
+              <th scope="col" style={{ ...cellStyle, textAlign: 'start', fontWeight: 500 }}>
                 {t('widgets.recentTransactions.columns.id')}
               </th>
-              <th scope="col" style={{ ...cellStyle, textAlign: 'left', fontWeight: 500 }}>
+              <th scope="col" style={{ ...cellStyle, textAlign: 'start', fontWeight: 500 }}>
                 {t('widgets.recentTransactions.columns.time')}
               </th>
               {compact ? null : (
-                <th scope="col" style={{ ...cellStyle, textAlign: 'left', fontWeight: 500 }}>
+                <th scope="col" style={{ ...cellStyle, textAlign: 'start', fontWeight: 500 }}>
                   {t('widgets.recentTransactions.columns.items')}
                 </th>
               )}
-              <th scope="col" style={{ ...cellStyle, textAlign: 'left', fontWeight: 500 }}>
+              <th scope="col" style={{ ...cellStyle, textAlign: 'start', fontWeight: 500 }}>
                 {t('widgets.recentTransactions.columns.payment')}
               </th>
-              <th scope="col" style={{ ...cellStyle, textAlign: 'right', fontWeight: 500 }}>
+              <th scope="col" style={{ ...cellStyle, textAlign: 'end', fontWeight: 500 }}>
                 {t('widgets.recentTransactions.columns.amount')}
               </th>
             </tr>
@@ -206,7 +206,7 @@ export function RecentTransactions({
                   )}
                 </td>
                 <td
-                  className="truncate text-right tabular-nums"
+                  className="truncate text-end tabular-nums"
                   style={{ ...cellStyle, fontWeight: 600, color: 'var(--pb-text)' }}
                 >
                   {formatAmount(row.amount, currency, currencyPosition)}

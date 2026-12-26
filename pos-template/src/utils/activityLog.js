@@ -1,9 +1,10 @@
+import { tr } from '@/lib/i18n';
 const log = async ({ userId, userName, actionType, entityType, entityId, oldValue, newValue, notes }) => {
   try {
     if (!window.electronAPI?.logAuditEvent) return;
     await window.electronAPI.logAuditEvent({
       user_id: userId || 0,
-      user_name: userName || 'System',
+      user_name: userName || tr('System'),
       action_type: actionType,
       entity_type: entityType || null,
       entity_id: entityId || null,

@@ -671,7 +671,22 @@
     "keyValueCard": {
       "name": "Fiche clé-valeur",
       "tillOpen": "Caisse ouverte",
-      "tillClosed": "Caisse fermée"
+      "tillClosed": "Caisse fermée",
+      "rows": {
+        "health": "Santé du business",
+        "revenue": "Revenus du jour",
+        "lowStock": "Stock faible",
+        "outOfStock": "Produits en rupture",
+        "averageTicket": "Ticket moyen",
+        "inventory": "Inventaire",
+        "totalProducts": "Total produits",
+        "stockValue": "Valeur stock",
+        "out": "Rupture",
+        "till": "Caisse",
+        "float": "Départ",
+        "sales": "Ventes du jour",
+        "salesCount": "Nombre de ventes"
+      }
     },
     "rankedList": {
       "name": "Palmarès",

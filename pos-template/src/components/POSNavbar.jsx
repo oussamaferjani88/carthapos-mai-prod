@@ -34,6 +34,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { navigationConfig as navigationRoutes, isModuleSetEnabled } from '../config/moduleRoutes';
 import PermissionsContext from '../contexts/PermissionsContext';
+import { tr } from '@/lib/i18n';
 
 // Icons are attached here (the only place they're rendered) rather than
 // shared through config/moduleRoutes.js - see the comment there for why.
@@ -62,7 +63,7 @@ const ICONS_BY_ID = {
   hardware: Cpu
 };
 
-const navigationConfig = navigationRoutes.map(item => ({ ...item, icon: ICONS_BY_ID[item.id] }));
+const navigationConfig = navigationRoutes.map(item => ({ ...item, name: tr(item.name), icon: ICONS_BY_ID[item.id] }));
 
 export const POSNavbar = ({ 
   menuOpen: isOverlayOpen = false,
@@ -151,7 +152,7 @@ export const POSNavbar = ({
         <button 
           className="p-3 border-b border-white/20 flex items-center justify-center hover:bg-white/10 transition-colors"
           onClick={() => setIsOverlayOpen(!isOverlayOpen)}
-          title="Menu"
+          title={tr('Menu')}
         >
           <Menu className="w-6 h-6 text-white" />
         </button>
@@ -178,7 +179,7 @@ export const POSNavbar = ({
               >
                 <Icon className="w-5 h-5" />
                 {isActive && (
-                  <div className="absolute right-0 top-0 bottom-0 w-1 bg-card rounded-l"></div>
+                  <div className="absolute end-0 top-0 bottom-0 w-1 bg-card rounded-s"></div>
                 )}
               </Link>
             );
@@ -209,7 +210,7 @@ export const POSNavbar = ({
       {/* Expanded Sidebar Overlay - Only when open */}
       {isOverlayOpen && (
         <div 
-          className={`fixed ${navbarPosition === 'right' ? 'right-0' : 'left-0'} top-0 h-full w-64 z-50 shadow-2xl transition-all duration-300`}
+          className={`fixed ${navbarPosition === 'right' ? 'end-0' : 'start-0'} top-0 h-full w-64 z-50 shadow-2xl transition-all duration-300`}
           style={{ backgroundColor: backgroundColor }}
         >
           {/* Header */}
@@ -223,7 +224,7 @@ export const POSNavbar = ({
             <button
               onClick={() => setIsOverlayOpen(false)}
               className="p-1 rounded hover:bg-muted"
-              title="Fermer"
+              title={tr('Fermer')}
             >
               <X className="w-4 h-4" />
             </button>
@@ -241,7 +242,7 @@ export const POSNavbar = ({
                   to={item.href}
                   onClick={() => setIsOverlayOpen(false)}
                   className={cn(
-                    'w-full flex items-center space-x-3 px-3 py-3 rounded-lg text-left mb-1 group',
+                    'w-full flex items-center space-x-3 px-3 py-3 rounded-lg text-start mb-1 group',
                     animationTypeClass,
                     animationSpeedClass,
                     isActive 
@@ -276,7 +277,7 @@ export const POSNavbar = ({
               <div>
                 <div>{businessName} v2.1.0</div>
                 {user && (
-                  <div className="text-xs mt-1">Connecté: {user.fullName || user.username}</div>
+                  <div className="text-xs mt-1">{tr('Connecté: {v}', { v: user.fullName || user.username })}</div>
                 )}
               </div>
             </div>
@@ -315,7 +316,7 @@ export const POSNavbar = ({
               key={item.id}
               to={item.href}
               className={cn(
-                'flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors text-left whitespace-nowrap',
+                'flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors text-start whitespace-nowrap',
                 isActive 
                   ? 'text-white' 
                   : 'hover:bg-muted'
@@ -336,8 +337,8 @@ export const POSNavbar = ({
 
       {/* Mobile menu button */}
       <button
-        className="lg:hidden p-2 mr-4"
-        title="Menu"
+        className="lg:hidden p-2 me-4"
+        title={tr('Menu')}
         onClick={() => setIsOverlayOpen(!isOverlayOpen)}
       >
         <Menu className="w-6 h-6" />

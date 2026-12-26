@@ -14,6 +14,7 @@
  * `db` is the template's ElectronDatabaseManager (getRow / getData / runQuery).
  */
 
+const { tr } = require('../i18n/index.cjs');
 const crypto = require('crypto');
 
 const { activeSessions } = require('../handlers/ipc-session-store.cjs');
@@ -67,7 +68,7 @@ function store(event, identity, token) {
  */
 async function startSession(db, event, userId) {
   const identity = await loadIdentity(db, userId);
-  if (!identity) throw new Error('Utilisateur introuvable ou désactivé');
+  if (!identity) throw new Error(tr('Utilisateur introuvable ou désactivé'));
   await ensureTokenTable(db);
   const token = crypto.randomBytes(32).toString('hex');
   const now = Date.now();
@@ -82,14 +83,14 @@ async function startSession(db, event, userId) {
  * renderer. Throws when the token is missing, unknown, expired or for another user.
  */
 async function resumeSession(db, event, userId, token) {
-  if (!token || typeof token !== 'string') throw new Error('Session invalide: reconnectez-vous');
+  if (!token || typeof token !== 'string') throw new Error(tr('Session invalide: reconnectez-vous'));
   await ensureTokenTable(db);
   const row = await db.getRow('SELECT user_id, expires_at FROM session_tokens WHERE token_hash = ?', [hash(token)]);
   if (!row || Number(row.user_id) !== Number(userId) || Number(row.expires_at) <= Date.now()) {
-    throw new Error('Session invalide ou expirée: reconnectez-vous');
+    throw new Error(tr('Session invalide ou expirée: reconnectez-vous'));
   }
   const identity = await loadIdentity(db, row.user_id);
-  if (!identity) throw new Error('Utilisateur introuvable ou désactivé');
+  if (!identity) throw new Error(tr('Utilisateur introuvable ou désactivé'));
   store(event, identity, token);
   return identity;
 }
@@ -127,7 +128,7 @@ function getSession(event) {
 
 function requireSession(event) {
   const session = getSession(event);
-  if (!session) throw new Error(NOT_SIGNED_IN);
+  if (!session) throw new Error(tr(NOT_SIGNED_IN));
   return session;
 }
 
@@ -135,7 +136,7 @@ function requireSession(event) {
 function requirePermission(event, moduleKey, action) {
   const session = requireSession(event);
   if (!can(session, moduleKey, action)) {
-    throw new Error(`Accès refusé: permission « ${moduleKey} » (${ACTION_LABELS[action] || action}) requise`);
+    throw new Error(tr('Accès refusé: permission « {moduleKey} » ({v}) requise', { moduleKey, v: tr(ACTION_LABELS[action] || action) }));
   }
   return session;
 }

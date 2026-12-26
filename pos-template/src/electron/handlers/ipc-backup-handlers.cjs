@@ -5,11 +5,12 @@
  *
  * The renderer never sends a path: folders and files are chosen in Windows' own dialogs.
  */
+const { tr } = require('../i18n/index.cjs');
 const { activeSessions } = require('./ipc-session-store.cjs');
 const { isAdminRole } = require('../security/permissions.cjs');
 
 const RELAUNCH_DELAY_MS = 1200;
-const FILTERS = [{ name: 'Sauvegarde de la caisse', extensions: ['carthapos', 'db'] }];
+const filters = () => [{ name: tr('Sauvegarde de la caisse'), extensions: ['carthapos', 'db'] }];
 
 function registerBackupHandlers(ipcMain, databaseManager, { app, authManager, getMainWindow }) {
   const { backups } = databaseManager;
@@ -31,7 +32,7 @@ function registerBackupHandlers(ipcMain, databaseManager, { app, authManager, ge
   };
   async function requireRestorer(event) {
     if (isAdminRole(userOf(event)?.role)) return;
-    if (!await authManager.needsFirstTimeSetup()) throw new Error('Accès refusé: réservé aux administrateurs');
+    if (!await authManager.needsFirstTimeSetup()) throw new Error(tr('Accès refusé: réservé aux administrateurs'));
   }
   const log = (event, notes) => databaseManager.runQuery(
     "INSERT INTO audit_logs (user_id, user_name, action_type, entity_type, notes) VALUES (?, ?, 'backup_create', 'backup', ?)",
@@ -47,7 +48,7 @@ function registerBackupHandlers(ipcMain, databaseManager, { app, authManager, ge
     const folder = backups.folder();
     let target = !elsewhere && folder && fs.existsSync(folder) ? path.join(folder, backups.suggestedName()) : null;
     if (!target) {
-      const choice = await ask('showSaveDialog', { title: 'Sauvegarder la caisse', buttonLabel: 'Sauvegarder', defaultPath: backups.suggestedName(), filters: FILTERS.map((filter) => ({ ...filter, extensions: ['carthapos'] })) });
+      const choice = await ask('showSaveDialog', { title: tr('Sauvegarder la caisse'), buttonLabel: 'Sauvegarder', defaultPath: backups.suggestedName(), filters: filters().map((filter) => ({ ...filter, extensions: ['carthapos'] })) });
       if (choice.canceled || !choice.filePath) return { canceled: true };
       target = choice.filePath;
     }
@@ -57,7 +58,7 @@ function registerBackupHandlers(ipcMain, databaseManager, { app, authManager, ge
   }));
 
   ipcMain.handle('backup:choose-folder', () => answer(async () => {
-    const choice = await ask('showOpenDialog', { title: 'Où garder les sauvegardes ?', buttonLabel: 'Choisir ce dossier', properties: ['openDirectory', 'createDirectory'] });
+    const choice = await ask('showOpenDialog', { title: tr('Où garder les sauvegardes ?'), buttonLabel: tr('Choisir ce dossier'), properties: ['openDirectory', 'createDirectory'] });
     if (choice.canceled || !choice.filePaths?.[0]) return { canceled: true };
     backups.setFolder(choice.filePaths[0]);
     await backups.automatic(); // proves at once that the till can write there
@@ -70,7 +71,7 @@ function registerBackupHandlers(ipcMain, databaseManager, { app, authManager, ge
   ipcMain.handle('backup:look-at', (event, { copyId } = {}) => answer(async () => {
     await requireRestorer(event);
     if (copyId) return backups.prepareCopy(String(copyId));
-    const choice = await ask('showOpenDialog', { title: 'Choisir la sauvegarde', buttonLabel: 'Ouvrir', filters: FILTERS, properties: ['openFile'] });
+    const choice = await ask('showOpenDialog', { title: tr('Choisir la sauvegarde'), buttonLabel: tr('Ouvrir'), filters: filters(), properties: ['openFile'] });
     if (choice.canceled || !choice.filePaths?.[0]) return { canceled: true };
     return backups.prepare(choice.filePaths[0]);
   }));

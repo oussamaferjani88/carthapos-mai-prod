@@ -19,6 +19,7 @@ export default {
   server: { fs: { allow: [ROOT] } },
   resolve: {
     alias: [
+      { find: /^@\//, replacement: `${path.join(ROOT, 'pos-template', 'src').replace(/\\/g, '/')}/` },
       { find: /^react$/, replacement: path.join(TEMPLATE_MODULES, 'react', 'index.js') },
       { find: /^react\/jsx-runtime$/, replacement: path.join(TEMPLATE_MODULES, 'react', 'jsx-runtime.js') },
       { find: /^react\/jsx-dev-runtime$/, replacement: path.join(TEMPLATE_MODULES, 'react', 'jsx-dev-runtime.js') },

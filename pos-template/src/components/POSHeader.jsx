@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { openRefund } from '../lib/refund';
 import { useAppConfig } from '../hooks/useAppConfig';
+import { tr, getLocale } from '@/lib/i18n';
 
 export const POSHeader = ({ 
   onMobileMenuToggle,
@@ -37,11 +38,11 @@ export const POSHeader = ({
   };
 
   const ROLE_LABEL = {
-    superadmin: 'Super admin',
-    admin: 'Administrateur',
-    manager: 'Manager',
-    cashier: 'Caissier',
-    server: 'Serveur',
+    superadmin: tr('Super admin'),
+    admin: tr('Administrateur'),
+    manager: tr('Manager'),
+    cashier: tr('Caissier'),
+    server: tr('Serveur'),
   };
 
   // Extract theme configuration (même si loading)
@@ -70,7 +71,7 @@ export const POSHeader = ({
 
   // Format date longue en français
   const formatLongDate = () => {
-    return new Date().toLocaleDateString('fr-FR', {
+    return new Date().toLocaleDateString(getLocale(), {
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -138,7 +139,7 @@ export const POSHeader = ({
           
           {/* Statut système */}
           <div className="text-sm bg-success/10 text-success px-3 py-1.5 rounded-full font-medium">
-            🟢 Système en ligne
+            {tr('🟢 Système en ligne')}
           </div>
         </div>
 
@@ -159,7 +160,7 @@ export const POSHeader = ({
                   {getInitials(user.fullName || user.full_name)}
                 </div>
               )}
-              <div className="hidden md:block text-left">
+              <div className="hidden md:block text-start">
                 <p className="text-sm font-medium" style={{ color: textColor }}>
                   {user.fullName || user.full_name || user.username}
                 </p>
@@ -171,7 +172,7 @@ export const POSHeader = ({
             </button>
 
             {showMenu && (
-              <div className="absolute right-0 top-full mt-2 w-56 bg-card border border-border/50 rounded-xl shadow-xl shadow-black/5 py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="absolute end-0 top-full mt-2 w-56 bg-card border border-border/50 rounded-xl shadow-xl shadow-black/5 py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                 <div className="px-3 py-2 border-b border-border/30">
                   <p className="text-sm font-semibold">{user.fullName || user.full_name || user.username}</p>
                   <p className="text-[11px] text-muted-foreground">{user.email || user.username}</p>
@@ -182,7 +183,7 @@ export const POSHeader = ({
                     className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
                   >
                     <Undo2 size={15} />
-                    Retour client
+                    {tr('Retour client')}
                   </button>
                 )}
                 <button
@@ -190,14 +191,14 @@ export const POSHeader = ({
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground transition-colors"
                 >
                   <UserCheck size={15} />
-                  Changer d'utilisateur
+                  {tr('Changer d\'utilisateur')}
                 </button>
                 <button
                   onClick={() => { setShowMenu(false); logout(); }}
                   className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm text-destructive hover:bg-destructive/5 transition-colors"
                 >
                   <LogOut size={15} />
-                  Se déconnecter
+                  {tr('Se déconnecter')}
                 </button>
               </div>
             )}

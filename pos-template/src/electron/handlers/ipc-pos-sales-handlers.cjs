@@ -19,6 +19,7 @@
  * permission) are thrown as everywhere else.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { sessionAuthor } = require('../security/session.cjs');
 const { METHODS, SaleRefusal, lineAmounts, priceTicket } = require('../sales/pricing.cjs');
@@ -56,7 +57,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
   const customerOf = async (rawId) => {
     if (rawId === undefined || rawId === null || !(await hasModule('customer-management'))) return null;
     const row = await db.getRow('SELECT id, name, phone, address, loyalty_points FROM customers WHERE id = ?', [Number(rawId)]);
-    if (!row) throw new SaleRefusal('no-customer', "Ce client n'existe plus : choisissez-le de nouveau");
+    if (!row) throw new SaleRefusal('no-customer', tr('Ce client n\'existe plus : choisissez-le de nouveau'));
     return ticketCustomer(row);
   };
 
@@ -255,7 +256,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     const byId = new Map();
     for (const line of lists.flat()) {
       const parsed = parseLineId(line.productId);
-      if (!parsed) throw new SaleRefusal('invalid-line', 'Vente refusée: article invalide');
+      if (!parsed) throw new SaleRefusal('invalid-line', tr('Vente refusée: article invalide'));
       const id = lineId(parsed.productId, parsed.optionIds);
       byId.set(id, roundQuantity((byId.get(id) || 0) + (Number(line.quantity) || 0)));
     }
@@ -356,9 +357,9 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
 
   ipcMain.handle('pos:recall-ticket', async (_event, id) => {
     const heldId = Number(id);
-    if (!Number.isInteger(heldId) || heldId <= 0) return { ok: false, code: 'no-held', message: 'Aucun ticket en attente' };
+    if (!Number.isInteger(heldId) || heldId <= 0) return { ok: false, code: 'no-held', message: tr('Aucun ticket en attente') };
     const row = await db.getRow('SELECT id, items, discount, discount_percentage, table_number, guests, order_type, contact_name, contact_phone, contact_address, sent, customer_id, appointment_id FROM held_orders WHERE id = ?', [heldId]);
-    if (!row) return { ok: false, code: 'no-held', message: 'Aucun ticket en attente' };
+    if (!row) return { ok: false, code: 'no-held', message: tr('Aucun ticket en attente') };
     // A table's or a takeaway order stays saved while it is on screen (it is paid or replaced
     // later); so does any order the kitchen has, to know what was sent.
     const sent = readSent(row.sent);
@@ -381,23 +382,23 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
   ipcMain.handle('pos:table-order', async (_event, change) => {
     const table = tableName(change?.tableNumber);
     const order = table ? await orderOfTable(table) : null;
-    if (!order) return { ok: false, code: 'no-order', message: 'Cette table n\'a pas de commande' };
+    if (!order) return { ok: false, code: 'no-order', message: tr('Cette table n\'a pas de commande') };
     if (change.action === 'bill') {
       await db.runQuery('UPDATE held_orders SET bill_requested = ? WHERE id = ?', [change.value ? 1 : 0, order.id]);
       return { ok: true };
     }
     if (change.action === 'guests') {
       const guests = Math.trunc(Number(change.value));
-      if (!Number.isInteger(guests) || guests < 0 || guests > 99) return { ok: false, code: 'invalid', message: 'Nombre de couverts invalide' };
+      if (!Number.isInteger(guests) || guests < 0 || guests > 99) return { ok: false, code: 'invalid', message: tr('Nombre de couverts invalide') };
       await db.runQuery('UPDATE held_orders SET guests = ? WHERE id = ?', [guests, order.id]);
       return { ok: true };
     }
     if (change.action === 'move') {
       const target = tableName(change.value);
       const row = target && target !== table ? await db.getRow('SELECT id, status FROM restaurant_tables WHERE table_number = ?', [target]) : null;
-      if (!row) return { ok: false, code: 'no-table', message: 'Table introuvable' };
+      if (!row) return { ok: false, code: 'no-table', message: tr('Table introuvable') };
       if ((await orderOfTable(target)) || ['occupied', 'merged', 'out_of_service'].includes(row.status)) {
-        return { ok: false, code: 'table-busy', message: `La table ${target} n'est pas libre` };
+        return { ok: false, code: 'table-busy', message: tr('La table {target} n\'est pas libre', { target }) };
       }
       await db.runQuery('UPDATE held_orders SET table_number = ?, table_id = ? WHERE table_number = ?', [target, row.id, table]);
       await db.runQuery('UPDATE restaurant_tables SET waiter = (SELECT waiter FROM restaurant_tables WHERE table_number = ?) WHERE table_number = ?', [table, target]);
@@ -406,7 +407,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
       await releaseTable(table);
       return { ok: true };
     }
-    return { ok: false, code: 'invalid', message: 'Action inconnue' };
+    return { ok: false, code: 'invalid', message: tr('Action inconnue') };
   });
 
   // An appointment to be paid (sales/services.cjs): its service and its customer.
@@ -478,34 +479,34 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
     const author = sessionAuthor(event, 'pos:checkout', payment?.user_id);
     try {
       const method = payment?.method;
-      if (!METHODS.includes(method)) throw new SaleRefusal('invalid-method', 'Vente refusée: moyen de paiement inconnu');
+      if (!METHODS.includes(method)) throw new SaleRefusal('invalid-method', tr('Vente refusée: moyen de paiement inconnu'));
       const customer = await customerOf(payment?.customerId);
       const withPoints = Boolean(customer) && await hasModule('loyalty');
       const asksReward = payment?.rewardId !== undefined && payment?.rewardId !== null;
-      if (asksReward && !withPoints) throw new SaleRefusal('no-customer', "Vente refusée: choisissez d'abord le client de la récompense");
+      if (asksReward && !withPoints) throw new SaleRefusal('no-customer', tr('Vente refusée: choisissez d\'abord le client de la récompense'));
       const reward = asksReward ? await readReward(db, payment.rewardId) : null;
       const offers = await offersOf(payment?.coupon);
       const priced = await priceTicket(db, payment?.lines, payment?.discount, reward, offers.all);
       if (reward && priced.rewardCents === 0) {
-        throw new SaleRefusal('reward-unused', `Vente refusée: rien sur ce ticket pour « ${reward.name} »`);
+        throw new SaleRefusal('reward-unused', tr('Vente refusée: rien sur ce ticket pour « {name} »', { name: reward.name }));
       }
 
       // The total the cashier saw must be the one the database gives.
       const expected = Number(payment?.expectedTotalCents);
       if (!Number.isInteger(expected) || expected !== priced.totalCents) {
         console.warn(`[SECURITY] pos:checkout total refused for user ${author.id}: sent ${payment?.expectedTotalCents}, computed ${priced.totalCents}`);
-        throw new SaleRefusal('total-mismatch', 'Vente refusée: le total ne correspond pas aux articles', { totalCents: priced.totalCents });
+        throw new SaleRefusal('total-mismatch', tr('Vente refusée: le total ne correspond pas aux articles'), { totalCents: priced.totalCents });
       }
 
       let receivedCents = null;
       if (method === 'cash' && payment?.receivedCents !== undefined && payment?.receivedCents !== null) {
         receivedCents = Number(payment.receivedCents);
         if (!Number.isInteger(receivedCents) || receivedCents < priced.totalCents) {
-          throw new SaleRefusal('insufficient-payment', 'Vente refusée: montant reçu insuffisant', { totalCents: priced.totalCents });
+          throw new SaleRefusal('insufficient-payment', tr('Vente refusée: montant reçu insuffisant'), { totalCents: priced.totalCents });
         }
       }
 
-      if (!(await openShiftOf(author.id))) throw new SaleRefusal('register-closed', 'Vente refusée: la caisse est fermée, ouvrez-la d\'abord');
+      if (!(await openShiftOf(author.id))) throw new SaleRefusal('register-closed', tr('Vente refusée: la caisse est fermée, ouvrez-la d\'abord'));
 
       const tableNumber = payment?.tableNumber;
       let tableId = null;
@@ -570,7 +571,7 @@ function registerPosSalesHandlers(ipcMain, databaseManager, hasModule = async ()
             return managed && (Number(row.stock) || 0) < units.get(Number(row.id));
           });
           if (short.length > 0) {
-            throw new SaleRefusal('insufficient-stock', `Vente refusée: stock insuffisant (${short.map((row) => `${row.name}: ${Number(row.stock) || 0}`).join(', ')})`,
+            throw new SaleRefusal('insufficient-stock', tr('Vente refusée: stock insuffisant ({v})', { v: short.map((row) => `${row.name}: ${Number(row.stock) || 0}`).join(', ') }),
               { products: short.map((row) => ({ productId: String(row.id), name: row.name, available: Number(row.stock) || 0, requested: units.get(Number(row.id)) })) });
           }
         },

@@ -14,6 +14,7 @@
  *
  * A date is good until its evening, in the shop's own time.
  */
+const { tr } = require('../i18n/index.cjs');
 const { SaleRefusal } = require('../sales/saleRefusal.cjs');
 const { fitsUnit, measureOf, quantityText, roundQuantity } = require('./units.cjs');
 const { moveStock } = require('./stockLevel.cjs');
@@ -59,7 +60,7 @@ const setQuantity = (run, id, quantity) => run('UPDATE product_batches SET quant
 function readBatch(raw) {
   const number = text(raw?.number, 60);
   const expiresOn = text(raw?.expiresOn, 10) || null;
-  if (expiresOn && (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn)))) refuse('invalid-date', 'Date de péremption incorrecte');
+  if (expiresOn && (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn)))) refuse('invalid-date', tr('Date de péremption incorrecte'));
   return number || expiresOn ? { number, expiresOn } : null;
 }
 
@@ -101,7 +102,7 @@ async function takeForSale({ run, get, all }, { productId, name, quantity, stock
   const expired = rows.filter((row) => row.expires_on && row.expires_on < today);
   const good = roundQuantity(stock - sumOf(expired));
   if (!lenient && expired.length > 0 && good < quantity) {
-    throw new SaleRefusal('expired-stock', `Vente refusée: « ${name} » est périmé (${quantityText(Math.max(0, good), unit)} encore bon${measureOf(unit) || good <= 1 ? '' : 's'}). Retirez le lot périmé dans Stock, Lots et dates.`, { productId: String(productId), available: good });
+    throw new SaleRefusal('expired-stock', tr('Vente refusée: « {name} » est périmé ({v} encore bon{v2}). Retirez le lot périmé dans Stock, Lots et dates.', { name, v: quantityText(Math.max(0, good), unit), v2: measureOf(unit) || good <= 1 ? '' : 's' }), { productId: String(productId), available: good });
   }
   let left = quantity;
   for (const row of rows) {
@@ -155,31 +156,31 @@ async function listBatches(db) {
   };
 }
 
-const batchRow = async (get, id) => (await get('SELECT b.*, p.name, p.unit, p.stock, p.manage_stock FROM product_batches b JOIN products p ON p.id = b.product_id WHERE b.id = ?', [Number(id) || 0])) ?? refuse('no-batch', 'Lot introuvable');
+const batchRow = async (get, id) => (await get('SELECT b.*, p.name, p.unit, p.stock, p.manage_stock FROM product_batches b JOIN products p ON p.id = b.product_id WHERE b.id = ?', [Number(id) || 0])) ?? refuse('no-batch', tr('Lot introuvable'));
 
 /**
  * A batch entered by hand: units already on the shelf, or (`arrival`) that arrive now. With an
  * `id`, its number and its date are corrected.
  */
 async function saveBatch(db, author, sent) {
-  const batch = readBatch(sent) ?? refuse('empty', 'Indiquez un numéro de lot ou une date de péremption');
+  const batch = readBatch(sent) ?? refuse('empty', tr('Indiquez un numéro de lot ou une date de péremption'));
   return db.runTransaction(async (tx) => {
     if (sent.id) {
       const row = await batchRow(tx.get, sent.id);
       const twin = await tx.get('SELECT id FROM product_batches WHERE product_id = ? AND number = ? COLLATE NOCASE AND expires_on IS ? AND id <> ?', [row.product_id, batch.number, batch.expiresOn, row.id]);
-      if (twin) refuse('duplicate', 'Ce produit a déjà un lot avec ce numéro et cette date');
+      if (twin) refuse('duplicate', tr('Ce produit a déjà un lot avec ce numéro et cette date'));
       await tx.run('UPDATE product_batches SET number = ?, expires_on = ? WHERE id = ?', [batch.number, batch.expiresOn, row.id]);
       return { id: row.id };
     }
-    const product = await tx.get('SELECT id, name, unit, stock, manage_stock FROM products WHERE id = ?', [Number(sent.productId) || 0]) ?? refuse('unknown-product', 'Choisissez un produit');
-    if (!isManaged(product.manage_stock)) refuse('not-managed', `Le stock de « ${product.name} » n'est pas suivi`);
+    const product = await tx.get('SELECT id, name, unit, stock, manage_stock FROM products WHERE id = ?', [Number(sent.productId) || 0]) ?? refuse('unknown-product', tr('Choisissez un produit'));
+    if (!isManaged(product.manage_stock)) refuse('not-managed', tr('Le stock de « {name} » n\'est pas suivi', { name: product.name }));
     const quantity = Number(sent.quantity);
-    if (!(quantity > 0) || quantity > 100000 || !fitsUnit(quantity, product.unit)) refuse('invalid-quantity', 'Quantité invalide');
+    if (!(quantity > 0) || quantity > 100000 || !fitsUnit(quantity, product.unit)) refuse('invalid-quantity', tr('Quantité invalide'));
     if (sent.arrival) {
       await moveStock(tx, { productId: product.id, delta: quantity, type: 'in', reason: `Arrivage${batch.number ? `, lot ${batch.number}` : ''}`, reference: 'LOT', userName: author.name });
     } else {
       const free = roundQuantity((product.stock || 0) - sumOf(await openBatches(tx.all, product.id)));
-      if (quantity > free) refuse('too-many', `Il n'y a que ${quantityText(Math.max(0, free), product.unit)} de « ${product.name} » sans lot en stock`);
+      if (quantity > free) refuse('too-many', tr('Il n\'y a que {v} de « {name} » sans lot en stock', { v: quantityText(Math.max(0, free), product.unit), name: product.name }));
     }
     const id = await addToBatch(tx, { productId: product.id, ...batch, quantity, userName: author.name });
     await settleBatches(tx, product.id);
@@ -192,8 +193,8 @@ async function removeUnits(db, author, sent) {
   return db.runTransaction(async (tx) => {
     const row = await batchRow(tx.get, sent?.id);
     const quantity = Number(sent.quantity);
-    if (!(quantity > 0) || !fitsUnit(quantity, row.unit)) refuse('invalid-quantity', 'Quantité invalide');
-    if (quantity > row.quantity) refuse('too-many', `Ce lot n'a plus que ${quantityText(row.quantity, row.unit)}`);
+    if (!(quantity > 0) || !fitsUnit(quantity, row.unit)) refuse('invalid-quantity', tr('Quantité invalide'));
+    if (quantity > row.quantity) refuse('too-many', tr('Ce lot n\'a plus que {quantity}', { quantity: quantityText(row.quantity, row.unit) }));
     await setQuantity(tx.run, row.id, row.quantity - quantity);
     const expired = row.expires_on && row.expires_on < await todayOf(tx.get);
     await moveStock(tx, { productId: row.product_id, delta: -quantity, type: 'waste', reason: `${expired ? 'Périmé' : 'Lot retiré'}${row.number ? ` (lot ${row.number})` : ''}`, reference: `LOT-${row.id}`, userName: author.name });
@@ -204,9 +205,9 @@ async function removeUnits(db, author, sent) {
 /** Where a batch came from and who bought it. `number`: as it is printed on the box. */
 async function traceBatch(db, rawNumber) {
   const number = text(rawNumber, 60);
-  if (!number) refuse('empty', 'Tapez un numéro de lot');
+  if (!number) refuse('empty', tr('Tapez un numéro de lot'));
   const batches = await db.getData('SELECT b.*, p.name, p.unit FROM product_batches b LEFT JOIN products p ON p.id = b.product_id WHERE b.number = ? COLLATE NOCASE ORDER BY b.id', [number]);
-  if (!batches?.length) refuse('no-batch', `Aucun lot ne porte le numéro « ${number} »`);
+  if (!batches?.length) refuse('no-batch', tr('Aucun lot ne porte le numéro « {number} »', { number }));
   const marks = batches.map(() => '?').join(',');
   const ids = batches.map((batch) => batch.id);
   const [sales, deliveries] = await Promise.all([
@@ -218,7 +219,7 @@ async function traceBatch(db, rawNumber) {
   ]);
   return {
     batches: batches.map((batch) => ({
-      id: batch.id, name: batch.name || 'Produit supprimé', number: batch.number, expiresOn: batch.expires_on, received: batch.received, left: batch.quantity, enteredAt: batch.created_at, ...(measureOf(batch.unit) ? { unit: measureOf(batch.unit).unit } : {}),
+      id: batch.id, name: batch.name || tr('Produit supprimé'), number: batch.number, expiresOn: batch.expires_on, received: batch.received, left: batch.quantity, enteredAt: batch.created_at, ...(measureOf(batch.unit) ? { unit: measureOf(batch.unit).unit } : {}),
       deliveries: deliveries.filter((row) => row.batch_id === batch.id).map((row) => ({ supplier: row.supplier_name, date: row.purchase_date, reference: row.reference || '', quantity: row.quantity })),
       sales: sales.filter((row) => row.batch_id === batch.id).map((row) => ({ receipt: row.receipt_number, at: row.created_at, customer: row.customer || '', phone: row.phone || '', quantity: row.quantity, returned: row.returned })),
     })),
@@ -227,7 +228,7 @@ async function traceBatch(db, rawNumber) {
 
 async function saveWarningDays(db, value) {
   const days = Number(value);
-  if (!Number.isInteger(days) || days < 1 || days > 365) refuse('invalid-days', 'Indiquez un nombre de jours, de 1 à 365');
+  if (!Number.isInteger(days) || days < 1 || days > 365) refuse('invalid-days', tr('Indiquez un nombre de jours, de 1 à 365'));
   await db.runQuery('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP', [WARNING_KEY, String(days)]);
   return { warningDays: days };
 }

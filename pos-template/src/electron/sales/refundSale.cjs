@@ -14,6 +14,7 @@
  * back in several times adds up to its total to the cent, and never more.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { applyRefund, receiptPoints } = require('./loyalty.cjs');
 const { measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
@@ -87,9 +88,9 @@ async function loadRefundable({ get, all }, rawId) {
       `SELECT s.*, u.full_name AS cashier_name, strftime('%d/%m/%Y %H:%M', s.created_at, 'localtime') AS local_time
        FROM sales s LEFT JOIN users u ON u.id = s.user_id WHERE s.id = ?`, [saleId])
     : null;
-  if (!sale) throw new SaleRefusal('no-sale', 'Ticket introuvable');
-  if (sale.status === 'refund') throw new SaleRefusal('not-refundable', 'Ce ticket est déjà un retour');
-  if (sale.status === 'pending' || sale.status === 'cancelled') throw new SaleRefusal('not-refundable', "Ce ticket n'a pas été payé");
+  if (!sale) throw new SaleRefusal('no-sale', tr('Ticket introuvable'));
+  if (sale.status === 'refund') throw new SaleRefusal('not-refundable', tr('Ce ticket est déjà un retour'));
+  if (sale.status === 'pending' || sale.status === 'cancelled') throw new SaleRefusal('not-refundable', tr('Ce ticket n\'a pas été payé'));
 
   const items = await all(
     `SELECT si.id, si.product_id, si.quantity, si.price, si.vat_rate, si.vat_amount, si.options, si.detail, si.promo_amount, si.promo_name,
@@ -158,28 +159,28 @@ function refundableView({ sale, lines, returns }) {
  * method, reason, note, expectedTotalCents }; `author`: the session user { id, name }.
  */
 async function recordRefund(databaseManager, author, asked) {
-  if (!METHODS.includes(asked?.method)) throw new SaleRefusal('invalid-method', 'Retour refusé: moyen de remboursement inconnu');
-  if (!REASONS.includes(asked?.reason)) throw new SaleRefusal('no-reason', 'Retour refusé: choisissez une raison');
+  if (!METHODS.includes(asked?.method)) throw new SaleRefusal('invalid-method', tr('Retour refusé: moyen de remboursement inconnu'));
+  if (!REASONS.includes(asked?.reason)) throw new SaleRefusal('no-reason', tr('Retour refusé: choisissez une raison'));
   const note = typeof asked.note === 'string' ? asked.note.trim().slice(0, 300) : '';
   const wanted = new Map();
   for (const line of Array.isArray(asked.lines) ? asked.lines : []) {
     const quantity = Number(line?.quantity);
-    if (!(quantity >= 0) || quantity !== roundQuantity(quantity) || wanted.has(Number(line.itemId))) throw new SaleRefusal('invalid-line', 'Retour refusé: quantité invalide');
+    if (!(quantity >= 0) || quantity !== roundQuantity(quantity) || wanted.has(Number(line.itemId))) throw new SaleRefusal('invalid-line', tr('Retour refusé: quantité invalide'));
     if (quantity > 0) wanted.set(Number(line.itemId), { quantity, restock: line.restock === true });
   }
-  if (wanted.size === 0) throw new SaleRefusal('empty-cart', 'Retour refusé: aucun article choisi');
+  if (wanted.size === 0) throw new SaleRefusal('empty-cart', tr('Retour refusé: aucun article choisi'));
 
   return databaseManager.runTransaction(async ({ run, get, all }) => {
     const { sale, lines } = await loadRefundable({ get, all }, asked.saleId);
     const given = [];
     for (const [itemId, { quantity, restock }] of wanted) {
       const line = lines.find((candidate) => candidate.itemId === itemId);
-      if (!line) throw new SaleRefusal('invalid-line', 'Retour refusé: article absent du ticket');
+      if (!line) throw new SaleRefusal('invalid-line', tr('Retour refusé: article absent du ticket'));
       if (quantity > line.remaining) {
-        throw new SaleRefusal('already-returned', `Retour refusé: ${line.name}, il reste ${quantityText(line.remaining, line.unit)} à rendre`);
+        throw new SaleRefusal('already-returned', tr('Retour refusé: {name}, il reste {remaining} à rendre', { name: line.name, remaining: quantityText(line.remaining, line.unit) }));
       }
       // By the piece, whole ones; a weight goes back whole (it was cut for this customer).
-      if (quantity !== line.remaining && (line.unit || !Number.isInteger(quantity))) throw new SaleRefusal('invalid-line', 'Retour refusé: quantité invalide');
+      if (quantity !== line.remaining && (line.unit || !Number.isInteger(quantity))) throw new SaleRefusal('invalid-line', tr('Retour refusé: quantité invalide'));
       const part = (cents) => partOf(cents, line.quantity, line.returned, quantity);
       given.push({ ...line, given: quantity, restock: restock && line.managesStock, totalCents: part(line.paidCents), lineTaxCents: part(line.taxCents), lineGrossCents: part(line.grossCents), lineOfferCents: part(line.offerCents) });
     }
@@ -188,11 +189,11 @@ async function recordRefund(databaseManager, author, asked) {
     const taxCents = sum('lineTaxCents');
     const discountCents = sum('lineGrossCents') - totalCents;
     if (asked.expectedTotalCents !== totalCents) {
-      throw new SaleRefusal('total-mismatch', 'Retour refusé: le montant a changé, rouvrez le ticket', { totalCents });
+      throw new SaleRefusal('total-mismatch', tr('Retour refusé: le montant a changé, rouvrez le ticket'), { totalCents });
     }
 
     const shift = await get("SELECT id FROM shifts WHERE status = 'open' AND user_id = ? ORDER BY opened_at DESC LIMIT 1", [author.id]);
-    if (!shift) throw new SaleRefusal('register-closed', "Retour refusé: la caisse est fermée, ouvrez-la d'abord");
+    if (!shift) throw new SaleRefusal('register-closed', tr('Retour refusé: la caisse est fermée, ouvrez-la d\'abord'));
 
     const reason = note ? `${REASON_LABELS[asked.reason]} — ${note}` : REASON_LABELS[asked.reason];
     const negative = (cents) => (cents === 0 ? 0 : -cents / 100);

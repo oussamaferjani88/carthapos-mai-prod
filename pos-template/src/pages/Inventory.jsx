@@ -28,19 +28,21 @@ import { ClipboardCheck, CalendarClock,
   ArrowUpDown, Calendar, User, Layers, CircleDot
 } from 'lucide-react';
 import { useStockWork } from './stock/StockWork';
+import { figures, getLocale, tr } from '@/lib/i18n';
+import { trSaved } from '@/lib/savedText';
 
 const ITEMS_PER_PAGE = 25;
 
 const MOVEMENT_TYPES = [
-  { value: 'in', label: 'Entrée', color: 'text-success', bg: 'bg-success-soft' },
-  { value: 'out', label: 'Sortie', color: 'text-destructive', bg: 'bg-destructive-soft' },
-  { value: 'sale', label: 'Vente', color: 'text-destructive', bg: 'bg-destructive-soft' },
-  { value: 'purchase', label: 'Achat', color: 'text-success', bg: 'bg-success-soft' },
-  { value: 'return', label: 'Retour', color: 'text-success', bg: 'bg-success-soft' },
-  { value: 'initial', label: 'Initial', color: 'text-success', bg: 'bg-success-soft' },
-  { value: 'adjustment', label: 'Ajustement', color: 'text-warning', bg: 'bg-warning-soft' },
-  { value: 'correction', label: 'Correction', color: 'text-warning', bg: 'bg-warning-soft' },
-  { value: 'waste', label: 'Déchet/Perte', color: 'text-destructive', bg: 'bg-destructive-soft' },
+  { value: 'in', label: tr('Entrée'), color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'out', label: tr('Sortie'), color: 'text-destructive', bg: 'bg-destructive-soft' },
+  { value: 'sale', label: tr('Vente'), color: 'text-destructive', bg: 'bg-destructive-soft' },
+  { value: 'purchase', label: tr('Achat'), color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'return', label: tr('Retour'), color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'initial', label: tr('Initial'), color: 'text-success', bg: 'bg-success-soft' },
+  { value: 'adjustment', label: tr('Ajustement'), color: 'text-warning', bg: 'bg-warning-soft' },
+  { value: 'correction', label: tr('Correction'), color: 'text-warning', bg: 'bg-warning-soft' },
+  { value: 'waste', label: tr('Déchet/Perte'), color: 'text-destructive', bg: 'bg-destructive-soft' },
 ];
 
 function getMovementStyle(type) {
@@ -49,10 +51,10 @@ function getMovementStyle(type) {
 }
 
 function getStockStatus(stock, minStock) {
-  if (stock < 0) return { text: `Dette (${stock})`, variant: 'destructive', color: 'text-destructive', bg: 'bg-destructive-soft' };
-  if (stock === 0) return { text: 'Rupture', variant: 'destructive', color: 'text-destructive', bg: 'bg-destructive-soft' };
-  if (minStock > 0 && stock <= minStock) return { text: 'Stock faible', variant: 'outline', color: 'text-warning', bg: 'bg-warning-soft' };
-  return { text: 'En stock', variant: 'default', color: 'text-success', bg: 'bg-success-soft' };
+  if (stock < 0) return { text: tr('Dette ({stock})', { stock }), variant: 'destructive', color: 'text-destructive', bg: 'bg-destructive-soft' };
+  if (stock === 0) return { text: tr('Rupture'), variant: 'destructive', color: 'text-destructive', bg: 'bg-destructive-soft' };
+  if (minStock > 0 && stock <= minStock) return { text: tr('Stock faible'), variant: 'outline', color: 'text-warning', bg: 'bg-warning-soft' };
+  return { text: tr('En stock'), variant: 'default', color: 'text-success', bg: 'bg-success-soft' };
 }
 
 function Skeleton({ className }) {
@@ -75,7 +77,7 @@ function Inventory({ actions }) {
   const permGuard = useCallback((action) => {
     const src = permsRef.current;
     const ok = action === 'create' ? src.canCreate : action === 'delete' ? src.canDelete : src.canUpdate;
-    if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur ce module.");
+    if (!ok) alert(tr('Action non autorisée : vous avez un accès en lecture seule sur ce module.'));
     return ok;
   }, []);
 
@@ -91,19 +93,19 @@ function Inventory({ actions }) {
 
   const formatPrice = useCallback((v) => {
     const val = parseFloat(v) || 0;
-    return config.currencyPosition === 'before'
+    return figures(config.currencyPosition === 'before'
       ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`);
   }, [config]);
 
   const formatDateTime = useCallback((d) => {
     if (!d) return '-';
-    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleString(); } catch { return d; }
+    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleString(getLocale()); } catch { return d; }
   }, []);
 
   const formatDate = useCallback((d) => {
     if (!d) return '';
-    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleDateString(); } catch { return ''; }
+    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleDateString(getLocale()); } catch { return ''; }
   }, []);
 
   const [activeTab, setActiveTab] = useState('inventory');
@@ -283,7 +285,7 @@ function Inventory({ actions }) {
 
   const handleAdjustOpen = useCallback((product) => {
     if (product.manage_stock === 0 || product.manage_stock === false) {
-      showToast('Produit non géré en stock : aucune quantité en main à ajuster.', 'error');
+      showToast(tr('Produit non géré en stock : aucune quantité en main à ajuster.'), 'error');
       return;
     }
     setAdjustProduct(product);
@@ -315,7 +317,7 @@ function Inventory({ actions }) {
           movement_type: adjustType,
           reason: adjustReason,
           reference: adjustReference,
-          user_name: user?.fullName || user?.username || 'Utilisateur',
+          user_name: user?.fullName || user?.username || tr('Utilisateur'),
         });
       } else {
         await window.electronAPI.updateProduct(adjustProduct.id, { ...adjustProduct, stock: newStock }, permsRef.current);
@@ -329,15 +331,15 @@ function Inventory({ actions }) {
             stock_after: newStock,
             reason: adjustReason,
             reference: adjustReference,
-            user_name: user?.fullName || user?.username || 'Utilisateur',
+            user_name: user?.fullName || user?.username || tr('Utilisateur'),
           });
         }
       }
-      showToast(`Stock mis à jour: ${adjustProduct.name} → ${newStock}`);
+      showToast(tr('Stock mis à jour: {name} → {newStock}', { name: adjustProduct.name, newStock }));
       setAdjustOpen(false);
       await loadData();
     } catch (e) {
-      showToast('Erreur: ' + e.message, 'error');
+      showToast(tr('Erreur: ') + e.message, 'error');
     }
   }, [adjustProduct, adjustMode, adjustValue, adjustReason, adjustReference, adjustType, user, loadData, showToast]);
 
@@ -349,7 +351,7 @@ function Inventory({ actions }) {
     }
     setSelectedIds(new Set());
     setConfirmBulkDelete(false);
-    showToast(`${ids.length} produit(s) supprimé(s)`);
+    showToast(tr('{length} produit(s) supprimé(s)', { length: ids.length }));
     await loadData();
   }, [selectedIds, user, loadData, showToast]);
 
@@ -361,23 +363,23 @@ function Inventory({ actions }) {
       if (!prod || prod.manage_stock === 0 || prod.manage_stock === false) continue; // non-managed: nothing to adjust
       try {
         if (window.electronAPI.adjustStock) {
-          await window.electronAPI.adjustStock({ product_id: id, new_stock: newStock, movement_type: 'adjustment', reason: 'Ajustement groupé', user_name: user?.fullName || user?.username || 'Utilisateur' });
+          await window.electronAPI.adjustStock({ product_id: id, new_stock: newStock, movement_type: 'adjustment', reason: 'Ajustement groupé', user_name: user?.fullName || user?.username || tr('Utilisateur') });
         } else {
           await window.electronAPI.updateProduct(id, { ...prod, stock: newStock }, permsRef.current);
         }
       } catch { /* skip */ }
     }
     setSelectedIds(new Set());
-    showToast(`${ids.length} produit(s) ajusté(s)`);
+    showToast(tr('{length} produit(s) ajusté(s)', { length: ids.length }));
     await loadData();
   }, [selectedIds, products, user, loadData, showToast]);
 
   const handleExportCSV = useCallback((data, filename) => {
-    const headers = ['Nom', 'Famille', ...(isSupplierEnabled ? ['Fournisseur'] : []), 'Stock', 'Stock Min', 'Prix Achat', 'Prix Vente', 'Valeur', 'Code-barres', 'Unité'];
+    const headers = [tr('Nom'), tr('Famille'), ...(isSupplierEnabled ? [tr('Fournisseur')] : []), tr('Stock'), tr('Stock Min'), tr('Prix Achat'), tr('Prix Vente'), tr('Valeur'), tr('Code-barres'), tr('Unité')];
     const rows = (data || filteredProducts).map(p => {
       const isNonManaged = p.manage_stock === 0 || p.manage_stock === false;
       return [
-        p.name, p.family || p.category || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), isNonManaged ? 'Non géré' : (p.stock || 0), isNonManaged ? '' : (p.min_stock || 0),
+        p.name, p.family || p.category || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), isNonManaged ? tr('Non géré') : (p.stock || 0), isNonManaged ? '' : (p.min_stock || 0),
         p.cost_price || 0, p.price || 0, isNonManaged ? '0.00' : ((p.cost_price || p.price) * (p.stock || 0)).toFixed(2),
         p.barcode || '', p.unit || ''
       ];
@@ -388,16 +390,16 @@ function Inventory({ actions }) {
     const a = document.createElement('a');
     a.href = url; a.download = `${filename}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click(); URL.revokeObjectURL(url);
-    showToast('Export téléchargé');
+    showToast(tr('Export téléchargé'));
   }, [filteredProducts, showToast, isSupplierEnabled]);
 
   const handleDeleteProduct = useCallback(async (product) => {
     if (!permGuard('delete')) return;
     try {
       await window.electronAPI.deleteProduct(product.id, permsRef.current);
-      showToast(`"${product.name}" supprimé`);
+      showToast(tr('"{name}" supprimé', { name: product.name }));
       await loadData();
-    } catch (e) { showToast('Erreur: ' + e.message, 'error'); }
+    } catch (e) { showToast(tr('Erreur: ') + e.message, 'error'); }
     setConfirmDelete(null);
   }, [user, loadData, showToast]);
 
@@ -447,7 +449,7 @@ function Inventory({ actions }) {
     <div className="space-y-4 p-6">
       {/* TOAST */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-[100] px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 animate-in slide-in-from-top-4 fade-in-0 duration-300 ${
+        <div className={`fixed top-4 end-4 z-[100] px-4 py-3 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2 animate-in slide-in-from-top-4 fade-in-0 duration-300 ${
           toast.type === 'error' ? 'bg-destructive text-destructive-foreground' : 'bg-success text-success-foreground'
         }`}>
           {toast.type === 'error' ? <AlertTriangle className="h-4 w-4" /> : <Check className="h-4 w-4" />}
@@ -459,18 +461,18 @@ function Inventory({ actions }) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Warehouse className="h-6 w-6" /> Gestion des stocks
+            <Warehouse className="h-6 w-6" />{' '}{tr('Gestion des stocks')}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {stats.total} produit{stats.total !== 1 ? 's' : ''} • {stats.totalStock} unités en stock
+            {tr('{total} produit{v} • {totalStock} unités en stock', { total: stats.total, v: stats.total !== 1 ? 's' : '', totalStock: stats.totalStock })}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {actions.receive ? <Button variant="outline" size="sm" onClick={actions.receive}><Truck className="h-4 w-4 mr-1" /> Réceptions</Button> : null}
-          {actions.batches ? <Button variant="outline" size="sm" onClick={actions.batches}><CalendarClock className="h-4 w-4 mr-1" /> Lots et dates</Button> : null}
-          <Button variant="outline" size="sm" onClick={actions.count}><ClipboardCheck className="h-4 w-4 mr-1" /> Compter le stock</Button>
+          {actions.receive ? <Button variant="outline" size="sm" onClick={actions.receive}><Truck className="h-4 w-4 me-1" />{' '}{tr('Réceptions')}</Button> : null}
+          {actions.batches ? <Button variant="outline" size="sm" onClick={actions.batches}><CalendarClock className="h-4 w-4 me-1" />{' '}{tr('Lots et dates')}</Button> : null}
+          <Button variant="outline" size="sm" onClick={actions.count}><ClipboardCheck className="h-4 w-4 me-1" />{' '}{tr('Compter le stock')}</Button>
           <Button variant="outline" size="sm" onClick={() => handleExportCSV(null, 'inventaire')} disabled={!canManage}>
-            <Download className="h-4 w-4 mr-1" /> Exporter
+            <Download className="h-4 w-4 me-1" />{' '}{tr('Exporter')}
           </Button>
           <Button variant="outline" size="sm" onClick={loadData}>
             <RefreshCw className="h-4 w-4" />
@@ -481,14 +483,14 @@ function Inventory({ actions }) {
       {/* STATS CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-4 gap-3">
         {[
-          { label: 'Total produits', value: stats.total, icon: Package, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
-          { label: 'Stock faible', value: stats.lowStock, icon: TrendingDown, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' },
-          { label: 'Ruptures', value: stats.outOfStock, icon: AlertTriangle, color: '#ef4444', bg: 'color-mix(in srgb, #ef4444 15%, transparent)' },
-          { label: 'Valeur stock (coût)', value: formatPrice(stats.invValue), icon: DollarSign, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
-          { label: 'Prix moyen achat', value: formatPrice(stats.avgCost), icon: ShoppingCart, color: '#06b6d4', bg: 'color-mix(in srgb, #06b6d4 15%, transparent)' },
-          { label: 'Unités totales', value: stats.totalStock.toLocaleString(), icon: Box, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
-          { label: 'Familles', value: stats.familiesCount, icon: Tag, color: '#ec4899', bg: 'color-mix(in srgb, #ec4899 15%, transparent)' },
-          ...(isSupplierEnabled ? [{ label: 'Fournisseurs', value: stats.suppliersCount, icon: Truck, color: '#f97316', bg: 'color-mix(in srgb, #f97316 15%, transparent)' }] : []),
+          { label: tr('Total produits'), value: stats.total, icon: Package, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
+          { label: tr('Stock faible'), value: stats.lowStock, icon: TrendingDown, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' },
+          { label: tr('Ruptures'), value: stats.outOfStock, icon: AlertTriangle, color: '#ef4444', bg: 'color-mix(in srgb, #ef4444 15%, transparent)' },
+          { label: tr('Valeur stock (coût)'), value: formatPrice(stats.invValue), icon: DollarSign, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
+          { label: tr('Prix moyen achat'), value: formatPrice(stats.avgCost), icon: ShoppingCart, color: '#06b6d4', bg: 'color-mix(in srgb, #06b6d4 15%, transparent)' },
+          { label: tr('Unités totales'), value: stats.totalStock.toLocaleString(getLocale()), icon: Box, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
+          { label: tr('Familles'), value: stats.familiesCount, icon: Tag, color: '#ec4899', bg: 'color-mix(in srgb, #ec4899 15%, transparent)' },
+          ...(isSupplierEnabled ? [{ label: tr('Fournisseurs'), value: stats.suppliersCount, icon: Truck, color: '#f97316', bg: 'color-mix(in srgb, #f97316 15%, transparent)' }] : []),
         ].map((stat, i) => (
           <Card key={i} className="transition-all hover:shadow-md hover:scale-[1.02]">
             <CardContent className="p-3">
@@ -509,8 +511,8 @@ function Inventory({ actions }) {
       {/* TABS */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="h-10">
-          <TabsTrigger value="inventory" className="text-xs"><Package className="h-3.5 w-3.5 mr-1" />Inventaire</TabsTrigger>
-          <TabsTrigger value="movements" className="text-xs"><History className="h-3.5 w-3.5 mr-1" />Mouvements</TabsTrigger>
+          <TabsTrigger value="inventory" className="text-xs"><Package className="h-3.5 w-3.5 me-1" />{tr('Inventaire')}</TabsTrigger>
+          <TabsTrigger value="movements" className="text-xs"><History className="h-3.5 w-3.5 me-1" />{tr('Mouvements')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
@@ -520,78 +522,78 @@ function Inventory({ actions }) {
           {/* FILTERS */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px] max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder={isSupplierEnabled ? 'Nom, famille, fournisseur, code-barres...' : 'Nom, famille, code-barres...'} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="pl-9 h-9" />
-              {search && <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>}
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder={isSupplierEnabled ? tr('Nom, famille, fournisseur, code-barres...') : tr('Nom, famille, code-barres...')} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} className="ps-9 h-9" />
+              {search && <button onClick={() => setSearch('')} className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>}
             </div>
             <Select value={filterFamily} onValueChange={v => { setFilterFamily(v); setPage(1); }}>
-              <SelectTrigger className="w-[140px] h-9"><Tag className="h-3.5 w-3.5 mr-1 text-muted-foreground" /><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[140px] h-9"><Tag className="h-3.5 w-3.5 me-1 text-muted-foreground" /><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Toutes familles</SelectItem>
+                <SelectItem value="all">{tr('Toutes familles')}</SelectItem>
                 {allFamilies.map(f => <SelectItem key={f} value={f}>{f}</SelectItem>)}
               </SelectContent>
             </Select>
             {isSupplierEnabled && (
             <Select value={filterSupplier} onValueChange={v => { setFilterSupplier(v); setPage(1); }}>
-              <SelectTrigger className="w-[140px] h-9"><Truck className="h-3.5 w-3.5 mr-1 text-muted-foreground" /><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[140px] h-9"><Truck className="h-3.5 w-3.5 me-1 text-muted-foreground" /><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous fournisseurs</SelectItem>
+                <SelectItem value="all">{tr('Tous fournisseurs')}</SelectItem>
                 {supplierList.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </SelectContent>
             </Select>
             )}
             <Select value={filterStatus} onValueChange={v => { setFilterStatus(v); setPage(1); }}>
-              <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Tous statuts" /></SelectTrigger>
+              <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder={tr('Tous statuts')} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous statuts</SelectItem>
-                <SelectItem value="in-stock">En stock</SelectItem>
-                <SelectItem value="low-stock">Stock faible</SelectItem>
-                <SelectItem value="out-of-stock">Rupture</SelectItem>
+                <SelectItem value="all">{tr('Tous statuts')}</SelectItem>
+                <SelectItem value="in-stock">{tr('En stock')}</SelectItem>
+                <SelectItem value="low-stock">{tr('Stock faible')}</SelectItem>
+                <SelectItem value="out-of-stock">{tr('Rupture')}</SelectItem>
               </SelectContent>
             </Select>
             <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-[150px] h-9"><ArrowUpDown className="h-3.5 w-3.5 mr-1 text-muted-foreground" /><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[150px] h-9"><ArrowUpDown className="h-3.5 w-3.5 me-1 text-muted-foreground" /><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="name-asc">Nom A→Z</SelectItem>
-                <SelectItem value="name-desc">Nom Z→A</SelectItem>
-                <SelectItem value="stock-asc">Stock ↑</SelectItem>
-                <SelectItem value="stock-desc">Stock ↓</SelectItem>
-                <SelectItem value="price-asc">Prix ↑</SelectItem>
-                <SelectItem value="price-desc">Prix ↓</SelectItem>
-                <SelectItem value="value-desc">Valeur ↓</SelectItem>
-                <SelectItem value="family-asc">Famille A→Z</SelectItem>
+                <SelectItem value="name-asc">{tr('Nom A→Z')}</SelectItem>
+                <SelectItem value="name-desc">{tr('Nom Z→A')}</SelectItem>
+                <SelectItem value="stock-asc">{tr('Stock ↑')}</SelectItem>
+                <SelectItem value="stock-desc">{tr('Stock ↓')}</SelectItem>
+                <SelectItem value="price-asc">{tr('Prix ↑')}</SelectItem>
+                <SelectItem value="price-desc">{tr('Prix ↓')}</SelectItem>
+                <SelectItem value="value-desc">{tr('Valeur ↓')}</SelectItem>
+                <SelectItem value="family-asc">{tr('Famille A→Z')}</SelectItem>
               </SelectContent>
             </Select>
             {(search || filterFamily !== 'all' || filterSupplier !== 'all' || filterStatus !== 'all') && (
               <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => { setSearch(''); setFilterFamily('all'); setFilterSupplier('all'); setFilterStatus('all'); setFilterLowOnly(false); setFilterOutOfStock(false); setPage(1); }}>
-                <X className="h-3.5 w-3.5 mr-1" /> Réinitialiser
+                <X className="h-3.5 w-3.5 me-1" />{' '}{tr('Réinitialiser')}
               </Button>
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            {filteredProducts.length} produit{filteredProducts.length !== 1 ? 's' : ''} affiché{filteredProducts.length !== 1 ? 's' : ''} sur {products.length}
+            {tr('{length} produit{v} affiché{v2} sur {length2}', { length: filteredProducts.length, v: filteredProducts.length !== 1 ? 's' : '', v2: filteredProducts.length !== 1 ? 's' : '', length2: products.length })}
           </p>
 
           {/* BULK TOOLBAR */}
           {selectedIds.size > 0 && (
             <div className="flex items-center gap-3 bg-muted/50 border rounded-xl px-4 py-2">
-              <Badge variant="default" className="text-xs">{selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}</Badge>
+              <Badge variant="default" className="text-xs">{tr('{size} sélectionné{v}', { size: selectedIds.size, v: selectedIds.size > 1 ? 's' : '' })}</Badge>
               <Separator orientation="vertical" className="h-5" />
               {canUpdate && (
                 <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => {
-                  const val = window.prompt('Nouveau stock pour les produits sélectionnés:');
+                  const val = window.prompt(tr('Nouveau stock pour les produits sélectionnés:'));
                   if (val !== null && !isNaN(parseInt(val))) handleBulkAdjust(parseInt(val));
-                }}><Edit className="h-3.5 w-3.5 mr-1" /> Ajuster stock</Button>
+                }}><Edit className="h-3.5 w-3.5 me-1" />{' '}{tr('Ajuster stock')}</Button>
               )}
               <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => handleExportCSV(selectedIds.size > 0 ? products.filter(p => selectedIds.has(p.id)) : null, 'selection')} disabled={!canManage}>
-                <Download className="h-3.5 w-3.5 mr-1" /> Exporter
+                <Download className="h-3.5 w-3.5 me-1" />{' '}{tr('Exporter')}
               </Button>
               {canDelete && (
                 <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive hover:text-destructive" onClick={() => setConfirmBulkDelete(true)}>
-                  <Trash2 className="h-3.5 w-3.5 mr-1" /> Supprimer
+                  <Trash2 className="h-3.5 w-3.5 me-1" />{' '}{tr('Supprimer')}
                 </Button>
               )}
-              <Button variant="ghost" size="icon" className="h-7 w-7 ml-auto" onClick={() => setSelectedIds(new Set())}><X className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 ms-auto" onClick={() => setSelectedIds(new Set())}><X className="h-4 w-4" /></Button>
             </div>
           )}
 
@@ -606,17 +608,17 @@ function Inventory({ actions }) {
                         <Checkbox checked={selectedIds.size === paginatedProducts.length && paginatedProducts.length > 0} onCheckedChange={toggleSelectAll} />
                       </TableHead>
                       <TableHead className="w-10"></TableHead>
-                      <TableHead>Produit</TableHead>
-                      <TableHead>Famille</TableHead>
-                      {isSupplierEnabled && <TableHead>Fournisseur</TableHead>}
-                      <TableHead className="text-right">Stock</TableHead>
-                      <TableHead className="text-right">Min</TableHead>
-                      <TableHead>Unité</TableHead>
-                      <TableHead className="text-right">Prix achat</TableHead>
-                      <TableHead className="text-right">Prix vente</TableHead>
-                      <TableHead className="text-right">Valeur</TableHead>
-                      <TableHead>Statut</TableHead>
-                      <TableHead className="w-24">Actions</TableHead>
+                      <TableHead>{tr('Produit')}</TableHead>
+                      <TableHead>{tr('Famille')}</TableHead>
+                      {isSupplierEnabled && <TableHead>{tr('Fournisseur')}</TableHead>}
+                      <TableHead className="text-end">{tr('Stock')}</TableHead>
+                      <TableHead className="text-end">{tr('Min')}</TableHead>
+                      <TableHead>{tr('Unité')}</TableHead>
+                      <TableHead className="text-end">{tr('Prix achat')}</TableHead>
+                      <TableHead className="text-end">{tr('Prix vente')}</TableHead>
+                      <TableHead className="text-end">{tr('Valeur')}</TableHead>
+                      <TableHead>{tr('Statut')}</TableHead>
+                      <TableHead className="w-24">{tr('Actions')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -624,12 +626,12 @@ function Inventory({ actions }) {
                       <TableRow>
                         <TableCell colSpan={isSupplierEnabled ? 13 : 12} className="text-center py-12 text-muted-foreground">
                           <Package className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                          <p>Aucun produit trouvé</p>
+                          <p>{tr('Aucun produit trouvé')}</p>
                         </TableCell>
                       </TableRow>
                     ) : paginatedProducts.map(product => {
                       const isNonManaged = product.manage_stock === 0 || product.manage_stock === false;
-                      const status = isNonManaged ? { text: 'Stock non géré', variant: 'outline', color: 'text-muted-foreground', bg: 'bg-muted' } : getStockStatus(product.stock, product.min_stock);
+                      const status = isNonManaged ? { text: tr('Stock non géré'), variant: 'outline', color: 'text-muted-foreground', bg: 'bg-muted' } : getStockStatus(product.stock, product.min_stock);
                       const value = (product.cost_price || product.price || 0) * (product.stock || 0);
                       const isSelected = selectedIds.has(product.id);
                       return (
@@ -648,18 +650,18 @@ function Inventory({ actions }) {
                           </TableCell>
                           <TableCell className="text-sm">{product.family || product.category || '-'}</TableCell>
                           {isSupplierEnabled && <TableCell className="text-sm max-w-[120px] truncate">{product.supplier || '-'}</TableCell>}
-                          <TableCell className="text-right font-mono text-sm font-medium">{isNonManaged ? '—' : (product.stock || 0)}</TableCell>
-                          <TableCell className="text-right font-mono text-sm text-muted-foreground">{product.min_stock || 0}</TableCell>
-                          <TableCell className="text-sm">{product.unit || '-'}</TableCell>
-                          <TableCell className="text-right text-sm">{product.cost_price > 0 ? formatPrice(product.cost_price) : '-'}</TableCell>
-                          <TableCell className="text-right text-sm font-medium">{formatPrice(product.price)}</TableCell>
-                          <TableCell className="text-right text-sm">{value > 0 ? formatPrice(value) : '-'}</TableCell>
+                          <TableCell className="text-end font-mono text-sm font-medium">{isNonManaged ? '—' : (product.stock || 0)}</TableCell>
+                          <TableCell className="text-end font-mono text-sm text-muted-foreground">{product.min_stock || 0}</TableCell>
+                          <TableCell className="text-sm">{tr(product.unit) || '-'}</TableCell>
+                          <TableCell className="text-end text-sm">{product.cost_price > 0 ? formatPrice(product.cost_price) : '-'}</TableCell>
+                          <TableCell className="text-end text-sm font-medium">{formatPrice(product.price)}</TableCell>
+                          <TableCell className="text-end text-sm">{value > 0 ? formatPrice(value) : '-'}</TableCell>
                           <TableCell><Badge variant={status.variant} className="text-[10px]">{status.text}</Badge></TableCell>
                           <TableCell>
                             <div className="flex items-center gap-0.5">
-                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenDetails(product)} title="Détails"><Eye className="h-3.5 w-3.5" /></Button>
-                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleAdjustOpen(product)} title="Ajuster stock" disabled={!canUpdate}><Edit className="h-3.5 w-3.5" /></Button>
-                              {canDelete && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(product)} title="Supprimer"><Trash2 className="h-3.5 w-3.5" /></Button>}
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenDetails(product)} title={tr('Détails')}><Eye className="h-3.5 w-3.5" /></Button>
+                              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleAdjustOpen(product)} title={tr('Ajuster stock')} disabled={!canUpdate}><Edit className="h-3.5 w-3.5" /></Button>
+                              {canDelete && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(product)} title={tr('Supprimer')}><Trash2 className="h-3.5 w-3.5" /></Button>}
                             </div>
                           </TableCell>
                         </TableRow>
@@ -671,7 +673,7 @@ function Inventory({ actions }) {
               {totalPages > 1 && (
                 <div className="flex items-center justify-between px-4 py-3 border-t">
                   <p className="text-xs text-muted-foreground">
-                    Page {page} / {totalPages}
+                    {tr('Page {page} / {totalPages}', { page, totalPages })}
                   </p>
                   <div className="flex items-center gap-1">
                     <Button variant="outline" size="sm" className="h-7" disabled={page <= 1} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
@@ -689,29 +691,29 @@ function Inventory({ actions }) {
         <>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={movFilterType} onValueChange={setMovFilterType}>
-              <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder="Tous types" /></SelectTrigger>
+              <SelectTrigger className="w-[140px] h-9"><SelectValue placeholder={tr('Tous types')} /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous types</SelectItem>
+                <SelectItem value="all">{tr('Tous types')}</SelectItem>
                 {MOVEMENT_TYPES.map(m => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Input type="date" value={movStartDate} onChange={e => setMovStartDate(e.target.value)} className="h-9 w-[150px]" placeholder="Date début" />
-            <Input type="date" value={movEndDate} onChange={e => setMovEndDate(e.target.value)} className="h-9 w-[150px]" placeholder="Date fin" />
+            <Input type="date" value={movStartDate} onChange={e => setMovStartDate(e.target.value)} className="h-9 w-[150px]" placeholder={tr('Date début')} />
+            <Input type="date" value={movEndDate} onChange={e => setMovEndDate(e.target.value)} className="h-9 w-[150px]" placeholder={tr('Date fin')} />
             <div className="relative flex-1 min-w-[200px] max-w-xs">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input placeholder="Rechercher..." value={movFilterSearch} onChange={e => setMovFilterSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && loadMovements()} className="pl-9 h-9" />
+              <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input placeholder={tr('Rechercher...')} value={movFilterSearch} onChange={e => setMovFilterSearch(e.target.value)} onKeyDown={e => e.key === 'Enter' && loadMovements()} className="ps-9 h-9" />
             </div>
-            <Button variant="outline" size="sm" className="h-9" onClick={loadMovements}><RefreshCw className="h-4 w-4 mr-1" /> Charger</Button>
+            <Button variant="outline" size="sm" className="h-9" onClick={loadMovements}><RefreshCw className="h-4 w-4 me-1" />{' '}{tr('Charger')}</Button>
             <Button variant="outline" size="sm" className="h-9" onClick={() => handleExportCSV(movements.map(m => ({ name: m.product_name, type: m.movement_type, qty: m.quantity, before: m.stock_before, after: m.stock_after, reason: m.reason, user: m.user_name, date: m.created_at })), 'mouvements')} disabled={!canManage}>
-              <Download className="h-4 w-4 mr-1" /> Exporter
+              <Download className="h-4 w-4 me-1" />{' '}{tr('Exporter')}
             </Button>
           </div>
           {movementSummary && (
             <div className="flex gap-4 text-xs text-muted-foreground">
-              <span>Total: <span className="font-medium">{movementSummary.total_movements || 0}</span></span>
-              <span>Entrées: <span className="font-medium text-success">{movementSummary.total_in || 0}</span></span>
-              <span>Sorties: <span className="font-medium text-destructive">{movementSummary.total_out || 0}</span></span>
-              <span>Ajustements: <span className="font-medium text-warning">{movementSummary.total_adjustments || 0}</span></span>
+              <span>{tr('Total:')}{' '}<span className="font-medium">{movementSummary.total_movements || 0}</span></span>
+              <span>{tr('Entrées:')}{' '}<span className="font-medium text-success">{movementSummary.total_in || 0}</span></span>
+              <span>{tr('Sorties:')}{' '}<span className="font-medium text-destructive">{movementSummary.total_out || 0}</span></span>
+              <span>{tr('Ajustements:')}{' '}<span className="font-medium text-warning">{movementSummary.total_adjustments || 0}</span></span>
             </div>
           )}
           <Card>
@@ -721,22 +723,22 @@ function Inventory({ actions }) {
               ) : movements.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground">
                   <History className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                  <p>Aucun mouvement enregistré</p>
+                  <p>{tr('Aucun mouvement enregistré')}</p>
                 </div>
               ) : (
                 <>
                   <Table>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead>Date</TableHead>
-                        <TableHead>Produit</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead className="text-right">Qté</TableHead>
-                        <TableHead className="text-right">Avant</TableHead>
-                        <TableHead className="text-right">Après</TableHead>
-                        <TableHead>Raison</TableHead>
-                        <TableHead>Référence</TableHead>
-                        <TableHead>Utilisateur</TableHead>
+                        <TableHead>{tr('Date')}</TableHead>
+                        <TableHead>{tr('Produit')}</TableHead>
+                        <TableHead>{tr('Type')}</TableHead>
+                        <TableHead className="text-end">{tr('Qté')}</TableHead>
+                        <TableHead className="text-end">{tr('Avant')}</TableHead>
+                        <TableHead className="text-end">{tr('Après')}</TableHead>
+                        <TableHead>{tr('Raison')}</TableHead>
+                        <TableHead>{tr('Référence')}</TableHead>
+                        <TableHead>{tr('Utilisateur')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -749,12 +751,12 @@ function Inventory({ actions }) {
                             <TableCell className="text-xs whitespace-nowrap">{formatDateTime(m.created_at)}</TableCell>
                             <TableCell className="font-medium text-sm">{m.product_name || '-'}</TableCell>
                             <TableCell><Badge variant="outline" className={`text-[10px] ${style.color}`}>{style.label}</Badge></TableCell>
-                            <TableCell className={`text-right font-mono text-sm font-bold ${isIn ? 'text-success' : isOut ? 'text-destructive' : 'text-warning'}`}>
-                              {isIn ? '+' : isOut ? '-' : ''}{m.quantity}
+                            <TableCell className={`text-end font-mono text-sm font-bold ${isIn ? 'text-success' : isOut ? 'text-destructive' : 'text-warning'}`}>
+                              {figures(`${isIn ? '+' : isOut ? '-' : ''}${m.quantity}`)}
                             </TableCell>
-                            <TableCell className="text-right font-mono text-sm">{m.stock_before}</TableCell>
-                            <TableCell className="text-right font-mono text-sm">{m.stock_after}</TableCell>
-                            <TableCell className="text-sm max-w-[160px] truncate">{m.reason || '-'}</TableCell>
+                            <TableCell className="text-end font-mono text-sm">{m.stock_before}</TableCell>
+                            <TableCell className="text-end font-mono text-sm">{m.stock_after}</TableCell>
+                            <TableCell className="text-sm max-w-[160px] truncate">{trSaved(m.reason) || '-'}</TableCell>
                             <TableCell className="text-xs">{m.reference || '-'}</TableCell>
                             <TableCell className="text-xs">{m.user_name || '-'}</TableCell>
                           </TableRow>
@@ -764,7 +766,7 @@ function Inventory({ actions }) {
                   </Table>
                   {movTotalPages > 1 && (
                     <div className="flex items-center justify-between px-4 py-3 border-t">
-                      <p className="text-xs text-muted-foreground">Page {movPage} / {movTotalPages}</p>
+                      <p className="text-xs text-muted-foreground">{tr('Page {movPage} / {movTotalPages}', { movPage, movTotalPages })}</p>
                       <div className="flex items-center gap-1">
                         <Button variant="outline" size="sm" className="h-7" disabled={movPage <= 1} onClick={() => setMovPage(p => p - 1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
                         <Button variant="outline" size="sm" className="h-7" disabled={movPage >= movTotalPages} onClick={() => setMovPage(p => p + 1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
@@ -784,18 +786,18 @@ function Inventory({ actions }) {
       <Dialog open={adjustOpen} onOpenChange={setAdjustOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>Ajuster le stock</DialogTitle>
+            <DialogTitle>{tr('Ajuster le stock')}</DialogTitle>
             <DialogDescription>{adjustProduct?.name}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <div className="flex-1 bg-muted rounded-lg p-3 text-center">
-                <p className="text-xs text-muted-foreground mb-1">Stock actuel</p>
+                <p className="text-xs text-muted-foreground mb-1">{tr('Stock actuel')}</p>
                 <p className="text-2xl font-bold tabular-nums">{adjustProduct?.stock || 0}</p>
               </div>
               <ArrowRight className="h-5 w-5 text-muted-foreground flex-shrink-0" />
               <div className="flex-1 rounded-lg p-3 text-center" style={{ backgroundColor: adjustPreview.after > adjustPreview.before ? '#f0fdf4' : adjustPreview.after < adjustPreview.before ? '#fef2f2' : '#f9fafb' }}>
-                <p className="text-xs text-muted-foreground mb-1">Nouveau stock</p>
+                <p className="text-xs text-muted-foreground mb-1">{tr('Nouveau stock')}</p>
                 <p className={`text-2xl font-bold tabular-nums ${adjustPreview.after > adjustPreview.before ? 'text-success' : adjustPreview.after < adjustPreview.before ? 'text-destructive' : ''}`}>
                   {adjustPreview.after}
                 </p>
@@ -803,19 +805,19 @@ function Inventory({ actions }) {
             </div>
             {adjustPreview.diff !== 0 && (
               <div className={`text-center text-sm font-medium ${adjustPreview.diff > 0 ? 'text-success' : 'text-destructive'}`}>
-                {adjustPreview.diff > 0 ? '+' : ''}{adjustPreview.diff} unité{Math.abs(adjustPreview.diff) > 1 ? 's' : ''}
+                {tr('{v}{diff} unité{v2}', { v: adjustPreview.diff > 0 ? '+' : '', diff: adjustPreview.diff, v2: Math.abs(adjustPreview.diff) > 1 ? 's' : '' })}
               </div>
             )}
             <div className="flex gap-1 bg-muted p-1 rounded-lg">
-              <button type="button" onClick={() => setAdjustMode('adjust')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'adjust' ? 'bg-card shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>Ajuster (+/-)</button>
-              <button type="button" onClick={() => setAdjustMode('set')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'set' ? 'bg-card shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>Définir</button>
+              <button type="button" onClick={() => setAdjustMode('adjust')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'adjust' ? 'bg-card shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>{tr('Ajuster (+/-)')}</button>
+              <button type="button" onClick={() => setAdjustMode('set')} className={`flex-1 py-1.5 px-3 text-sm rounded-md transition-all ${adjustMode === 'set' ? 'bg-card shadow font-medium' : 'text-muted-foreground hover:text-foreground'}`}>{tr('Définir')}</button>
             </div>
             <div>
-              <Label>{adjustMode === 'adjust' ? 'Ajustement (+/-)' : 'Nouveau stock'}</Label>
-              <Input type="number" value={adjustValue} onChange={e => setAdjustValue(e.target.value)} placeholder={adjustMode === 'adjust' ? 'Ex: +10 ou -5' : 'Ex: 50'} className="mt-1" autoFocus />
+              <Label>{adjustMode === 'adjust' ? tr('Ajustement (+/-)') : tr('Nouveau stock')}</Label>
+              <Input type="number" value={adjustValue} onChange={e => setAdjustValue(e.target.value)} placeholder={adjustMode === 'adjust' ? tr('Ex: +10 ou -5') : tr('Ex: 50')} className="mt-1" autoFocus />
             </div>
             <div>
-              <Label>Type de mouvement</Label>
+              <Label>{tr('Type de mouvement')}</Label>
               <Select value={adjustType} onValueChange={setAdjustType}>
                 <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -824,20 +826,20 @@ function Inventory({ actions }) {
               </Select>
             </div>
             <div>
-              <Label>Raison</Label>
-              <Input value={adjustReason} onChange={e => setAdjustReason(e.target.value)} placeholder="Raison du changement..." className="mt-1" />
+              <Label>{tr('Raison')}</Label>
+              <Input value={adjustReason} onChange={e => setAdjustReason(e.target.value)} placeholder={tr('Raison du changement...')} className="mt-1" />
             </div>
             <div>
-              <Label>Référence</Label>
-              <Input value={adjustReference} onChange={e => setAdjustReference(e.target.value)} placeholder="N° bon, facture..." className="mt-1" />
+              <Label>{tr('Référence')}</Label>
+              <Input value={adjustReference} onChange={e => setAdjustReference(e.target.value)} placeholder={tr('N° bon, facture...')} className="mt-1" />
             </div>
             <p className="text-xs text-muted-foreground">
-              Opérateur: {user?.fullName || user?.username || 'Utilisateur'}
+              {tr('Opérateur: {v}', { v: user?.fullName || user?.username || tr('Utilisateur') })}
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAdjustOpen(false)}>Annuler</Button>
-            <Button onClick={handleAdjustSubmit} disabled={adjustPreview.diff === 0}>Confirmer</Button>
+            <Button variant="outline" onClick={() => setAdjustOpen(false)}>{tr('Annuler')}</Button>
+            <Button onClick={handleAdjustSubmit} disabled={adjustPreview.diff === 0}>{tr('Confirmer')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -847,7 +849,7 @@ function Inventory({ actions }) {
         <DialogContent className="sm:max-w-[600px] max-h-[80vh] flex flex-col">
           <DialogHeader className="flex-shrink-0">
             <DialogTitle>{detailsProduct?.name}</DialogTitle>
-            <DialogDescription>Détails du produit</DialogDescription>
+            <DialogDescription>{tr('Détails du produit')}</DialogDescription>
           </DialogHeader>
           <ScrollArea className="flex-1 min-h-0 px-1">
             {detailsProduct && (
@@ -864,29 +866,29 @@ function Inventory({ actions }) {
                 </div>
                 <Separator />
                 <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div><span className="text-muted-foreground">Famille:</span> <span className="font-medium">{detailsProduct.family || detailsProduct.category || '-'}</span></div>
-                  {isSupplierEnabled && <div><span className="text-muted-foreground">Fournisseur:</span> <span className="font-medium">{detailsProduct.supplier || '-'}</span></div>}
-                  <div><span className="text-muted-foreground">Prix achat:</span> <span className="font-medium">{detailsProduct.cost_price > 0 ? formatPrice(detailsProduct.cost_price) : '-'}</span></div>
-                  <div><span className="text-muted-foreground">Prix vente:</span> <span className="font-medium">{formatPrice(detailsProduct.price)}</span></div>
+                  <div><span className="text-muted-foreground">{tr('Famille:')}</span> <span className="font-medium">{detailsProduct.family || detailsProduct.category || '-'}</span></div>
+                  {isSupplierEnabled && <div><span className="text-muted-foreground">{tr('Fournisseur:')}</span> <span className="font-medium">{detailsProduct.supplier || '-'}</span></div>}
+                  <div><span className="text-muted-foreground">{tr('Prix achat:')}</span> <span className="font-medium">{detailsProduct.cost_price > 0 ? formatPrice(detailsProduct.cost_price) : '-'}</span></div>
+                  <div><span className="text-muted-foreground">{tr('Prix vente:')}</span> <span className="font-medium">{formatPrice(detailsProduct.price)}</span></div>
                   {detailsProduct.manage_stock === 0 || detailsProduct.manage_stock === false ? (
-                    <div className="col-span-2"><span className="text-muted-foreground">Stock:</span> <span className="font-medium">Non géré — vendu à la pièce, quantité en main non suivie</span></div>
+                    <div className="col-span-2"><span className="text-muted-foreground">{tr('Stock:')}</span> <span className="font-medium">{tr('Non géré — vendu à la pièce, quantité en main non suivie')}</span></div>
                   ) : (
                     <>
-                      <div><span className="text-muted-foreground">Stock actuel:</span> <span className="font-bold">{detailsProduct.stock || 0}</span></div>
-                      <div><span className="text-muted-foreground">Stock min:</span> <span className="font-medium">{detailsProduct.min_stock || 0}</span></div>
+                      <div><span className="text-muted-foreground">{tr('Stock actuel:')}</span> <span className="font-bold">{detailsProduct.stock || 0}</span></div>
+                      <div><span className="text-muted-foreground">{tr('Stock min:')}</span> <span className="font-medium">{detailsProduct.min_stock || 0}</span></div>
                     </>
                   )}
-                  <div><span className="text-muted-foreground">Unité:</span> <span className="font-medium">{detailsProduct.unit || '-'}</span></div>
-                  <div><span className="text-muted-foreground">Valeur stock:</span> <span className="font-medium">{detailsProduct.manage_stock === 0 || detailsProduct.manage_stock === false ? '—' : formatPrice((detailsProduct.cost_price || detailsProduct.price) * (detailsProduct.stock || 0))}</span></div>
+                  <div><span className="text-muted-foreground">{tr('Unité:')}</span> <span className="font-medium">{tr(detailsProduct.unit) || '-'}</span></div>
+                  <div><span className="text-muted-foreground">{tr('Valeur stock:')}</span> <span className="font-medium">{detailsProduct.manage_stock === 0 || detailsProduct.manage_stock === false ? '—' : formatPrice((detailsProduct.cost_price || detailsProduct.price) * (detailsProduct.stock || 0))}</span></div>
                   {detailsProduct.cost_price > 0 && (
-                    <div><span className="text-muted-foreground">Marge:</span> <span className="font-medium">{((detailsProduct.price - detailsProduct.cost_price) / detailsProduct.cost_price * 100).toFixed(1)}%</span></div>
+                    <div><span className="text-muted-foreground">{tr('Marge:')}</span> <span className="font-medium">{((detailsProduct.price - detailsProduct.cost_price) / detailsProduct.cost_price * 100).toFixed(1)}%</span></div>
                   )}
                 </div>
                 <Separator />
                 <div>
-                  <p className="text-sm font-medium mb-2">Derniers mouvements</p>
+                  <p className="text-sm font-medium mb-2">{tr('Derniers mouvements')}</p>
                   {detailsMovements.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Aucun mouvement enregistré</p>
+                    <p className="text-xs text-muted-foreground">{tr('Aucun mouvement enregistré')}</p>
                   ) : (
                     <div className="space-y-1">
                       {detailsMovements.slice(0, 10).map(m => {
@@ -896,9 +898,9 @@ function Inventory({ actions }) {
                             <span className="text-muted-foreground">{formatDateTime(m.created_at)}</span>
                             <Badge variant="outline" className={`text-[9px] ${style.color}`}>{style.label}</Badge>
                             <span className={`font-mono font-medium ${['in', 'purchase', 'return', 'initial'].includes(m.movement_type) ? 'text-success' : 'text-destructive'}`}>
-                              {['in', 'purchase', 'return', 'initial'].includes(m.movement_type) ? '+' : '-'}{m.quantity}
+                              {figures(`${['in', 'purchase', 'return', 'initial'].includes(m.movement_type) ? '+' : '-'}${m.quantity}`)}
                             </span>
-                            <span className="text-muted-foreground">{m.reason || '-'}</span>
+                            <span className="text-muted-foreground">{trSaved(m.reason) || '-'}</span>
                           </div>
                         );
                       })}
@@ -909,8 +911,8 @@ function Inventory({ actions }) {
             )}
           </ScrollArea>
           <DialogFooter className="flex-shrink-0">
-            <Button variant="outline" onClick={() => setDetailsOpen(false)}>Fermer</Button>
-            {canUpdate && <Button onClick={() => { setDetailsOpen(false); handleAdjustOpen(detailsProduct); }}>Ajuster stock</Button>}
+            <Button variant="outline" onClick={() => setDetailsOpen(false)}>{tr('Fermer')}</Button>
+            {canUpdate && <Button onClick={() => { setDetailsOpen(false); handleAdjustOpen(detailsProduct); }}>{tr('Ajuster stock')}</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -919,15 +921,15 @@ function Inventory({ actions }) {
       <AlertDialog open={!!confirmDelete} onOpenChange={() => setConfirmDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer ce produit ?</AlertDialogTitle>
+            <AlertDialogTitle>{tr('Supprimer ce produit ?')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Voulez-vous vraiment supprimer "{confirmDelete?.name}" ? Cette action est irréversible.
+              {tr('Voulez-vous vraiment supprimer "{name}" ? Cette action est irréversible.', { name: confirmDelete?.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{tr('Annuler')}</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => handleDeleteProduct(confirmDelete)}>
-              Supprimer
+              {tr('Supprimer')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -937,15 +939,15 @@ function Inventory({ actions }) {
       <AlertDialog open={confirmBulkDelete} onOpenChange={setConfirmBulkDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer {selectedIds.size} produit(s) ?</AlertDialogTitle>
+            <AlertDialogTitle>{tr('Supprimer {size} produit(s) ?', { size: selectedIds.size })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Cette action est irréversible. Tous les produits sélectionnés seront supprimés.
+              {tr('Cette action est irréversible. Tous les produits sélectionnés seront supprimés.')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogCancel>{tr('Annuler')}</AlertDialogCancel>
             <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={handleBulkDelete}>
-              Supprimer tout
+              {tr('Supprimer tout')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

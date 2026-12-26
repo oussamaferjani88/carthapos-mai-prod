@@ -3,6 +3,7 @@
  * Entry point for the Electron application with all IPC handlers
  */
 
+const { tr } = require('../src/electron/i18n/index.cjs');
 const { app, BrowserWindow, ipcMain, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -202,7 +203,7 @@ app.whenReady().then(async () => {
     console.error('=== Fatal Error During Initialization ===');
     console.error(error);
     // Never in silence: the owner must know that the data is still there.
-    require('electron').dialog.showErrorBox('La caisse ne démarre pas', `Vos données n'ont pas été modifiées. Redémarrez l'ordinateur puis la caisse.\n\nSi cela continue, donnez ce message à votre installateur :\n${error.message}\n${databaseManager?.dbPath ?? ''}`);
+    require('electron').dialog.showErrorBox(tr('La caisse ne démarre pas'), tr('Vos données n\'ont pas été modifiées. Redémarrez l\'ordinateur puis la caisse.\n\nSi cela continue, donnez ce message à votre installateur :\n{message}\n{v}', { message: error.message, v: databaseManager?.dbPath ?? '' }));
     app.quit();
   }
 });

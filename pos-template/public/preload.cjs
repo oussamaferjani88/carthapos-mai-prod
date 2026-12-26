@@ -11,7 +11,7 @@ function createIpcHandler(channel, ...args) {
     .catch((error) => {
       console.error(`❌ IPC Error on channel '${channel}':`, error.message, error);
       // The session ended (a till left on overnight): AuthContext shows the lock screen.
-      if (/Non authentifié/.test(error?.message || '')) window.dispatchEvent(new Event('pos:not-signed-in'));
+      if (/Non authentifié|Not signed in|لم يتم تسجيل الدخول/.test(error?.message || '')) window.dispatchEvent(new Event('pos:not-signed-in'));
       throw error;
     });
 }
@@ -20,6 +20,8 @@ function createIpcHandler(channel, ...args) {
 contextBridge.exposeInMainWorld('electronAPI', {
   // Configuration de l'application
   getAppConfig: () => createIpcHandler('get-app-config'),
+  // The till's language; with fr, en or ar: changes it
+  language: (chosen) => createIpcHandler('app:language', chosen),
   
   // Validation de licence
   validateLicense: () => createIpcHandler('validate-license'),

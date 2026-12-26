@@ -18,6 +18,7 @@
  * is what an older screen sent).
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { fitsUnit, roundQuantity } = require('../stock/units.cjs');
 const { isItemSql } = require('../stock/variants.cjs');
 const { centsFromDb } = require('../money.cjs');
@@ -27,7 +28,7 @@ const { loadGroups } = require('./productOptions.cjs');
 const CENT = 1;
 
 function refuse(message) {
-  const error = new Error(`Vente refusée: ${message}`);
+  const error = new Error(tr('Vente refusée: {message}', { message }));
   error.code = 'legacy-sale-refused';
   return error;
 }
@@ -44,7 +45,7 @@ async function checkLegacySale(db, sale, { userId } = {}) {
   }));
   for (const line of lines) {
     if (!Number.isInteger(line.id) || line.id <= 0) throw refuse('article invalide');
-    if (!(line.quantity > 0)) throw refuse('quantité invalide');
+    if (!(line.quantity > 0)) throw refuse(tr('quantité invalide'));
   }
   const ids = [...new Set(lines.map((line) => line.id))];
   const rows = await db.getData(`SELECT id, name, price, unit, ${isItemSql('products')} AS is_item FROM products WHERE id IN (${ids.map(() => '?').join(',')})`, ids);
@@ -54,17 +55,17 @@ async function checkLegacySale(db, sale, { userId } = {}) {
   for (const line of lines) {
     const product = byId.get(line.id);
     if (!product) throw refuse(`article #${line.id} introuvable`);
-    if (Number(product.is_item) === 1) throw refuse(`« ${product.name} » : choisissez la taille ou la couleur`);
-    if (!fitsUnit(line.quantity, product.unit)) throw refuse('quantité invalide');
+    if (Number(product.is_item) === 1) throw refuse(tr('« {name} » : choisissez la taille ou la couleur', { name: product.name }));
+    if (!fitsUnit(line.quantity, product.unit)) throw refuse(tr('quantité invalide'));
     const needed = (groups.get(line.id) || []).find((group) => group.min > 0);
-    if (needed) throw refuse(`« ${product.name} » se vend avec un choix (« ${needed.name} »), depuis l'écran Ventes`);
+    if (needed) throw refuse(tr('« {name} » se vend avec un choix (« {name2} »), depuis l\'écran Ventes', { name: product.name, name2: needed.name }));
     // This path records plain products only.
     delete line.options;
     delete line.detail;
     const dbCents = centsFromDb(product.price);
     if (line.price !== undefined && line.price !== null && Math.abs(centsFromDb(line.price) - dbCents) > 0) {
       console.warn(`[SECURITY] add-sale price refused for user ${userId}: ${product.name} sent ${line.price}, database ${product.price}`);
-      throw refuse(`prix de « ${product.name} » différent du prix enregistré`);
+      throw refuse(tr('prix de « {name} » différent du prix enregistré', { name: product.name }));
     }
     line.price = dbCents / 100;
     line.name = line.name || product.name;
@@ -99,12 +100,12 @@ async function checkLegacySale(db, sale, { userId } = {}) {
   const fitsPriced = !fitsSimple && (await pricedTicket()) !== null && Math.abs(total - ticket.totalCents) <= CENT;
   if (!fitsSimple && !fitsPriced) {
     console.warn(`[SECURITY] add-sale total refused for user ${userId}: sent ${sale.total}, gross ${grossCents / 100}`);
-    throw refuse('le total ne correspond pas aux articles');
+    throw refuse(tr('le total ne correspond pas aux articles'));
   }
   if (sale.subtotal !== undefined && sale.subtotal !== null) {
     const subtotal = centsFromDb(sale.subtotal);
     const fits = [grossCents, grossCents - tax, grossCents - discount, grossCents - discount - tax].some((value) => Math.abs(subtotal - value) <= CENT);
-    if (!fits) throw refuse('le sous-total ne correspond pas aux articles');
+    if (!fits) throw refuse(tr('le sous-total ne correspond pas aux articles'));
   }
   return lines;
 }
@@ -119,7 +120,7 @@ function stockCheck(lines) {
     for (const row of rows) {
       const managed = !(row.manage_stock === 0 || row.manage_stock === false || row.manage_stock === '0');
       if (managed && (Number(row.stock) || 0) < needed.get(Number(row.id))) {
-        throw refuse(`stock insuffisant pour « ${row.name} » (${Number(row.stock) || 0})`);
+        throw refuse(tr('stock insuffisant pour « {name} » ({v})', { name: row.name, v: Number(row.stock) || 0 }));
       }
     }
   };

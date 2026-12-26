@@ -3,15 +3,16 @@ import { Minus, Plus } from 'lucide-react';
 
 import { ALL_ZONES, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, FloorPlan } from '../vendor/pos-ui';
 import { floorTablesOf } from '../lib/floorTables';
+import { tr } from '@/lib/i18n';
 
 const MAX_COVERS = 99;
 
 /** What touching a table will do with the order on screen. */
 function hintFor({ opened, split, hasLines }) {
-  if (split) return "Partage d'addition en cours : touchez une table occupée pour ouvrir sa commande.";
-  if (opened) return `Touchez une table libre pour y déplacer la commande de ${opened}, ou une table occupée pour ouvrir la sienne.`;
-  if (hasLines) return 'Touchez la table de cette commande. Sur une table occupée, les articles s’ajoutent à sa commande.';
-  return 'Touchez une table libre pour commencer, ou une table occupée pour ouvrir sa commande.';
+  if (split) return tr('Partage d\'addition en cours : touchez une table occupée pour ouvrir sa commande.');
+  if (opened) return tr('Touchez une table libre pour y déplacer la commande de {opened}, ou une table occupée pour ouvrir la sienne.', { opened });
+  if (hasLines) return tr('Touchez la table de cette commande. Sur une table occupée, les articles s’ajoutent à sa commande.');
+  return tr('Touchez une table libre pour commencer, ou une table occupée pour ouvrir sa commande.');
 }
 
 /**
@@ -60,8 +61,8 @@ export default function TablePickerDialog({ open, api, ticket, money, onPick, on
   return (
     <Dialog open onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent data-testid="table-picker" data-pos-ui="" className="flex h-[92vh] w-[96vw] max-w-6xl flex-col gap-3 p-4" style={{ background: 'var(--pb-bg, var(--background))' }}>
-        <DialogHeader className="pr-10">
-          <DialogTitle className="text-xl">Choisir une table</DialogTitle>
+        <DialogHeader className="pe-10">
+          <DialogTitle className="text-xl">{tr('Choisir une table')}</DialogTitle>
           <DialogDescription className="text-base">{hintFor(ticket)}</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1">
@@ -75,20 +76,20 @@ export default function TablePickerDialog({ open, api, ticket, money, onPick, on
               selectedId={tables.find((table) => table.name === ticket.table)?.id ?? null}
               onSelect={pick}
               pickable={(table) => table.status !== 'out' && (!ticket.split || table.status === 'busy' || table.status === 'bill')}
-              empty={failed ? 'Les tables n’ont pas pu être lues. Fermez et réessayez.' : 'Aucune table pour le moment : ajoutez vos tables dans la page Tables.'}
+              empty={failed ? tr('Les tables n’ont pas pu être lues. Fermez et réessayez.') : tr('Aucune table pour le moment : ajoutez vos tables dans la page Tables.')}
               actions={(
                 <div className="flex items-center gap-2 text-[15px] font-semibold">
-                  <span>Couverts</span>
-                  <button type="button" aria-label="Moins de couverts" data-testid="table-covers-less" className={step} disabled={covers <= 0} onClick={() => setCovers((n) => Math.max(0, n - 1))}><Minus className="h-4 w-4" /></button>
+                  <span>{tr('Couverts')}</span>
+                  <button type="button" aria-label={tr('Moins de couverts')} data-testid="table-covers-less" className={step} disabled={covers <= 0} onClick={() => setCovers((n) => Math.max(0, n - 1))}><Minus className="h-4 w-4" /></button>
                   <span data-testid="table-covers" className="w-8 text-center tabular-nums">{covers || '—'}</span>
-                  <button type="button" aria-label="Plus de couverts" data-testid="table-covers-more" className={step} disabled={covers >= MAX_COVERS} onClick={() => setCovers((n) => Math.min(MAX_COVERS, n + 1))}><Plus className="h-4 w-4" /></button>
+                  <button type="button" aria-label={tr('Plus de couverts')} data-testid="table-covers-more" className={step} disabled={covers >= MAX_COVERS} onClick={() => setCovers((n) => Math.min(MAX_COVERS, n + 1))}><Plus className="h-4 w-4" /></button>
                   {ticket.table && !ticket.opened ? (
-                    <button type="button" data-testid="table-none" className="ml-2 h-11 rounded-lg border px-4" onClick={onNone}>Sans table</button>
+                    <button type="button" data-testid="table-none" className="ms-2 h-11 rounded-lg border px-4" onClick={onNone}>{tr('Sans table')}</button>
                   ) : null}
                 </div>
               )}
             />
-          ) : <p className="p-8 text-center text-base">Chargement des tables…</p>}
+          ) : <p className="p-8 text-center text-base">{tr('Chargement des tables…')}</p>}
         </div>
       </DialogContent>
     </Dialog>

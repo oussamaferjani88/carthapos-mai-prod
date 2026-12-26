@@ -19,31 +19,33 @@ import {
   ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { PageHeader, PageTabs, SearchField, StatStrip } from './PageKit';
+import { tr, getLocale } from '@/lib/i18n';
+import { trSaved } from '@/lib/savedText';
 
 const BASE_MODULES = [
-  { id: 'sales', label: 'Point de vente', icon: '💳', description: 'Caisse, encaissement et gestion des ventes' },
-  { id: 'dashboard', label: 'Tableau de bord', icon: '📊', description: 'Vue d\'ensemble des ventes et statistiques' },
-  { id: 'products', label: 'Produits', icon: '📦', description: 'Gestion du catalogue de produits' },
-  { id: 'customers', label: 'Clients', icon: '👥', description: 'Gestion de la base clients' },
-  { id: 'reports', label: 'Rapports', icon: '📈', description: 'Rapports et analyses de ventes' },
-  { id: 'inventory', label: 'Gestion de stock', icon: '🏭', description: 'Accès à la page Produits et gestion des produits et du stock' },
-  { id: 'settings', label: 'Paramètres', icon: '⚙️', description: 'Configuration du système' },
-  { id: 'user-management', label: 'Gestion des utilisateurs', icon: '🛡️', description: 'Gestion des comptes utilisateurs et attributions de permissions' },
+  { id: 'sales', label: tr('Point de vente'), icon: '💳', description: tr('Caisse, encaissement et gestion des ventes') },
+  { id: 'dashboard', label: tr('Tableau de bord'), icon: '📊', description: tr('Vue d\'ensemble des ventes et statistiques') },
+  { id: 'products', label: tr('Produits'), icon: '📦', description: tr('Gestion du catalogue de produits') },
+  { id: 'customers', label: tr('Clients'), icon: '👥', description: tr('Gestion de la base clients') },
+  { id: 'reports', label: tr('Rapports'), icon: '📈', description: tr('Rapports et analyses de ventes') },
+  { id: 'inventory', label: tr('Gestion de stock'), icon: '🏭', description: tr('Accès à la page Produits et gestion des produits et du stock') },
+  { id: 'settings', label: tr('Paramètres'), icon: '⚙️', description: tr('Configuration du système') },
+  { id: 'user-management', label: tr('Gestion des utilisateurs'), icon: '🛡️', description: tr('Gestion des comptes utilisateurs et attributions de permissions') },
 ];
 
 /** Base permissions that still need a licence module (the others are always there). */
 const BASE_MODULE_LICENCE = { customers: 'customer-management' };
 
 const OPTIONAL_MODULES = [
-  { id: 'kitchen', label: 'Cuisine', icon: '🍳', description: 'Gestion des commandes cuisine', configModule: 'kitchen' },
-  { id: 'tables', label: 'Tables', icon: '🪑', description: 'Plan de salle et gestion des tables', configModule: 'tables' },
-  { id: 'gift_cards', label: 'Cartes cadeaux', icon: '🎁', description: 'Gestion des cartes cadeaux', configModule: 'gift-cards' },
-  { id: 'suppliers', label: 'Fournisseurs', icon: '🚚', description: 'Gestion des fournisseurs', configModule: 'suppliers' },
-  { id: 'services', label: 'Services', icon: '💈', description: 'Gestion des services et rendez-vous', configModule: 'services' },
-  { id: 'loyalty', label: 'Fidélité', icon: '❤️', description: 'Programme de fidélité clients', configModule: 'loyalty' },
-  { id: 'production', label: 'Production', icon: '🏭', description: 'Gestion de la production', configModule: 'production' },
-  { id: 'appointments', label: 'Rendez-vous', icon: '📅', description: 'Gestion des rendez-vous', configModule: 'appointments' },
-  { id: 'prescription', label: 'Ordonnances', icon: '💊', description: 'Gestion des ordonnances', configModule: 'prescription' },
+  { id: 'kitchen', label: tr('Cuisine'), icon: '🍳', description: tr('Gestion des commandes cuisine'), configModule: 'kitchen' },
+  { id: 'tables', label: tr('Tables'), icon: '🪑', description: tr('Plan de salle et gestion des tables'), configModule: 'tables' },
+  { id: 'gift_cards', label: tr('Cartes cadeaux'), icon: '🎁', description: tr('Gestion des cartes cadeaux'), configModule: 'gift-cards' },
+  { id: 'suppliers', label: tr('Fournisseurs'), icon: '🚚', description: tr('Gestion des fournisseurs'), configModule: 'suppliers' },
+  { id: 'services', label: tr('Services'), icon: '💈', description: tr('Gestion des services et rendez-vous'), configModule: 'services' },
+  { id: 'loyalty', label: tr('Fidélité'), icon: '❤️', description: tr('Programme de fidélité clients'), configModule: 'loyalty' },
+  { id: 'production', label: tr('Production'), icon: '🏭', description: tr('Gestion de la production'), configModule: 'production' },
+  { id: 'appointments', label: tr('Rendez-vous'), icon: '📅', description: tr('Gestion des rendez-vous'), configModule: 'appointments' },
+  { id: 'prescription', label: tr('Ordonnances'), icon: '💊', description: tr('Gestion des ordonnances'), configModule: 'prescription' },
 ];
 
 /**
@@ -63,8 +65,8 @@ export function licensedPermissionModules(appConfig) {
 // Permissions presented to the operator as two levels per module.
 // "Lecture" = view only (can_read). "Écriture" = create + modify + delete
 // (can_create / can_update / can_delete) and implies Lecture.
-const READ_PERMISSION_LABEL = 'Lecture';
-const WRITE_PERMISSION_LABEL = 'Écriture';
+const READ_PERMISSION_LABEL = tr('Lecture');
+const WRITE_PERMISSION_LABEL = tr('Écriture');
 
 // Modules that only expose read actions — there is nothing to write, so
 // "Écriture" is never offered and the module stays permanently in Lecture.
@@ -72,22 +74,22 @@ const ALWAYS_READ_ONLY_MODULES = [];
 const isAlwaysReadOnly = (id) => ALWAYS_READ_ONLY_MODULES.includes(id);
 
 const ROLES = [
-  { value: 'superadmin', label: 'Super admin', color: 'bg-purple-500/15 text-purple-600 dark:text-purple-300' },
-  { value: 'admin', label: 'Administrateur', color: 'bg-destructive-soft text-destructive' },
-  { value: 'manager', label: 'Manager', color: 'bg-primary-soft text-primary-text' },
-  { value: 'cashier', label: 'Caissier', color: 'bg-success-soft text-success' },
+  { value: 'superadmin', label: tr('Super admin'), color: 'bg-purple-500/15 text-purple-600 dark:text-purple-300' },
+  { value: 'admin', label: tr('Administrateur'), color: 'bg-destructive-soft text-destructive' },
+  { value: 'manager', label: tr('Manager'), color: 'bg-primary-soft text-primary-text' },
+  { value: 'cashier', label: tr('Caissier'), color: 'bg-success-soft text-success' },
 ];
 
 const AUDIT_ACTION_LABELS = {
-  LOGIN_SUCCESS: { label: 'Connexion réussie', color: 'text-success', icon: '🔑' },
-  LOGIN_FAILED: { label: 'Connexion échouée', color: 'text-destructive', icon: '❌' },
-  ACCOUNT_LOCKED: { label: 'Compte verrouillé', color: 'text-destructive', icon: '🔒' },
-  LOGOUT: { label: 'Déconnexion', color: 'text-muted-foreground', icon: '🚪' },
-  USER_CREATE: { label: 'Création utilisateur', color: 'text-primary-text', icon: '👤' },
-  USER_UPDATE: { label: 'Modification utilisateur', color: 'text-warning', icon: '✏️' },
-  USER_DELETE: { label: 'Désactivation utilisateur', color: 'text-destructive', icon: '🗑️' },
-  PASSWORD_CHANGE: { label: 'Changement mot de passe', color: 'text-warning', icon: '🔑' },
-  PASSWORD_RESET: { label: 'Réinitialisation mot de passe', color: 'text-warning', icon: '🔑' },
+  LOGIN_SUCCESS: { label: tr('Connexion réussie'), color: 'text-success', icon: '🔑' },
+  LOGIN_FAILED: { label: tr('Connexion échouée'), color: 'text-destructive', icon: '❌' },
+  ACCOUNT_LOCKED: { label: tr('Compte verrouillé'), color: 'text-destructive', icon: '🔒' },
+  LOGOUT: { label: tr('Déconnexion'), color: 'text-muted-foreground', icon: '🚪' },
+  USER_CREATE: { label: tr('Création utilisateur'), color: 'text-primary-text', icon: '👤' },
+  USER_UPDATE: { label: tr('Modification utilisateur'), color: 'text-warning', icon: '✏️' },
+  USER_DELETE: { label: tr('Désactivation utilisateur'), color: 'text-destructive', icon: '🗑️' },
+  PASSWORD_CHANGE: { label: tr('Changement mot de passe'), color: 'text-warning', icon: '🔑' },
+  PASSWORD_RESET: { label: tr('Réinitialisation mot de passe'), color: 'text-warning', icon: '🔑' },
 };
 
 const ITEMS_PER_PAGE = 15;
@@ -181,12 +183,12 @@ const UserManagementAdvanced = ({ config }) => {
   const validateUserForm = () => {
     const errors = [];
     if (!editingUser) {
-      if (!userForm.username || userForm.username.trim().length < 2) errors.push("Nom d'utilisateur trop court (min 2 car.)");
-      if (userForm.username && /[^a-zA-Z0-9._\-]/.test(userForm.username)) errors.push("Nom d'utilisateur: caractères non autorisés");
-      if (!userForm.password || userForm.password.length < 6) errors.push("Mot de passe trop court (min 6 car.)");
-      if (userForm.password !== userForm.confirmPassword) errors.push("Les mots de passe ne correspondent pas");
+      if (!userForm.username || userForm.username.trim().length < 2) errors.push(tr('Nom d\'utilisateur trop court (min 2 car.)'));
+      if (userForm.username && /[^a-zA-Z0-9._\-]/.test(userForm.username)) errors.push(tr('Nom d\'utilisateur: caractères non autorisés'));
+      if (!userForm.password || userForm.password.length < 6) errors.push(tr('Mot de passe trop court (min 6 car.)'));
+      if (userForm.password !== userForm.confirmPassword) errors.push(tr('Les mots de passe ne correspondent pas'));
     }
-    if (userForm.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userForm.email)) errors.push("Format d'email invalide");
+    if (userForm.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userForm.email)) errors.push(tr('Format d\'email invalide'));
     return errors;
   };
 
@@ -219,7 +221,7 @@ const UserManagementAdvanced = ({ config }) => {
       await loadUsers();
       await loadAudit();
     } catch (e) {
-      setFormErrors([e.message || 'Erreur lors de la sauvegarde']);
+      setFormErrors([e.message || tr('Erreur lors de la sauvegarde')]);
     } finally { setSubmitting(false); }
   };
 
@@ -245,7 +247,7 @@ const UserManagementAdvanced = ({ config }) => {
   };
 
   const handleResetPassword = async () => {
-    if (!resetPassword || resetPassword.length < 6) { alert('Mot de passe trop court (min 6 car.)'); return; }
+    if (!resetPassword || resetPassword.length < 6) { alert(tr('Mot de passe trop court (min 6 car.)')); return; }
     setSubmitting(true);
     try {
       await window.electronAPI.adminResetPassword(resetTarget.id, resetPassword);
@@ -438,7 +440,7 @@ const UserManagementAdvanced = ({ config }) => {
 
   const SortIcon = ({ field }) => {
     if (sortField !== field) return null;
-    return sortDir === 'asc' ? <span className="ml-1">↑</span> : <span className="ml-1">↓</span>;
+    return sortDir === 'asc' ? <span className="ms-1">↑</span> : <span className="ms-1">↓</span>;
   };
 
   // ── Stats ─────────────────────────────────────────────────────
@@ -453,20 +455,20 @@ const UserManagementAdvanced = ({ config }) => {
     return (
       <div className="flex items-center justify-center h-64">
         <RefreshCw className="h-8 w-8 animate-spin text-primary-text" />
-        <span className="ml-3 text-lg">Chargement des utilisateurs...</span>
+        <span className="ms-3 text-lg">{tr('Chargement des utilisateurs...')}</span>
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Utilisateurs" subtitle="Les comptes de l'équipe, leurs droits et le journal d'activité">
+      <PageHeader title={tr('Utilisateurs')} subtitle={tr('Les comptes de l\'équipe, leurs droits et le journal d\'activité')}>
           <Button variant="outline" className="h-11" onClick={() => { loadUsers(); loadAudit(); }}>
-            <RefreshCw className="mr-2 h-4 w-4" />Actualiser
+            <RefreshCw className="me-2 h-4 w-4" />{tr('Actualiser')}
           </Button>
           {activeTab === 'users' && umCreate && (
             <Button className="h-11" onClick={() => { setEditingUser(null); setUserForm({ username: '', full_name: '', email: '', phone: '', role: 'cashier', badge_id: '', pin: '', password: '', confirmPassword: '', is_server: false }); setFormErrors([]); setShowUserDialog(true); }}>
-              <Plus className="mr-2 h-4 w-4" />Nouvel utilisateur
+              <Plus className="me-2 h-4 w-4" />{tr('Nouvel utilisateur')}
             </Button>
           )}
       </PageHeader>
@@ -476,8 +478,8 @@ const UserManagementAdvanced = ({ config }) => {
           value={activeTab}
           onChange={setActiveTab}
           tabs={[
-            { id: 'users', label: 'Utilisateurs', icon: Users, count: stats.total },
-            { id: 'audit', label: 'Journal', icon: FileText, count: auditLogs.length },
+            { id: 'users', label: tr('Utilisateurs'), icon: Users, count: stats.total },
+            { id: 'audit', label: tr('Journal'), icon: FileText, count: auditLogs.length },
           ]}
         />
 
@@ -485,10 +487,10 @@ const UserManagementAdvanced = ({ config }) => {
         <TabsContent value="users" className="space-y-4">
           <StatStrip
             items={[
-              { label: 'Comptes', value: stats.total },
-              { label: 'Actifs', value: stats.active },
-              { label: 'Administrateurs', value: stats.admins },
-              ...(hasTables ? [{ label: 'Serveurs', value: stats.servers }] : []),
+              { label: tr('Comptes'), value: stats.total },
+              { label: tr('Actifs'), value: stats.active },
+              { label: tr('Administrateurs'), value: stats.admins },
+              ...(hasTables ? [{ label: tr('Serveurs'), value: stats.servers }] : []),
             ]}
           />
 
@@ -496,20 +498,20 @@ const UserManagementAdvanced = ({ config }) => {
             <CardHeader>
               <div>
                 <div className="flex flex-wrap gap-2">
-                  <SearchField value={searchTerm} onChange={(value) => { setSearchTerm(value); setPage(1); }} placeholder="Nom, identifiant, email…" />
+                  <SearchField value={searchTerm} onChange={(value) => { setSearchTerm(value); setPage(1); }} placeholder={tr('Nom, identifiant, email…')} />
                   <Select value={roleFilter} onValueChange={(v) => { setRoleFilter(v); setPage(1); }}>
-                    <SelectTrigger className="h-11 w-44"><SelectValue placeholder="Rôle" /></SelectTrigger>
+                    <SelectTrigger className="h-11 w-44"><SelectValue placeholder={tr('Rôle')} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">Tous les rôles</SelectItem>
+                      <SelectItem value="all">{tr('Tous les rôles')}</SelectItem>
                       {ROLES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); }}>
-                    <SelectTrigger className="h-11 w-36"><SelectValue placeholder="Statut" /></SelectTrigger>
+                    <SelectTrigger className="h-11 w-36"><SelectValue placeholder={tr('Statut')} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">Tous</SelectItem>
-                      <SelectItem value="active">Actif</SelectItem>
-                      <SelectItem value="inactive">Inactif</SelectItem>
+                      <SelectItem value="all">{tr('Tous')}</SelectItem>
+                      <SelectItem value="active">{tr('Actif')}</SelectItem>
+                      <SelectItem value="inactive">{tr('Inactif')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -520,25 +522,25 @@ const UserManagementAdvanced = ({ config }) => {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b">
-                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('username')}>
-                        Utilisateur<SortIcon field="username" />
+                      <th className="px-3 py-3 text-start font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('username')}>
+                        {tr('Utilisateur')}<SortIcon field="username" />
                       </th>
-                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('full_name')}>
-                        Nom complet<SortIcon field="full_name" />
+                      <th className="px-3 py-3 text-start font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('full_name')}>
+                        {tr('Nom complet')}<SortIcon field="full_name" />
                       </th>
-                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('role')}>
-                        Rôle<SortIcon field="role" />
+                      <th className="px-3 py-3 text-start font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('role')}>
+                        {tr('Rôle')}<SortIcon field="role" />
                       </th>
-                      <th className="px-3 py-3 text-left font-medium text-muted-foreground">Statut</th>
-                      <th className="px-3 py-3 text-left font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('last_login')}>
-                        Dernière connexion<SortIcon field="last_login" />
+                      <th className="px-3 py-3 text-start font-medium text-muted-foreground">{tr('Statut')}</th>
+                      <th className="px-3 py-3 text-start font-medium text-muted-foreground cursor-pointer hover:text-primary-text" onClick={() => toggleSort('last_login')}>
+                        {tr('Dernière connexion')}<SortIcon field="last_login" />
                       </th>
-                      <th className="px-3 py-3 text-right font-medium text-muted-foreground">Actions</th>
+                      <th className="px-3 py-3 text-end font-medium text-muted-foreground">{tr('Actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {pagedUsers.length === 0 ? (
-                      <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">Aucun utilisateur trouvé</td></tr>
+                      <tr><td colSpan={6} className="text-center py-12 text-muted-foreground">{tr('Aucun utilisateur trouvé')}</td></tr>
                     ) : pagedUsers.map(user => {
                       const roleInfo = getRoleInfo(user.role);
                       return (
@@ -549,7 +551,7 @@ const UserManagementAdvanced = ({ config }) => {
                                 {(user.full_name || user.username || '?')[0].toUpperCase()}
                               </div>
                               <div>
-                                <div className="font-medium">@{user.username}</div>
+                                <div className="font-medium"><bdi dir="ltr">@{user.username}</bdi></div>
                                 {user.email && <div className="text-xs text-muted-foreground">{user.email}</div>}
                               </div>
                             </div>
@@ -558,26 +560,26 @@ const UserManagementAdvanced = ({ config }) => {
                           <td className="px-3 py-2">
                             <div className="flex items-center gap-1">
                               <Badge className={roleInfo.color}>{roleInfo.label}</Badge>
-                              {!!user.is_server && hasTables && <Badge className="bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[10px]">Serveur</Badge>}
+                              {!!user.is_server && hasTables && <Badge className="bg-purple-500/15 text-purple-600 dark:text-purple-300 text-[10px]">{tr('Serveur')}</Badge>}
                             </div>
                           </td>
                           <td className="px-3 py-2">
                             <Badge variant={user.is_active ? 'default' : 'destructive'}>
-                              {user.is_active ? 'Actif' : 'Inactif'}
+                              {user.is_active ? tr('Actif') : tr('Inactif')}
                             </Badge>
                           </td>
                           <td className="px-3 py-2 text-muted-foreground">
-                            {user.last_login ? new Date(user.last_login).toLocaleString('fr-FR') : 'Jamais'}
+                            {user.last_login ? new Date(user.last_login).toLocaleString(getLocale()) : tr('Jamais')}
                           </td>
                           <td className="px-3 py-2">
                             <div className="flex items-center justify-end gap-1">
                               {canManagePermsOf(user) && umUpdate && (
-                                <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => openPermissions(user)} title="Permissions">
+                                <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => openPermissions(user)} title={tr('Permissions')}>
                                   <Lock className="h-4 w-4" />
                                 </Button>
                               )}
                               {umUpdate && (
-                              <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => { setResetTarget(user); setResetPassword(''); setShowResetDialog(true); }} title="Réinitialiser MDP">
+                              <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => { setResetTarget(user); setResetPassword(''); setShowResetDialog(true); }} title={tr('Réinitialiser MDP')}>
                                 <Key className="h-4 w-4" />
                               </Button>
                               )}
@@ -587,17 +589,17 @@ const UserManagementAdvanced = ({ config }) => {
                                 setUserForm({ username: user.username, full_name: user.full_name || '', email: user.email || '', phone: user.phone || '', role: user.role, badge_id: user.badge_id || '', pin: '', password: '', confirmPassword: '', is_server: !!user.is_server });
                                 setFormErrors([]);
                                 setShowUserDialog(true);
-                              }} title="Modifier">
+                              }} title={tr('Modifier')}>
                                 <Edit2 className="h-4 w-4" />
                               </Button>
                               )}
                               {!isSuperAdmin(user) && umUpdate && (
-                                <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => handleToggleStatus(user)} title={user.is_active ? 'Désactiver' : 'Activer'}>
+                                <Button variant="ghost" size="sm" className="h-10 w-10 p-0" onClick={() => handleToggleStatus(user)} title={user.is_active ? tr('Désactiver') : tr('Activer')}>
                                   {user.is_active ? <UserX className="h-4 w-4 text-warning" /> : <UserCheck className="h-4 w-4 text-success" />}
                                 </Button>
                               )}
                               {!isSuperAdmin(user) && umDelete && (
-                                <Button variant="ghost" size="sm"  onClick={() => { setDeleteTarget(user); setFormErrors([]); setShowDeleteDialog(true); }} title="Supprimer" className="h-10 w-10 p-0 text-destructive hover:text-destructive">
+                                <Button variant="ghost" size="sm"  onClick={() => { setDeleteTarget(user); setFormErrors([]); setShowDeleteDialog(true); }} title={tr('Supprimer')} className="h-10 w-10 p-0 text-destructive hover:text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               )}
@@ -611,10 +613,10 @@ const UserManagementAdvanced = ({ config }) => {
               </div>
               {userTotalPages > 1 && (
                 <div className="flex items-center justify-between mt-4 pt-3 border-t">
-                  <span className="text-sm text-muted-foreground">{filteredUsers.length} résultat(s)</span>
+                  <span className="text-sm text-muted-foreground">{tr('{length} résultat(s)', { length: filteredUsers.length })}</span>
                   <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                    <span className="text-sm">Page {page} / {userTotalPages}</span>
+                    <span className="text-sm">{tr('Page {page} / {userTotalPages}', { page, userTotalPages })}</span>
                     <Button variant="outline" size="sm" onClick={() => setPage(p => Math.min(userTotalPages, p + 1))} disabled={page === userTotalPages}><ChevronRight className="h-4 w-4" /></Button>
                   </div>
                 </div>
@@ -628,27 +630,27 @@ const UserManagementAdvanced = ({ config }) => {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <CardTitle>Journal d'activité</CardTitle>
+                <CardTitle>{tr('Journal d\'activité')}</CardTitle>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select value={auditUserFilter} onValueChange={(v) => { setAuditUserFilter(v); setAuditPage(1); }}>
-                    <SelectTrigger className="w-48"><SelectValue placeholder="Utilisateur" /></SelectTrigger>
+                    <SelectTrigger className="w-48"><SelectValue placeholder={tr('Utilisateur')} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">Tous les utilisateurs</SelectItem>
+                      <SelectItem value="all">{tr('Tous les utilisateurs')}</SelectItem>
                       {auditUsers.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-muted-foreground">Du</span>
+                    <span className="text-xs text-muted-foreground">{tr('Du')}</span>
                     <Input type="date" className="w-36" value={auditDateFrom} onChange={(e) => { setAuditDateFrom(e.target.value); setAuditPage(1); }} />
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-xs text-muted-foreground">Au</span>
+                    <span className="text-xs text-muted-foreground">{tr('Au')}</span>
                     <Input type="date" className="w-36" value={auditDateTo} onChange={(e) => { setAuditDateTo(e.target.value); setAuditPage(1); }} />
                   </div>
                   <Select value={auditActionFilter} onValueChange={(v) => { setAuditActionFilter(v); setAuditPage(1); }}>
-                    <SelectTrigger className="w-48"><SelectValue placeholder="Type d'action" /></SelectTrigger>
+                    <SelectTrigger className="w-48"><SelectValue placeholder={tr('Type d\'action')} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">Toutes les actions</SelectItem>
+                      <SelectItem value="all">{tr('Toutes les actions')}</SelectItem>
                       {Object.entries(AUDIT_ACTION_LABELS).map(([key, val]) => (
                         <SelectItem key={key} value={key}>{val.icon} {val.label}</SelectItem>
                       ))}
@@ -656,17 +658,17 @@ const UserManagementAdvanced = ({ config }) => {
                   </Select>
                   {(auditDateFrom || auditDateTo || auditUserFilter !== 'all' || auditActionFilter !== 'all') && (
                     <Button variant="ghost" size="sm" onClick={() => { setAuditDateFrom(''); setAuditDateTo(''); setAuditUserFilter('all'); setAuditActionFilter('all'); setAuditPage(1); }}>
-                      Réinitialiser
+                      {tr('Réinitialiser')}
                     </Button>
                   )}
                 </div>
               </div>
-              <CardDescription>{filteredAudit.length} entrée(s)</CardDescription>
+              <CardDescription>{tr('{length} entrée(s)', { length: filteredAudit.length })}</CardDescription>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[500px]">
                 <div className="space-y-1">
-                  {pagedAudit.length === 0 && <p className="text-center text-muted-foreground py-8">Aucune entrée</p>}
+                  {pagedAudit.length === 0 && <p className="text-center text-muted-foreground py-8">{tr('Aucune entrée')}</p>}
                   {pagedAudit.map(log => {
                     const info = AUDIT_ACTION_LABELS[log.action_type] || { label: log.action_type, color: 'text-muted-foreground', icon: '📋' };
                     const isExpanded = expandedLogId === log.id;
@@ -679,23 +681,23 @@ const UserManagementAdvanced = ({ config }) => {
                               <span className="font-medium text-sm">{log.user_name || '—'}</span>
                               <span className={`text-sm ${info.color}`}>{info.label}</span>
                             </div>
-                            {log.notes && <p className="text-xs text-muted-foreground truncate mt-0.5">{log.notes}</p>}
+                            {log.notes && <p className="text-xs text-muted-foreground truncate mt-0.5">{trSaved(log.notes)}</p>}
                           </div>
                           <span className="text-xs text-muted-foreground whitespace-nowrap">
-                            {log.timestamp ? new Date(log.timestamp).toLocaleString('fr-FR') : '—'}
+                            {log.timestamp ? new Date(log.timestamp).toLocaleString(getLocale()) : '—'}
                           </span>
                           {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
                         </div>
                         {isExpanded && (
                           <div className="px-4 pb-3 border-t bg-muted/50 text-sm space-y-2 pt-2">
                             <div className="grid grid-cols-2 gap-2">
-                              <div><span className="text-muted-foreground text-xs">Utilisateur</span><p className="font-medium">{log.user_name} (ID: {log.user_id})</p></div>
-                              <div><span className="text-muted-foreground text-xs">Type</span><p className="font-medium">{log.action_type}</p></div>
-                              <div><span className="text-muted-foreground text-xs">Entité</span><p className="font-medium">{log.entity_type || '—'} {log.entity_id ? `#${log.entity_id}` : ''}</p></div>
-                              <div><span className="text-muted-foreground text-xs">Date</span><p className="font-medium">{log.timestamp ? new Date(log.timestamp).toLocaleString('fr-FR') : '—'}</p></div>
+                              <div><span className="text-muted-foreground text-xs">{tr('Utilisateur')}</span><p className="font-medium">{tr('{user_name} (ID: {user_id})', { user_name: log.user_name, user_id: log.user_id })}</p></div>
+                              <div><span className="text-muted-foreground text-xs">{tr('Type')}</span><p className="font-medium">{log.action_type}</p></div>
+                              <div><span className="text-muted-foreground text-xs">{tr('Entité')}</span><p className="font-medium">{log.entity_type || '—'} {log.entity_id ? `#${log.entity_id}` : ''}</p></div>
+                              <div><span className="text-muted-foreground text-xs">{tr('Date')}</span><p className="font-medium">{log.timestamp ? new Date(log.timestamp).toLocaleString(getLocale()) : '—'}</p></div>
                             </div>
-                            {log.old_value && <div><span className="text-muted-foreground text-xs">Valeur précédente</span><pre className="mt-1 bg-destructive-soft border border-destructive/30 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.old_value === 'string' ? log.old_value : JSON.stringify(JSON.parse(log.old_value || '{}'), null, 2)}</pre></div>}
-                            {log.new_value && <div><span className="text-muted-foreground text-xs">Nouvelle valeur</span><pre className="mt-1 bg-success-soft border border-success/30 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.new_value === 'string' ? log.new_value : JSON.stringify(JSON.parse(log.new_value || '{}'), null, 2)}</pre></div>}
+                            {log.old_value && <div><span className="text-muted-foreground text-xs">{tr('Valeur précédente')}</span><pre className="mt-1 bg-destructive-soft border border-destructive/30 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.old_value === 'string' ? log.old_value : JSON.stringify(JSON.parse(log.old_value || '{}'), null, 2)}</pre></div>}
+                            {log.new_value && <div><span className="text-muted-foreground text-xs">{tr('Nouvelle valeur')}</span><pre className="mt-1 bg-success-soft border border-success/30 rounded p-2 text-xs overflow-x-auto max-h-32">{typeof log.new_value === 'string' ? log.new_value : JSON.stringify(JSON.parse(log.new_value || '{}'), null, 2)}</pre></div>}
                           </div>
                         )}
                       </div>
@@ -705,10 +707,10 @@ const UserManagementAdvanced = ({ config }) => {
               </ScrollArea>
               {auditTotalPages > 1 && (
                 <div className="flex items-center justify-between mt-4 pt-3 border-t">
-                  <span className="text-sm text-muted-foreground">{filteredAudit.length} résultat(s)</span>
+                  <span className="text-sm text-muted-foreground">{tr('{length} résultat(s)', { length: filteredAudit.length })}</span>
                   <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => setAuditPage(p => Math.max(1, p - 1))} disabled={auditPage === 1}><ChevronLeft className="h-4 w-4" /></Button>
-                    <span className="text-sm">Page {auditPage} / {auditTotalPages}</span>
+                    <span className="text-sm">{tr('Page {auditPage} / {auditTotalPages}', { auditPage, auditTotalPages })}</span>
                     <Button variant="outline" size="sm" onClick={() => setAuditPage(p => Math.min(auditTotalPages, p + 1))} disabled={auditPage === auditTotalPages}><ChevronRight className="h-4 w-4" /></Button>
                   </div>
                 </div>
@@ -722,9 +724,9 @@ const UserManagementAdvanced = ({ config }) => {
       <Dialog open={showUserDialog} onOpenChange={setShowUserDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingUser ? 'Modifier l\'utilisateur' : 'Nouvel utilisateur'}</DialogTitle>
+            <DialogTitle>{editingUser ? tr('Modifier l\'utilisateur') : tr('Nouvel utilisateur')}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+          <div className="space-y-4 max-h-[60vh] overflow-y-auto pe-2">
             {formErrors.length > 0 && (
               <div className="p-3 bg-destructive-soft border border-destructive/30 rounded-lg space-y-1">
                 {formErrors.map((err, i) => <p key={i} className="text-sm text-destructive flex items-center gap-1"><AlertTriangle className="h-3 w-3 shrink-0" />{err}</p>)}
@@ -732,27 +734,27 @@ const UserManagementAdvanced = ({ config }) => {
             )}
             {!editingUser && (
               <div className="space-y-2">
-                <Label>Nom d'utilisateur *</Label>
+                <Label>{tr('Nom d\'utilisateur *')}</Label>
                 <Input value={userForm.username} onChange={(e) => setUserForm({ ...userForm, username: e.target.value })} placeholder="jean.dupont" />
               </div>
             )}
             <div className="space-y-2">
-              <Label>Nom complet</Label>
-              <Input value={userForm.full_name} onChange={(e) => setUserForm({ ...userForm, full_name: e.target.value })} placeholder="Jean Dupont" />
+              <Label>{tr('Nom complet')}</Label>
+              <Input value={userForm.full_name} onChange={(e) => setUserForm({ ...userForm, full_name: e.target.value })} placeholder={tr('Jean Dupont')} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>Email</Label>
+                <Label>{tr('Email')}</Label>
                 <Input type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} />
               </div>
               <div className="space-y-2">
-                <Label>Téléphone</Label>
+                <Label>{tr('Téléphone')}</Label>
                 <Input value={userForm.phone} onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })} />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>Rôle *</Label>
+                <Label>{tr('Rôle *')}</Label>
                 <Select value={userForm.role} onValueChange={(v) => setUserForm({ ...userForm, role: v })} disabled={editingUser && isSuperAdmin(editingUser)}>
                   <SelectTrigger disabled={editingUser && isSuperAdmin(editingUser)}><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -761,45 +763,45 @@ const UserManagementAdvanced = ({ config }) => {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Badge ID</Label>
+                <Label>{tr('Badge ID')}</Label>
                 <Input value={userForm.badge_id} onChange={(e) => setUserForm({ ...userForm, badge_id: e.target.value })} />
               </div>
             </div>
             {userForm.role === 'cashier' && hasTables && (
               <div className="flex items-center gap-3 py-1">
                 <Switch checked={!!userForm.is_server} onCheckedChange={(v) => setUserForm({ ...userForm, is_server: v })} disabled={editingUser && isSuperAdmin(editingUser)} />
-                <div><Label>C'est un serveur</Label><p className="text-xs text-muted-foreground">Peut être assigné aux tables et zones</p></div>
+                <div><Label>{tr('C\'est un serveur')}</Label><p className="text-xs text-muted-foreground">{tr('Peut être assigné aux tables et zones')}</p></div>
               </div>
             )}
             {editingUser && (
               <div className="space-y-2">
-                <Label>Nouveau mot de passe (laisser vide pour conserver)</Label>
+                <Label>{tr('Nouveau mot de passe (laisser vide pour conserver)')}</Label>
                 <Input type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} />
               </div>
             )}
             {!editingUser && (
               <>
                 <div className="space-y-2">
-                  <Label>Mot de passe *</Label>
+                  <Label>{tr('Mot de passe *')}</Label>
                   <Input type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Confirmer le mot de passe *</Label>
+                  <Label>{tr('Confirmer le mot de passe *')}</Label>
                   <Input type="password" value={userForm.confirmPassword || ''} onChange={(e) => setUserForm({ ...userForm, confirmPassword: e.target.value })} />
                 </div>
               </>
             )}
             {editingUser && canManagePermsOf(editingUser) && umUpdate && (
               <Button variant="outline" size="sm" className="w-full" onClick={() => openPermissions(editingUser)}>
-                <Lock className="mr-2 h-4 w-4" />Gérer les permissions modules
+                <Lock className="me-2 h-4 w-4" />{tr('Gérer les permissions modules')}
               </Button>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowUserDialog(false)}>Annuler</Button>
+            <Button variant="outline" onClick={() => setShowUserDialog(false)}>{tr('Annuler')}</Button>
             <Button onClick={handleSaveUser} disabled={submitting}>
-              {submitting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-              {editingUser ? 'Mettre à jour' : 'Créer'}
+              {submitting ? <RefreshCw className="me-2 h-4 w-4 animate-spin" /> : <Save className="me-2 h-4 w-4" />}
+              {editingUser ? tr('Mettre à jour') : tr('Créer')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -810,21 +812,20 @@ const UserManagementAdvanced = ({ config }) => {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center text-destructive">
-              <AlertTriangle className="mr-2 h-5 w-5" />Désactiver l'utilisateur
+              <AlertTriangle className="me-2 h-5 w-5" />{tr('Désactiver l\'utilisateur')}
             </DialogTitle>
             <DialogDescription>
-              Voulez-vous vraiment désactiver <strong>{deleteTarget?.full_name || deleteTarget?.username}</strong> ?
-              L'utilisateur ne pourra plus se connecter.
+              {tr('Voulez-vous vraiment désactiver')}{' '}<strong>{deleteTarget?.full_name || deleteTarget?.username}</strong>{' '}{tr('? L\'utilisateur ne pourra plus se connecter.')}
             </DialogDescription>
           </DialogHeader>
           {formErrors.length > 0 && (
             <div className="p-2 bg-destructive-soft rounded text-sm text-destructive">{formErrors.join(', ')}</div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>Annuler</Button>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>{tr('Annuler')}</Button>
             <Button variant="destructive" onClick={handleDeleteUser} disabled={submitting}>
-              {submitting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <UserX className="mr-2 h-4 w-4" />}
-              Désactiver
+              {submitting ? <RefreshCw className="me-2 h-4 w-4 animate-spin" /> : <UserX className="me-2 h-4 w-4" />}
+              {tr('Désactiver')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -834,20 +835,20 @@ const UserManagementAdvanced = ({ config }) => {
       <Dialog open={showResetDialog} onOpenChange={setShowResetDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Réinitialiser le mot de passe</DialogTitle>
-            <DialogDescription>Pour: {resetTarget?.full_name || resetTarget?.username}</DialogDescription>
+            <DialogTitle>{tr('Réinitialiser le mot de passe')}</DialogTitle>
+            <DialogDescription>{tr('Pour: {v}', { v: resetTarget?.full_name || resetTarget?.username })}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Nouveau mot de passe</Label>
-              <Input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder="Min 6 caractères" />
+              <Label>{tr('Nouveau mot de passe')}</Label>
+              <Input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} placeholder={tr('Min 6 caractères')} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowResetDialog(false)}>Annuler</Button>
+            <Button variant="outline" onClick={() => setShowResetDialog(false)}>{tr('Annuler')}</Button>
             <Button onClick={handleResetPassword} disabled={submitting}>
-              {submitting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
-              Réinitialiser
+              {submitting ? <RefreshCw className="me-2 h-4 w-4 animate-spin" /> : <Key className="me-2 h-4 w-4" />}
+              {tr('Réinitialiser')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -863,10 +864,10 @@ const UserManagementAdvanced = ({ config }) => {
         <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col p-0">
           <DialogHeader className="px-6 pt-6 pb-4">
             <DialogTitle className="flex items-center gap-2">
-              <Lock className="h-5 w-5" />Permissions modules
+              <Lock className="h-5 w-5" />{tr('Permissions modules')}
             </DialogTitle>
             <DialogDescription>
-              Permissions de {permTarget?.username || 'l\'utilisateur'} — {visibleModules.length} modules disponibles
+              {tr('Permissions de {v} — {length} modules disponibles', { v: permTarget?.username || 'l\'utilisateur', length: visibleModules.length })}
             </DialogDescription>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto px-6 pb-4" style={{ maxHeight: 'calc(85vh - 140px)' }}>
@@ -880,8 +881,8 @@ const UserManagementAdvanced = ({ config }) => {
                       <div className="text-xs text-muted-foreground truncate">{mod.description}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      {modulePerms[mod.id]?.can_read && <Badge variant="outline" className="text-[10px] py-0">L</Badge>}
-                      {(modulePerms[mod.id]?.can_create || modulePerms[mod.id]?.can_update || modulePerms[mod.id]?.can_delete) && <Badge variant="outline" className="text-[10px] py-0 text-destructive">É</Badge>}
+                      {modulePerms[mod.id]?.can_read && <Badge variant="outline" className="text-[10px] py-0">{tr('Lecture').slice(0, 1)}</Badge>}
+                      {(modulePerms[mod.id]?.can_create || modulePerms[mod.id]?.can_update || modulePerms[mod.id]?.can_delete) && <Badge variant="outline" className="text-[10px] py-0 text-destructive">{tr('Écriture').slice(0, 1)}</Badge>}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
@@ -897,7 +898,7 @@ const UserManagementAdvanced = ({ config }) => {
                     </label>
                     {isAlwaysReadOnly(mod.id) ? (
                       <span className="flex items-center gap-2 text-sm text-muted-foreground p-2 rounded-lg border border-dashed">
-                        {WRITE_PERMISSION_LABEL} — Lecture seule
+                        {tr('{WRITE_PERMISSION_LABEL} — Lecture seule', { WRITE_PERMISSION_LABEL })}
                       </span>
                     ) : (
                     <label className="flex items-center gap-2 text-sm cursor-pointer p-2 rounded-lg hover:bg-muted/50 transition-colors border border-border">
@@ -917,14 +918,14 @@ const UserManagementAdvanced = ({ config }) => {
           </div>
           <div className="flex items-center justify-between pt-3 border-t px-6 pb-4">
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setAllPerms(true)}>Tout activer</Button>
-              <Button variant="outline" size="sm" onClick={() => setAllPerms(false)}>Tout désactiver</Button>
+              <Button variant="outline" size="sm" onClick={() => setAllPerms(true)}>{tr('Tout activer')}</Button>
+              <Button variant="outline" size="sm" onClick={() => setAllPerms(false)}>{tr('Tout désactiver')}</Button>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowPermissionsDialog(false)}>Annuler</Button>
+              <Button variant="outline" onClick={() => setShowPermissionsDialog(false)}>{tr('Annuler')}</Button>
               <Button onClick={savePermissions} disabled={submitting}>
-                {submitting ? <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                Enregistrer
+                {submitting ? <RefreshCw className="me-2 h-4 w-4 animate-spin" /> : <Save className="me-2 h-4 w-4" />}
+                {tr('Enregistrer')}
               </Button>
             </div>
           </div>

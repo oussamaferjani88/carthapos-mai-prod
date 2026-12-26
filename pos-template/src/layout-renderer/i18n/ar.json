@@ -1,0 +1,754 @@
+{
+  "chrome": {
+    "menu": "القائمة",
+    "moreItems": "عرض بقية القائمة",
+    "navLabel": "القائمة الرئيسية",
+    "nav": {
+      "dashboard": "لوحة المتابعة",
+      "sales": "المبيعات",
+      "products": "المنتجات",
+      "inventory": "المخزون",
+      "customers": "الزبائن",
+      "reports": "التقارير",
+      "settings": "الإعدادات",
+      "users": "المستخدمون",
+      "tables": "الطاولات",
+      "kitchen": "المطبخ",
+      "appointments": "المواعيد",
+      "services": "الخدمات",
+      "caisse": "الصندوق",
+      "suppliers": "المزوّدون",
+      "loyalty": "الولاء",
+      "promotions": "العروض",
+      "production": "الإنتاج",
+      "takeaway": "السفري",
+      "menu": "القوائم"
+    },
+    "comingSoon": "متوفر قريبًا",
+    "shield": "الترخيص نشط",
+    "systemOnline": "النظام متصل",
+    "userName": "المدير الرئيسي",
+    "roleAdmin": "مدير",
+    "poweredBy": "بواسطة POS System",
+    "versionLabel": "الإصدار {{version}}",
+    "online": "متصل",
+    "systemOffline": "غير متصل",
+    "userMenu": {
+      "lock": "قفل",
+      "switchUser": "تغيير المستخدم",
+      "logout": "تسجيل الخروج"
+    }
+  },
+  "demo": {
+    "clientNone": "لم يُختر أي زبون",
+    "tillOpen": "الصندوق مفتوح",
+    "tillClosed": "الصندوق مغلق",
+    "tillOpening": "رصيد الافتتاح",
+    "tillCash": "نقدًا",
+    "tillCard": "بطاقة",
+    "noticeOutOfStock": "نفد المنتج من المخزون",
+    "noticeStockLimit": "المخزون غير كافٍ",
+    "noticeInvalidQuantity": "كمية غير صالحة",
+    "noticeEmptyCart": "السلة فارغة",
+    "noticeHoldLimit": "تذاكر كثيرة في الانتظار",
+    "noticeNoHeld": "لا توجد تذاكر في الانتظار",
+    "noticeSentToKitchen": "أُرسل الطلب إلى المطبخ",
+    "noticeNothingToSend": "أُرسل كل شيء إلى المطبخ من قبل",
+    "noticeSplitPaid": "قُسّمت الفاتورة: سُجّلت دفعتان"
+  },
+  "palette": {
+    "headerBar": {
+      "name": "شريط العنوان"
+    },
+    "navBar": {
+      "name": "شريط التنقل"
+    },
+    "productGrid": {
+      "name": "شبكة المنتجات"
+    },
+    "categoryBar": {
+      "name": "شريط الفئات"
+    },
+    "searchBarcode": {
+      "name": "البحث / الباركود"
+    },
+    "cart": {
+      "name": "السلة"
+    },
+    "paymentPad": {
+      "name": "لوحة الدفع"
+    },
+    "quickActions": {
+      "name": "إجراءات سريعة"
+    },
+    "orderQueue": {
+      "name": "قائمة الطلبات"
+    },
+    "tableMap": {
+      "name": "مخطط الطاولات"
+    },
+    "kpiTile": {
+      "name": "مؤشر"
+    },
+    "customerPanel": {
+      "name": "بطاقة الزبون"
+    },
+    "entityTable": {
+      "name": "قائمة السجلات"
+    },
+    "recordCards": {
+      "name": "بطاقات مفصّلة"
+    },
+    "productCards": {
+      "name": "بطاقات المنتجات"
+    },
+    "pieChart": {
+      "name": "رسم دائري"
+    },
+    "menuCards": {
+      "name": "بطاقات القائمة"
+    },
+    "clockDate": {
+      "name": "الساعة والتاريخ"
+    },
+    "logoImage": {
+      "name": "الشعار"
+    },
+    "textBlock": {
+      "name": "نص"
+    },
+    "spacer": {
+      "name": "فراغ"
+    },
+    "greetingHeader": {
+      "name": "شريط الترحيب"
+    },
+    "keyValueCard": {
+      "name": "ملخص"
+    },
+    "rankedList": {
+      "name": "الترتيب"
+    },
+    "revenuePanel": {
+      "name": "رسم المداخيل"
+    },
+    "recentTransactions": {
+      "name": "المعاملات الأخيرة"
+    },
+    "usersTable": {
+      "name": "المستخدمون"
+    },
+    "stockTable": {
+      "name": "إدارة المخزون"
+    }
+  },
+  "widgets": {
+    "error": {
+      "title": "تعذّر عرض هذا العنصر ({{widget}})",
+      "hint": "يبقى مكانه محفوظًا حتى لا تتأثر بقية الصفحة."
+    },
+    "headerBar": {
+      "name": "شريط العنوان"
+    },
+    "navBar": {
+      "name": "شريط التنقل"
+    },
+    "productGrid": {
+      "name": "شبكة المنتجات",
+      "empty": "لا توجد منتجات متاحة",
+      "outOfStock": "نفد المخزون",
+      "lowStock": "مخزون منخفض"
+    },
+    "categoryBar": {
+      "name": "الفئات"
+    },
+    "searchBarcode": {
+      "name": "البحث / الباركود",
+      "placeholder": "ابحث عن منتج أو مرّر باركود",
+      "scan": "مسح",
+      "hint": "الباركود F2",
+      "status": "الصندوق مفتوح",
+      "statusClosed": "الصندوق مغلق"
+    },
+    "cart": {
+      "name": "السلة الحالية",
+      "empty": "السلة فارغة",
+      "emptyHint": "انقر على منتج",
+      "title": "الطلب",
+      "waiting": "انتظار",
+      "autoPrint": "طباعة تلقائية",
+      "clear": "إفراغ",
+      "subtotal": "المجموع الفرعي",
+      "tax": "الأداء",
+      "total": "المجموع",
+      "pay": "استخلاص",
+      "discount": "التخفيض",
+      "hold": "وضع التذكرة في الانتظار",
+      "recall": "استرجاع تذكرة",
+      "changeQuantity": "تغيير الكمية",
+      "removeLine": "إزالة",
+      "increase": "زيادة الكمية",
+      "decrease": "إنقاص الكمية",
+      "receipt": {
+        "title": "وصل",
+        "time": "الساعة",
+        "cash": "نقدًا",
+        "card": "بطاقة",
+        "total": "المجموع",
+        "other": "أخرى",
+        "splitInto": "دُفع على {{times}} مرات: {{parts}}",
+        "number": "رقم",
+        "received": "المستلم",
+        "change": "الباقي",
+        "tax": "منها الأداء",
+        "discount": "التخفيض",
+        "cashier": "أمين الصندوق"
+      }
+    },
+    "paymentPad": {
+      "name": "الدفع",
+      "due": "المبلغ المطلوب",
+      "title": "لوحة الأرقام",
+      "error": "خطأ",
+      "historyBody": "مبيعات اليوم",
+      "historyEmpty": "لا توجد مبيعات",
+      "refund": "إرجاع المال",
+      "quickClient": "الزبون",
+      "quickHistory": "السجل",
+      "quickTill": "الصندوق"
+    },
+    "quickActions": {
+      "name": "إجراءات سريعة"
+    },
+    "orderQueue": {
+      "name": "قائمة الطلبات",
+      "empty": "لا توجد طلبات في الانتظار",
+      "summary": "{{count}} تذاكر في الصف",
+      "title": "المطبخ",
+      "columns": {
+        "pending": "في الانتظار",
+        "preparing": "قيد التحضير",
+        "ready": "جاهز"
+      },
+      "actions": {
+        "pending": "بدء",
+        "preparing": "جاهز",
+        "ready": "قُدّم"
+      }
+    },
+    "tableMap": {
+      "name": "الطاولات",
+      "manage": "إدارة",
+      "views": {
+        "floor": "المخطط",
+        "list": "قائمة",
+        "reservations": "الحجوزات",
+        "stats": "الإحصائيات"
+      },
+      "table": "طاولة {{table}}",
+      "seats": "مقاعد",
+      "seatCount_one": "مقعد واحد",
+      "seatCount_two": "مقعدان",
+      "seatCount_few": "{{count}} مقاعد",
+      "seatCount_other": "{{count}} مقعدًا",
+      "allZones": "الكل",
+      "emptyZone": "لا توجد طاولات في هذه المنطقة",
+      "total": "المجموع",
+      "roomTitle": "القاعة",
+      "pickTable": "المس طاولة لرؤية طلبها",
+      "currentOrder": "الطلب الجاري",
+      "noOrder": "طاولة شاغرة دون طلب",
+      "orderMeta_one": "ضيف واحد · منذ {{time}} · {{waiter}}",
+      "orderMeta_other": "{{count}} ضيوف · منذ {{time}} · {{waiter}}",
+      "addItems": "إضافة سلع",
+      "move": "تغيير الطاولة",
+      "split": "تقسيم",
+      "pay": "استخلاص {{amount}}",
+      "reserve": "حجز",
+      "openTable": "أخذ الطلب",
+      "kitchen": {
+        "preparing": "قيد التحضير",
+        "ready": "جاهز للتقديم"
+      },
+      "status": {
+        "free": "شاغرة",
+        "busy": "مشغولة",
+        "bill": "طُلبت الفاتورة",
+        "reserved": "محجوزة",
+        "cleaning": "للتنظيف",
+        "out": "خارج الخدمة"
+      }
+    },
+    "kpiTile": {
+      "name": "مؤشر",
+      "trend": {
+        "up": "في ارتفاع",
+        "down": "في انخفاض",
+        "flat": "دون تغيير"
+      }
+    },
+    "customerPanel": {
+      "name": "الزبائن",
+      "empty": "لا يوجد زبون مرتبط",
+      "visits": "زيارات"
+    },
+    "clockDate": {
+      "name": "الساعة"
+    },
+    "logoImage": {
+      "name": "الشعار",
+      "fallbackAlt": "شعار المحل"
+    },
+    "textBlock": {
+      "name": "نص",
+      "previewHeading": "اقتراحات اليوم",
+      "previewBody": "اسأل الفريق عن قائمة اليوم. مسبّبات الحساسية معروضة على الكونتوار، ويمكن لمطبخنا تعديل أغلب الأطباق عند الطلب."
+    },
+    "spacer": {
+      "name": "فراغ"
+    },
+    "greetingHeader": {
+      "name": "شريط الترحيب",
+      "greeting": "مرحبًا!",
+      "tillOpen": "الصندوق مفتوح",
+      "tillClosed": "الصندوق مغلق"
+    },
+    "keyValueCard": {
+      "name": "ملخص",
+      "tillOpen": "الصندوق مفتوح",
+      "tillClosed": "الصندوق مغلق",
+      "rows": {
+        "health": "وضع المحل",
+        "revenue": "مداخيل اليوم",
+        "lowStock": "مخزون منخفض",
+        "outOfStock": "منتجات نفدت",
+        "averageTicket": "معدل التذكرة",
+        "inventory": "المخزون",
+        "totalProducts": "مجموع المنتجات",
+        "stockValue": "قيمة المخزون",
+        "out": "نفدت",
+        "till": "الصندوق",
+        "float": "مبلغ البداية",
+        "sales": "مبيعات اليوم",
+        "salesCount": "عدد المبيعات"
+      }
+    },
+    "rankedList": {
+      "name": "الترتيب",
+      "title": "الأكثر مبيعًا",
+      "soldCount": "بيع {{count}}",
+      "empty": "لا توجد مبيعات اليوم"
+    },
+    "revenuePanel": {
+      "name": "رسم المداخيل",
+      "title": "المداخيل",
+      "subtitle": "تطوّر رقم المعاملات",
+      "chartLabel": "رسم رقم المعاملات"
+    },
+    "recentTransactions": {
+      "name": "المعاملات الأخيرة",
+      "title": "المعاملات الأخيرة",
+      "subtitle": "آخر 5 مبيعات",
+      "salesCount": "{{total}} عملية بيع",
+      "itemsCount": "{{total}} سلعة",
+      "columns": {
+        "id": "#",
+        "time": "الساعة",
+        "items": "السلع",
+        "payment": "الدفع",
+        "amount": "المبلغ"
+      },
+      "payment": {
+        "card": "بطاقة",
+        "cash": "نقدًا",
+        "other": "أخرى"
+      },
+      "empty": "لا توجد مبيعات إلى الآن"
+    },
+    "stockTable": {
+      "name": "إدارة المخزون",
+      "description": "قائمة المنتجات بكمياتها وحدودها وحالة مخزونها",
+      "searchPlaceholder": "ابحث عن منتج",
+      "filterCategory": "التصفية حسب الفئة",
+      "allCategories": "كل الفئات",
+      "setQuantity": "تحديد الكمية",
+      "columnProduct": "المنتج",
+      "columnCategory": "الفئة",
+      "columnStock": "المخزون",
+      "columnThreshold": "الأدنى",
+      "columnValue": "القيمة",
+      "columnStatus": "الحالة",
+      "statusOk": "متوفر",
+      "statusLow": "مخزون منخفض",
+      "statusOut": "نفد",
+      "restock": "تزويد المخزون",
+      "rupture": "نفد",
+      "increase": "زيادة المخزون",
+      "decrease": "إنقاص المخزون"
+    },
+    "entityTable": {
+      "name": "قائمة السجلات",
+      "empty": "لا توجد سجلات",
+      "columnTime": "الساعة",
+      "columnClient": "الزبون",
+      "columnService": "الخدمة",
+      "columnDuration": "المدة",
+      "columnPrice": "السعر",
+      "columnStatus": "الحالة",
+      "columnCategory": "الصنف",
+      "columnSupplier": "المزوّد",
+      "columnContact": "الاتصال",
+      "columnEmail": "البريد الإلكتروني",
+      "columnPhone": "الهاتف",
+      "columnUsername": "المعرّف",
+      "columnFullName": "الاسم الكامل",
+      "columnRole": "الدور",
+      "columnLastLogin": "آخر دخول",
+      "columnReference": "المرجع",
+      "columnAmount": "المبلغ",
+      "columnMethod": "الطريقة",
+      "columnDate": "التاريخ",
+      "columnCardCode": "رمز البطاقة",
+      "columnType": "النوع",
+      "columnDescription": "الوصف",
+      "columnItem": "السلعة",
+      "columnProduct": "المنتج",
+      "columnSales": "المبيعات",
+      "columnRevenue": "المدخول",
+      "columnLevel": "المستوى",
+      "columnVisits": "الزيارات",
+      "columnSpent": "مجموع الإنفاق",
+      "columnPoints": "النقاط",
+      "columnBarcode": "الباركود",
+      "columnStock": "المخزون",
+      "columnPromotion": "العرض",
+      "columnOffer": "التخفيض",
+      "columnAppliesTo": "على",
+      "columnWhen": "متى",
+      "columnIngredients": "المكوّنات",
+      "columnCost": "الكلفة",
+      "columnMargin": "الهامش"
+    },
+    "recordCards": {
+      "name": "بطاقات مفصّلة",
+      "empty": "لا توجد سجلات",
+      "linesHeadingPrescriptions": "الأدوية الموصوفة:",
+      "linesHeadingProduction": "المكوّنات:",
+      "total": "المجموع:"
+    },
+    "productCards": {
+      "name": "بطاقات المنتجات",
+      "empty": "لا توجد منتجات",
+      "cost": "الكلفة",
+      "statusLow": "مخزون منخفض",
+      "statusOut": "نفد",
+      "sortBy": "ترتيب حسب"
+    },
+    "pieChart": {
+      "name": "رسم دائري",
+      "empty": "لا توجد بيانات"
+    },
+    "menuCards": {
+      "name": "بطاقات القائمة",
+      "empty": "لا توجد أقسام",
+      "searchPlaceholder": "ابحث عن إعداد..."
+    },
+    "disabled": "الوحدة «{{module}}» غير مفعّلة في هذا الترخيص",
+    "galleryName": "معرض العناصر",
+    "galleryPalette": "الألوان",
+    "gallerySize": "الحجم",
+    "variants": {
+      "inStock": "في المخزون",
+      "orderNumber": "الطلب رقم {{number}}",
+      "dineIn": "في المكان",
+      "takeaway": "سفري",
+      "chargeTotal": "استخلاص {{total}}",
+      "amount": "المبلغ",
+      "backToActions": "الإجراءات",
+      "vsYesterday": "{{delta}} مقارنة بأمس",
+      "tableCovers_one": "طاولة {{table}} · ضيف واحد",
+      "tableCovers_other": "طاولة {{table}} · {{count}} ضيوف",
+      "courseStarters": "المقبلات",
+      "courseMains": "الأطباق",
+      "courseDesserts": "الحلويات",
+      "courseDrinks": "المشروبات",
+      "sent": "أُرسل إلى المطبخ",
+      "toSend_one": "{{count}} للإرسال",
+      "toSend_other": "{{count}} للإرسال",
+      "addNote": "إضافة ملاحظة",
+      "note": "ملاحظة",
+      "notePlaceholder": "دون بصل، مطهو جيدًا…",
+      "noteDialogTitle": "ملاحظة على {{name}}",
+      "noteDialogBody": "يراها المطبخ على ورقة الطلب. اتركها فارغة لإزالتها.",
+      "tableDialogTitle": "الطاولة والضيوف",
+      "tableDialogBody": "طاولة هذا الطلب وعدد الضيوف.",
+      "tableNumber": "رقم الطاولة",
+      "covers": "عدد الضيوف",
+      "save": "تأكيد",
+      "sendToKitchen": "إرسال إلى المطبخ",
+      "allSent": "كل شيء في المطبخ",
+      "split": "تقسيم",
+      "payTotal": "دفع {{total}}",
+      "discount": "التخفيض",
+      "discountOn": "طُبّق تخفيض {{percent}}%",
+      "discountOff": "أُزيل التخفيض",
+      "table": "الطاولة",
+      "offer": "إهداء",
+      "offered": "هدية: {{name}}",
+      "cancelOrder": "إلغاء",
+      "orderCancelled": "أُلغي الطلب",
+      "keypad": "لوحة الأرقام",
+      "add": "إضافة",
+      "more": "المزيد",
+      "toCollect": "للاستخلاص",
+      "itemCount_one": "سلعة واحدة",
+      "itemCount_two": "سلعتان",
+      "itemCount_few": "{{count}} سلع",
+      "itemCount_other": "{{count}} سلعة",
+      "notAvailable": "غير متاح في هذا الصندوق",
+      "inTicket_one": "{{count}} في التذكرة",
+      "inTicket_other": "{{count}} في التذكرة",
+      "comptoirCash": "نقدًا",
+      "comptoirCard": "بطاقة",
+      "comptoirHold": "انتظار",
+      "comptoirClear": "إفراغ",
+      "comptoirVatIncluded": "منها الأداء",
+      "comptoirTable": "طاولة {{table}} · في المكان",
+      "comptoirTakeaway": "دون طاولة",
+      "chooseTable": "اختيار طاولة",
+      "comptoirArticles_one": "سلعة واحدة",
+      "comptoirArticles_two": "سلعتان",
+      "comptoirArticles_few": "{{count}} سلع",
+      "comptoirArticles_other": "{{count}} سلعة",
+      "comptoirOther": "أخرى",
+      "stockLeft": "{{count}} في المخزون"
+    },
+    "usersTable": {
+      "name": "المستخدمون",
+      "title": "المستخدمون",
+      "searchPlaceholder": "ابحث عن مستخدم…",
+      "add": "إضافة مستخدم",
+      "roleCounts": "عدد المستخدمين حسب الدور",
+      "columns": {
+        "user": "المستخدم",
+        "email": "البريد الإلكتروني",
+        "role": "الدور",
+        "status": "الحالة",
+        "permissions": "الصلاحيات",
+        "actions": "إجراءات"
+      },
+      "empty": "لا يوجد مستخدم مطابق للبحث",
+      "protected": "محمي",
+      "you": "أنت",
+      "active": "نشط",
+      "inactive": "معطّل",
+      "allRights": "كل الصلاحيات",
+      "permissionCount_one": "صلاحية واحدة",
+      "permissionCount_two": "صلاحيتان",
+      "permissionCount_few": "{{count}} صلاحيات",
+      "permissionCount_other": "{{count}} صلاحية",
+      "edit": "تعديل",
+      "deactivate": "تعطيل",
+      "reactivate": "إعادة التفعيل",
+      "delete": "حذف",
+      "deleteTitle": "حذف «{{name}}»؟",
+      "deleteBody": "لن يتمكّن هذا الحساب من الدخول إلى الصندوق بعد الآن.",
+      "cancel": "إلغاء",
+      "dialogAddTitle": "إضافة مستخدم",
+      "dialogEditTitle": "تعديل «{{name}}»",
+      "dialogBody": "الاسم والبريد والدور ثم صلاحيات كل وحدة. يمنح الدور صلاحياته الافتراضية.",
+      "fieldName": "الاسم",
+      "fieldEmail": "البريد الإلكتروني",
+      "fieldRole": "الدور",
+      "permissionsTitle": "الصلاحيات",
+      "adminAllRights": "للمديرين كل الصلاحيات.",
+      "selectAll": "تحديد الكل",
+      "clearAll": "إلغاء تحديد الكل",
+      "read": "قراءة",
+      "write": "كتابة",
+      "save": "حفظ"
+    },
+    "sales": {
+      "notices": {
+        "registerClosed": "الصندوق مغلق: افتحه قبل الاستخلاص",
+        "insufficientStock": "المخزون غير كافٍ: {{products}}",
+        "totalMismatch": "رُفض المجموع: تغيّرت الأسعار وأُعيد حساب التذكرة",
+        "insufficientPayment": "المبلغ المستلم غير كافٍ",
+        "splitUnavailable": "الدفع على عدة مرات غير متاح في هذا الصندوق",
+        "stillCooking": "قيد التحضير، أعلم المطبخ: {{dishes}}",
+        "notSignedIn": "انتهت الجلسة: ادخل من جديد",
+        "notAuthorised": "غير مسموح: تلزم صلاحية «نقطة البيع»",
+        "failed": "تعذّر تسجيل البيع: {{reason}}",
+        "refused": "رُفض البيع: {{reason}}",
+        "held": "وُضعت التذكرة في الانتظار",
+        "recalled": "استُرجعت التذكرة",
+        "tableSaved": "سُجّل الطلب على الطاولة {{table}}",
+        "catalogUnavailable": "قائمة المنتجات غير متاحة: {{reason}}",
+        "lineDropped": "لم يعد معروضًا: {{products}}. أُزيل السطر من التذكرة"
+      },
+      "cash": {
+        "title": "الدفع نقدًا",
+        "due": "المطلوب",
+        "received": "المبلغ المستلم",
+        "change": "الباقي",
+        "exact": "المبلغ المضبوط",
+        "confirm": "استخلاص",
+        "cancel": "إلغاء",
+        "short": "المبلغ غير كافٍ"
+      }
+    },
+    "stock": {
+      "deliveries": "الاستلامات",
+      "batches": "الدفعات والتواريخ",
+      "countStock": "جرد المخزون",
+      "notices": {
+        "belowZero": "لا يمكن أن ينزل المخزون تحت الصفر",
+        "noThreshold": "حدّد أولًا حد تنبيه لتزويد المخزون",
+        "unknownProduct": "السلعة غير موجودة",
+        "notAuthorised": "غير مسموح: تلزم صلاحية «إدارة المخزون»",
+        "failed": "فشل تعديل المخزون: {{reason}}"
+      }
+    },
+    "orderType": {
+      "label": "نوع الطلب",
+      "dineIn": "في المكان",
+      "takeaway": "سفري",
+      "delivery": "توصيل",
+      "addCustomer": "الاسم والهاتف"
+    },
+    "offers": {
+      "code": "رمز ترويجي",
+      "remove": "إزالة الرمز {{code}}",
+      "unused": "{{code}}: لا شيء في هذه التذكرة",
+      "none": "لا توجد عروض"
+    },
+    "ticketCustomer": {
+      "choose": "اختيار زبون",
+      "remove": "إزالة الزبون",
+      "removeReward": "إزالة المكافأة",
+      "points_one": "نقطة واحدة",
+      "points_two": "نقطتان",
+      "points_few": "{{count}} نقاط",
+      "points_other": "{{count}} نقطة",
+      "rewards_one": "مكافأة واحدة",
+      "rewards_two": "مكافأتان",
+      "rewards_few": "{{count}} مكافآت",
+      "rewards_other": "{{count}} مكافأة",
+      "receipt": "{{name}}: +{{gained}} نقطة، الرصيد {{balance}}"
+    }
+  },
+  "mock": {
+    "all": "الكل",
+    "drinks": "مشروبات",
+    "bakery": "مخبزة",
+    "dishes": "أطباق",
+    "desserts": "حلويات",
+    "navPositionTop": "في الأعلى",
+    "navPositionLeft": "على الجانب",
+    "fitContain": "احتواء",
+    "fitCover": "ملء",
+    "variantStatusIcon": "الحالة بالأيقونات",
+    "variantKeyValue": "عنوان وقيمة",
+    "variantStatus": "الحالة",
+    "metricRevenue": "مبيعات اليوم",
+    "metricOrders": "عدد التذاكر",
+    "metricAverageTicket": "معدل السلة",
+    "metricProfit": "الربح",
+    "metricClients": "الزبائن",
+    "metricLowStock": "مخزون منخفض",
+    "metricTotalProducts": "مجموع المنتجات",
+    "metricOutOfStock": "منتجات نفدت",
+    "metricStockValue": "قيمة المخزون",
+    "metricManual": "اختر رقمًا",
+    "sourceInventory": "المخزون",
+    "sourceHealth": "حالة الصندوق والأجهزة",
+    "sourceRegister": "الصندوق",
+    "sourceManual": "اختيار",
+    "periodToday": "اليوم",
+    "periodWeek": "أسبوع",
+    "periodMonth": "شهر",
+    "periodYear": "سنة",
+    "monthJan": "جانفي",
+    "monthFeb": "فيفري",
+    "monthMar": "مارس",
+    "monthApr": "أفريل",
+    "monthMay": "ماي",
+    "monthJun": "جوان",
+    "monthJul": "جويلية",
+    "monthAug": "أوت",
+    "monthSep": "سبتمبر",
+    "monthOct": "أكتوبر",
+    "monthNov": "نوفمبر",
+    "monthDec": "ديسمبر",
+    "dayMon": "الاثنين",
+    "dayTue": "الثلاثاء",
+    "dayWed": "الأربعاء",
+    "dayThu": "الخميس",
+    "dayFri": "الجمعة",
+    "daySat": "السبت",
+    "daySun": "الأحد",
+    "hour8": "8س",
+    "hour10": "10س",
+    "hour12": "12س",
+    "hour14": "14س",
+    "hour16": "16س",
+    "hour18": "18س",
+    "actionNewSale": "بيع جديد",
+    "actionOpenTill": "فتح الصندوق",
+    "actionDiscount": "تخفيض",
+    "actionPark": "وضع في الانتظار",
+    "actionRecall": "استرجاع",
+    "actionReport": "تقرير",
+    "navDashboard": "الرئيسية",
+    "navSales": "المبيعات",
+    "navProducts": "المنتجات",
+    "navInventory": "المخزون",
+    "navCustomers": "الزبائن",
+    "navKitchen": "المطبخ",
+    "payCash": "نقدًا",
+    "payCard": "بطاقة",
+    "payMobile": "هاتف",
+    "payVoucher": "قسيمة",
+    "kpiSales": "مبيعات اليوم",
+    "kpiOrders": "الطلبات",
+    "kpiBasket": "معدل السلة",
+    "kpiStock": "مخزون منخفض",
+    "stateNew": "جديد",
+    "statePreparing": "قيد التحضير",
+    "stateReady": "جاهز",
+    "stateLate": "متأخر",
+    "datasetAppointments": "المواعيد",
+    "datasetServices": "الخدمات",
+    "datasetSuppliers": "المزوّدون",
+    "datasetUsers": "المستخدمون",
+    "datasetPaymentTransactions": "معاملات الدفع",
+    "datasetGiftCardTransactions": "معاملات بطاقات الهدايا",
+    "datasetMenuItems": "سلع القائمة",
+    "datasetCustomers": "الزبائن",
+    "datasetLoyalty": "الولاء",
+    "datasetBarcodes": "الباركود",
+    "datasetPromotions": "العروض",
+    "datasetRecipes": "الوصفات",
+    "datasetTopProducts": "الأكثر مبيعًا",
+    "cardsDatasetPrescriptions": "الوصفات الطبية",
+    "cardsDatasetProduction": "أوامر الإنتاج",
+    "pieDatasetCategories": "الأصناف",
+    "pieDatasetPaymentMethods": "طرق الدفع",
+    "metricCovers": "عدد الضيوف",
+    "metricTablesOpen": "الطاولات المفتوحة"
+  },
+  "roles": {
+    "superadmin": "مدير عام",
+    "admin": "مدير",
+    "manager": "مسؤول",
+    "cashier": "أمين الصندوق"
+  },
+  "orderTypes": {
+    "dine-in": "في المكان",
+    "takeaway": "سفري",
+    "delivery": "توصيل"
+  },
+  "rbac": {
+    "permissionRequired": "تلزم صلاحية"
+  }
+}

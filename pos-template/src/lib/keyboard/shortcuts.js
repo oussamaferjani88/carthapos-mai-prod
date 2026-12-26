@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /**
  * Global Keyboard Shortcuts Manager
  * Système de raccourcis clavier pour POS
@@ -17,58 +18,58 @@ class KeyboardShortcutManager {
     // Raccourcis par défaut
     this.defaultShortcuts = {
       // Navigation
-      'F1': { action: 'showHelp', description: 'Afficher l\'aide' },
-      'F2': { action: 'openSales', description: 'Aller aux ventes' },
-      'F3': { action: 'openProducts', description: 'Aller aux produits' },
-      'F4': { action: 'openInventory', description: 'Aller à l\'inventaire' },
-      'F5': { action: 'refreshPage', description: 'Actualiser' },
-      'F6': { action: 'openReports', description: 'Aller aux rapports' },
-      'F7': { action: 'openSettings', description: 'Aller aux paramètres' },
-      'F8': { action: 'openCustomers', description: 'Aller aux clients' },
-      'F9': { action: 'openCashDrawer', description: 'Ouvrir le tiroir-caisse' },
-      'F10': { action: 'toggleFullscreen', description: 'Mode plein écran' },
-      'F11': { action: 'toggleKioskMode', description: 'Mode kiosque' },
-      'F12': { action: 'openDebugConsole', description: 'Console de débogage' },
+      'F1': { action: 'showHelp', description: tr('Afficher l\'aide') },
+      'F2': { action: 'openSales', description: tr('Aller aux ventes') },
+      'F3': { action: 'openProducts', description: tr('Aller aux produits') },
+      'F4': { action: 'openInventory', description: tr('Aller à l\'inventaire') },
+      'F5': { action: 'refreshPage', description: tr('Actualiser') },
+      'F6': { action: 'openReports', description: tr('Aller aux rapports') },
+      'F7': { action: 'openSettings', description: tr('Aller aux paramètres') },
+      'F8': { action: 'openCustomers', description: tr('Aller aux clients') },
+      'F9': { action: 'openCashDrawer', description: tr('Ouvrir le tiroir-caisse') },
+      'F10': { action: 'toggleFullscreen', description: tr('Mode plein écran') },
+      'F11': { action: 'toggleKioskMode', description: tr('Mode kiosque') },
+      'F12': { action: 'openDebugConsole', description: tr('Console de débogage') },
       
       // Actions rapides
-      'Ctrl+N': { action: 'newSale', description: 'Nouvelle vente' },
-      'Ctrl+S': { action: 'saveSale', description: 'Sauvegarder la vente' },
-      'Ctrl+P': { action: 'printReceipt', description: 'Imprimer le ticket' },
-      'Ctrl+D': { action: 'printDuplicate', description: 'Imprimer un duplicata' },
-      'Ctrl+F': { action: 'focusSearch', description: 'Focus sur la recherche' },
-      'Ctrl+Q': { action: 'logout', description: 'Déconnexion' },
-      'Ctrl+R': { action: 'refreshData', description: 'Actualiser les données' },
-      'Ctrl+B': { action: 'toggleSidebar', description: 'Basculer la sidebar' },
+      'Ctrl+N': { action: 'newSale', description: tr('Nouvelle vente') },
+      'Ctrl+S': { action: 'saveSale', description: tr('Sauvegarder la vente') },
+      'Ctrl+P': { action: 'printReceipt', description: tr('Imprimer le ticket') },
+      'Ctrl+D': { action: 'printDuplicate', description: tr('Imprimer un duplicata') },
+      'Ctrl+F': { action: 'focusSearch', description: tr('Focus sur la recherche') },
+      'Ctrl+Q': { action: 'logout', description: tr('Déconnexion') },
+      'Ctrl+R': { action: 'refreshData', description: tr('Actualiser les données') },
+      'Ctrl+B': { action: 'toggleSidebar', description: tr('Basculer la sidebar') },
       
       // Paiement
-      'Ctrl+1': { action: 'paymentCash', description: 'Paiement espèces' },
-      'Ctrl+2': { action: 'paymentCard', description: 'Paiement carte' },
-      'Ctrl+3': { action: 'paymentCheck', description: 'Paiement chèque' },
-      'Ctrl+4': { action: 'paymentMobile', description: 'Paiement mobile' },
+      'Ctrl+1': { action: 'paymentCash', description: tr('Paiement espèces') },
+      'Ctrl+2': { action: 'paymentCard', description: tr('Paiement carte') },
+      'Ctrl+3': { action: 'paymentCheck', description: tr('Paiement chèque') },
+      'Ctrl+4': { action: 'paymentMobile', description: tr('Paiement mobile') },
       
       // Navigation dans les listes
-      'ArrowUp': { action: 'selectPrevious', description: 'Sélection précédente' },
-      'ArrowDown': { action: 'selectNext', description: 'Sélection suivante' },
-      'Enter': { action: 'confirmSelection', description: 'Confirmer la sélection' },
-      'Escape': { action: 'cancelAction', description: 'Annuler l\'action' },
-      'Delete': { action: 'removeItem', description: 'Supprimer l\'élément' },
+      'ArrowUp': { action: 'selectPrevious', description: tr('Sélection précédente') },
+      'ArrowDown': { action: 'selectNext', description: tr('Sélection suivante') },
+      'Enter': { action: 'confirmSelection', description: tr('Confirmer la sélection') },
+      'Escape': { action: 'cancelAction', description: tr('Annuler l\'action') },
+      'Delete': { action: 'removeItem', description: tr('Supprimer l\'élément') },
       
       // Quantités
-      'NumpadAdd': { action: 'increaseQuantity', description: 'Augmenter la quantité' },
-      'NumpadSubtract': { action: 'decreaseQuantity', description: 'Diminuer la quantité' },
-      'NumpadMultiply': { action: 'multiplyQuantity', description: 'Multiplier la quantité' },
-      'NumpadDivide': { action: 'setCustomQuantity', description: 'Quantité personnalisée' },
+      'NumpadAdd': { action: 'increaseQuantity', description: tr('Augmenter la quantité') },
+      'NumpadSubtract': { action: 'decreaseQuantity', description: tr('Diminuer la quantité') },
+      'NumpadMultiply': { action: 'multiplyQuantity', description: tr('Multiplier la quantité') },
+      'NumpadDivide': { action: 'setCustomQuantity', description: tr('Quantité personnalisée') },
       
       // Remises et modifications
-      'Ctrl+Minus': { action: 'applyDiscount', description: 'Appliquer une remise' },
-      'Ctrl+Plus': { action: 'addSurcharge', description: 'Ajouter un supplément' },
-      'Ctrl+Alt+P': { action: 'overridePrice', description: 'Modifier le prix' },
+      'Ctrl+Minus': { action: 'applyDiscount', description: tr('Appliquer une remise') },
+      'Ctrl+Plus': { action: 'addSurcharge', description: tr('Ajouter un supplément') },
+      'Ctrl+Alt+P': { action: 'overridePrice', description: tr('Modifier le prix') },
       
       // Fonctions avancées
-      'Ctrl+Shift+T': { action: 'openCashCount', description: 'Comptage de caisse' },
-      'Ctrl+Shift+R': { action: 'openRefund', description: 'Remboursement' },
-      'Ctrl+Shift+H': { action: 'openSalesHistory', description: 'Historique des ventes' },
-      'Ctrl+Shift+E': { action: 'exportData', description: 'Exporter les données' }
+      'Ctrl+Shift+T': { action: 'openCashCount', description: tr('Comptage de caisse') },
+      'Ctrl+Shift+R': { action: 'openRefund', description: tr('Remboursement') },
+      'Ctrl+Shift+H': { action: 'openSalesHistory', description: tr('Historique des ventes') },
+      'Ctrl+Shift+E': { action: 'exportData', description: tr('Exporter les données') }
     };
     
     this.init();
@@ -275,7 +276,7 @@ class KeyboardShortcutManager {
       }
     } catch (error) {
       console.error(`Erreur lors de l'exécution de l'action ${action}:`, error);
-      this.showNotification(`Erreur: ${error.message}`, 'error');
+      this.showNotification(tr('Erreur: {message}', { message: error.message }), 'error');
     }
   }
 
@@ -337,7 +338,7 @@ class KeyboardShortcutManager {
     
     Object.entries(categories).forEach(([category, shortcuts]) => {
       content += `<div class="mb-4">
-        <h3 class="font-semibold text-lg mb-2 text-primary-text">${category}</h3>
+        <h3 class="font-semibold text-lg mb-2 text-primary-text">${tr(category)}</h3>
         <ul class="space-y-1">`;
       
       shortcuts.forEach(key => {
@@ -375,10 +376,10 @@ class KeyboardShortcutManager {
     try {
       if (window.cashDrawer) {
         await window.cashDrawer.openDrawer('shortcut');
-        this.showNotification('Tiroir-caisse ouvert', 'success');
+        this.showNotification(tr('Tiroir-caisse ouvert'), 'success');
       }
     } catch (error) {
-      this.showNotification('Erreur ouverture tiroir-caisse', 'error');
+      this.showNotification(tr('Erreur ouverture tiroir-caisse'), 'error');
     }
   }
 
@@ -392,13 +393,13 @@ class KeyboardShortcutManager {
         const currentSale = this.getCurrentSale();
         if (currentSale) {
           await window.thermalPrinter.printReceipt(currentSale);
-          this.showNotification('Ticket imprimé', 'success');
+          this.showNotification(tr('Ticket imprimé'), 'success');
         } else {
-          this.showNotification('Aucune vente à imprimer', 'warning');
+          this.showNotification(tr('Aucune vente à imprimer'), 'warning');
         }
       }
     } catch (error) {
-      this.showNotification('Erreur impression', 'error');
+      this.showNotification(tr('Erreur impression'), 'error');
     }
   }
 

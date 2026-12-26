@@ -7,6 +7,7 @@
  * phone are kept with it, for the shops without that module and once a client is deleted.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const RESERVATION_SCHEMA = Object.freeze([
   'ALTER TABLE table_reservations ADD COLUMN customer_id INTEGER DEFAULT NULL',
 ]);
@@ -36,23 +37,23 @@ function listReservations(db, filters) {
 /** The fields sent, checked; the client's own name and phone when one is chosen. */
 async function read(db, sent) {
   const values = Object.fromEntries(FIELDS.filter((field) => sent?.[field] !== undefined).map((field) => [field, sent[field]]));
-  if (values.status !== undefined && !STATUSES.includes(values.status)) throw new Error('Statut de réservation invalide');
+  if (values.status !== undefined && !STATUSES.includes(values.status)) throw new Error(tr('Statut de réservation invalide'));
   if ('table_id' in values) values.table_id = Number(values.table_id) || null;
   if ('customer_id' in values) {
     values.customer_id = Number(values.customer_id) || null;
     if (values.customer_id) {
       const customer = await db.getRow('SELECT name, phone FROM customers WHERE id = ?', [values.customer_id]);
-      if (!customer) throw new Error("Ce client n'existe plus, choisissez-en un autre");
+      if (!customer) throw new Error(tr('Ce client n\'existe plus, choisissez-en un autre'));
       Object.assign(values, { customer_name: customer.name, customer_phone: customer.phone || '' });
     }
   }
-  if ('customer_name' in values && !String(values.customer_name ?? '').trim()) throw new Error('Indiquez le nom du client');
+  if ('customer_name' in values && !String(values.customer_name ?? '').trim()) throw new Error(tr('Indiquez le nom du client'));
   return values;
 }
 
 async function addReservation(db, sent) {
   const values = { customer_phone: '', guests: 2, duration_minutes: 120, notes: '', ...(await read(db, { customer_name: '', ...sent })), status: 'confirmed' };
-  if (!values.reservation_date || !values.reservation_time) throw new Error("Indiquez le jour et l'heure");
+  if (!values.reservation_date || !values.reservation_time) throw new Error(tr('Indiquez le jour et l\'heure'));
   const fields = Object.keys(values);
   const { lastID } = await db.runQuery(
     `INSERT INTO table_reservations (${fields.join(', ')}) VALUES (${fields.map(() => '?').join(', ')})`, Object.values(values));

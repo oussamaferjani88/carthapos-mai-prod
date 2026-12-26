@@ -7,6 +7,7 @@
  * Text comes from the shop: it is escaped on the page and stripped of control bytes for the printer.
  */
 
+const { getLanguage } = require('../i18n/index.cjs');
 const ESC = 0x1b;
 const GS = 0x1d;
 /** Characters per line in the printer's normal font, and dots across the head. */
@@ -107,17 +108,20 @@ function ticketHtml(lines, { paperWidth = 80, dots = false } = {}) {
   const paper = paperOf(paperWidth);
   const width = dots ? `${DOTS[paper]}px` : `${PRINTABLE_MM[paper]}mm`;
   const size = dots ? 24 : paper === 58 ? 11 : 12;
+  // An Arabic ticket reads from right to left, whatever the letters of one line.
+  const rtl = getLanguage() === 'ar';
+  const [start, end] = rtl ? ['right', 'left'] : ['left', 'right'];
   const row = (line) => {
     if (line.sep) return '<hr>';
     const css = [line.align === 'left' ? 'l' : line.align === 'right' ? 'r' : 'c', line.bold && 'b', line.big && 'big'].filter(Boolean).join(' ');
-    if (line.label !== undefined || line.value !== undefined) return `<div class="row ${line.bold ? 'b' : ''}"><span dir="auto">${escapeHtml(line.label)}</span><span class="v">${escapeHtml(line.value)}</span></div>`;
+    if (line.label !== undefined || line.value !== undefined) return `<div class="row ${line.bold ? 'b' : ''}"><span dir="auto">${escapeHtml(line.label)}</span><span class="v" dir="ltr">${escapeHtml(line.value)}</span></div>`;
     return `<div class="${css}" dir="auto">${escapeHtml(line.text) || '&nbsp;'}</div>`;
   };
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
+  return `<!DOCTYPE html><html${rtl ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>
 @page { margin: 0; } * { box-sizing: border-box; } html, body { margin: 0; padding: 0; background: #fff; color: #000; }
 body { width: ${dots ? width : `${paper}mm`}; padding: 0 ${dots ? 0 : (paper - PRINTABLE_MM[paper]) / 2}mm; font: ${size}px/1.35 Consolas, 'Courier New', Tahoma, monospace; }
 div { white-space: pre-wrap; overflow-wrap: anywhere; } hr { border: 0; border-top: ${dots ? 2 : 1}px dashed #000; margin: ${size / 3}px 0; }
-.l { text-align: left; } .c { text-align: center; } .r { text-align: right; } .b { font-weight: 700; } .big { font-size: ${size * 1.7}px; font-weight: 700; }
+.l { text-align: ${start}; } .c { text-align: center; } .r { text-align: ${end}; } .b { font-weight: 700; } .big { font-size: ${size * 1.7}px; font-weight: 700; }
 .row { display: flex; justify-content: space-between; gap: 1ch; } .v { white-space: nowrap; }
 </style></head><body>${lines.map(row).join('')}</body></html>`;
 }

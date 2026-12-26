@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 export class POSConfiguration {
   static createConfig(configuration = {}) {
     return {
@@ -7,7 +8,7 @@ export class POSConfiguration {
       businessLogo: configuration.businessLogo || configuration.logo || null,
       favicon: configuration.favicon || null,
       appTitle: configuration.appTitle || 'POS System',
-      footerText: configuration.footerText || 'Powered by POS System',
+      footerText: configuration.footerText || tr('Powered by POS System'),
       
       // Business Details
       businessAddress: configuration.businessAddress || '',

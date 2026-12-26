@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
 import { formatReceiptMoney } from '../lib/receiptPrint';
+import { figures } from '../lib/i18n';
 import { getCurrencySymbol } from '../utils/currency';
 import { useAppConfig } from './useAppConfig';
 
@@ -10,7 +11,7 @@ export function useMoney() {
   const locale = config?.layout?.document?.tokens?.locale ?? {};
   const currency = getCurrencySymbol(locale.currency || config?.theme?.currency || 'TND');
   const position = locale.currencyPosition || config?.theme?.currencyPosition || 'after';
-  const moneyCents = useCallback((cents) => formatReceiptMoney(cents, currency, position), [currency, position]);
+  const moneyCents = useCallback((cents) => figures(formatReceiptMoney(cents, currency, position)), [currency, position]);
   return { moneyCents, currency, position };
 }
 

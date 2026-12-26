@@ -134,7 +134,7 @@ function RankedRow({
         </span>
       </span>
       <span
-        className="ml-auto shrink-0 truncate tabular-nums"
+        className="ms-auto shrink-0 truncate tabular-nums"
         style={{ fontWeight: 600, fontSize: 'calc(var(--pb-font-size) * 0.85)' }}
       >
         {amount}

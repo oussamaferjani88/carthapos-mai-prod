@@ -37,7 +37,7 @@ function Bar({ testId, icon, onOpen, onClear, clearLabel, dashed = false, childr
 }) {
   return (
     <div style={barStyle(dashed)}>
-      <button type="button" data-testid={testId} onClick={onOpen} className="inline-flex min-w-0 flex-1 items-center text-left" style={{ ...partStyle, padding: '0 12px', cursor: onOpen ? 'pointer' : 'default' }}>
+      <button type="button" data-testid={testId} onClick={onOpen} className="inline-flex min-w-0 flex-1 items-center text-start" style={{ ...partStyle, padding: '0 12px', cursor: onOpen ? 'pointer' : 'default' }}>
         {icon}
         {children}
       </button>

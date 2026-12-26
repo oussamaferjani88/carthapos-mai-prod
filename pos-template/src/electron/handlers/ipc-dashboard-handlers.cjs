@@ -20,6 +20,7 @@
  * `localtime`, as the template's reports do).
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { activeSessions } = require('./ipc-session-store.cjs');
 const { centsFromDb, centsSql } = require('../money.cjs');
 const { saleCountSql } = require('../sales/refundSale.cjs');
@@ -264,9 +265,9 @@ async function canReadDashboard(db, userId) {
 
 async function requireDashboardRead(db, event) {
   const userId = activeSessions.get(event?.sender?.id)?.userId;
-  if (!userId) throw new Error('Non authentifié');
+  if (!userId) throw new Error(tr('Non authentifié'));
   if (!(await canReadDashboard(db, userId))) {
-    throw new Error('Accès refusé: permission « Tableau de bord » (Lecture) requise');
+    throw new Error(tr('Accès refusé: permission « Tableau de bord » (Lecture) requise'));
   }
 }
 

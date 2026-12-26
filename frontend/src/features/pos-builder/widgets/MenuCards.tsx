@@ -54,7 +54,7 @@ export function MenuCards({ title, showSearch }: MenuCardsProps) {
             size={14}
             style={{
               position: 'absolute',
-              left: 10,
+              insetInlineStart: 10,
               top: '50%',
               transform: 'translateY(-50%)',
               color: 'var(--pb-muted)',
@@ -68,7 +68,7 @@ export function MenuCards({ title, showSearch }: MenuCardsProps) {
             className="w-full"
             style={{
               ...mutedTextStyle({}),
-              padding: '0 calc(var(--pb-pad) / 2) 0 28px',
+              paddingInline: '28px calc(var(--pb-pad) / 2)',
               height: 44,
               borderRadius: 'var(--pb-radius)',
               border: '1px solid var(--pb-border)',

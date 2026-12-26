@@ -1,5 +1,6 @@
 import { byColor } from '../lib/productVariants';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
+import { tr } from '@/lib/i18n';
 
 /**
  * Which size and colour: one touch puts it on the ticket. Each button says what is left
@@ -20,7 +21,7 @@ export default function VariantPickerDialog({ item, money, onPick, onClose }) {
         </DialogHeader>
         <div className="-mx-2 min-h-0 flex-1 space-y-5 overflow-y-auto px-2 pb-2">
           {sections.map(({ color, items }) => (
-            <section key={color} aria-label={color || 'Choix'}>
+            <section key={color} aria-label={color || tr('Choix')}>
               {color ? <h3 className="mb-2 text-base font-semibold">{color}</h3> : null}
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
                 {items.map((variant) => {
@@ -34,8 +35,8 @@ export default function VariantPickerDialog({ item, money, onPick, onClose }) {
                       onClick={() => onPick(variant.id)}
                       className="flex min-h-16 flex-col items-center justify-center rounded-xl border bg-card px-2 py-2 text-center transition-colors hover:border-primary hover:bg-primary-soft disabled:pointer-events-none disabled:opacity-50"
                     >
-                      <span className="text-base font-semibold leading-tight">{(sized ? variant.size : variant.color) || variant.color || 'Unique'}</span>
-                      <span className={`text-sm tabular-nums ${out ? 'text-destructive' : 'text-muted-foreground'}`}>{out ? 'Épuisé' : `${variant.stock} en stock`}</span>
+                      <span className="text-base font-semibold leading-tight">{(sized ? variant.size : variant.color) || variant.color || tr('Unique')}</span>
+                      <span className={`text-sm tabular-nums ${out ? 'text-destructive' : 'text-muted-foreground'}`}>{out ? tr('Épuisé') : tr('{stock} en stock', { stock: variant.stock })}</span>
                       {variant.priceCents !== item.priceCents ? <span className="text-sm font-medium tabular-nums">{money(variant.priceCents)}</span> : null}
                     </button>
                   );

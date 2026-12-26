@@ -1,3 +1,4 @@
+import { figures } from '../../demo/money';
 import { useId } from 'react';
 
 import { DEMO_INTRADAY } from '../../demo/demoData';
@@ -57,7 +58,7 @@ export function KpiTileSparkline(props: KpiTileProps) {
                   color: `var(${up ? '--pb-success' : '--pb-danger'})`,
                 }}
               >
-                {`${up ? '+' : ''}${percent}%`}
+                {figures(`${up ? '+' : ''}${percent}%`)}
               </span>
             ) : null}
           </div>

@@ -5,6 +5,7 @@ import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { useSampleShop } from '../tradeSamples';
 import { truncateStyle, widgetRootStyle } from '../styles';
+import { categoryLabel } from '../categoryLabel';
 import type { CategoryBarProps } from '../CategoryBar';
 
 /**
@@ -22,7 +23,7 @@ export function CategoryBarUnderline({ maxItems }: CategoryBarProps) {
     ? // Every family: the row scrolls (one left out would put its products out of reach).
       sales.categories.map((category) => ({
           key: category,
-          label: category,
+          label: categoryLabel(category, t),
           active: category === sales.selectedCategory,
           onSelect: () => sales.dispatch({ type: 'catalog/setCategory', category }),
         }))

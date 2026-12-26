@@ -4,6 +4,7 @@
  * without any print window.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const net = require('net');
 const os = require('os');
 const { DOTS, needsPicture, paperOf, pictureBytes, ticketBytes, ticketHtml } = require('./ticketText.cjs');
@@ -29,7 +30,7 @@ function sendToNetwork({ host, port, bytes = null, timeoutMs = 4000, connect = n
       clearTimeout(timer);
       if (error) { socket.destroy(); reject(Object.assign(error, { reached })); } else resolve();
     };
-    const silent = () => done(new Error(reached ? `L'imprimante ${host} ne répond plus` : `Imprimante ${host}:${port} injoignable : vérifiez qu'elle est allumée et branchée`));
+    const silent = () => done(new Error(reached ? tr('L\'imprimante {host} ne répond plus', { host }) : tr('Imprimante {host}:{port} injoignable : vérifiez qu\'elle est allumée et branchée', { host, port })));
     const timer = setTimeout(silent, timeoutMs);
     let sent = false;
     socket.on('error', () => (sent ? done() : silent()));
@@ -69,11 +70,11 @@ const printOptions = (deviceName, paperWidth, heightPx, copies = 1) => ({
 
 function sendToWindows({ deviceName, lines, paperWidth, copies, timeoutMs = 30000 }) {
   return withPage(ticketHtml(lines, { paperWidth }), { width: 400, height: 600 }, false, (page, height) => new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Windows n'a pas répondu pour « ${deviceName} »`)), timeoutMs);
+    const timer = setTimeout(() => reject(new Error(tr('Windows n\'a pas répondu pour « {deviceName} »', { deviceName }))), timeoutMs);
     page.webContents.print(printOptions(deviceName, paperWidth, height, copies), (ok, reason) => {
       clearTimeout(timer);
       if (ok) resolve();
-      else reject(new Error(`Windows n'a pas pu imprimer sur « ${deviceName} »${reason ? ` (${reason})` : ''}`));
+      else reject(new Error(tr('Windows n\'a pas pu imprimer sur « {deviceName} »{v}', { deviceName, v: reason ? ` (${reason})` : '' })));
     });
   }));
 }
@@ -130,13 +131,13 @@ async function deviceOf(printer, list = windowsPrinters) {
   const wanted = printer.device_name || printer.name;
   const found = (await list()).find((one) => one.deviceName === wanted);
   if (found) return found.deviceName;
-  throw new Error(printer.device_name ? `Windows ne trouve plus l'imprimante « ${wanted} »` : `Choisissez l'imprimante Windows de « ${printer.name} » dans Paramètres, Imprimantes et matériel`);
+  throw new Error(printer.device_name ? tr('Windows ne trouve plus l\'imprimante « {wanted} »', { wanted }) : tr('Choisissez l\'imprimante Windows de « {name} » dans Paramètres, Imprimantes et matériel', { name: printer.name }));
 }
 
 /** Throws unless the printer can be reached. */
 async function checkPrinter(printer) {
   if (!isNetwork(printer)) return deviceOf(printer);
-  if (!printer.ip_address) throw new Error("L'adresse IP de l'imprimante manque");
+  if (!printer.ip_address) throw new Error(tr('L\'adresse IP de l\'imprimante manque'));
   return sendToNetwork({ host: printer.ip_address, port: portOf(printer.port) });
 }
 
@@ -144,7 +145,7 @@ async function checkPrinter(printer) {
 async function printTicket(printer, lines, { copies = 1 } = {}) {
   const paperWidth = printer.paper_width;
   if (!isNetwork(printer)) return sendToWindows({ deviceName: await deviceOf(printer), lines, paperWidth, copies });
-  if (!printer.ip_address) throw new Error("L'adresse IP de l'imprimante manque");
+  if (!printer.ip_address) throw new Error(tr('L\'adresse IP de l\'imprimante manque'));
   const cut = Number(printer.auto_cut) !== 0;
   const encoding = printer.character_encoding;
   const drawn = needsPicture(lines, encoding) ? await drawTicket(lines, paperWidth) : null;

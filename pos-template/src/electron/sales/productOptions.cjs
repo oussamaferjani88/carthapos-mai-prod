@@ -16,6 +16,7 @@
  * that holds one can still be paid.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { roundQuantity } = require('../stock/units.cjs');
 const { centsFromDb } = require('../money.cjs');
 
@@ -88,14 +89,14 @@ function chooseOptions(productName, groups, optionIds) {
   const chosen = [];
   for (const group of groups || []) {
     const picked = group.options.filter((option) => wanted.has(option.id));
-    if (picked.length < group.min) throw new OptionRefusal('options-missing', `« ${productName} » : choisissez « ${group.name} »`);
-    if (picked.length > group.max) throw new OptionRefusal('options-invalid', `« ${productName} » : ${group.max} choix au plus pour « ${group.name} »`);
+    if (picked.length < group.min) throw new OptionRefusal('options-missing', tr('« {productName} » : choisissez « {name} »', { productName, name: group.name }));
+    if (picked.length > group.max) throw new OptionRefusal('options-invalid', tr('« {productName} » : {max} choix au plus pour « {name} »', { productName, max: group.max, name: group.name }));
     for (const option of picked) {
       wanted.delete(option.id);
       chosen.push({ id: option.id, group: group.name, name: option.name, priceCents: option.priceCents, productId: option.productId });
     }
   }
-  if (wanted.size > 0) throw new OptionRefusal('options-invalid', `« ${productName} » : un choix n'est plus proposé, refaites la ligne`);
+  if (wanted.size > 0) throw new OptionRefusal('options-invalid', tr('« {productName} » : un choix n\'est plus proposé, refaites la ligne', { productName }));
   return chosen;
 }
 
@@ -127,12 +128,12 @@ function readOptions(json) {
 
 const text = (value, max, what) => {
   const clean = String(value ?? '').trim().slice(0, max);
-  if (!clean) throw new OptionRefusal('invalid', `${what} est obligatoire`);
+  if (!clean) throw new OptionRefusal('invalid', tr('{what} est obligatoire', { what }));
   return clean;
 };
 const cents = (value, what) => {
   const number = Number(value ?? 0);
-  if (!Number.isInteger(number) || number < 0 || number > 99999999) throw new OptionRefusal('invalid', `${what} : prix invalide`);
+  if (!Number.isInteger(number) || number < 0 || number > 99999999) throw new OptionRefusal('invalid', tr('{what} : prix invalide', { what }));
   return number;
 };
 
@@ -179,7 +180,7 @@ async function writeGroup({ run, all }, group, options) {
   if (id) {
     const changed = await run('UPDATE option_groups SET name = ?, min_select = ?, max_select = ?, position = ? WHERE id = ? AND kind = ?',
       [group.name, group.min, group.max, group.position || 0, id, group.kind]);
-    if (!changed.changes) throw new OptionRefusal('invalid', 'Ce groupe de choix a été supprimé');
+    if (!changed.changes) throw new OptionRefusal('invalid', tr('Ce groupe de choix a été supprimé'));
   } else {
     id = (await run('INSERT INTO option_groups (name, kind, min_select, max_select, position) VALUES (?, ?, ?, ?, ?)',
       [group.name, group.kind, group.min, group.max, group.position || 0])).lastID;
@@ -205,11 +206,11 @@ const deleteGroup = async (run, id) => {
 
 /** A group of supplements: { id?, name, min, max, options: [{ id?, name, priceCents }], productIds }. */
 async function saveGroup(databaseManager, asked) {
-  const name = text(asked?.name, 60, 'Le nom');
+  const name = text(asked?.name, 60, tr('Le nom'));
   const options = (Array.isArray(asked?.options) ? asked.options : []).map((option) => ({
-    id: option.id, name: text(option.name, 60, 'Le nom de chaque choix'), priceCents: cents(option.priceCents, option.name), productId: null,
+    id: option.id, name: text(option.name, 60, tr('Le nom de chaque choix')), priceCents: cents(option.priceCents, option.name), productId: null,
   }));
-  if (options.length === 0 || options.length > MAX_GROUPS_OPTIONS) throw new OptionRefusal('invalid', 'Ajoutez au moins un choix');
+  if (options.length === 0 || options.length > MAX_GROUPS_OPTIONS) throw new OptionRefusal('invalid', tr('Ajoutez au moins un choix'));
   const min = Number(asked.min) === 1 ? 1 : 0;
   const max = Math.max(1, Math.min(options.length, Math.trunc(Number(asked.max)) || 1));
   const productIds = [...new Set((Array.isArray(asked.productIds) ? asked.productIds : []).map(Number))].filter((id) => Number.isInteger(id) && id > 0);
@@ -226,7 +227,7 @@ async function saveGroup(databaseManager, asked) {
 async function removeGroup(databaseManager, rawId) {
   return databaseManager.runTransaction(async ({ run, get }) => {
     const group = await get("SELECT id FROM option_groups WHERE id = ? AND kind = 'extra'", [Number(rawId)]);
-    if (!group) throw new OptionRefusal('invalid', 'Ce groupe de choix a déjà été supprimé');
+    if (!group) throw new OptionRefusal('invalid', tr('Ce groupe de choix a déjà été supprimé'));
     await deleteGroup(run, group.id);
     return { id: group.id };
   });
@@ -237,18 +238,18 @@ async function removeGroup(databaseManager, rawId) {
  * Its cost is what its steps cost on average, so margins stay meaningful.
  */
 async function saveMenu(databaseManager, asked, vatRateId) {
-  const name = text(asked?.name, 80, 'Le nom du menu');
-  const family = text(asked?.family, 60, 'La famille');
+  const name = text(asked?.name, 80, tr('Le nom du menu'));
+  const family = text(asked?.family, 60, tr('La famille'));
   const priceCents = cents(asked?.priceCents, name);
-  if (priceCents === 0) throw new OptionRefusal('invalid', 'Donnez un prix au menu');
+  if (priceCents === 0) throw new OptionRefusal('invalid', tr('Donnez un prix au menu'));
   const steps = (Array.isArray(asked?.steps) ? asked.steps : []).map((step) => ({
     id: step.id,
-    name: text(step.name, 60, 'Le nom de chaque étape'),
+    name: text(step.name, 60, tr('Le nom de chaque étape')),
     options: (Array.isArray(step.options) ? step.options : []).map((option) => ({ id: option.id, productId: Number(option.productId), priceCents: cents(option.priceCents, step.name) })),
   }));
-  if (steps.length === 0 || steps.length > 12) throw new OptionRefusal('invalid', 'Ajoutez au moins une étape au menu');
+  if (steps.length === 0 || steps.length > 12) throw new OptionRefusal('invalid', tr('Ajoutez au moins une étape au menu'));
   const empty = steps.find((step) => step.options.length === 0);
-  if (empty) throw new OptionRefusal('invalid', `Choisissez au moins un produit pour « ${empty.name} »`);
+  if (empty) throw new OptionRefusal('invalid', tr('Choisissez au moins un produit pour « {name} »', { name: empty.name }));
 
   return databaseManager.runTransaction(async (tx) => {
     const { run, get, all } = tx;
@@ -257,9 +258,9 @@ async function saveMenu(databaseManager, asked, vatRateId) {
       let sum = 0;
       for (const option of step.options) {
         const product = await get('SELECT id, name, cost_price FROM products WHERE id = ?', [option.productId]);
-        if (!product) throw new OptionRefusal('invalid', `« ${step.name} » : un produit n'existe plus`);
+        if (!product) throw new OptionRefusal('invalid', tr('« {name} » : un produit n\'existe plus', { name: step.name }));
         const menu = await get("SELECT 1 AS yes FROM product_option_groups l JOIN option_groups g ON g.id = l.group_id WHERE l.product_id = ? AND g.kind = 'menu'", [product.id]);
-        if (menu) throw new OptionRefusal('invalid', `« ${product.name} » est déjà un menu`);
+        if (menu) throw new OptionRefusal('invalid', tr('« {name} » est déjà un menu', { name: product.name }));
         option.name = product.name;
         sum += Number(product.cost_price) || 0;
       }
@@ -271,7 +272,7 @@ async function saveMenu(databaseManager, asked, vatRateId) {
       ? (await all("SELECT g.id FROM product_option_groups l JOIN option_groups g ON g.id = l.group_id WHERE l.product_id = ? AND g.kind = 'menu'", [productId])).map((row) => row.id)
       : [];
     if (productId) {
-      if (before.length === 0) throw new OptionRefusal('invalid', 'Ce menu a été supprimé');
+      if (before.length === 0) throw new OptionRefusal('invalid', tr('Ce menu a été supprimé'));
       await run('UPDATE products SET name = ?, price = ?, cost_price = ?, family = ?, category = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
         [name, priceCents / 100, cost, family, family, productId]);
     } else {

@@ -318,7 +318,7 @@ function SortHeader({ label, sortKey, sort, align = 'left', disabled, onSort }: 
         background: 'transparent',
         padding: 0,
         margin: 0,
-        textAlign: align,
+        textAlign: align === 'right' ? 'end' : 'start',
         fontWeight: active ? 600 : 500,
         color: 'inherit',
         fontFamily: 'inherit',
@@ -381,13 +381,13 @@ function StockTableRow({
       <span className="truncate" style={mutedTextStyle()}>
         {row.category}
       </span>
-      <span className="truncate text-right" data-testid="stock-row-quantity">
+      <span className="truncate text-end" data-testid="stock-row-quantity">
         {quantityText(row.stock, row.unit)}
       </span>
-      <span className="truncate text-right" style={mutedTextStyle()}>
+      <span className="truncate text-end" style={mutedTextStyle()}>
         {quantityText(row.threshold, row.unit)}
       </span>
-      <span className="truncate text-right" style={mutedTextStyle()}>
+      <span className="truncate text-end" style={mutedTextStyle()}>
         {formatCents(row.valueCents, currency, currencyPosition)}
       </span>
       <span
@@ -482,7 +482,7 @@ function StockQuantityField({
           borderRadius: 'var(--pb-radius)',
           background: 'var(--pb-bg)',
           color: 'var(--pb-text)',
-          textAlign: 'right',
+          textAlign: 'end',
         }}
       />
       <StockButton label={confirmLabel} glyph="✓" disabled={!live} onClick={submit} />

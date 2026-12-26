@@ -5,6 +5,7 @@
  * Security: Every settings-modifying handler requires admin/manager role.
  */
 
+const { LANGUAGES, tr, setLanguage, supported } = require('../i18n/index.cjs');
 const path = require('path');
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
@@ -81,32 +82,32 @@ function validateSettingsPayload(key, value) {
 
   switch (key) {
     case 'businessEmail':
-      if (!validateEmail(strValue)) return { valid: false, error: 'Invalid email address' };
+      if (!validateEmail(strValue)) return { valid: false, error: tr('Adresse e-mail incorrecte') };
       break;
     case 'businessWebsite':
-      if (!validateUrl(strValue)) return { valid: false, error: 'Invalid URL' };
+      if (!validateUrl(strValue)) return { valid: false, error: tr('Adresse du site incorrecte') };
       break;
     case 'businessPhone':
-      if (!validatePhone(strValue)) return { valid: false, error: 'Invalid phone number' };
+      if (!validatePhone(strValue)) return { valid: false, error: tr('Numéro de téléphone incorrect') };
       break;
     case 'paperWidth':
-      if (!['58', '80'].includes(strValue)) return { valid: false, error: 'Paper width must be 58 or 80' };
+      if (!['58', '80'].includes(strValue)) return { valid: false, error: tr('La largeur du papier est 58 ou 80 mm') };
       break;
     case 'currency':
-      if (!/^[A-Z]{3}$/.test(strValue)) return { valid: false, error: 'Currency must be a 3-letter code (e.g. TND, EUR)' };
+      if (!/^[A-Z]{3}$/.test(strValue)) return { valid: false, error: tr('La devise est un code de 3 lettres (TND, EUR)') };
       break;
     case 'timezone':
-      if (strValue.length < 3 || strValue.length > 50) return { valid: false, error: 'Invalid timezone' };
+      if (strValue.length < 3 || strValue.length > 50) return { valid: false, error: tr('Fuseau horaire incorrect') };
       break;
     case 'language':
-      if (!['fr', 'en', 'es', 'de'].includes(strValue)) return { valid: false, error: 'Unsupported language' };
+      if (!LANGUAGES.includes(strValue)) return { valid: false, error: tr('Langue inconnue') };
       break;
     case 'maxOpenOrders':
-      if (!isOpenOrdersLimit(strValue)) return { valid: false, error: `Le nombre de commandes en attente va de 1 à ${MAX_OPEN_ORDERS}` };
+      if (!isOpenOrdersLimit(strValue)) return { valid: false, error: tr('Le nombre de commandes en attente va de 1 à {MAX_OPEN_ORDERS}', { MAX_OPEN_ORDERS }) };
       break;
     case 'autoLockTimeout': {
       const n = Number(strValue);
-      if (isNaN(n) || n < 1 || n > 120) return { valid: false, error: 'Timeout must be between 1 and 120 minutes' };
+      if (isNaN(n) || n < 1 || n > 120) return { valid: false, error: tr('Le délai va de 1 à 120 minutes') };
       break;
     }
   }
@@ -231,7 +232,7 @@ function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMa
 
       const role = getCurrentUserRole(event);
       if (role && !SETTINGS_WRITE_ROLES.includes(role)) {
-        return { success: false, error: 'Insufficient permissions' };
+        return { success: false, error: tr('Vous n\'avez pas le droit de modifier les paramètres') };
       }
 
       const validation = validateSettingsPayload(key, value);
@@ -256,6 +257,15 @@ function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMa
       console.error('❌ Error setting setting:', error);
       return { success: false, error: error.message };
     }
+  });
+
+  // ── Language: read when a window opens, changed from any screen (even before the licence) ──
+  ipcMain.handle('app:language', async (_event, chosen) => {
+    if (LANGUAGES.includes(chosen)) {
+      await databaseManager.runQuery("INSERT INTO settings (key, value) VALUES ('language', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [chosen]);
+    }
+    const row = await databaseManager.getRow("SELECT value FROM settings WHERE key = 'language'").catch(() => null);
+    return setLanguage(supported(row?.value || loadAppConfig()?.theme?.language));
   });
 
   // ── Settings: get all ────────────────────────────────────────────────
@@ -285,7 +295,7 @@ function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMa
       }
       const role = getCurrentUserRole(event);
       if (role && !SETTINGS_WRITE_ROLES.includes(role)) {
-        return { success: false, error: 'Insufficient permissions' };
+        return { success: false, error: tr('Vous n\'avez pas le droit de modifier les paramètres') };
       }
       if (typeof key !== 'string' || key.length === 0) {
         return { success: false, error: 'Invalid key' };
@@ -318,7 +328,7 @@ function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMa
       }
       const role = getCurrentUserRole(event);
       if (role && !SETTINGS_WRITE_ROLES.includes(role)) {
-        return { success: false, error: 'Insufficient permissions' };
+        return { success: false, error: tr('Vous n\'avez pas le droit de modifier les paramètres') };
       }
       if (typeof configStr !== 'string') {
         return { success: false, error: 'Config must be a JSON string' };
@@ -326,7 +336,7 @@ function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMa
       try {
         JSON.parse(configStr);
       } catch {
-        return { success: false, error: 'Invalid JSON' };
+        return { success: false, error: tr('Le fichier est illisible') };
       }
 
       const oldRow = await databaseManager.getRow("SELECT value FROM settings WHERE key = 'receiptConfig'").catch(() => null);
@@ -389,18 +399,18 @@ function registerAppHandlers(loadAppConfig, databaseManager, moduleSource, ipcMa
       }
       const role = getCurrentUserRole(event);
       if (role && !SETTINGS_WRITE_ROLES.includes(role)) {
-        return { success: false, error: 'Insufficient permissions' };
+        return { success: false, error: tr('Vous n\'avez pas le droit de modifier les paramètres') };
       }
 
       let importData;
       try {
         importData = JSON.parse(jsonStr);
       } catch {
-        return { success: false, error: 'Invalid JSON' };
+        return { success: false, error: tr('Le fichier est illisible') };
       }
 
       if (!importData.settings || typeof importData.settings !== 'object') {
-        return { success: false, error: 'Invalid import format: missing settings' };
+        return { success: false, error: tr('Ce fichier ne contient pas de paramètres') };
       }
 
       let count = 0;

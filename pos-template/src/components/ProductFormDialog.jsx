@@ -12,6 +12,7 @@ import { Switch } from './ui/switch';
 import { getCurrencySymbol } from '../utils/currency';
 import { parseImageSettings } from '../utils/imageSettings';
 import { measureOf, roundQuantity } from '../lib/units';
+import { tr } from '@/lib/i18n';
 
 const EMPTY_PRODUCT = {
   name: '', price: '', cost_price: '', barcode: '', description: '',
@@ -29,7 +30,7 @@ const Section = ({ icon: Icon, title, children }) => (
       </div>
       <h4 className="text-sm font-semibold">{title}</h4>
     </div>
-    <div className="space-y-3 pl-8">{children}</div>
+    <div className="space-y-3 ps-8">{children}</div>
   </div>
 );
 
@@ -142,11 +143,11 @@ const ProductFormDialog = memo(function ProductFormDialog({
   const processImageFile = useCallback((file) => {
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      setFormError('Veuillez sélectionner un fichier image valide');
+      setFormError(tr('Veuillez sélectionner un fichier image valide'));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setFormError('L\'image ne doit pas dépasser 5MB');
+      setFormError(tr('L\'image ne doit pas dépasser 5MB'));
       return;
     }
     imageFileRef.current = file;
@@ -228,7 +229,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
     const typedFamily = typingFamily ? (newFamily || '').trim() : '';
     const chosenFamily = typingFamily ? typedFamily : family;
     if (!name.trim() || !price || !chosenFamily) {
-      setFormError('Le nom, prix et famille sont obligatoires');
+      setFormError(tr('Le nom, prix et famille sont obligatoires'));
       return;
     }
     try {
@@ -270,7 +271,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
       onOpenChange(false);
       if (e.nativeEvent?.submitter?.value === 'variants' && saved?.id) onVariants?.({ ...productData, id: saved.id });
     } catch (error) {
-      setFormError('Erreur lors de la sauvegarde: ' + error.message);
+      setFormError(tr('Erreur lors de la sauvegarde: ') + error.message);
     }
   }, [name, price, costPrice, family, newFamily, typingFamily, families, onAddFamily, barcode, showScaleCode, weighed, scaleCode, stock, minStock, unit, supplier, imagePreview, imageSettings, description, vatRateId, priceType, requiresKitchen, preparationDepartment, preparationTime, manageStock, onSubmit, onOpenChange, onVariants]);
 
@@ -291,10 +292,10 @@ const ProductFormDialog = memo(function ProductFormDialog({
             </div>
             <div>
               <DialogTitle className="text-lg">
-                {editingProduct ? 'Modifier le produit' : 'Nouveau produit'}
+                {editingProduct ? tr('Modifier le produit') : tr('Nouveau produit')}
               </DialogTitle>
               <DialogDescription>
-                {editingProduct ? 'Modifiez les informations du produit' : 'Ajoutez un nouveau produit à votre catalogue'}
+                {editingProduct ? tr('Modifiez les informations du produit') : tr('Ajoutez un nouveau produit à votre catalogue')}
               </DialogDescription>
             </div>
           </div>
@@ -304,19 +305,19 @@ const ProductFormDialog = memo(function ProductFormDialog({
           <ScrollArea className="h-[calc(90vh-200px)] px-6">
             <div className="space-y-6 pb-6">
               {/* GENERAL */}
-              <Section icon={Package} title="Général">
+              <Section icon={Package} title={tr('Général')}>
                 <div className="grid gap-2">
-                  <Label htmlFor="name">Nom du produit *</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Café Expresso, Croissant..." required />
+                  <Label htmlFor="name">{tr('Nom du produit *')}</Label>
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('Ex: Café Expresso, Croissant...')} required />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="family">Famille *</Label>
+                  <Label htmlFor="family">{tr('Famille *')}</Label>
                   <div className="flex gap-2">
                     {typingFamily ? (
-                      <Input id="family" value={newFamily || ''} onChange={(e) => setNewFamily(e.target.value)} placeholder="Ex: Boissons, Hauts, Papeterie..." autoFocus={newFamily === ''} />
+                      <Input id="family" value={newFamily || ''} onChange={(e) => setNewFamily(e.target.value)} placeholder={tr('Ex: Boissons, Hauts, Papeterie...')} autoFocus={newFamily === ''} />
                     ) : (
                       <Select value={family} onValueChange={chooseFamily}>
-                        <SelectTrigger id="family"><SelectValue placeholder="Sélectionnez une famille" /></SelectTrigger>
+                        <SelectTrigger id="family"><SelectValue placeholder={tr('Sélectionnez une famille')} /></SelectTrigger>
                         <SelectContent>
                           {families.map((f) => (<SelectItem key={f} value={f}>{f}</SelectItem>))}
                         </SelectContent>
@@ -324,61 +325,61 @@ const ProductFormDialog = memo(function ProductFormDialog({
                     )}
                     {onAddFamily && families.length > 0 && (
                       <Button type="button" variant="outline" onClick={() => setNewFamily(typingFamily ? null : '')}>
-                        {typingFamily ? 'Choisir' : 'Nouvelle famille'}
+                        {typingFamily ? tr('Choisir') : tr('Nouvelle famille')}
                       </Button>
                     )}
                   </div>
                   {typingFamily && families.length === 0 && (
-                    <p className="text-xs text-muted-foreground">Votre première famille : elle range vos produits sur la caisse.</p>
+                    <p className="text-xs text-muted-foreground">{tr('Votre première famille : elle range vos produits sur la caisse.')}</p>
                   )}
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="description">Description</Label>
-                  <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description, ingrédients, allergènes..." rows={2} />
+                  <Label htmlFor="description">{tr('Description')}</Label>
+                  <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr('Description, ingrédients, allergènes...')} rows={2} />
                 </div>
               </Section>
 
               <Separator />
 
               {/* PRICING */}
-              <Section icon={DollarSign} title="Tarification">
+              <Section icon={DollarSign} title={tr('Tarification')}>
                 {taxEnabled && vatRates.length > 0 && (
                   <div className="flex gap-4 items-center">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="radio" name="price_type" value="ht" checked={priceType === 'ht'} onChange={() => setPriceType('ht')} className="w-4 h-4" />
-                      <span className="text-sm">HT</span>
+                      <span className="text-sm">{tr('HT')}</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="radio" name="price_type" value="ttc" checked={priceType === 'ttc'} onChange={() => setPriceType('ttc')} className="w-4 h-4" />
-                      <span className="text-sm">TTC</span>
+                      <span className="text-sm">{tr('TTC')}</span>
                     </label>
                   </div>
                 )}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-2">
                     <Label htmlFor="price">
-                      {taxEnabled && priceType === 'ht' ? 'Prix HT' : taxEnabled ? 'Prix TTC' : 'Prix de vente'}{measure ? ` pour 1 ${measure.unit}` : ''} *
+                      {taxEnabled && priceType === 'ht' ? tr('Prix HT') : taxEnabled ? tr('Prix TTC') : tr('Prix de vente')}{measure ? tr(' pour 1 {unit}', { unit: measure.unit }) : ''} *
                     </Label>
                     <div className="relative">
-                      <Input id="price" type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" className="pr-8" required />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol('TND')}</span>
+                      <Input id="price" type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" className="pe-8" required />
+                      <span className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol('TND')}</span>
                     </div>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="cost_price">Prix d'achat{measure ? ` pour 1 ${measure.unit}` : ''}</Label>
+                    <Label htmlFor="cost_price">{tr('Prix d\'achat{v}', { v: measure ? tr(' pour 1 {unit}', { unit: measure.unit }) : '' })}</Label>
                     <div className="relative">
-                      <Input id="cost_price" type="number" step="0.01" min="0" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} placeholder="0.00" className="pr-8" />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol('TND')}</span>
+                      <Input id="cost_price" type="number" step="0.01" min="0" value={costPrice} onChange={(e) => setCostPrice(e.target.value)} placeholder="0.00" className="pe-8" />
+                      <span className="absolute end-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">{getCurrencySymbol('TND')}</span>
                     </div>
                   </div>
                 </div>
                 {taxEnabled && vatRates.length > 0 && (
                   <div className="grid gap-2">
-                    <Label>Taux de TVA</Label>
+                    <Label>{tr('Taux de TVA')}</Label>
                     <Select value={vatRateId} onValueChange={setVatRateId}>
-                      <SelectTrigger><SelectValue placeholder="Aucune TVA" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={tr('Aucune TVA')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">Aucune TVA</SelectItem>
+                        <SelectItem value="none">{tr('Aucune TVA')}</SelectItem>
                         {vatRates.filter(v => v.is_active).map((vr) => (
                           <SelectItem key={vr.id} value={vr.id.toString()}>{vr.name} ({vr.rate}%)</SelectItem>
                         ))}
@@ -391,17 +392,17 @@ const ProductFormDialog = memo(function ProductFormDialog({
               <Separator />
 
               {/* INVENTORY */}
-              <Section icon={Box} title="Inventaire">
+              <Section icon={Box} title={tr('Inventaire')}>
                 {editingProduct?.variants ? (
-                  <p className="rounded-lg border p-3 text-sm text-muted-foreground">Stock suivi par taille et couleur : {editingProduct.stock} au total. Il se modifie dans « Tailles et couleurs ».</p>
+                  <p className="rounded-lg border p-3 text-sm text-muted-foreground">{tr('Stock suivi par taille et couleur : {stock} au total. Il se modifie dans « Tailles et couleurs ».', { stock: editingProduct.stock })}</p>
                 ) : (
                 <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
                   <div className="space-y-0.5 min-w-0">
-                    <Label className="text-sm font-medium cursor-pointer">Gérer en stock</Label>
+                    <Label className="text-sm font-medium cursor-pointer">{tr('Gérer en stock')}</Label>
                     <p className="text-xs text-muted-foreground">
                       {manageStock
-                        ? 'Quantité suivie : stock initial, stock minimum et alertes actifs.'
-                        : 'Produit vendu à la pièce : quantité en stock non suivie (affichée « — »), les ventes restent comptées.'}
+                        ? tr('Quantité suivie : stock initial, stock minimum et alertes actifs.')
+                        : tr('Produit vendu à la pièce : quantité en stock non suivie (affichée « — »), les ventes restent comptées.')}
                     </p>
                   </div>
                   <Switch checked={manageStock} onCheckedChange={setManageStock} />
@@ -411,37 +412,37 @@ const ProductFormDialog = memo(function ProductFormDialog({
                 {manageStock && !editingProduct?.variants && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="grid gap-2">
-                    <Label htmlFor="stock">Stock initial{measure ? ` (${measure.unit})` : ''}</Label>
+                    <Label htmlFor="stock">{tr('Stock initial{v}', { v: measure ? ` (${measure.unit})` : '' })}</Label>
                     <Input id="stock" type="number" min="0" step={measure?.decimals ? '0.001' : '1'} value={stock} onChange={(e) => setStock(e.target.value)} placeholder="0" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="min_stock">Stock minimum{measure ? ` (${measure.unit})` : ''}</Label>
+                    <Label htmlFor="min_stock">{tr('Stock minimum{v}', { v: measure ? ` (${measure.unit})` : '' })}</Label>
                     <Input id="min_stock" type="number" min="0" step={measure?.decimals ? '0.001' : '1'} value={minStock} onChange={(e) => setMinStock(e.target.value)} placeholder="0" />
                   </div>
                 </div>
                 )}
                 <div className={`grid gap-3 ${showSupplier ? 'grid-cols-2' : 'grid-cols-1'}`}>
                   <div className="grid gap-2">
-                    <Label>Se vend</Label>
+                    <Label>{tr('Se vend')}</Label>
                     <Select value={unit} onValueChange={setUnit}>
-                      <SelectTrigger><SelectValue placeholder="Sélectionnez" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={tr('Sélectionnez')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="pièce">À la pièce</SelectItem>
-                        <SelectItem value="kg">Au kilo (kg)</SelectItem>
-                        <SelectItem value="g">Au gramme (g)</SelectItem>
-                        <SelectItem value="L">Au litre (L)</SelectItem>
-                        <SelectItem value="cl">Au centilitre (cl)</SelectItem>
-                        <SelectItem value="ml">Au millilitre (ml)</SelectItem>
-                        <SelectItem value="m">Au mètre (m)</SelectItem>
-                        <SelectItem value="pack">Par pack</SelectItem>
-                        <SelectItem value="unit">Unité</SelectItem>
+                        <SelectItem value="pièce">{tr('À la pièce')}</SelectItem>
+                        <SelectItem value="kg">{tr('Au kilo (kg)')}</SelectItem>
+                        <SelectItem value="g">{tr('Au gramme (g)')}</SelectItem>
+                        <SelectItem value="L">{tr('Au litre (L)')}</SelectItem>
+                        <SelectItem value="cl">{tr('Au centilitre (cl)')}</SelectItem>
+                        <SelectItem value="ml">{tr('Au millilitre (ml)')}</SelectItem>
+                        <SelectItem value="m">{tr('Au mètre (m)')}</SelectItem>
+                        <SelectItem value="pack">{tr('Par pack')}</SelectItem>
+                        <SelectItem value="unit">{tr('Unité')}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   {showSupplier && (
                     <div className="grid gap-2">
-                      <Label htmlFor="supplier">Fournisseur</Label>
-                      <Input id="supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder="Nom du fournisseur" />
+                      <Label htmlFor="supplier">{tr('Fournisseur')}</Label>
+                      <Input id="supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)} placeholder={tr('Nom du fournisseur')} />
                     </div>
                   )}
                 </div>
@@ -458,26 +459,26 @@ const ProductFormDialog = memo(function ProductFormDialog({
                       <div className={`w-6 h-6 rounded flex items-center justify-center ${requiresKitchen ? 'bg-warning-soft' : 'bg-muted'}`}>
                         <ChefHat className={`h-3.5 w-3.5 ${requiresKitchen ? 'text-warning' : 'text-muted-foreground'}`} />
                       </div>
-                      <h4 className="text-sm font-semibold">Configuration Cuisine</h4>
+                      <h4 className="text-sm font-semibold">{tr('Configuration Cuisine')}</h4>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Label className="text-xs text-muted-foreground">Préparation cuisine</Label>
-                      <Switch aria-label="Préparation cuisine" checked={requiresKitchen} onCheckedChange={(on) => { setKitchenTouched(true); setRequiresKitchen(on); }} />
+                      <Label className="text-xs text-muted-foreground">{tr('Préparation cuisine')}</Label>
+                      <Switch aria-label={tr('Préparation cuisine')} checked={requiresKitchen} onCheckedChange={(on) => { setKitchenTouched(true); setRequiresKitchen(on); }} />
                     </div>
                   </div>
                   {requiresKitchen && (
-                    <div className="space-y-3 pl-8 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="space-y-3 ps-8 animate-in fade-in slide-in-from-top-1 duration-200">
                       <div className="grid gap-2">
-                        <Label className="text-xs">Département de préparation *</Label>
+                        <Label className="text-xs">{tr('Département de préparation *')}</Label>
                         <Select value={preparationDepartment || 'none'} onValueChange={(v) => setPreparationDepartment(v === 'none' ? '' : v)}>
-                          <SelectTrigger><SelectValue placeholder="Sélectionnez un département" /></SelectTrigger>
+                          <SelectTrigger><SelectValue placeholder={tr('Sélectionnez un département')} /></SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="none">Aucun département</SelectItem>
+                            <SelectItem value="none">{tr('Aucun département')}</SelectItem>
                             {kitchenDepartments.filter(d => d.is_active).map((d) => (
                               <SelectItem key={d.id} value={d.name}>
                                 <span className="flex items-center gap-2">
                                   {d.icon && <span>{d.icon}</span>}
-                                  <span>{d.name}</span>
+                                  <span>{tr(d.name)}</span>
                                 </span>
                               </SelectItem>
                             ))}
@@ -486,7 +487,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                       </div>
                       <div className="grid gap-2">
                         <Label className="text-xs flex items-center gap-1.5">
-                          <Clock className="h-3 w-3" /> Temps de préparation estimé (min)
+                          <Clock className="h-3 w-3" />{' '}{tr('Temps de préparation estimé (min)')}
                         </Label>
                         <Input
                           type="number"
@@ -494,13 +495,13 @@ const ProductFormDialog = memo(function ProductFormDialog({
                           max="480"
                           value={preparationTime}
                           onChange={(e) => setPreparationTime(e.target.value)}
-                          placeholder="Ex: 15"
+                          placeholder={tr('Ex: 15')}
                         />
                       </div>
                     </div>
                   )}
                   {!requiresKitchen && (
-                    <p className="text-xs text-muted-foreground pl-8">Ce produit n'apparaîtra pas en cuisine.</p>
+                    <p className="text-xs text-muted-foreground ps-8">{tr('Ce produit n\'apparaîtra pas en cuisine.')}</p>
                   )}
                 </div>
               </div>
@@ -510,10 +511,10 @@ const ProductFormDialog = memo(function ProductFormDialog({
               {showScaleCode && weighed && (
                 <>
                   <Separator />
-                  <Section icon={Scale} title="Balance">
-                    <Label htmlFor="scale-code">N° sur la balance</Label>
+                  <Section icon={Scale} title={tr('Balance')}>
+                    <Label htmlFor="scale-code">{tr('N° sur la balance')}</Label>
                     <Input id="scale-code" inputMode="numeric" maxLength={6} value={scaleCode} onChange={(e) => setScaleCode(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} placeholder="12" />
-                    <p className="text-xs text-muted-foreground">Le numéro que la balance imprime sur ses étiquettes pour ce produit.</p>
+                    <p className="text-xs text-muted-foreground">{tr('Le numéro que la balance imprime sur ses étiquettes pour ce produit.')}</p>
                   </Section>
                 </>
               )}
@@ -522,10 +523,10 @@ const ProductFormDialog = memo(function ProductFormDialog({
               {showBarcode && (
                 <>
                   <Separator />
-                  <Section icon={Barcode} title="Code-barres">
+                  <Section icon={Barcode} title={tr('Code-barres')}>
                     <div className="flex gap-2">
-                      <Input id="barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} placeholder="Scannez ou tapez le code" className="flex-1 font-mono" />
-                      <Button type="button" variant="outline" size="icon" onClick={generateBarcode} title="Générer">
+                      <Input id="barcode" value={barcode} onChange={(e) => setBarcode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} placeholder={tr('Scannez ou tapez le code')} className="flex-1 font-mono" />
+                      <Button type="button" variant="outline" size="icon" onClick={generateBarcode} title={tr('Générer')}>
                         <Sparkles className="h-4 w-4" />
                       </Button>
                     </div>
@@ -541,7 +542,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
               <Separator />
 
               {/* IMAGE */}
-              <Section icon={ImageIcon} title="Image">
+              <Section icon={ImageIcon} title={tr('Image')}>
                 <div
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
@@ -554,7 +555,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                       <div className="w-full h-40 overflow-hidden bg-muted/50">
                         <img
                           src={imagePreview}
-                          alt="Aperçu"
+                          alt={tr('Aperçu')}
                           className="w-full h-full transition-transform duration-200"
                           style={{
                             objectFit: imageSettings.fit,
@@ -564,22 +565,22 @@ const ProductFormDialog = memo(function ProductFormDialog({
                         />
                       </div>
                       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
-                        <Button type="button" variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>Remplacer</Button>
+                        <Button type="button" variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>{tr('Remplacer')}</Button>
                         <Button type="button" variant="destructive" size="sm" onClick={removeImage}><X className="h-4 w-4" /></Button>
                       </div>
                     </div>
                   ) : (
                     <button type="button" onClick={() => fileInputRef.current?.click()} className="w-full h-32 flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                       <Upload className="h-8 w-8" />
-                      <span className="text-sm font-medium">Glisser-déposer ou cliquer</span>
-                      <span className="text-xs">JPG, PNG — Max 5MB</span>
+                      <span className="text-sm font-medium">{tr('Glisser-déposer ou cliquer')}</span>
+                      <span className="text-xs">{tr('JPG, PNG — Max 5MB')}</span>
                     </button>
                   )}
                 </div>
                 {imagePreview && (
                   <div className="space-y-3 pt-1">
                     <div className="flex items-center gap-2">
-                      <Label className="text-xs text-muted-foreground w-12">Ajuster</Label>
+                      <Label className="text-xs text-muted-foreground w-12">{tr('Ajuster')}</Label>
                       <div className="flex items-center gap-1 flex-1">
                         <Button type="button" variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => setImageSettings(s => ({ ...s, zoom: Math.max(0.5, s.zoom - 0.1) }))}>
                           <ZoomOut className="h-3 w-3" />
@@ -596,11 +597,11 @@ const ProductFormDialog = memo(function ProductFormDialog({
                         <Button type="button" variant="outline" size="sm" className="h-7 w-7 p-0" onClick={() => setImageSettings(s => ({ ...s, zoom: Math.min(3, s.zoom + 0.1) }))}>
                           <ZoomIn className="h-3 w-3" />
                         </Button>
-                        <span className="text-[10px] text-muted-foreground w-8 text-right">{Math.round(imageSettings.zoom * 100)}%</span>
+                        <span className="text-[10px] text-muted-foreground w-8 text-end">{Math.round(imageSettings.zoom * 100)}%</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Label className="text-xs text-muted-foreground w-12">Position</Label>
+                      <Label className="text-xs text-muted-foreground w-12">{tr('Position')}</Label>
                       <div className="flex-1 flex items-center gap-1">
                         <Move className="h-3 w-3 text-muted-foreground shrink-0" />
                         <input
@@ -610,7 +611,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                           value={imageSettings.posX}
                           onChange={(e) => setImageSettings(s => ({ ...s, posX: parseInt(e.target.value) }))}
                           className="flex-1 h-1 accent-primary"
-                          title="Position horizontale"
+                          title={tr('Position horizontale')}
                         />
                         <input
                           type="range"
@@ -619,17 +620,17 @@ const ProductFormDialog = memo(function ProductFormDialog({
                           value={imageSettings.posY}
                           onChange={(e) => setImageSettings(s => ({ ...s, posY: parseInt(e.target.value) }))}
                           className="flex-1 h-1 accent-primary"
-                          title="Position verticale"
+                          title={tr('Position verticale')}
                         />
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Label className="text-xs text-muted-foreground w-12">Mode</Label>
+                      <Label className="text-xs text-muted-foreground w-12">{tr('Mode')}</Label>
                       <div className="flex gap-1 flex-1">
                         {[
-                          { value: 'cover', label: 'Remplir' },
-                          { value: 'contain', label: 'Ajuster' },
-                          { value: 'fill', label: 'Étirer' },
+                          { value: 'cover', label: tr('Remplir') },
+                          { value: 'contain', label: tr('Ajuster') },
+                          { value: 'fill', label: tr('Étirer') },
                         ].map(m => (
                           <Button
                             key={m.value}
@@ -643,7 +644,7 @@ const ProductFormDialog = memo(function ProductFormDialog({
                           </Button>
                         ))}
                       </div>
-                      <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setImageSettings({ zoom: 1, posX: 50, posY: 50, fit: 'cover' })} title="Réinitialiser">
+                      <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={() => setImageSettings({ zoom: 1, posX: 50, posY: 50, fit: 'cover' })} title={tr('Réinitialiser')}>
                         <RotateCcw className="h-3 w-3" />
                       </Button>
                     </div>
@@ -656,10 +657,10 @@ const ProductFormDialog = memo(function ProductFormDialog({
           <div className="px-6 py-4 border-t bg-muted/20">
             {formError && <p className="text-sm text-destructive text-center mb-3">{formError}</p>}
             <div className="flex gap-2 justify-end">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{tr('Annuler')}</Button>
               {/* First in the page: it is the one the Enter key presses. */}
-              <Button type="submit" className="order-last">{editingProduct ? 'Mettre à jour' : 'Créer'}</Button>
-              {!editingProduct && onVariants ? <Button type="submit" variant="outline" value="variants">Créer et ajouter des tailles</Button> : null}
+              <Button type="submit" className="order-last">{editingProduct ? tr('Mettre à jour') : tr('Créer')}</Button>
+              {!editingProduct && onVariants ? <Button type="submit" variant="outline" value="variants">{tr('Créer et ajouter des tailles')}</Button> : null}
             </div>
           </div>
         </form>

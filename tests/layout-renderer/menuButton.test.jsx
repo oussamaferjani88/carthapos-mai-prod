@@ -107,7 +107,7 @@ describe('an app without a design', () => {
       for (let i = 0; i < buttons().length; i += 1) {
         await press(buttons()[i]);
         expect(panel()?.querySelectorAll('a').length).toBeGreaterThan(0);
-        expect(panel().className).toContain(navbarPosition === 'right' ? 'right-0' : 'left-0');
+        expect(panel().className).toContain(navbarPosition === 'right' ? 'end-0' : 'start-0');
         await press(panel().querySelector('[title="Fermer"]'));
         expect(panel()).toBeNull();
       }

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useDashboardData } from '../dashboardData';
+import { dateLocale } from '../dates';
 import type { GreetingHeaderProps } from '../GreetingHeader';
 import { cardStyle, truncateStyle } from '../styles';
 import { useNow } from '../useNow';
@@ -10,7 +11,7 @@ const pad = (value: number) => String(value).padStart(2, '0');
 
 /** The welcome in the shop's main colour, across the page. */
 export function GreetingBanner({ greeting, showClock, showStatus, statusLabel }: GreetingHeaderProps) {
-  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
+  const { t, i18n } = useTranslation(POS_BUILDER_NAMESPACE);
   const data = useDashboardData();
   const now = useNow(false);
   const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
@@ -34,7 +35,7 @@ export function GreetingBanner({ greeting, showClock, showStatus, statusLabel }:
           {greeting.trim() || t('widgets.greetingHeader.greeting')}
         </strong>
         <span style={{ ...truncateStyle, fontSize: 13 }}>
-          {now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+          {now.toLocaleDateString(dateLocale(i18n.language), { weekday: 'long', day: 'numeric', month: 'long' })}
         </span>
       </span>
       <span className="flex shrink-0 items-center" style={{ gap: 14 }}>

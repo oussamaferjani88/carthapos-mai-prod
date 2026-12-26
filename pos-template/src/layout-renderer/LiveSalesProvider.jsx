@@ -61,6 +61,7 @@ import RewardPickerDialog from '../components/RewardPickerDialog';
 import CouponDialog from '../components/CouponDialog';
 import { promotionOffers } from '../lib/promotionRules';
 import { offerTag } from '../lib/promotions';
+import { tr } from '@/lib/i18n';
 
 const NO_OFFERS = Object.freeze([]);
 /** Promotions start and end by the clock: how often the screen looks at it. */
@@ -99,27 +100,19 @@ const REFUSAL_KEYS = {
 const t = (key, options) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE, ...options });
 
 /** The after-sale messages (not in the editor's dictionaries: the POS's own). */
-const AFTER_SALE_TEXT = {
-  fr: { print: 'Imprimer le reçu', paid: 'Vente enregistrée', drawerFailed: "Le tiroir-caisse ne s'est pas ouvert", printFailed: "Le ticket n'est pas sorti", again: 'Réessayer' },
-  en: { print: 'Print receipt', paid: 'Sale recorded', drawerFailed: 'The cash drawer did not open', printFailed: 'The receipt did not print', again: 'Try again' },
-};
+const AFTER_SALE_TEXT = { print: tr('Imprimer le reçu'), paid: tr('Vente enregistrée'), drawerFailed: tr('Le tiroir-caisse ne s\'est pas ouvert'), printFailed: tr('Le ticket n\'est pas sorti'), again: tr('Réessayer') };
 /** Opening the till from the sale screen (the POS's own words too). */
-const REGISTER_TEXT = {
-  fr: { title: 'La caisse est fermée', hint: "Comptez l'argent du tiroir et ouvrez la caisse : le paiement continue ensuite.", float: 'Argent dans le tiroir (fond de caisse)', open: 'Ouvrir la caisse', later: 'Plus tard', invalid: 'Montant incorrect', failed: "La caisse n'a pas pu être ouverte" },
-  en: { title: 'The till is closed', hint: 'Count the money in the drawer and open the till: the payment then goes on.', float: 'Money in the drawer (opening float)', open: 'Open the till', later: 'Later', invalid: 'Wrong amount', failed: 'The till could not be opened' },
-};
-const registerText = (key) => (String(i18n.language || 'fr').startsWith('en') ? REGISTER_TEXT.en : REGISTER_TEXT.fr)[key];
-const afterSaleText = (key) => (String(i18n.language || 'fr').startsWith('en') ? AFTER_SALE_TEXT.en : AFTER_SALE_TEXT.fr)[key];
-const kitchenText = (names) => (String(i18n.language || 'fr').startsWith('en')
-  ? `Not sent to the kitchen: ${names}. In Products, « Cuisine », say which families are cooked.`
-  : `Pas envoyé en cuisine : ${names}. Dans Produits, bouton « Cuisine », dites quelles familles se préparent.`);
+const REGISTER_TEXT = { title: tr('La caisse est fermée'), hint: tr('Comptez l\'argent du tiroir et ouvrez la caisse : le paiement continue ensuite.'), float: tr('Argent dans le tiroir (fond de caisse)'), open: tr('Ouvrir la caisse'), later: tr('Plus tard'), invalid: tr('Montant incorrect'), failed: tr('La caisse n\'a pas pu être ouverte') };
+const registerText = (key) => REGISTER_TEXT[key];
+const afterSaleText = (key) => AFTER_SALE_TEXT[key];
+const kitchenText = (names) => tr('Pas envoyé en cuisine : {names}. Dans Produits, bouton « Cuisine », dites quelles familles se préparent.', { names });
 const fold = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const clock = () => {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 };
 
-const unknownLabel = ({ number }) => `Étiquette de balance : aucun produit au kilo n'a le numéro ${number}`;
+const unknownLabel = ({ number }) => tr('Étiquette de balance : aucun produit au kilo n\'a le numéro {number}', { number });
 
 /** What each promotion took off a paid ticket, added up. */
 function offersOn(receipt) {
@@ -213,15 +206,15 @@ function liveReducer(state, action) {
 const toWireLine = (line) => ({ productId: baseId(line.productId) === line.productId ? Number(line.productId) : line.productId, quantity: line.quantity, ...(line.note ? { note: line.note } : {}) });
 
 async function call(api, name, ...args) {
-  if (!api || typeof api[name] !== 'function') throw new Error(`${name} indisponible`);
+  if (!api || typeof api[name] !== 'function') throw new Error(tr('{name} indisponible', { name }));
   return api[name](...args);
 }
 
 /** A thrown IPC error (the guard) -> a notice. */
 function noticeForError(error) {
   const message = String(error?.message || error);
-  if (/Non authentifié/.test(message)) return t('widgets.sales.notices.notSignedIn');
-  if (/Accès refusé/.test(message)) return t('widgets.sales.notices.notAuthorised');
+  if (message.includes(tr('Non authentifié'))) return t('widgets.sales.notices.notSignedIn');
+  if (message.includes(tr('Accès refusé'))) return t('widgets.sales.notices.notAuthorised');
   return t('widgets.sales.notices.failed', { reason: message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
 }
 
@@ -567,7 +560,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       if (result.match === 'barcode' && result.products.length === 1) takeRef.current(result);
       else if (result.match === 'label') toast.error(unknownLabel(result), { id: 'pos-sales-notice' });
       else if (promotions && (await applyCode(code).catch(() => null))?.ok) return; // a printed coupon
-      else toast.error(`Code-barres inconnu : ${code}`, { id: 'pos-sales-notice' });
+      else toast.error(tr('Code-barres inconnu : {code}', { code }), { id: 'pos-sales-notice' });
     } catch (error) {
       toast.error(error.message, { id: 'pos-sales-notice' });
     }
@@ -613,7 +606,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   useEffect(() => {
     if (!reward || totals.rewardCents > 0) return;
     setReward(null);
-    toast(`Récompense retirée : plus rien sur ce ticket pour « ${reward.name} »`, { id: 'pos-sales-notice' });
+    toast(tr('Récompense retirée : plus rien sur ce ticket pour « {name} »', { name: reward.name }), { id: 'pos-sales-notice' });
   }, [reward, setReward, totals.rewardCents]);
 
   /** Sold, and never told to the kitchen because nobody said whether their family is cooked. */
@@ -840,7 +833,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         if (!(await hold())) return;
       }
       const added = isSaved || order.split ? [] : cart;
-      if (await showTicket(ticket, undefined, added) && added.length > 0) toast(`Articles ajoutés à la commande de ${number}`, { id: 'pos-sales-notice' });
+      if (await showTicket(ticket, undefined, added) && added.length > 0) toast(tr('Articles ajoutés à la commande de {number}', { number }), { id: 'pos-sales-notice' });
     } catch (error) {
       toast.error(noticeForError(error), { id: 'pos-sales-refusal' });
     } finally {

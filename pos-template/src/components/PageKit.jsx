@@ -8,11 +8,12 @@ import { Search, X } from 'lucide-react';
 
 import { cn } from '../lib/utils';
 import { Input } from './ui/input';
+import { tr } from '@/lib/i18n';
 
 export function PageHeader({ title, subtitle, children }) {
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <div className="mr-auto min-w-0">
+      <div className="me-auto min-w-0">
         <h1 className="text-2xl font-bold leading-tight tracking-tight">{title}</h1>
         {subtitle ? <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
@@ -39,7 +40,7 @@ export function StatStrip({ items }) {
             key={label}
             {...(onClick ? { type: 'button', onClick, 'aria-pressed': Boolean(active) } : {})}
             className={cn(
-              '-mb-px -mr-px min-w-[130px] flex-1 border-b border-r px-4 py-3 text-left',
+              '-mb-px -me-px min-w-[130px] flex-1 border-b border-e px-4 py-3 text-start',
               onClick && 'transition-colors hover:bg-muted/60',
               active && 'bg-primary-soft',
             )}
@@ -84,10 +85,10 @@ export function PageTabs({ tabs, value, onChange, children }) {
 export function SearchField({ value, onChange, placeholder, className }) {
   return (
     <div className={cn('relative min-w-[220px] max-w-md flex-1', className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-      <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="h-11 bg-card pl-9 pr-10" />
+      <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="h-11 bg-card ps-9 pe-10" />
       {value ? (
-        <button type="button" aria-label="Effacer" onClick={() => onChange('')} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={tr('Effacer')} onClick={() => onChange('')} className="absolute end-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground">
           <X className="h-4 w-4" />
         </button>
       ) : null}

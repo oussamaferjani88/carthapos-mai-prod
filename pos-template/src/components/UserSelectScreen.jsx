@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { fromDb } from '../lib/dbTime'
 import { Search, Lock, Clock, Shield, User, ChefHat, Banknote, X } from 'lucide-react'
+import LanguageSwitch from './LanguageSwitch';
+import { tr } from '@/lib/i18n';
 
 const ROLE_COLORS = {
   superadmin: 'bg-purple-500/10 text-purple-600 dark:text-purple-300 border-purple-500/20',
@@ -11,11 +13,11 @@ const ROLE_COLORS = {
 }
 
 const ROLE_LABELS = {
-  superadmin: 'Super admin',
-  admin: 'Administrateur',
-  manager: 'Gérant',
-  cashier: 'Caissier',
-  server: 'Serveur',
+  superadmin: tr('Super admin'),
+  admin: tr('Administrateur'),
+  manager: tr('Gérant'),
+  cashier: tr('Caissier'),
+  server: tr('Serveur'),
 }
 
 const ROLE_ICONS = {
@@ -52,8 +54,8 @@ function timeAgo(dateStr) {
   const now = new Date()
   const d = fromDb(dateStr)
   const diff = Math.floor((now - d) / 1000)
-  if (diff < 60) return "à l'instant"
-  if (diff < 3600) return `il y a ${Math.floor(diff / 60)} min`
+  if (diff < 60) return tr('à l\'instant')
+  if (diff < 3600) return tr('il y a {v} min', { v: Math.floor(diff / 60) })
   if (diff < 86400) return `il y a ${Math.floor(diff / 3600)}h`
   if (diff < 172800) return 'hier'
   return `il y a ${Math.floor(diff / 86400)} j`
@@ -126,13 +128,13 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
         `}
       >
         {locked && (
-          <div className="absolute top-3 right-3">
+          <div className="absolute top-3 end-3">
             <Lock size={14} className="text-destructive" />
           </div>
         )}
 
         {Boolean(user.use_pin) && !locked && (
-          <div className="absolute top-3 right-3 w-2 h-2 rounded-full bg-primary animate-pulse" />
+          <div className="absolute top-3 end-3 w-2 h-2 rounded-full bg-primary animate-pulse" />
         )}
 
         {/* Avatar */}
@@ -165,6 +167,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6">
+      <LanguageSwitch />
       {/* Logo */}
       {(config?.logo || config?.theme?.logo) ? (
         <img src={config?.logo || config?.theme?.logo} alt="" className="h-12 mb-2 object-contain" />
@@ -172,24 +175,24 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
       <h1 className="text-2xl font-bold text-foreground mb-1">
         {config?.theme?.businessName || config?.businessName || 'CarthaPOS'}
       </h1>
-      <p className="text-muted-foreground text-sm mb-8">Sélectionnez votre profil</p>
+      <p className="text-muted-foreground text-sm mb-8">{tr('Sélectionnez votre profil')}</p>
 
       {/* Search */}
       {showSearch && (
         <div className="w-full max-w-md mb-6 relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search size={16} className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input
             ref={searchRef}
             type="text"
-            placeholder="Rechercher un utilisateur..."
+            placeholder={tr('Rechercher un utilisateur...')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-11 pl-10 pr-10 rounded-xl bg-card border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+            className="w-full h-11 ps-10 pe-10 rounded-xl bg-card border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
           />
           {search && (
             <button
               onClick={() => { setSearch(''); searchRef.current?.focus() }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               <X size={14} />
             </button>
@@ -218,7 +221,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
             <div>
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
                 <Clock size={12} />
-                Connexions récentes
+                {tr('Connexions récentes')}
               </h2>
               <div className="flex flex-wrap justify-center gap-4 [&>*]:w-44">
                 {recentFiltered.map((u) => renderUserCard(u, true))}
@@ -230,13 +233,13 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
           <div>
             <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
               <User size={12} />
-              {search ? 'Résultats' : 'Tous les utilisateurs'}
+              {search ? tr('Résultats') : tr('Tous les utilisateurs')}
             </h2>
             {filtered.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <User size={40} className="mx-auto mb-3 opacity-30" />
                 <p className="text-sm">
-                  {search ? 'Aucun utilisateur trouvé' : 'Aucun utilisateur actif'}
+                  {search ? tr('Aucun utilisateur trouvé') : tr('Aucun utilisateur actif')}
                 </p>
               </div>
             ) : (

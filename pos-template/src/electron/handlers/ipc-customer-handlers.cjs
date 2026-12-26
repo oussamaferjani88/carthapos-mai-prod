@@ -3,6 +3,7 @@
  * Handles customer management, statistics, loyalty, and activity
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { ipcMain } = require('electron');
 const { sessionAuthor } = require('../security/session.cjs');
 const { POINTS_USED_SQL, movePoints } = require('../sales/loyalty.cjs');
@@ -116,22 +117,22 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
   // ── Add customer ───────────────────────────────────────────────
   ipcMainInstance.handle('add-customer', async (event, customer, perms) => {
     if (!canWrite(perms, 'canCreate')) {
-      throw new Error('Accès refusé : création de clients non autorisée');
+      throw new Error(tr('Accès refusé : création de clients non autorisée'));
     }
     const { name, email, phone, address, loyalty_points, notes, tags } = customer;
 
     if (!name || !name.trim()) {
-      throw new Error('Le nom est obligatoire');
+      throw new Error(tr('Le nom est obligatoire'));
     }
 
     const cleanEmail = validateEmail(email);
     if (email && !cleanEmail) {
-      throw new Error('Format d\'email invalide');
+      throw new Error(tr('Format d\'email invalide'));
     }
 
     const cleanPhone = validatePhone(phone);
     if (phone && !cleanPhone) {
-      throw new Error('Format de téléphone invalide');
+      throw new Error(tr('Format de téléphone invalide'));
     }
 
     // Check duplicate email
@@ -142,7 +143,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
         });
       });
       if (existing) {
-        throw new Error('Un client avec cet email existe déjà');
+        throw new Error(tr('Un client avec cet email existe déjà'));
       }
     }
 
@@ -177,22 +178,22 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
   // ── Update customer ────────────────────────────────────────────
   ipcMainInstance.handle('update-customer', async (event, id, customer, perms) => {
     if (!canWrite(perms, 'canUpdate')) {
-      throw new Error('Accès refusé : modification de clients non autorisée');
+      throw new Error(tr('Accès refusé : modification de clients non autorisée'));
     }
     const { name, email, phone, address, loyalty_points, notes, tags, is_active } = customer;
 
     if (!name || !name.trim()) {
-      throw new Error('Le nom est obligatoire');
+      throw new Error(tr('Le nom est obligatoire'));
     }
 
     const cleanEmail = validateEmail(email);
     if (email && !cleanEmail) {
-      throw new Error('Format d\'email invalide');
+      throw new Error(tr('Format d\'email invalide'));
     }
 
     const cleanPhone = validatePhone(phone);
     if (phone && !cleanPhone) {
-      throw new Error('Format de téléphone invalide');
+      throw new Error(tr('Format de téléphone invalide'));
     }
 
     // Check duplicate email (excluding self)
@@ -203,7 +204,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
         });
       });
       if (existing) {
-        throw new Error('Un autre client utilise déjà cet email');
+        throw new Error(tr('Un autre client utilise déjà cet email'));
       }
     }
 
@@ -250,7 +251,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
   // ── Delete customer (cascade-safe) ─────────────────────────────
   ipcMainInstance.handle('delete-customer', async (event, id, perms) => {
     if (!canWrite(perms, 'canDelete')) {
-      throw new Error('Accès refusé : suppression de clients non autorisée');
+      throw new Error(tr('Accès refusé : suppression de clients non autorisée'));
     }
     // Check dependencies
     const salesCount = await new Promise((resolve) => {
@@ -261,8 +262,8 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
 
     if (salesCount > 0) {
       throw new Error(
-        `Impossible de supprimer ce client : ${salesCount} vente(s) associée(s). ` +
-        `Désactivez-le plutôt que de le supprimer.`
+        tr('Impossible de supprimer ce client : {salesCount} vente(s) associée(s). ', { salesCount }) +
+        tr('Désactivez-le plutôt que de le supprimer.')
       );
     }
 
@@ -275,7 +276,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
 
     if (apptCount > 0) {
       throw new Error(
-        `Impossible de supprimer ce client : ${apptCount} rendez-vous associé(s).`
+        tr('Impossible de supprimer ce client : {apptCount} rendez-vous associé(s).', { apptCount })
       );
     }
 
@@ -464,7 +465,7 @@ function registerCustomerHandlers(ipcMainInstance, databaseManager) {
   // ── Toggle customer active status ──────────────────────────────
   ipcMainInstance.handle('toggle-customer-active', async (event, id, perms) => {
     if (!canWrite(perms, 'canUpdate')) {
-      throw new Error('Accès refusé : modification de clients non autorisée');
+      throw new Error(tr('Accès refusé : modification de clients non autorisée'));
     }
     try {
       const result = await new Promise((resolve, reject) => {

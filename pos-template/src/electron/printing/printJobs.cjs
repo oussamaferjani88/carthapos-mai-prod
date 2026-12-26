@@ -12,6 +12,7 @@
  * order whose transaction failed prints nothing. Each printer does one ticket at a time.
  */
 
+const { tr, getLocale } = require('../i18n/index.cjs');
 const printers = require('./printers.cjs');
 const { quantityText } = require('../stock/units.cjs');
 
@@ -24,7 +25,7 @@ const RECEIPT_PRINTER_SQL = `SELECT * FROM printer_configs WHERE is_enabled = 1 
 const itemsOf = (raw) => { try { const items = typeof raw === 'string' ? JSON.parse(raw) : raw; return Array.isArray(items) ? items : []; } catch { return []; } };
 const localTime = (stored) => {
   const date = stored ? new Date(`${String(stored).replace(' ', 'T')}Z`) : new Date();
-  return (Number.isNaN(date.getTime()) ? new Date() : date).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return (Number.isNaN(date.getTime()) ? new Date() : date).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' });
 };
 const dishLines = (items) => items.flatMap((item) => [
   { text: `${item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity} x`} ${item.name || item.product_name || ''}`, align: 'left', big: true },
@@ -34,38 +35,38 @@ const dishLines = (items) => items.flatMap((item) => [
 /** The paper of one or several kitchen tickets of the same order. */
 function kitchenLines(orders) {
   const [first] = orders;
-  const place = /^\d+$/.test(first.table_number || '') ? `Table ${first.table_number}` : first.table_number || 'Comptoir';
+  const place = /^\d+$/.test(first.table_number || '') ? tr('Table {number}', { number: first.table_number }) : tr(first.table_number || 'Comptoir');
   return [
-    { text: orders.length === 1 ? String(first.department || 'Cuisine').toUpperCase() : 'CUISINE', bold: true },
+    { text: orders.length === 1 ? tr(first.department || 'Cuisine').toUpperCase() : tr('Cuisine').toUpperCase(), bold: true },
     { text: place, big: true },
-    { label: `Commande ${first.id}`, value: localTime(first.created_at) },
-    ...(first.server_name ? [{ text: `Serveur : ${first.server_name}`, align: 'left' }] : []),
-    ...(first.customer_name ? [{ text: `Client : ${first.customer_name}`, align: 'left' }] : []),
-    ...(['high', 'urgent'].includes(first.priority) ? [{ text: 'URGENT', big: true }] : []),
-    ...orders.flatMap((order) => [{ sep: true }, ...(orders.length > 1 ? [{ text: String(order.department || 'Cuisine'), bold: true }] : []), ...dishLines(itemsOf(order.items))]),
-    ...(first.notes ? [{ sep: true }, { text: `Note : ${first.notes}`, align: 'left', bold: true }] : []),
+    { label: tr('Commande {id}', { id: first.id }), value: localTime(first.created_at) },
+    ...(first.server_name ? [{ text: tr('Serveur : {server_name}', { server_name: first.server_name }), align: 'left' }] : []),
+    ...(first.customer_name ? [{ text: tr('Client : {customer_name}', { customer_name: first.customer_name }), align: 'left' }] : []),
+    ...(['high', 'urgent'].includes(first.priority) ? [{ text: tr('URGENT'), big: true }] : []),
+    ...orders.flatMap((order) => [{ sep: true }, ...(orders.length > 1 ? [{ text: tr(order.department || 'Cuisine'), bold: true }] : []), ...dishLines(itemsOf(order.items))]),
+    ...(first.notes ? [{ sep: true }, { text: tr('Note : {notes}', { notes: first.notes }), align: 'left', bold: true }] : []),
   ];
 }
 
 const cancelledLines = ({ department, place, items }) => [
-  { text: '*** ANNULÉ ***', big: true },
-  { text: place || 'Comptoir', big: true },
-  { label: department || 'Cuisine', value: localTime() },
+  { text: tr('*** ANNULÉ ***'), big: true },
+  { text: tr(place || 'Comptoir'), big: true },
+  { label: tr(department || 'Cuisine'), value: localTime() },
   { sep: true },
   ...dishLines(items),
-  { text: 'Ne pas préparer', bold: true },
+  { text: tr('Ne pas préparer'), bold: true },
 ];
 
 const testLines = (printer) => [
-  { text: 'Test d\'impression', big: true },
+  { text: tr('Test d\'impression'), big: true },
   { text: printer.name, bold: true },
   { sep: true },
-  { text: 'Accents : é è ê à ù ç œ É À', align: 'left' },
-  { label: 'Prix', value: '12,500 DT' },
+  { text: tr('Accents : é è ê à ù ç œ É À'), align: 'left' },
+  { label: tr('Prix'), value: '12,500 DT' },
   { sep: true },
-  { text: `Papier ${printer.paper_width || 80} mm`, align: 'left' },
-  { text: new Date().toLocaleString('fr-FR') },
-  { text: 'Si vous lisez ceci, l\'imprimante marche.' },
+  { text: tr('Papier {v} mm', { v: printer.paper_width || 80 }), align: 'left' },
+  { text: new Date().toLocaleString(getLocale()) },
+  { text: tr('Si vous lisez ceci, l\'imprimante marche.') },
 ];
 
 /**
@@ -148,7 +149,7 @@ function createPrintJobs({ db, hasModule = async () => true, notify = () => {}, 
       try {
         await print(route.printer, kitchenLines(together), { copies: route.copies });
       } catch (error) {
-        failed(`Commande ${together[0].id} (${together[0].table_number || 'Comptoir'})`, route.printer, error);
+        failed(tr('Commande {id} ({v})', { id: together[0].id, v: tr(together[0].table_number || 'Comptoir') }), route.printer, error);
       }
     }));
   }
@@ -166,7 +167,7 @@ function createPrintJobs({ db, hasModule = async () => true, notify = () => {}, 
       for (const ticket of tickets) {
         const route = await routeOf(ticket.department);
         if (!route?.auto) continue;
-        await print(route.printer, cancelledLines(ticket)).catch((error) => failed(`Annulation (${ticket.place || 'Comptoir'})`, route.printer, error));
+        await print(route.printer, cancelledLines(ticket)).catch((error) => failed(tr('Annulation ({v})', { v: tr(ticket.place || 'Comptoir') }), route.printer, error));
       }
     } catch (error) {
       console.error('[Print] kitchen:', error.message);
@@ -176,7 +177,7 @@ function createPrintJobs({ db, hasModule = async () => true, notify = () => {}, 
   /** The print button of the kitchen screen: whatever the automatic setting says. */
   async function kitchenAgain(id) {
     const order = await db.getRow('SELECT * FROM kitchen_orders WHERE id = ?', [id]);
-    if (!order) throw new Error('Commande introuvable');
+    if (!order) throw new Error(tr('Commande introuvable'));
     const lines = kitchenLines([order]);
     const route = await routeOf(order.department);
     if (!route) return { printed: false, reason: 'no-printer', lines };

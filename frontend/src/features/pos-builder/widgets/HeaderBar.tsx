@@ -66,7 +66,7 @@ export function HeaderBar({
       {showBusinessName ? (
         <span
           aria-hidden
-          className="@[26rem]:hidden ml-auto hidden"
+          className="@[26rem]:hidden ms-auto hidden"
           style={{
             width: 'var(--pb-target)',
             height: 'var(--pb-target)',

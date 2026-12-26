@@ -7,6 +7,7 @@ import { POS_BUILDER_NAMESPACE } from '../../../i18n/register';
 
 import type { HeaderTone } from '../../../contract/shell';
 import { BRAND_SURFACE, INK_SURFACE, PAPER_SURFACE } from '../../../widgets/surfaces';
+import { dateLocale } from '../../../widgets/dates';
 import { CHROME_HEADER_HEIGHT } from '../frameSize';
 
 /**
@@ -70,7 +71,7 @@ export function PosHeader({
   menu,
   tone = 'light',
 }: PosHeaderProps) {
-  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
+  const { t, i18n } = useTranslation(POS_BUILDER_NAMESPACE);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -84,7 +85,7 @@ export function PosHeader({
   const name = userName ?? t('chrome.userName');
   const role = userRole ?? t('chrome.roleAdmin');
   const initials = initialsFor(name);
-  const longDate = (now ?? new Date()).toLocaleDateString('fr-FR', {
+  const longDate = (now ?? new Date()).toLocaleDateString(dateLocale(i18n.language), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -170,7 +171,7 @@ export function PosHeader({
           <div
             role="menu"
             data-testid="pos-header-menu"
-            className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[var(--pb-border)] bg-[var(--pb-surface)] py-1.5 shadow-xl"
+            className="absolute end-0 top-full z-50 mt-2 w-56 rounded-xl border border-[var(--pb-border)] bg-[var(--pb-surface)] py-1.5 shadow-xl"
             // The menu opens over the page: plain paper, not the bar's colour.
             style={tone === 'light' ? undefined : PAPER_SURFACE}
           >
@@ -184,7 +185,7 @@ export function PosHeader({
                   setMenuOpen(false);
                   item.onSelect();
                 }}
-                className={`flex w-full items-center px-3 py-2.5 text-left text-sm hover:bg-[color-mix(in_srgb,var(--pb-text)_6%,transparent)] ${item.danger ? 'text-[var(--pb-danger)]' : 'text-[var(--pb-text)]'}`}
+                className={`flex w-full items-center px-3 py-2.5 text-start text-sm hover:bg-[color-mix(in_srgb,var(--pb-text)_6%,transparent)] ${item.danger ? 'text-[var(--pb-danger)]' : 'text-[var(--pb-text)]'}`}
               >
                 {item.label}
               </button>
@@ -217,7 +218,7 @@ function UserBlock({
       >
         {initials}
       </span>
-      <span className="hidden flex-col text-left md:flex">
+      <span className="hidden flex-col text-start md:flex">
         <span className="text-sm text-[var(--pb-text)]" data-testid="pos-header-user-name">{name}</span>
         <span
           data-testid="pos-header-user-role"

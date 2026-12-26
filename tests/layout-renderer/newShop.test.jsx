@@ -96,7 +96,7 @@ describe('the sign-in page', () => {
     });
     return render(<UserSelectScreen config={{ theme: { businessName: 'Boutique Essai' } }} onUserSelect={() => {}} />);
   };
-  const cards = () => [...document.querySelectorAll('button')].map((item) => item.textContent);
+  const cards = () => [...document.querySelectorAll('button')].map((item) => item.textContent).filter((text) => !['Français', 'English', 'العربية'].includes(text)); // less the choice of language
 
   it('one owner: the shop\'s name and one card, without a stray zero', async () => {
     await open(1);

@@ -45,6 +45,7 @@ import {
   Frown,
   Meh
 } from 'lucide-react';
+import { tr } from '@/lib/i18n';
 
 export const ICONS_LIST = [
   { name: 'Pizza', component: Pizza },
@@ -107,12 +108,12 @@ const CategoryIconPicker = ({ selectedIcon, onSelect }) => {
         type="text"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Rechercher une icône..."
+        placeholder={tr('Rechercher une icône...')}
         className="w-full px-2 py-1 text-xs border rounded"
       />
       <div className="flex flex-wrap gap-1 max-h-32 overflow-y-auto p-1 border rounded">
         {filteredIcons.length === 0 ? (
-          <p className="text-xs text-muted-foreground p-2">Aucune icône trouvée</p>
+          <p className="text-xs text-muted-foreground p-2">{tr('Aucune icône trouvée')}</p>
         ) : (
           filteredIcons.map(({ name, component: Icon }) => (
             <button

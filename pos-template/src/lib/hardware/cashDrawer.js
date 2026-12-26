@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /**
  * Cash Drawer Hardware Interface
  * All operations via Electron IPC + SQLite. Zero localStorage usage.
@@ -17,7 +18,7 @@ class CashDrawerManager {
         return result;
       }
       this.isConnected = true;
-      return { success: true, message: 'Mode simulation' };
+      return { success: true, message: tr('Mode simulation') };
     } catch (error) {
       this.isConnected = false;
       throw error;
@@ -25,14 +26,14 @@ class CashDrawerManager {
   }
 
   async openDrawer(reason = 'manual') {
-    if (!this.isConnected) throw new Error('Tiroir-caisse non connecté');
+    if (!this.isConnected) throw new Error(tr('Tiroir-caisse non connecté'));
     if (window.electronAPI?.openCashDrawer) {
       const result = await window.electronAPI.openCashDrawer();
       this.isOpen = result.success;
       return result;
     }
     this.isOpen = true;
-    return { success: true, message: 'Tiroir ouvert (simulation)' };
+    return { success: true, message: tr('Tiroir ouvert (simulation)') };
   }
 
   async checkStatus() {

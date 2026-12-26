@@ -9,13 +9,14 @@ import { Button } from '../components/ui/button';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { useMoney } from '../hooks/useMoney';
 import { quantityText } from '../lib/units';
+import { tr } from '@/lib/i18n';
 
 const REFRESH_MS = 15000;
 const COLUMNS = [
-  { id: 'unpaid', title: 'À encaisser', empty: 'Aucune commande en attente de paiement.' },
-  { id: 'preparing', title: 'En préparation', empty: 'Rien en préparation.' },
-  { id: 'ready', title: 'Prêtes', empty: 'Aucune commande à remettre.' },
-  { id: 'done', title: "Remises aujourd'hui", empty: "Aucune commande remise aujourd'hui." },
+  { id: 'unpaid', title: tr('À encaisser'), empty: tr('Aucune commande en attente de paiement.') },
+  { id: 'preparing', title: tr('En préparation'), empty: tr('Rien en préparation.') },
+  { id: 'ready', title: tr('Prêtes'), empty: tr('Aucune commande à remettre.') },
+  { id: 'done', title: tr('Remises aujourd\'hui'), empty: tr('Aucune commande remise aujourd\'hui.') },
 ];
 
 /**
@@ -34,7 +35,7 @@ export default function Takeaway() {
       setOrders(await window.electronAPI.posTakeawayOrders());
     } catch (error) {
       setOrders((now) => now ?? []);
-      toast.error('Les commandes ne se chargent pas', { id: 'takeaway', description: String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
+      toast.error(tr('Les commandes ne se chargent pas'), { id: 'takeaway', description: String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
     }
   }, []);
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function Takeaway() {
   }, [load]);
 
   const handOver = async (order, done) => {
-    await window.electronAPI.posTakeawayHandover(order.id, done).catch((error) => toast.error("La commande n'a pas changé", { description: error?.message }));
+    await window.electronAPI.posTakeawayHandover(order.id, done).catch((error) => toast.error(tr('La commande n\'a pas changé'), { description: error?.message }));
     load();
   };
 
@@ -53,47 +54,47 @@ export default function Takeaway() {
     <article key={`${order.paid}-${order.id}`} data-testid="takeaway-order" className="rounded-xl border bg-card p-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-lg font-bold leading-tight">{order.name || order.number || 'Sans nom'}</p>
+          <p className="truncate text-lg font-bold leading-tight">{order.name || order.number || tr('Sans nom')}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
             {order.type === 'delivery' ? <Bike className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-            {order.type === 'delivery' ? 'Livraison' : 'À emporter'}, {order.time}{order.name && order.number ? `, ${order.number}` : ''}
+            {order.type === 'delivery' ? tr('Livraison') : tr('À emporter')}, {order.time}{order.name && order.number ? `, ${order.number}` : ''}
           </p>
         </div>
         <span className="shrink-0 text-lg font-bold tabular-nums">{moneyCents(order.totalCents)}</span>
       </div>
       {order.phone || order.address ? (
         <div className="mt-2 space-y-1 text-sm">
-          {order.phone ? <p className="flex items-center gap-1.5"><Phone className="h-4 w-4 text-muted-foreground" /> {order.phone}</p> : null}
+          {order.phone ? <p className="flex items-center gap-1.5"><Phone className="h-4 w-4 text-muted-foreground" /> <bdi dir="ltr">{order.phone}</bdi></p> : null}
           {order.address ? <p className="flex items-start gap-1.5"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /> {order.address}</p> : null}
         </div>
       ) : null}
       <ul className="mt-3 space-y-1 border-t pt-3 text-[15px]">
         {order.lines.map((line, index) => (
           <li key={index} className="flex gap-2">
-            <span className="min-w-7 shrink-0 text-right font-bold tabular-nums">{line.unit ? quantityText(line.quantity, line.unit) : `${line.quantity}×`}</span>
+            <span className="min-w-7 shrink-0 text-end font-bold tabular-nums">{line.unit ? quantityText(line.quantity, line.unit) : `${line.quantity}×`}</span>
             <span className="min-w-0">{line.name}{line.detail ? <span className="block text-sm text-muted-foreground">{line.detail}</span> : null}</span>
           </li>
         ))}
       </ul>
       {order.state === 'unpaid' ? <KitchenState order={order} className="mt-3" /> : null}
       {order.state === 'unpaid' && canCreate && canUpdate ? (
-        <Button className="mt-3 h-11 w-full" onClick={() => navigate('/sales', { state: { table: { ticketId: order.id } } })}><Wallet className="mr-2 h-4 w-4" /> Ouvrir et encaisser</Button>
+        <Button className="mt-3 h-11 w-full" onClick={() => navigate('/sales', { state: { table: { ticketId: order.id } } })}><Wallet className="me-2 h-4 w-4" />{' '}{tr('Ouvrir et encaisser')}</Button>
       ) : null}
       {(order.state === 'ready' || order.state === 'preparing') && canUpdate ? (
         <Button variant={order.state === 'ready' ? 'default' : 'outline'} className="mt-3 h-11 w-full" onClick={() => handOver(order, true)}>
-          <Check className="mr-2 h-4 w-4" /> {order.type === 'delivery' ? 'Partie en livraison' : 'Remise au client'}
+          <Check className="me-2 h-4 w-4" /> {order.type === 'delivery' ? tr('Partie en livraison') : tr('Remise au client')}
         </Button>
       ) : null}
       {order.state === 'done' && canUpdate ? (
-        <Button variant="ghost" className="mt-2 h-10 w-full text-muted-foreground" onClick={() => handOver(order, false)}><RotateCcw className="mr-2 h-4 w-4" /> Remettre dans la liste</Button>
+        <Button variant="ghost" className="mt-2 h-10 w-full text-muted-foreground" onClick={() => handOver(order, false)}><RotateCcw className="me-2 h-4 w-4" />{' '}{tr('Remettre dans la liste')}</Button>
       ) : null}
     </article>
   );
 
   return (
     <div className="space-y-4">
-      <PageHeader title="À emporter et livraison" subtitle="Les commandes à encaisser, à préparer et à remettre">
-        {canCreate ? <Button className="h-11" onClick={() => navigate('/sales')}><Plus className="mr-2 h-4 w-4" /> Nouvelle commande</Button> : null}
+      <PageHeader title={tr('À emporter et livraison')} subtitle={tr('Les commandes à encaisser, à préparer et à remettre')}>
+        {canCreate ? <Button className="h-11" onClick={() => navigate('/sales')}><Plus className="me-2 h-4 w-4" />{' '}{tr('Nouvelle commande')}</Button> : null}
       </PageHeader>
       {orders ? (
         <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">

@@ -22,6 +22,7 @@
  * (frontend .../widgets/salesData.ts); tests/layout-renderer pins the two together.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { OptionRefusal, chooseOptions, detailOf, lineId, loadGroups, parseLineId } = require('./productOptions.cjs');
 const { isItemSql } = require('../stock/variants.cjs');
@@ -39,22 +40,22 @@ const METHODS = Object.freeze(['cash', 'card', 'other']);
  * `productId` is the line's id (« 12 », or « 12~3.7 » with its choices: productOptions.cjs).
  */
 function normaliseLines(lines) {
-  if (!Array.isArray(lines) || lines.length === 0) throw new SaleRefusal('empty-cart', 'Vente refusée: le ticket est vide');
-  if (lines.length > MAX_LINES) throw new SaleRefusal('invalid-line', `Vente refusée: plus de ${MAX_LINES} lignes`);
+  if (!Array.isArray(lines) || lines.length === 0) throw new SaleRefusal('empty-cart', tr('Vente refusée: le ticket est vide'));
+  if (lines.length > MAX_LINES) throw new SaleRefusal('invalid-line', tr('Vente refusée: plus de {MAX_LINES} lignes', { MAX_LINES }));
   const merged = new Map();
   for (const line of lines) {
     const parsed = parseLineId(line?.productId);
     const quantity = Number(line?.quantity);
-    if (!parsed) throw new SaleRefusal('invalid-line', 'Vente refusée: article invalide');
+    if (!parsed) throw new SaleRefusal('invalid-line', tr('Vente refusée: article invalide'));
     // Three decimals at most here; whether this product takes them: priceTicket.
     if (!(quantity > 0) || quantity > MAX_QUANTITY || !fitsUnit(quantity, 'kg')) {
-      throw new SaleRefusal('invalid-quantity', 'Vente refusée: quantité invalide');
+      throw new SaleRefusal('invalid-quantity', tr('Vente refusée: quantité invalide'));
     }
     const id = lineId(parsed.productId, parsed.optionIds);
     merged.set(id, { ...parsed, quantity: roundQuantity((merged.get(id)?.quantity || 0) + quantity) });
   }
   for (const { quantity } of merged.values()) {
-    if (quantity > MAX_QUANTITY) throw new SaleRefusal('invalid-quantity', 'Vente refusée: quantité invalide');
+    if (quantity > MAX_QUANTITY) throw new SaleRefusal('invalid-quantity', tr('Vente refusée: quantité invalide'));
   }
   return [...merged.values()].map(({ productId, optionIds, quantity }) => ({ productId, quantity, ...(optionIds.length > 0 ? { optionIds } : {}) }));
 }
@@ -65,7 +66,7 @@ function normaliseDiscount(discount) {
   const value = Number(discount.value);
   if (discount.type === 'percent' && Number.isFinite(value) && value >= 0 && value <= 100) return { type: 'percent', value };
   if (discount.type === 'amount' && Number.isInteger(value) && value >= 0) return { type: 'amount', value };
-  throw new SaleRefusal('invalid-discount', 'Vente refusée: remise invalide');
+  throw new SaleRefusal('invalid-discount', tr('Vente refusée: remise invalide'));
 }
 
 /** VAT (cents) and VAT-inclusive total (cents) of one line. */
@@ -142,15 +143,15 @@ async function priceTicket(db, rawLines, rawDiscount, reward = null, promotions 
   const groups = await loadGroups(db, ids);
   const priced = lines.map(({ productId, quantity, optionIds = [] }) => {
     const row = byId.get(productId);
-    if (!row) throw new SaleRefusal('unknown-product', `Vente refusée: article #${productId} introuvable`);
-    if (Number(row.is_item) === 1) throw new SaleRefusal('options-missing', `Vente refusée: « ${row.name} » : choisissez la taille ou la couleur`);
-    if (!fitsUnit(quantity, row.unit)) throw new SaleRefusal('invalid-quantity', `Vente refusée: « ${row.name} » se vend en quantité entière`);
+    if (!row) throw new SaleRefusal('unknown-product', tr('Vente refusée: article #{productId} introuvable', { productId }));
+    if (Number(row.is_item) === 1) throw new SaleRefusal('options-missing', tr('Vente refusée: « {name} » : choisissez la taille ou la couleur', { name: row.name }));
+    if (!fitsUnit(quantity, row.unit)) throw new SaleRefusal('invalid-quantity', tr('Vente refusée: « {name} » se vend en quantité entière', { name: row.name }));
     const rate = withTax && row.vat_rate !== null && row.vat_rate !== undefined && Number(row.vat_active) !== 0 ? Number(row.vat_rate) || 0 : 0;
     let options;
     try {
       options = chooseOptions(row.name, groups.get(productId), optionIds);
     } catch (error) {
-      throw error instanceof OptionRefusal ? new SaleRefusal(error.code, `Vente refusée: ${error.message}`) : error;
+      throw error instanceof OptionRefusal ? new SaleRefusal(error.code, tr('Vente refusée: {message}', { message: error.message })) : error;
     }
     return {
       id: lineId(productId, optionIds),

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /**
  * A ticket line's id carries the choices made with the product: « 12 » is product 12 alone,
  * « 12~3.7 » the same with choices 3 and 7 (electron/sales/productOptions.cjs, which prices
@@ -63,6 +64,6 @@ export const missingGroup = (product, chosen) =>
 
 /** « 1 choix », « 2 au plus »: the rule beside each question. */
 export function ruleOf(group) {
-  if (group.min > 0) return group.max === 1 ? 'Un choix' : `De 1 à ${group.max} choix`;
-  return group.max === 1 || group.max >= group.options.filter((option) => !option.hidden).length ? 'Facultatif' : `Facultatif, ${group.max} au plus`;
+  if (group.min > 0) return group.max === 1 ? tr('Un choix') : tr('De 1 à {max} choix', { max: group.max });
+  return group.max === 1 || group.max >= group.options.filter((option) => !option.hidden).length ? tr('Facultatif') : tr('Facultatif, {max} au plus', { max: group.max });
 }

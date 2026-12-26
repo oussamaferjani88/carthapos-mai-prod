@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { getLanguage, supported } from '@/lib/i18n';
 
 export function useAppConfig() {
   const [config, setConfig] = useState(null);
@@ -10,6 +11,11 @@ export function useAppConfig() {
       
       if (window.electronAPI) {
         const appConfig = await window.electronAPI.getAppConfig();
+        // The key was just entered: its design may have another language than the one on screen.
+        if (appConfig?.theme?.language && window.electronAPI.language && supported(appConfig.theme.language) !== getLanguage()) {
+          window.location.reload();
+          return;
+        }
         setConfig(appConfig);
       } else {
         const response = await fetch('app-config.json');

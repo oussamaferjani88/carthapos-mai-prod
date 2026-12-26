@@ -95,7 +95,7 @@ function useMoreItems(horizontal: boolean, count: number, labeled: boolean) {
   }, [horizontal, count, labeled]);
   const showMore = () => {
     const list = listRef.current;
-    list?.scrollBy(horizontal ? { left: list.clientWidth * 0.7, behavior: 'smooth' } : { top: list.clientHeight * 0.7, behavior: 'smooth' });
+    list?.scrollBy(horizontal ? { left: list.clientWidth * (getComputedStyle(list).direction === 'rtl' ? -0.7 : 0.7), behavior: 'smooth' } : { top: list.clientHeight * 0.7, behavior: 'smooth' });
   };
   return { listRef, more, showMore };
 }
@@ -274,7 +274,7 @@ export function PosSidebar({
       aria-label={t('chrome.moreItems')}
       title={t('chrome.moreItems')}
       onClick={showMore}
-      className={`flex shrink-0 items-center justify-center ${horizontal ? 'h-full w-9 border-l' : 'h-8 w-full border-t'} ${light ? '' : 'border-white/20'}`}
+      className={`flex shrink-0 items-center justify-center ${horizontal ? 'h-full w-9 border-s' : 'h-8 w-full border-t'} ${light ? '' : 'border-white/20'}`}
       style={light ? { borderColor: LIGHT.border } : undefined}
     >
       <MoreIcon className="h-5 w-5" aria-hidden />
@@ -323,7 +323,7 @@ export function PosSidebar({
           ? {
               position: 'relative',
               zIndex: 40,
-              [side === 'right' ? 'marginLeft' : 'marginRight']: railWidth - width,
+              [side === 'right' ? 'marginInlineStart' : 'marginInlineEnd']: railWidth - width,
               boxShadow: '0 0 32px rgba(0, 0, 0, 0.35)',
             }
           : null),
@@ -331,7 +331,7 @@ export function PosSidebar({
           ? {
               background: LIGHT.background,
               color: LIGHT.text,
-              [side === 'right' ? 'borderLeft' : 'borderRight']: `1px solid ${LIGHT.border}`,
+              [side === 'right' ? 'borderInlineStart' : 'borderInlineEnd']: `1px solid ${LIGHT.border}`,
             }
           : { background: primary }),
       }}

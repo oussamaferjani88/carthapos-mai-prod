@@ -11,6 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { POSConfiguration } from '../lib/POSConfiguration';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { isPreviewMode } from '../utils/environment';
+import { figures, tr, getLocale } from '@/lib/i18n';
 
 const Card = ({ className = "", children, ...props }) => (
   <div className={`bg-card text-card-foreground flex flex-col gap-4 rounded-xl border py-4 shadow-sm ${className}`} {...props}>
@@ -85,9 +86,9 @@ const Dashboard = () => {
 
   const formatCurrency = useCallback((amount) => {
     const val = parseFloat(amount) || 0;
-    return config.currencyPosition === 'before'
+    return figures(config.currencyPosition === 'before'
       ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`);
   }, [config]);
 
   const loadDashboardData = useCallback(async () => {
@@ -142,7 +143,7 @@ const Dashboard = () => {
             total: sale.total,
             payment_method: sale.payment_method,
             items: items?.[0]?.items || 0,
-            time: fromDb(sale.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+            time: fromDb(sale.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
           };
         })
       );
@@ -209,8 +210,8 @@ const Dashboard = () => {
   const getPaymentLabel = (method) => {
     if (!method) return 'N/A';
     const m = method.toLowerCase();
-    if (m === 'cash' || m === 'espèces' || m === 'especes') return 'Espèces';
-    if (m === 'card' || m === 'carte') return 'Carte';
+    if (m === 'cash' || m === 'espèces' || m === 'especes') return tr('Espèces');
+    if (m === 'card' || m === 'carte') return tr('Carte');
     return method;
   };
 
@@ -228,7 +229,7 @@ const Dashboard = () => {
         style={{ ...styles.container, ...POSConfiguration.getStyleVars(config) }}>
         <div className="text-center">
           <RefreshCw className="h-10 w-10 animate-spin mx-auto mb-4" style={{ color: config.primaryColor }} />
-          <p style={{ color: config.textMutedColor }}>Chargement du tableau de bord...</p>
+          <p style={{ color: config.textMutedColor }}>{tr('Chargement du tableau de bord...')}</p>
         </div>
       </div>
     );
@@ -246,28 +247,28 @@ const Dashboard = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold" style={{ color: config.textColor }}>
-              Bonjour ! 👋
+              {tr('Bonjour ! 👋')}
             </h1>
             <p style={{ color: config.textMutedColor }}>
-              {currentTime.toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {currentTime.toLocaleDateString(getLocale(), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-lg font-bold tabular-nums" style={{ color: config.textColor }}>
-              {currentTime.toLocaleTimeString('fr-FR')}
+              {currentTime.toLocaleTimeString(getLocale())}
             </p>
             {activeShift && (
               <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full bg-success-soft text-success">
                 <span className="w-1.5 h-1.5 bg-success rounded-full animate-pulse" />
-                Caisse ouverte — {activeShift.user_name}
+                {tr('Caisse ouverte — {user_name}', { user_name: activeShift.user_name })}
               </span>
             )}
           </div>
           <button onClick={loadDashboardData}
             className="p-2 rounded-lg border transition-colors hover:bg-muted"
-            style={{ borderColor: config.cardBorderColor }} title="Rafraîchir">
+            style={{ borderColor: config.cardBorderColor }} title={tr('Rafraîchir')}>
             <RefreshCw className="h-4 w-4" style={{ color: config.textMutedColor }} />
           </button>
         </div>
@@ -276,12 +277,12 @@ const Dashboard = () => {
       {/* 2. KPI CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         {[
-          { title: "Revenus du jour", value: formatCurrency(stats.todayRevenue), icon: Euro, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
-          { title: "Commandes", value: stats.todayOrders.toString(), icon: ShoppingCart, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
-          { title: "Ticket moyen", value: formatCurrency(stats.averageTicket), icon: Receipt, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
-          { title: "Profit du jour", value: stats.todayProfit === null ? '—' : formatCurrency(stats.todayProfit), icon: TrendingUp, color: '#14b8a6', bg: 'color-mix(in srgb, #14b8a6 15%, transparent)' },
-          { title: "Clients", value: stats.todayCustomers.toString(), icon: Users, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' },
-          { title: "Stock faible", value: stats.lowStockCount.toString(), icon: AlertTriangle, color: stats.lowStockCount > 0 ? '#ef4444' : '#6b7280', bg: stats.lowStockCount > 0 ? '#fee2e2' : '#f3f4f6' }
+          { title: tr('Revenus du jour'), value: formatCurrency(stats.todayRevenue), icon: Euro, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
+          { title: tr('Commandes'), value: stats.todayOrders.toString(), icon: ShoppingCart, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
+          { title: tr('Ticket moyen'), value: formatCurrency(stats.averageTicket), icon: Receipt, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
+          { title: tr('Profit du jour'), value: stats.todayProfit === null ? '—' : formatCurrency(stats.todayProfit), icon: TrendingUp, color: '#14b8a6', bg: 'color-mix(in srgb, #14b8a6 15%, transparent)' },
+          { title: tr('Clients'), value: stats.todayCustomers.toString(), icon: Users, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' },
+          { title: tr('Stock faible'), value: stats.lowStockCount.toString(), icon: AlertTriangle, color: stats.lowStockCount > 0 ? '#ef4444' : '#6b7280', bg: stats.lowStockCount > 0 ? '#fee2e2' : '#f3f4f6' }
         ].map((kpi, idx) => {
           const Icon = kpi.icon;
           return (
@@ -309,15 +310,15 @@ const Dashboard = () => {
           <div className="rounded-xl border p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="font-semibold" style={{ color: config.textColor }}>Revenus</h3>
-                <p className="text-sm" style={{ color: config.textMutedColor }}>Évolution du chiffre d'affaires</p>
+                <h3 className="font-semibold" style={{ color: config.textColor }}>{tr('Revenus')}</h3>
+                <p className="text-sm" style={{ color: config.textMutedColor }}>{tr('Évolution du chiffre d\'affaires')}</p>
               </div>
               <div className="flex gap-1 bg-muted rounded-lg p-0.5">
                 {[
-                  { key: 'today', label: "Aujourd'hui" },
-                  { key: 'week', label: 'Semaine' },
-                  { key: 'month', label: 'Mois' },
-                  { key: 'year', label: 'Année' }
+                  { key: 'today', label: tr('Aujourd\'hui') },
+                  { key: 'week', label: tr('Semaine') },
+                  { key: 'month', label: tr('Mois') },
+                  { key: 'year', label: tr('Année') }
                 ].map(period => (
                   <button key={period.key} onClick={() => setChartPeriod(period.key)}
                     className="px-3 py-1 text-xs font-medium rounded-md transition-all"
@@ -336,9 +337,9 @@ const Dashboard = () => {
                 style={{ borderColor: config.cardBorderColor }}>
                 <div className="text-center">
                   <BarChart3 className="h-10 w-10 mx-auto mb-2" style={{ color: config.textMutedColor }} />
-                  <p style={{ color: config.textMutedColor }}>Aucune donnée de vente</p>
+                  <p style={{ color: config.textMutedColor }}>{tr('Aucune donnée de vente')}</p>
                   <p className="text-xs mt-1" style={{ color: config.textMutedColor }}>
-                    Les données apparaîtront après la première vente
+                    {tr('Les données apparaîtront après la première vente')}
                   </p>
                 </div>
               </div>
@@ -348,7 +349,7 @@ const Dashboard = () => {
                   <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                   <XAxis dataKey="period" tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
                   <YAxis tick={{ fontSize: 12, fill: 'var(--muted-foreground)' }} />
-                  <Tooltip formatter={(value) => [formatCurrency(value), 'Revenus']} />
+                  <Tooltip formatter={(value) => [formatCurrency(value), tr('Revenus')]} />
                   <Bar dataKey="revenue" fill={config.primaryColor} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -357,11 +358,11 @@ const Dashboard = () => {
 
           {/* 6. BEST SELLERS */}
           <div className="rounded-xl border p-6">
-            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>Meilleures ventes</h3>
+            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>{tr('Meilleures ventes')}</h3>
             {bestSellers.length === 0 ? (
               <div className="py-8 text-center rounded-lg border-2 border-dashed" style={{ borderColor: config.cardBorderColor }}>
                 <Target className="h-8 w-8 mx-auto mb-2" style={{ color: config.textMutedColor }} />
-                <p className="text-sm" style={{ color: config.textMutedColor }}>Aucune donnée de vente</p>
+                <p className="text-sm" style={{ color: config.textMutedColor }}>{tr('Aucune donnée de vente')}</p>
               </div>
             ) : (
               <div className="space-y-3">
@@ -373,7 +374,7 @@ const Dashboard = () => {
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium truncate" style={{ color: config.textColor }}>{item.name}</p>
-                      <p className="text-xs" style={{ color: config.textMutedColor }}>{item.total_sold} vendu(s)</p>
+                      <p className="text-xs" style={{ color: config.textMutedColor }}>{tr('{total_sold} vendu(s)', { total_sold: item.total_sold })}</p>
                     </div>
                     <span className="text-sm font-semibold tabular-nums" style={{ color: config.textColor }}>
                       {formatCurrency(item.total_revenue)}
@@ -390,29 +391,29 @@ const Dashboard = () => {
 
           {/* 3. BUSINESS HEALTH */}
           <div className="rounded-xl border p-6">
-            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>Santé du business</h3>
+            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>{tr('Santé du business')}</h3>
             <div className="space-y-3">
               {[
                 {
-                  label: 'Revenus du jour',
+                  label: tr('Revenus du jour'),
                   value: formatCurrency(stats.todayRevenue),
                   status: stats.todayRevenue > 0 ? 'good' : 'neutral',
                   icon: Euro
                 },
                 {
-                  label: 'Stock faible',
+                  label: tr('Stock faible'),
                   value: `${stats.lowStockCount} article(s)`,
                   status: stats.lowStockCount > 5 ? 'bad' : stats.lowStockCount > 0 ? 'warn' : 'good',
                   icon: AlertTriangle
                 },
                 {
-                  label: 'Produits en rupture',
+                  label: tr('Produits en rupture'),
                   value: `${inventorySummary.outOfStock} article(s)`,
                   status: inventorySummary.outOfStock > 0 ? 'bad' : 'good',
                   icon: Box
                 },
                 {
-                  label: 'Ticket moyen',
+                  label: tr('Ticket moyen'),
                   value: formatCurrency(stats.averageTicket),
                   status: stats.averageTicket > 20 ? 'good' : stats.averageTicket > 10 ? 'neutral' : 'warn',
                   icon: Target
@@ -433,24 +434,24 @@ const Dashboard = () => {
 
           {/* 7. INVENTORY SUMMARY */}
           <div className="rounded-xl border p-6">
-            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>Inventaire</h3>
+            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>{tr('Inventaire')}</h3>
             <div className="space-y-3">
               <div className="flex items-center justify-between p-2 rounded-lg">
-                <span className="text-sm" style={{ color: config.textMutedColor }}>Total produits</span>
+                <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Total produits')}</span>
                 <span className="text-sm font-semibold" style={{ color: config.textColor }}>{inventorySummary.totalProducts}</span>
               </div>
               <div className="flex items-center justify-between p-2 rounded-lg">
-                <span className="text-sm" style={{ color: config.textMutedColor }}>Valeur stock</span>
+                <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Valeur stock')}</span>
                 <span className="text-sm font-semibold" style={{ color: config.textColor }}>{formatCurrency(inventorySummary.totalStockValue)}</span>
               </div>
               <div className="flex items-center justify-between p-2 rounded-lg">
-                <span className="text-sm" style={{ color: config.textMutedColor }}>Stock faible</span>
+                <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Stock faible')}</span>
                 <span className="text-sm font-semibold" style={{ color: inventorySummary.lowStockItems > 0 ? '#f59e0b' : config.textColor }}>
                   {inventorySummary.lowStockItems}
                 </span>
               </div>
               <div className="flex items-center justify-between p-2 rounded-lg">
-                <span className="text-sm" style={{ color: config.textMutedColor }}>Rupture</span>
+                <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Rupture')}</span>
                 <span className="text-sm font-semibold" style={{ color: inventorySummary.outOfStock > 0 ? '#ef4444' : config.textColor }}>
                   {inventorySummary.outOfStock}
                 </span>
@@ -460,32 +461,32 @@ const Dashboard = () => {
 
           {/* 8. CASH DRAWER SUMMARY */}
           <div className="rounded-xl border p-6">
-            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>Caisse</h3>
+            <h3 className="font-semibold mb-4" style={{ color: config.textColor }}>{tr('Caisse')}</h3>
             {cashDrawer.active ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-success-soft">
                   <span className="w-2 h-2 bg-success rounded-full animate-pulse" />
-                  <span className="text-sm font-medium text-success">Caisse ouverte</span>
+                  <span className="text-sm font-medium text-success">{tr('Caisse ouverte')}</span>
                 </div>
                 <div className="flex items-center justify-between p-2 rounded-lg">
-                  <span className="text-sm" style={{ color: config.textMutedColor }}>Départ</span>
+                  <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Départ')}</span>
                   <span className="text-sm font-semibold" style={{ color: config.textColor }}>{formatCurrency(cashDrawer.openingFloat)}</span>
                 </div>
                 <div className="flex items-center justify-between p-2 rounded-lg">
-                  <span className="text-sm" style={{ color: config.textMutedColor }}>Ventes du jour</span>
+                  <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Ventes du jour')}</span>
                   <span className="text-sm font-semibold" style={{ color: config.textColor }}>{formatCurrency(cashDrawer.currentTotal)}</span>
                 </div>
                 <div className="flex items-center justify-between p-2 rounded-lg">
-                  <span className="text-sm" style={{ color: config.textMutedColor }}>Nombre de ventes</span>
+                  <span className="text-sm" style={{ color: config.textMutedColor }}>{tr('Nombre de ventes')}</span>
                   <span className="text-sm font-semibold" style={{ color: config.textColor }}>{cashDrawer.salesCount}</span>
                 </div>
               </div>
             ) : (
               <div className="py-4 text-center rounded-lg border-2 border-dashed" style={{ borderColor: config.cardBorderColor }}>
                 <CreditCard className="h-8 w-8 mx-auto mb-2" style={{ color: config.textMutedColor }} />
-                <p className="text-sm" style={{ color: config.textMutedColor }}>Aucune caisse ouverte</p>
+                <p className="text-sm" style={{ color: config.textMutedColor }}>{tr('Aucune caisse ouverte')}</p>
                 <p className="text-xs mt-1" style={{ color: config.textMutedColor }}>
-                  Ouvrez la caisse depuis l'écran de vente
+                  {tr('Ouvrez la caisse depuis l\'écran de vente')}
                 </p>
               </div>
             )}
@@ -497,19 +498,19 @@ const Dashboard = () => {
       <div className="rounded-xl border p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="font-semibold" style={{ color: config.textColor }}>Transactions récentes</h3>
-            <p className="text-sm" style={{ color: config.textMutedColor }}>Les 5 dernières ventes</p>
+            <h3 className="font-semibold" style={{ color: config.textColor }}>{tr('Transactions récentes')}</h3>
+            <p className="text-sm" style={{ color: config.textMutedColor }}>{tr('Les 5 dernières ventes')}</p>
           </div>
           <span className="text-xs px-2 py-1 rounded-full">
-            {recentTransactions.length} vente(s)
+            {tr('{length} vente(s)', { length: recentTransactions.length })}
           </span>
         </div>
         {recentTransactions.length === 0 ? (
           <div className="py-8 text-center rounded-lg border-2 border-dashed" style={{ borderColor: config.cardBorderColor }}>
             <ShoppingCart className="h-10 w-10 mx-auto mb-2" style={{ color: config.textMutedColor }} />
-            <p className="text-sm font-medium" style={{ color: config.textColor }}>Aucune transaction</p>
+            <p className="text-sm font-medium" style={{ color: config.textColor }}>{tr('Aucune transaction')}</p>
             <p className="text-xs mt-1" style={{ color: config.textMutedColor }}>
-              Les transactions apparaîtront ici après la première vente
+              {tr('Les transactions apparaîtront ici après la première vente')}
             </p>
           </div>
         ) : (
@@ -517,11 +518,11 @@ const Dashboard = () => {
             <table className="w-full">
               <thead>
                 <tr className="border-b" style={{ borderColor: config.cardBorderColor }}>
-                  <th className="text-left text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>#</th>
-                  <th className="text-left text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>Heure</th>
-                  <th className="text-left text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>Articles</th>
-                  <th className="text-left text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>Paiement</th>
-                  <th className="text-right text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>Montant</th>
+                  <th className="text-start text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>#</th>
+                  <th className="text-start text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>{tr('Heure')}</th>
+                  <th className="text-start text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>{tr('Articles')}</th>
+                  <th className="text-start text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>{tr('Paiement')}</th>
+                  <th className="text-end text-xs font-medium py-2 px-3" style={{ color: config.textMutedColor }}>{tr('Montant')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -530,13 +531,13 @@ const Dashboard = () => {
                     style={{ borderColor: config.cardBorderColor }}>
                     <td className="py-3 px-3 text-sm font-medium" style={{ color: config.textColor }}>#{tx.id}</td>
                     <td className="py-3 px-3 text-sm" style={{ color: config.textMutedColor }}>{tx.time}</td>
-                    <td className="py-3 px-3 text-sm" style={{ color: config.textColor }}>{tx.items} article(s)</td>
+                    <td className="py-3 px-3 text-sm" style={{ color: config.textColor }}>{tr('{items} article(s)', { items: tx.items })}</td>
                     <td className="py-3 px-3">
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${getPaymentColor(tx.payment_method)}`}>
                         {getPaymentLabel(tx.payment_method)}
                       </span>
                     </td>
-                    <td className="py-3 px-3 text-sm font-semibold text-right tabular-nums" style={{ color: config.textColor }}>
+                    <td className="py-3 px-3 text-sm font-semibold text-end tabular-nums" style={{ color: config.textColor }}>
                       {formatCurrency(tx.total)}
                     </td>
                   </tr>

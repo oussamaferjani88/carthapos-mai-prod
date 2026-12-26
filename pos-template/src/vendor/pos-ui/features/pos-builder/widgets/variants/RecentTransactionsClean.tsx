@@ -77,7 +77,7 @@ export function RecentTransactionsClean({ title, subtitle, maxRows, currency, cu
               <span aria-hidden style={{ width: 8, height: 8, borderRadius: 999, background: PAYMENT_DOT[row.payment] }} />
               {t(PAYMENT_KEYS[row.payment])}
             </span>
-            <span className="shrink-0 tabular-nums" style={{ minWidth: 72, textAlign: 'right', fontWeight: 600, fontSize: 13 }}>
+            <span className="shrink-0 tabular-nums" style={{ minWidth: 72, textAlign: 'end', fontWeight: 600, fontSize: 13 }}>
               {money(row.amount)}
             </span>
           </li>

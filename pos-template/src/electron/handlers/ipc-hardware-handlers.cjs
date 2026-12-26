@@ -6,6 +6,7 @@
  * Authorization: admin/manager for writes, all authenticated for reads.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { ipcMain } = require('electron');
 const { activeSessions } = require('./ipc-session-store.cjs');
 const { openDrawer, DRAWER_PRINTER_SQL } = require('../sales/drawerKick.cjs');
@@ -26,14 +27,14 @@ function getCurrentUserRole(event) {
 function requireWriteRole(event) {
   const role = getCurrentUserRole(event);
   if (!role || !SETTINGS_WRITE_ROLES.includes(role)) {
-    throw new Error('Accès refusé. Rôle requis: admin ou manager.');
+    throw new Error(tr('Accès refusé. Rôle requis: admin ou manager.'));
   }
 }
 
 function requireAuth(event) {
   const role = getCurrentUserRole(event);
   if (!role || !CASHIER_OPERABLE_ROLES.includes(role)) {
-    throw new Error('Accès refusé. Connectez-vous pour continuer.');
+    throw new Error(tr('Accès refusé. Connectez-vous pour continuer.'));
   }
 }
 
@@ -95,11 +96,11 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
 
   ipcMain.handle('hardware:addPrinter', async (event, printer) => {
     requireWriteRole(event);
-    if (!printer.name || printer.name.trim().length < 2) throw new Error('Nom d\'imprimante requis (min 2 car.)');
-    if (!printer.connection_type) throw new Error('Type de connexion requis');
+    if (!printer.name || printer.name.trim().length < 2) throw new Error(tr('Nom d\'imprimante requis (min 2 car.)'));
+    if (!printer.connection_type) throw new Error(tr('Type de connexion requis'));
     if (printer.connection_type === 'ethernet' || printer.connection_type === 'network_ip') {
-      if (!validateIpAddress(printer.ip_address)) throw new Error('Adresse IP invalide');
-      if (!validatePort(printer.port)) throw new Error('Port invalide (1-65535)');
+      if (!validateIpAddress(printer.ip_address)) throw new Error(tr('Adresse IP invalide'));
+      if (!validatePort(printer.port)) throw new Error(tr('Port invalide (1-65535)'));
     }
     if (printer.is_default) {
       await runRun('UPDATE printer_configs SET is_default = 0');
@@ -128,8 +129,8 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
   ipcMain.handle('hardware:updatePrinter', async (event, id, printer) => {
     requireWriteRole(event);
     if (printer.connection_type === 'ethernet' || printer.connection_type === 'network_ip') {
-      if (printer.ip_address && !validateIpAddress(printer.ip_address)) throw new Error('Adresse IP invalide');
-      if (printer.port && !validatePort(printer.port)) throw new Error('Port invalide (1-65535)');
+      if (printer.ip_address && !validateIpAddress(printer.ip_address)) throw new Error(tr('Adresse IP invalide'));
+      if (printer.port && !validatePort(printer.port)) throw new Error(tr('Port invalide (1-65535)'));
     }
     if (printer.is_default) {
       await runRun('UPDATE printer_configs SET is_default = 0');
@@ -167,7 +168,7 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
   /** Runs `work` on a printer and keeps whether it answered. */
   const tryPrinter = async (id, work, message) => {
     const printer = await runGet('SELECT * FROM printer_configs WHERE id = ?', [id]);
-    if (!printer) throw new Error('Imprimante introuvable');
+    if (!printer) throw new Error(tr('Imprimante introuvable'));
     try {
       await work(printer);
       await noteStatus(id, 'connected');
@@ -180,12 +181,12 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
 
   ipcMain.handle('hardware:testPrinterConnection', async (event, id) => {
     requireWriteRole(event);
-    return tryPrinter(id, checkPrinter, 'Imprimante trouvée');
+    return tryPrinter(id, checkPrinter, tr('Imprimante trouvée'));
   });
 
   ipcMain.handle('hardware:testPrinterPrint', async (event, id) => {
     requireWriteRole(event);
-    return tryPrinter(id, (printer) => databaseManager.printJobs.testPage(printer), 'Page de test envoyée : elle doit sortir de l\'imprimante');
+    return tryPrinter(id, (printer) => databaseManager.printJobs.testPage(printer), tr('Page de test envoyée : elle doit sortir de l\'imprimante'));
   });
 
   ipcMain.handle('hardware:scanNetworkPrinters', async (event) => {
@@ -215,7 +216,7 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
   ipcMain.handle('hardware:updateDepartmentRoute', async (event, department, route) => {
     requireWriteRole(event);
     const name = String(department || '').trim();
-    if (!name) throw new Error('Nom de département requis');
+    if (!name) throw new Error(tr('Nom de département requis'));
     const within = (value, low, high) => Math.min(high, Math.max(low, Number.parseInt(value, 10) || low));
     await runRun('DELETE FROM department_printer_routes WHERE department = ? COLLATE NOCASE', [name]);
     await runRun(
@@ -232,7 +233,7 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
   ipcMain.handle('hardware:testCashDrawer', async (event) => {
     requireAuth(event);
     const result = await openDrawer((sql) => runGet(sql));
-    return result.method === 'none' ? { success: false, method: 'none', message: "Ajoutez d'abord l'imprimante de reçus : le tiroir s'ouvre par elle" } : result;
+    return result.method === 'none' ? { success: false, method: 'none', message: tr('Ajoutez d\'abord l\'imprimante de reçus : le tiroir s\'ouvre par elle') } : result;
   });
 
   ipcMain.handle('hardware:openCashDrawer', async (event) => {
@@ -297,7 +298,7 @@ function registerHardwareHandlers(ipcMain, databaseManager) {
   ipcMain.handle('hardware:sendNotification', async (event, { title, body, type }) => {
     try {
       const enabled = await runGet("SELECT value FROM settings WHERE key = 'notificationEnabled'");
-      if (enabled?.value !== 'true') return { success: false, error: 'Notifications désactivées' };
+      if (enabled?.value !== 'true') return { success: false, error: tr('Notifications désactivées') };
       return { success: true };
     } catch { return { success: false }; }
   });

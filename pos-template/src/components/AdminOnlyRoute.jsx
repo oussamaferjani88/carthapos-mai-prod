@@ -2,6 +2,7 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { isAdminRole } from '../lib/permissions';
+import { tr } from '@/lib/i18n';
 
 /**
  * AdminOnlyRoute - gates the user-management/admin sections.
@@ -14,7 +15,7 @@ export default function AdminOnlyRoute({ children }) {
   const { canRead: canReadUserManagement, loaded: permsLoaded } = usePermissions('user-management');
 
   if (loading) {
-    return <div className="flex items-center justify-center min-h-screen">Chargement...</div>;
+    return <div className="flex items-center justify-center min-h-screen">{tr('Chargement...')}</div>;
   }
 
   if (!isAuthenticated) {
@@ -24,7 +25,7 @@ export default function AdminOnlyRoute({ children }) {
 
   // Wait for permission rows to load before deciding (admin bypasses instantly).
   if (!isAdminRole(user?.role) && !permsLoaded) {
-    return <div className="flex items-center justify-center min-h-screen">Chargement...</div>;
+    return <div className="flex items-center justify-center min-h-screen">{tr('Chargement...')}</div>;
   }
 
   // Check if user is admin or has the user-management permission

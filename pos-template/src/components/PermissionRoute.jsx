@@ -1,6 +1,7 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
 import { usePermissions } from '../contexts/PermissionsContext';
+import { tr } from '@/lib/i18n';
 
 /** A page whose module the signed licence does not include. */
 export function ModuleNotLicensed() {
@@ -9,9 +10,9 @@ export function ModuleNotLicensed() {
       <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4">
         <Lock className="w-6 h-6 text-muted-foreground" />
       </div>
-      <h2 className="text-lg font-semibold">Accès non autorisé</h2>
+      <h2 className="text-lg font-semibold">{tr('Accès non autorisé')}</h2>
       <p className="text-sm text-muted-foreground mt-1 max-w-sm">
-        Ce module n'est pas inclus dans votre licence. Contactez votre fournisseur pour l'ajouter.
+        {tr('Ce module n\'est pas inclus dans votre licence. Contactez votre fournisseur pour l\'ajouter.')}
       </p>
     </div>
   );
@@ -42,9 +43,9 @@ export default function PermissionRoute({ module, children }) {
         <div className="w-14 h-14 rounded-full bg-muted flex items-center justify-center mb-4">
           <Lock className="w-6 h-6 text-muted-foreground" />
         </div>
-        <h2 className="text-lg font-semibold">Accès non autorisé</h2>
+        <h2 className="text-lg font-semibold">{tr('Accès non autorisé')}</h2>
         <p className="text-sm text-muted-foreground mt-1 max-w-sm">
-          Vous n'avez pas la permission d'accéder à cette section. Contactez un administrateur.
+          {tr('Vous n\'avez pas la permission d\'accéder à cette section. Contactez un administrateur.')}
         </p>
       </div>
     );

@@ -27,6 +27,7 @@
  * modules (user management included) are always enabled, so their channels never are.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { requireSession, requirePermission } = require('./session.cjs');
 const { isAdminRole } = require('./permissions.cjs');
 
@@ -39,7 +40,7 @@ const perm = (...anyOf) => Object.freeze({ type: 'permission', anyOf });
 
 function requireAdmin(event) {
   const session = requireSession(event);
-  if (!isAdminRole(session.role)) throw new Error(ADMIN_ONLY);
+  if (!isAdminRole(session.role)) throw new Error(tr(ADMIN_ONLY));
   return session;
 }
 
@@ -49,6 +50,7 @@ function requireAdmin(event) {
 const PUBLIC = Object.freeze({
   // Boot (before the login screen)
   'get-app-config': public_('boot: theme, business name and layout of the login screen'),
+  'app:language': public_('the language of every screen, licence and login included; only fr, en or ar is saved'),
   'settings:getAll': public_('login and lock screen read the auto-lock settings; without a session only PUBLIC_SETTING_KEYS are returned (ipc-app-handlers.cjs)'),
   'log-error': public_('renderer error log, also before login'),
   // Licence (the licence screen comes before the login)
@@ -513,13 +515,13 @@ function enforce(rule, event) {
           return;
         } catch (error) {
           // "not signed in" wins over "missing permission"; keep the first module's message
-          if (!refusal || /Non authentifié/.test(error.message)) refusal = error;
+          if (!refusal || error.message.startsWith(tr('Non authentifié'))) refusal = error;
         }
       }
       throw refusal;
     }
     default:
-      throw new Error(`Règle d'accès inconnue: ${rule.type}`);
+      throw new Error(tr('Règle d\'accès inconnue: {type}', { type: rule.type }));
   }
 }
 
@@ -529,10 +531,10 @@ function enforce(rule, event) {
  * but no source yet the call is refused (fail closed).
  */
 async function enforceLicence(channel, modules, licence) {
-  if (!licence.source) throw new Error(`${NOT_LICENSED} : licence non chargée (${channel})`);
+  if (!licence.source) throw new Error(tr('Module non inclus dans la licence : licence non chargée ({channel})', { channel }));
   const enabled = (await licence.source.get())?.modules || [];
   if (!modules.some((m) => enabled.includes(m))) {
-    throw new Error(`${NOT_LICENSED} : ${modules.join(' / ')}`);
+    throw new Error(`${tr(NOT_LICENSED)} : ${modules.join(' / ')}`);
   }
 }
 

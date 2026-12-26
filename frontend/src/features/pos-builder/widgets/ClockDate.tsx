@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
+import { dateLocale } from './dates';
 import { cardStyle, mutedTextStyle, truncateStyle } from './styles';
 import { useNow } from './useNow';
 
@@ -20,7 +21,7 @@ export function ClockDate({ showSeconds, showDate, look = 'classic' }: ClockDate
   const { t, i18n } = useTranslation(POS_BUILDER_NAMESPACE);
   const now = useNow(showSeconds);
   const time = [pad(now.getHours()), pad(now.getMinutes()), ...(showSeconds ? [pad(now.getSeconds())] : [])].join(':');
-  const locale = i18n.language?.startsWith('fr') ? 'fr-FR' : 'en-GB';
+  const locale = dateLocale(i18n.language);
   const filled = look === 'filled';
   const line = look === 'line';
 

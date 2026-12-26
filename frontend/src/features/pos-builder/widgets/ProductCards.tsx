@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
-import { formatCents } from '../demo/money';
+import { figures, formatCents } from '../demo/money';
 import { fitsUnit, perUnit, quantityText } from '../demo/quantity';
 import type { MockStockRow } from './mockData';
 import { useSampleShop } from './tradeSamples';
@@ -138,10 +138,10 @@ function ProductCardItem({
         {status !== 'ok' ? (
           <StatusBadge text={t(`widgets.productCards.${status === 'out' ? 'statusOut' : 'statusLow'}`)} tone={status === 'out' ? 'danger' : 'warn'} />
         ) : null}
-        <span className="shrink-0 tabular-nums" style={{ minWidth: 88, textAlign: 'right', fontWeight: 600 }}>
-          {formatCents(row.priceCents, currency, currencyPosition)}{perUnit(row.unit)}
+        <span className="shrink-0 tabular-nums" style={{ minWidth: 88, textAlign: 'end', fontWeight: 600 }}>
+          {figures(`${formatCents(row.priceCents, currency, currencyPosition)}${perUnit(row.unit)}`)}
         </span>
-        <strong className="shrink-0 tabular-nums" data-testid={`product-card-stock-${row.id}`} style={{ minWidth: 44, textAlign: 'right', fontSize: 17, color: stockColor }}>
+        <strong className="shrink-0 tabular-nums" data-testid={`product-card-stock-${row.id}`} style={{ minWidth: 44, textAlign: 'end', fontSize: 17, color: stockColor }}>
           {quantityText(row.stock, row.unit)}
         </strong>
         {controls}
@@ -186,12 +186,12 @@ function ProductCardItem({
             {/* An ingredient has a cost and no price: nobody buys it. */}
             {row.priceCents > 0 || !row.costCents ? (
               <span className="truncate" style={{ ...truncateStyle, fontWeight: 700, fontSize: 18 }}>
-                {formatCents(row.priceCents, currency, currencyPosition)}{perUnit(row.unit)}
+                {figures(`${formatCents(row.priceCents, currency, currencyPosition)}${perUnit(row.unit)}`)}
               </span>
             ) : null}
             {row.costCents ? (
               <span className="block truncate" style={mutedTextStyle({ fontSize: 13 })}>
-                {t('widgets.productCards.cost')}: {formatCents(row.costCents, currency, currencyPosition)}{row.priceCents > 0 ? '' : perUnit(row.unit)}
+                {t('widgets.productCards.cost')}: {figures(`${formatCents(row.costCents, currency, currencyPosition)}${row.priceCents > 0 ? '' : perUnit(row.unit)}`)}
               </span>
             ) : null}
           </div>
@@ -204,7 +204,7 @@ function ProductCardItem({
                 fontWeight: 600,
               }}
             >
-              {margin > 0 ? '+' : ''}{margin} %
+              {figures(`${margin > 0 ? '+' : ''}${margin} %`)}
             </span>
           ) : null}
         </div>

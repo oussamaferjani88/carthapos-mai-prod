@@ -24,7 +24,7 @@ export function TableBar() {
       <Tag
         {...(sales ? { type: 'button' as const, onClick: () => (sales.onPickTable ? sales.onPickTable() : setOpen(true)) } : {})}
         data-testid="ticket-table"
-        className="inline-flex min-w-0 items-center text-left"
+        className="inline-flex min-w-0 items-center text-start"
         style={{
           gap: 8,
           flex: `1 1 ${TICKET_BAR_WIDTH}px`,

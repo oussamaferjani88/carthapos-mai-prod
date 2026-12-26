@@ -46,12 +46,15 @@ import {
 import { useIpcDashboardData } from './useIpcDashboardData';
 import LiveSalesProvider from './LiveSalesProvider';
 import LiveStockProvider from './LiveStockProvider';
+import { registerTillLanguages } from './tillLanguages';
+import { designBlock } from '../lib/savedText';
 import { unsupportedWidgets } from './designNavigation';
 import { isModuleSetEnabled } from '../config/moduleRoutes';
 import { resolvedTokens, widgetVars } from '../theme/posTheme';
 import './pos-ui.css';
 
 registerBuilderI18n();
+registerTillLanguages();
 
 /** With no module list (tests, older callers) every module counts as enabled. */
 const ALL_MODULES = { has: () => true };
@@ -227,7 +230,7 @@ function LayoutGrid({ config, document: layoutDocument, page, role, enabledModul
                 >
                   <RendererBoundary onError={onError}>
                     <WidgetRenderer
-                      instance={instance}
+                      instance={designBlock(instance)}
                       tokens={blockTokens}
                       mode="light"
                       enabled
@@ -263,12 +266,6 @@ export default function LayoutPage({ config, pageId, fallback, role, dataApi, en
   // The Stock page reads its own list (LiveStockProvider), its tiles included.
   const isStock = resolution.status === 'ok' && resolution.page.instances.some((instance) => instance.type === 'product-cards' || instance.type === 'stock-table');
   const dashboard = useIpcDashboardData(resolution.status === 'ok' && !isSales && !isStock ? api : undefined);
-  const language = config?.theme?.language || 'fr';
-
-  useEffect(() => {
-    i18n.changeLanguage(language);
-  }, [language]);
-
   if (resolution.status !== 'ok' || failed) {
     const reason = failed ? 'renderer-error' : resolution.reason;
     return (

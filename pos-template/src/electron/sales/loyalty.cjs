@@ -12,6 +12,7 @@
  *   - A level is about the points a customer ever gained: using a reward never lowers it.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { SaleRefusal } = require('./saleRefusal.cjs');
 
 const LOYALTY_SCHEMA = Object.freeze([
@@ -93,12 +94,12 @@ async function saveProgram(db, change) {
   if (change?.points !== undefined || change?.perCents !== undefined) {
     const points = whole(change.points, 1, 1000);
     const perCents = whole(change.perCents, 1, 100000000);
-    if (points === null || perCents === null) throw new SaleRefusal('invalid-rule', 'Règle refusée: indiquez des nombres plus grands que zéro');
+    if (points === null || perCents === null) throw new SaleRefusal('invalid-rule', tr('Règle refusée: indiquez des nombres plus grands que zéro'));
     Object.assign(next, { points, perCents });
   }
   if (change?.levels !== undefined) {
     const levels = cleanLevels(change.levels);
-    if (!levels) throw new SaleRefusal('invalid-levels', 'Niveaux refusés: gardez au moins un niveau');
+    if (!levels) throw new SaleRefusal('invalid-levels', tr('Niveaux refusés: gardez au moins un niveau'));
     next.levels = levels;
   }
   await db.runQuery('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [PROGRAM_KEY, JSON.stringify(next)]);
@@ -128,18 +129,18 @@ async function saveReward(db, reward) {
   const name = text(reward?.name, 60);
   const cost = whole(reward?.cost, 1, MAX_POINTS);
   const type = REWARD_TYPES.includes(reward?.type) ? reward.type : null;
-  if (!name) throw new SaleRefusal('no-name', 'Donnez un nom à la récompense');
-  if (cost === null) throw new SaleRefusal('invalid-cost', 'Indiquez combien de points elle coûte');
-  if (!type) throw new SaleRefusal('invalid-reward', 'Récompense inconnue');
+  if (!name) throw new SaleRefusal('no-name', tr('Donnez un nom à la récompense'));
+  if (cost === null) throw new SaleRefusal('invalid-cost', tr('Indiquez combien de points elle coûte'));
+  if (!type) throw new SaleRefusal('invalid-reward', tr('Récompense inconnue'));
   let value = 0;
   let productId = null;
   if (type === 'product') {
     productId = whole(reward.productId, 1, Number.MAX_SAFE_INTEGER);
     const product = productId === null ? null : await db.getRow('SELECT id, parent_id FROM products WHERE id = ?', [productId]);
-    if (!product) throw new SaleRefusal('unknown-product', 'Choisissez le produit offert');
+    if (!product) throw new SaleRefusal('unknown-product', tr('Choisissez le produit offert'));
   } else {
     value = whole(reward.value, 1, type === 'percent' ? 100 : 100000000);
-    if (value === null) throw new SaleRefusal('invalid-value', type === 'percent' ? 'Indiquez un pourcentage entre 1 et 100' : 'Indiquez le montant offert');
+    if (value === null) throw new SaleRefusal('invalid-value', type === 'percent' ? tr('Indiquez un pourcentage entre 1 et 100') : tr('Indiquez le montant offert'));
   }
   const values = [name, cost, type, value, productId, reward.active === false ? 0 : 1];
   const id = whole(reward.id, 1, Number.MAX_SAFE_INTEGER);
@@ -147,7 +148,7 @@ async function saveReward(db, reward) {
     const result = await db.runQuery('INSERT INTO loyalty_rewards (name, points_cost, type, value, product_id, active) VALUES (?, ?, ?, ?, ?, ?)', values);
     return { id: result?.lastID ?? result?.id ?? null };
   }
-  if (!(await db.getRow('SELECT id FROM loyalty_rewards WHERE id = ?', [id]))) throw new SaleRefusal('no-reward', 'Récompense introuvable');
+  if (!(await db.getRow('SELECT id FROM loyalty_rewards WHERE id = ?', [id]))) throw new SaleRefusal('no-reward', tr('Récompense introuvable'));
   await db.runQuery('UPDATE loyalty_rewards SET name = ?, points_cost = ?, type = ?, value = ?, product_id = ?, active = ? WHERE id = ?', [...values, id]);
   return { id };
 }
@@ -158,7 +159,7 @@ const removeReward = (db, id) => db.runQuery('DELETE FROM loyalty_rewards WHERE 
 async function readReward(db, rawId) {
   const id = whole(rawId, 1, Number.MAX_SAFE_INTEGER);
   const row = id === null ? null : await db.getRow(`${REWARD_SQL} WHERE r.id = ?`, [id]);
-  if (!row || Number(row.active) !== 1) throw new SaleRefusal('no-reward', "Vente refusée: cette récompense n'est plus proposée");
+  if (!row || Number(row.active) !== 1) throw new SaleRefusal('no-reward', tr('Vente refusée: cette récompense n\'est plus proposée'));
   return rewardOf(row);
 }
 
@@ -204,7 +205,7 @@ async function requirePoints(get, customerId, reward) {
   const row = await get('SELECT name, loyalty_points FROM customers WHERE id = ?', [customerId]);
   const points = Number(row?.loyalty_points) || 0;
   if (points < reward.cost) {
-    throw new SaleRefusal('not-enough-points', `Vente refusée: ${row?.name || 'ce client'} a ${points} points, « ${reward.name} » en demande ${reward.cost}`);
+    throw new SaleRefusal('not-enough-points', tr('Vente refusée: {v} a {points} points, « {name} » en demande {cost}', { v: row?.name || 'ce client', points, name: reward.name, cost: reward.cost }));
   }
 }
 
@@ -237,11 +238,11 @@ async function receiptPoints(db, { saleId, customerId }) {
 async function adjustPoints(db, { customerId, points, reason }, author) {
   const id = whole(customerId, 1, Number.MAX_SAFE_INTEGER);
   const change = whole(points, -MAX_POINTS, MAX_POINTS);
-  if (id === null || change === null || change === 0) throw new SaleRefusal('invalid-points', 'Indiquez combien de points ajouter ou retirer');
+  if (id === null || change === null || change === 0) throw new SaleRefusal('invalid-points', tr('Indiquez combien de points ajouter ou retirer'));
   return db.runTransaction(async (tx) => {
     const row = await tx.get('SELECT loyalty_points FROM customers WHERE id = ?', [id]);
-    if (!row) throw new SaleRefusal('no-customer', 'Client introuvable');
-    if ((Number(row.loyalty_points) || 0) + change < 0) throw new SaleRefusal('invalid-points', `Ce client n'a que ${Number(row.loyalty_points) || 0} points`);
+    if (!row) throw new SaleRefusal('no-customer', tr('Client introuvable'));
+    if ((Number(row.loyalty_points) || 0) + change < 0) throw new SaleRefusal('invalid-points', tr('Ce client n\'a que {v} points', { v: Number(row.loyalty_points) || 0 }));
     await movePoints(tx, { customerId: id, kind: 'adjust', points: change, label: text(reason, 120), userName: author.name });
     return { balance: (Number(row.loyalty_points) || 0) + change };
   });

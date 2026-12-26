@@ -11,9 +11,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Switch } from './ui/switch';
+import { tr } from '@/lib/i18n';
 
 const NONE = 'none';
-const SAMPLE = { name: 'T-shirt coton', price: '35,00', family: 'Hauts', stock: '12', barcode: '6191234567890', cost: '18,00', size: 'M', color: 'Noir', minStock: '2', unit: 'pièce', supplier: 'Textile Sahel', kitchen: 'non', description: '' };
+const SAMPLE = { name: 'T-shirt coton', price: '35,00', family: tr('Hauts'), stock: '12', barcode: '6191234567890', cost: '18,00', size: 'M', color: 'Noir', minStock: '2', unit: 'pièce', supplier: tr('Textile Sahel'), kitchen: 'non', description: '' };
 
 /** An empty list with the right titles, for an owner who starts from nothing. */
 function downloadModel(fields) {
@@ -24,7 +25,7 @@ function downloadModel(fields) {
 }
 
 const Figure = ({ label, value, tone = '' }) => (
-  <div className="flex-1 border-r px-4 py-3 last:border-r-0">
+  <div className="flex-1 border-e px-4 py-3 last:border-e-0">
     <span className="block text-sm text-muted-foreground">{label}</span>
     <span className={`block text-xl font-bold tabular-nums ${value > 0 ? tone : ''}`} data-testid={`import-${label}`}>{value}</span>
   </div>
@@ -61,7 +62,7 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
       setFile({ name: picked.name, rows, titles: found.titles });
     } catch (error) {
       setFile(null);
-      setRefusal(error instanceof SheetError ? error.message : 'Ce fichier est illisible. Enregistrez-le en Excel (.xlsx) ou CSV, puis réessayez.');
+      setRefusal(error instanceof SheetError ? error.message : tr('Ce fichier est illisible. Enregistrez-le en Excel (.xlsx) ou CSV, puis réessayez.'));
     } finally {
       setBusy(false);
     }
@@ -79,7 +80,7 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
         const result = await window.electronAPI.posCatalogueImport({ rows: products, updateExisting, updateStock, preview: true });
         if (stale) return;
         setReport(result?.ok ? result : null);
-        setRefusal(result?.ok ? '' : result?.message || 'Liste refusée');
+        setRefusal(result?.ok ? '' : result?.message || tr('Liste refusée'));
       } catch (error) {
         if (!stale) setRefusal(reasonOf(error));
       }
@@ -91,8 +92,8 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
     setBusy(true);
     try {
       const result = await window.electronAPI.posCatalogueImport({ rows: products, updateExisting, updateStock });
-      if (!result?.ok) { setRefusal(result?.message || 'Import refusé'); return; }
-      toast.success('Liste importée', { description: [`${result.created} ${result.created > 1 ? 'ajoutés' : 'ajouté'}`, result.updated > 0 ? `${result.updated} mis à jour` : ''].filter(Boolean).join(', ') });
+      if (!result?.ok) { setRefusal(result?.message || tr('Import refusé')); return; }
+      toast.success(tr('Liste importée'), { description: [`${result.created} ${result.created > 1 ? tr('ajoutés') : tr('ajouté')}`, result.updated > 0 ? tr('{updated} mis à jour', { updated: result.updated }) : ''].filter(Boolean).join(', ') });
       onImported();
       onClose();
     } catch (error) {
@@ -104,7 +105,7 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
 
   const titles = file ? file.rows[file.titles] : [];
   const width = file ? Math.max(...file.rows.slice(0, 200).map((row) => row.length)) : 0;
-  const choices = Array.from({ length: width }, (_, index) => ({ index, title: titles[index] || `Colonne ${index + 1}` }));
+  const choices = Array.from({ length: width }, (_, index) => ({ index, title: titles[index] || tr('Colonne {v}', { v: index + 1 }) }));
   const known = report ? report.updated + report.skipped : 0;
   const changes = report ? report.created + report.updated : 0;
 
@@ -112,8 +113,8 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
       <DialogContent className="flex max-h-[94vh] flex-col gap-4 sm:max-w-3xl" data-testid="import-dialog" onInteractOutside={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle className="text-xl">Importer une liste de produits</DialogTitle>
-          <DialogDescription>{file ? `${file.name} : ${products.length} ${products.length > 1 ? 'lignes' : 'ligne'}` : 'Depuis Excel, une autre caisse ou un fournisseur. Rien n\'est ajouté avant votre accord.'}</DialogDescription>
+          <DialogTitle className="text-xl">{tr('Importer une liste de produits')}</DialogTitle>
+          <DialogDescription>{file ? `${file.name} : ${products.length} ${products.length > 1 ? tr('lignes') : tr('ligne')}` : tr('Depuis Excel, une autre caisse ou un fournisseur. Rien n\'est ajouté avant votre accord.')}</DialogDescription>
         </DialogHeader>
         <input ref={picker} type="file" accept=".xlsx,.csv,.txt" className="hidden" data-testid="import-file" onChange={(event) => { take(event.target.files[0]); event.target.value = ''; }} />
         <div className="-mx-2 min-h-0 flex-1 space-y-4 overflow-y-auto px-2 pb-1">
@@ -129,23 +130,23 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
                 className={`flex min-h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed transition-colors hover:border-primary ${dragging ? 'border-primary bg-primary-soft' : ''}`}
               >
                 <FileSpreadsheet className="h-9 w-9 text-primary-text" />
-                <span className="text-base font-semibold">Choisir le fichier</span>
-                <span className="text-sm text-muted-foreground">Excel (.xlsx) ou CSV, ou glissez-le ici</span>
+                <span className="text-base font-semibold">{tr('Choisir le fichier')}</span>
+                <span className="text-sm text-muted-foreground">{tr('Excel (.xlsx) ou CSV, ou glissez-le ici')}</span>
               </button>
-              <Button type="button" variant="ghost" className="h-11" onClick={() => downloadModel(fields)}><Download className="mr-1 h-4 w-4" /> Télécharger un modèle à remplir</Button>
+              <Button type="button" variant="ghost" className="h-11" onClick={() => downloadModel(fields)}><Download className="me-1 h-4 w-4" />{' '}{tr('Télécharger un modèle à remplir')}</Button>
             </>
           ) : (
             <>
-              <section aria-label="Colonnes">
-                <h3 className="mb-2 font-semibold">Vos colonnes</h3>
+              <section aria-label={tr('Colonnes')}>
+                <h3 className="mb-2 font-semibold">{tr('Vos colonnes')}</h3>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
                   {fields.map((field) => (
                     <div key={field.id} className="min-w-0 space-y-1">
                       <Label className="text-sm">{field.label}{field.required ? ' *' : ''}</Label>
                       <Select value={columns[field.id] === undefined ? NONE : String(columns[field.id])} onValueChange={(value) => setColumns((now) => ({ ...now, [field.id]: value === NONE ? undefined : Number(value) }))}>
-                        <SelectTrigger aria-label={`Colonne : ${field.label}`} className={`w-full data-[size=default]:h-10 ${field.required && columns[field.id] === undefined ? 'border-destructive' : ''}`}><SelectValue /></SelectTrigger>
+                        <SelectTrigger aria-label={tr('Colonne : {label}', { label: field.label })} className={`w-full data-[size=default]:h-10 ${field.required && columns[field.id] === undefined ? 'border-destructive' : ''}`}><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={NONE}>Aucune</SelectItem>
+                          <SelectItem value={NONE}>{tr('Aucune')}</SelectItem>
                           {choices.map((choice) => <SelectItem key={choice.index} value={String(choice.index)}>{choice.title}</SelectItem>)}
                         </SelectContent>
                       </Select>
@@ -156,7 +157,7 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
               {ready ? (
                 <div className="overflow-x-auto rounded-xl border">
                   <table className="w-full text-sm">
-                    <thead><tr className="border-b bg-muted/40 text-left text-muted-foreground">{['Nom', 'Famille', 'Prix', 'Stock', 'Code-barres'].map((title) => <th key={title} className="px-3 py-2 font-medium">{title}</th>)}</tr></thead>
+                    <thead><tr className="border-b bg-muted/40 text-start text-muted-foreground">{[tr('Nom'), tr('Famille'), tr('Prix'), tr('Stock'), tr('Code-barres')].map((title) => <th key={title} className="px-3 py-2 font-medium">{title}</th>)}</tr></thead>
                     <tbody>
                       {products.slice(0, 4).map((product) => (
                         <tr key={product.line} className="border-b last:border-b-0" data-testid="import-sample">
@@ -170,35 +171,35 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
                     </tbody>
                   </table>
                 </div>
-              ) : <p className="text-sm text-destructive">Indiquez la colonne du nom et celle du prix de vente.</p>}
+              ) : <p className="text-sm text-destructive">{tr('Indiquez la colonne du nom et celle du prix de vente.')}</p>}
               {report ? (
                 <>
                   <div className="flex overflow-hidden rounded-xl border" data-testid="import-report">
-                    <Figure label="À ajouter" value={report.created} tone="text-success" />
-                    <Figure label="À mettre à jour" value={report.updated} />
-                    <Figure label="Déjà là, inchangés" value={report.skipped} />
-                    <Figure label="Laissés de côté" value={report.problems.length} tone="text-destructive" />
+                    <Figure label={tr('À ajouter')} value={report.created} tone="text-success" />
+                    <Figure label={tr('À mettre à jour')} value={report.updated} />
+                    <Figure label={tr('Déjà là, inchangés')} value={report.skipped} />
+                    <Figure label={tr('Laissés de côté')} value={report.problems.length} tone="text-destructive" />
                   </div>
-                  {report.families.length > 0 ? <p className="text-sm text-muted-foreground">Nouvelles familles : {report.families.slice(0, 12).join(', ')}{report.families.length > 12 ? ` et ${report.families.length - 12} autres` : ''}</p> : null}
+                  {report.families.length > 0 ? <p className="text-sm text-muted-foreground">{tr('Nouvelles familles : {v}{v2}', { v: report.families.slice(0, 12).join(', '), v2: report.families.length > 12 ? tr(' et {v} autres', { v: report.families.length - 12 }) : '' })}</p> : null}
                   {known > 0 ? (
                     <div className="space-y-3 rounded-xl border p-4">
                       <label className="flex items-center justify-between gap-4">
-                        <span><span className="block font-medium">{known > 1 ? `Mettre à jour les ${known} produits déjà là` : 'Mettre à jour le produit déjà là'}</span><span className="text-sm text-muted-foreground">Prix, famille et le reste, d&apos;après le fichier. Une case vide ne change rien.</span></span>
-                        <Switch checked={updateExisting} onCheckedChange={(on) => { setUpdateExisting(on); if (!on) setUpdateStock(false); }} aria-label="Mettre à jour les produits déjà là" />
+                        <span><span className="block font-medium">{known > 1 ? tr('Mettre à jour les {known} produits déjà là', { known }) : tr('Mettre à jour le produit déjà là')}</span><span className="text-sm text-muted-foreground">{tr('Prix, famille et le reste, d\'après le fichier. Une case vide ne change rien.')}</span></span>
+                        <Switch checked={updateExisting} onCheckedChange={(on) => { setUpdateExisting(on); if (!on) setUpdateStock(false); }} aria-label={tr('Mettre à jour les produits déjà là')} />
                       </label>
                       {updateExisting && columns.stock !== undefined ? (
                         <label className="flex items-center justify-between gap-4">
-                          <span><span className="block font-medium">Remplacer aussi leur stock</span><span className="text-sm text-muted-foreground">Sinon le stock de la caisse reste tel quel.</span></span>
-                          <Switch checked={updateStock} onCheckedChange={setUpdateStock} aria-label="Remplacer aussi leur stock" />
+                          <span><span className="block font-medium">{tr('Remplacer aussi leur stock')}</span><span className="text-sm text-muted-foreground">{tr('Sinon le stock de la caisse reste tel quel.')}</span></span>
+                          <Switch checked={updateStock} onCheckedChange={setUpdateStock} aria-label={tr('Remplacer aussi leur stock')} />
                         </label>
                       ) : null}
                     </div>
                   ) : null}
                   {report.problems.length > 0 ? (
-                    <section aria-label="Laissés de côté" className="max-h-44 overflow-y-auto rounded-xl border">
+                    <section aria-label={tr('Laissés de côté')} className="max-h-44 overflow-y-auto rounded-xl border">
                       {report.problems.slice(0, 100).map((problem) => (
                         <p key={problem.line} className="flex gap-3 border-b px-3 py-2 text-sm last:border-b-0" data-testid="import-problem">
-                          <span className="w-16 shrink-0 text-muted-foreground">Ligne {problem.line}</span><span className="min-w-0 flex-1 truncate">{problem.name || 'Sans nom'}</span><span className="text-destructive">{problem.reason}</span>
+                          <span className="w-16 shrink-0 text-muted-foreground">{tr('Ligne {line}', { line: problem.line })}</span><span className="min-w-0 flex-1 truncate">{problem.name || tr('Sans nom')}</span><span className="text-destructive">{problem.reason}</span>
                         </p>
                       ))}
                     </section>
@@ -210,9 +211,9 @@ export default function CatalogueImportDialog({ open, modules, onImported, onClo
           {refusal ? <p role="alert" className="text-sm font-medium text-destructive">{refusal}</p> : null}
         </div>
         <div className="flex gap-2 border-t pt-4">
-          <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={onClose}>Annuler</Button>
-          {file ? <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={() => picker.current?.click()}><Upload className="mr-1 h-4 w-4" /> Autre fichier</Button> : null}
-          {file ? <Button type="button" className="h-12 flex-1" disabled={busy || !ready || changes === 0} onClick={run}>{changes > 0 ? `Importer ${changes} ${changes > 1 ? 'produits' : 'produit'}` : 'Importer'}</Button> : null}
+          <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={onClose}>{tr('Annuler')}</Button>
+          {file ? <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={() => picker.current?.click()}><Upload className="me-1 h-4 w-4" />{' '}{tr('Autre fichier')}</Button> : null}
+          {file ? <Button type="button" className="h-12 flex-1" disabled={busy || !ready || changes === 0} onClick={run}>{changes > 0 ? tr('Importer {changes} {v}', { changes, v: changes > 1 ? tr('produits') : tr('produit') }) : tr('Importer')}</Button> : null}
         </div>
       </DialogContent>
     </Dialog>

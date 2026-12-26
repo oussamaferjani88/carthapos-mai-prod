@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 /**
  * Kiosk Mode Manager
  * Gestion du mode kiosque et plein écran
@@ -446,7 +447,7 @@ class KioskModeManager {
   handleBeforeUnload(event) {
     if (this.isKioskMode) {
       event.preventDefault();
-      event.returnValue = 'Êtes-vous sûr de vouloir quitter le mode kiosque ?';
+      event.returnValue = tr('Êtes-vous sûr de vouloir quitter le mode kiosque ?');
       return event.returnValue;
     }
   }

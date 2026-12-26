@@ -97,12 +97,20 @@ export function currencySign(currency: string): string {
 }
 
 /**
+ * Figures inside an Arabic page: « −5.50 DT » keeps its order. The marks are invisible
+ * (Unicode isolates) and are only added on a page read from right to left (the till's Arabic).
+ */
+export function figures(text: string): string {
+  return typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${text}\u2069` : text;
+}
+
+/**
  * An amount with its currency sign: `before` -> '€12.50' (a one-character sign sticks
  * to the figure) or 'DT 12.50'; `after` -> '12.50 €'. The code alone ('EUR12.50') read
  * as a bug on a till.
  */
 export function withCurrency(amount: string, currency: string, position: 'before' | 'after'): string {
   const sign = currencySign(currency);
-  if (position === 'before') return sign.length === 1 ? `${sign}${amount}` : `${sign} ${amount}`;
-  return `${amount} ${sign}`;
+  if (position === 'before') return figures(sign.length === 1 ? `${sign}${amount}` : `${sign} ${amount}`);
+  return figures(`${amount} ${sign}`);
 }

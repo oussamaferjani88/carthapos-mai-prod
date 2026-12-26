@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Lock, LogOut, Shield } from 'lucide-react'
 import AuthKeyboard from './AuthKeyboard'
+import { tr, getLocale } from '@/lib/i18n';
 
 const INITIALS_COLORS = [
   'bg-primary/15 text-primary',
@@ -40,17 +41,17 @@ export default function LockScreen({ user, onUnlock, onLogout, config }) {
       if (result && result.id) {
         onUnlock(result)
       } else {
-        setError('Mot de passe incorrect')
+        setError(tr('Mot de passe incorrect'))
       }
     } catch (err) {
-      setError(String(err?.message || 'Mot de passe incorrect').replace(/^Error invoking remote method '[^']*': (Error: )?/, ''))
+      setError(String(err?.message || tr('Mot de passe incorrect')).replace(/^Error invoking remote method '[^']*': (Error: )?/, ''))
     } finally {
       setLoading(false)
     }
   }
 
-  const timeStr = time.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-  const dateStr = time.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const timeStr = time.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
+  const dateStr = time.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md animate-in fade-in duration-300">
@@ -63,7 +64,7 @@ export default function LockScreen({ user, onUnlock, onLogout, config }) {
         <div className="bg-card/90 backdrop-blur-lg border border-border/50 rounded-3xl p-6 shadow-2xl shadow-black/5 text-center">
           <div className="flex items-center justify-center gap-2 mb-4">
             <Lock size={16} className="text-primary" />
-            <p className="text-sm font-medium text-muted-foreground">POS verrouillé</p>
+            <p className="text-sm font-medium text-muted-foreground">{tr('POS verrouillé')}</p>
           </div>
 
           {user.avatar_url ? (
@@ -77,7 +78,7 @@ export default function LockScreen({ user, onUnlock, onLogout, config }) {
           <p className="font-semibold text-foreground text-sm">{user.full_name || user.username}</p>
           <p className="text-[11px] text-muted-foreground mt-0.5 mb-4 capitalize flex items-center justify-center gap-1">
             <Shield size={10} />
-            {user.role === 'superadmin' ? 'Super admin' : user.role === 'admin' ? 'Administrateur' : user.role}
+            {user.role === 'superadmin' ? tr('Super admin') : user.role === 'admin' ? tr('Administrateur') : user.role}
           </p>
 
           <AuthKeyboard

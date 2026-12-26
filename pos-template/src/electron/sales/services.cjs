@@ -11,6 +11,7 @@
  * paid at the sale screen (`pos:appointment-ticket`, then `appointmentId` in `pos:checkout`),
  * at the service's price of that moment; `sale_id` is the ticket that paid it.
  */
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { vatRateIdForNewProduct } = require('./defaultVat.cjs');
 const { SaleRefusal } = require('./saleRefusal.cjs');
@@ -41,7 +42,7 @@ const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, 
 const idOf = (value) => (Number.isInteger(Number(value)) && Number(value) > 0 ? Number(value) : null);
 const minutes = (value, fallback) => {
   const number = Math.trunc(Number(value ?? fallback));
-  if (!Number.isInteger(number) || number < 5 || number > 1440) refuse('invalid', 'La durée va de 5 minutes à 24 heures');
+  if (!Number.isInteger(number) || number < 5 || number > 1440) refuse('invalid', tr('La durée va de 5 minutes à 24 heures'));
   return number;
 };
 
@@ -80,17 +81,17 @@ async function requireFree(get, id) {
   const { n } = await get(
     `SELECT COUNT(*) AS n FROM appointments a JOIN services s ON s.id = a.service_id
      WHERE a.service_id = ? AND a.status NOT IN ('cancelled', 'no_show') AND NOT ${PAID_SQL} AND DATE(a.appointment_date) >= DATE('now', 'localtime')`, [id]);
-  if (n > 0) refuse('service-booked', n > 1 ? `${n} rendez-vous à venir pour ce service : changez leur service ou annulez-les d'abord` : "Un rendez-vous à venir pour ce service : changez son service ou annulez-le d'abord");
+  if (n > 0) refuse('service-booked', n > 1 ? tr('{n} rendez-vous à venir pour ce service : changez leur service ou annulez-les d\'abord', { n }) : tr('Un rendez-vous à venir pour ce service : changez son service ou annulez-le d\'abord'));
 }
 
 /** Creates a service, or changes the one named by `id`. */
 function saveService(db, sent, id = null) {
   return db.runTransaction(async (tx) => {
-    const before = id === null ? null : await tx.get('SELECT * FROM services WHERE id = ? AND COALESCE(archived, 0) = 0', [idOf(id)]) ?? refuse('no-service', "Ce service n'existe plus");
-    const name = text(sent?.name, 80) || refuse('invalid', 'Le nom du service est obligatoire');
+    const before = id === null ? null : await tx.get('SELECT * FROM services WHERE id = ? AND COALESCE(archived, 0) = 0', [idOf(id)]) ?? refuse('no-service', tr('Ce service n\'existe plus'));
+    const name = text(sent?.name, 80) || refuse('invalid', tr('Le nom du service est obligatoire'));
     const amount = Number(sent?.price);
-    if (sent?.price === '' || sent?.price === null || !Number.isFinite(amount) || amount < 0 || amount > 999999) refuse('invalid', 'Prix invalide');
-    if (await tx.get('SELECT id FROM services WHERE name = ? COLLATE NOCASE AND id <> ? AND COALESCE(archived, 0) = 0', [name, before?.id ?? 0])) refuse('twin', `Il y a déjà un service « ${name} »`);
+    if (sent?.price === '' || sent?.price === null || !Number.isFinite(amount) || amount < 0 || amount > 999999) refuse('invalid', tr('Prix invalide'));
+    if (await tx.get('SELECT id FROM services WHERE name = ? COLLATE NOCASE AND id <> ? AND COALESCE(archived, 0) = 0', [name, before?.id ?? 0])) refuse('twin', tr('Il y a déjà un service « {name} »', { name }));
     const isActive = sent.is_active === undefined ? before?.is_active ?? 1 : sent.is_active ? 1 : 0;
     if (before && Number(before.is_active) === 1 && !isActive) await requireFree(tx.get, before.id);
     const values = [name, text(sent.description, 500), centsFromDb(amount) / 100, minutes(sent.duration, before?.duration ?? 30), text(sent.category, 40), isActive];
@@ -105,7 +106,7 @@ function saveService(db, sent, id = null) {
 /** Taken off every list; its name is free again. */
 function removeService(db, id) {
   return db.runTransaction(async (tx) => {
-    const service = await tx.get('SELECT * FROM services WHERE id = ? AND COALESCE(archived, 0) = 0', [idOf(id)]) ?? refuse('no-service', "Ce service n'existe plus");
+    const service = await tx.get('SELECT * FROM services WHERE id = ? AND COALESCE(archived, 0) = 0', [idOf(id)]) ?? refuse('no-service', tr('Ce service n\'existe plus'));
     await requireFree(tx.get, service.id);
     await writeProduct(tx, { ...service, archived: 1 });
     await tx.run('UPDATE services SET archived = 1, name = ? WHERE id = ?', [`${service.name} (retiré ${service.id})`, service.id]);
@@ -128,8 +129,8 @@ async function listAppointments(db, date) {
 
 const unpaid = async (get, id) => {
   const row = await get(`SELECT a.*, ${PAID_SQL} AS paid, s.product_id, s.archived FROM appointments a LEFT JOIN services s ON s.id = a.service_id WHERE a.id = ?`, [idOf(id)])
-    ?? refuse('no-appointment', "Ce rendez-vous n'existe plus");
-  if (Number(row.paid) === 1) refuse('appointment-paid', 'Ce rendez-vous est déjà encaissé');
+    ?? refuse('no-appointment', tr('Ce rendez-vous n\'existe plus'));
+  if (Number(row.paid) === 1) refuse('appointment-paid', tr('Ce rendez-vous est déjà encaissé'));
   return row;
 };
 
@@ -138,12 +139,12 @@ function saveAppointment(db, sent, id = null) {
   return db.runTransaction(async (tx) => {
     const before = id === null ? null : await unpaid(tx.get, id);
     const date = text(sent?.appointmentDate, 25);
-    if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(date) || Number.isNaN(Date.parse(date))) refuse('invalid', 'Date ou heure invalide');
-    const customer = idOf(sent.customerId) ? await tx.get('SELECT id, name, phone FROM customers WHERE id = ?', [idOf(sent.customerId)]) ?? refuse('no-customer', "Ce client n'existe plus") : null;
-    const name = customer?.name ?? (text(sent.customerName, 80) || refuse('invalid', 'Choisissez un client'));
+    if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(date) || Number.isNaN(Date.parse(date))) refuse('invalid', tr('Date ou heure invalide'));
+    const customer = idOf(sent.customerId) ? await tx.get('SELECT id, name, phone FROM customers WHERE id = ?', [idOf(sent.customerId)]) ?? refuse('no-customer', tr('Ce client n\'existe plus')) : null;
+    const name = customer?.name ?? (text(sent.customerName, 80) || refuse('invalid', tr('Choisissez un client')));
     const service = idOf(sent.serviceId) ? await tx.get('SELECT * FROM services WHERE id = ?', [idOf(sent.serviceId)]) : null;
     const chosen = service && service.id !== before?.service_id;
-    if ((idOf(sent.serviceId) && !service) || (chosen && (Number(service.archived) === 1 || Number(service.is_active) === 0))) refuse('no-service', "Ce service n'est plus proposé : choisissez-en un autre");
+    if ((idOf(sent.serviceId) && !service) || (chosen && (Number(service.archived) === 1 || Number(service.is_active) === 0))) refuse('no-service', tr('Ce service n\'est plus proposé : choisissez-en un autre'));
     const values = [customer?.id ?? null, name, customer ? customer.phone || '' : text(sent.customerPhone, 30), service?.id ?? null,
       chosen || !before ? service?.name ?? null : before.service_name, chosen || !before ? service?.price ?? null : before.price,
       service || sent.duration ? minutes(sent.duration, service?.duration ?? 30) : null, date, text(sent.notes, 500)];
@@ -159,7 +160,7 @@ function saveAppointment(db, sent, id = null) {
 }
 
 function setAppointmentStatus(db, id, status) {
-  if (!STATUSES.includes(status)) refuse('invalid', 'Statut inconnu');
+  if (!STATUSES.includes(status)) refuse('invalid', tr('Statut inconnu'));
   return db.runTransaction(async (tx) => {
     const row = await unpaid(tx.get, id);
     await tx.run('UPDATE appointments SET status = ? WHERE id = ?', [status, row.id]);
@@ -170,9 +171,9 @@ function setAppointmentStatus(db, id, status) {
 /** What the sale screen opens to have an appointment paid: its service, and who it is for. */
 async function appointmentTicket(db, id) {
   const row = await unpaid((...args) => db.getRow(...args), id);
-  if (row.status === 'cancelled' || row.status === 'no_show') refuse('appointment-cancelled', 'Ce rendez-vous est annulé');
+  if (row.status === 'cancelled' || row.status === 'no_show') refuse('appointment-cancelled', tr('Ce rendez-vous est annulé'));
   const product = row.product_id && Number(row.archived ?? 0) === 0 ? await db.getRow('SELECT id FROM products WHERE id = ? AND COALESCE(on_sale, 1) <> 0', [row.product_id]) : null;
-  if (!product) refuse('no-service', "Ce service n'est plus proposé : modifiez le rendez-vous pour en choisir un autre");
+  if (!product) refuse('no-service', tr('Ce service n\'est plus proposé : modifiez le rendez-vous pour en choisir un autre'));
   const held = await db.getRow('SELECT id FROM held_orders WHERE appointment_id = ? ORDER BY id DESC LIMIT 1', [row.id]);
   return { appointmentId: row.id, productId: String(product.id), customerId: row.customer_id, ticketId: held?.id ?? null };
 }

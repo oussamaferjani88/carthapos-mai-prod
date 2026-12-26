@@ -8,13 +8,14 @@ import { REFUND_REASONS, SALE_REFUNDED, refundCents } from '../lib/refund';
 import { formatReceiptMoney, printSaleReceipt, settingOn } from '../lib/receiptPrint';
 import { getCurrencySymbol } from '../utils/currency';
 import { articlesOf, quantityText } from '../lib/units';
+import { figures, tr } from '@/lib/i18n';
 
 const METHODS = [
-  { id: 'cash', label: 'Espèces', icon: <Banknote className="mr-2 h-4 w-4" /> },
-  { id: 'card', label: 'Carte', icon: <CreditCard className="mr-2 h-4 w-4" /> },
-  { id: 'other', label: 'Autre', icon: <Wallet className="mr-2 h-4 w-4" /> },
+  { id: 'cash', label: tr('Espèces'), icon: <Banknote className="me-2 h-4 w-4" /> },
+  { id: 'card', label: tr('Carte'), icon: <CreditCard className="me-2 h-4 w-4" /> },
+  { id: 'other', label: tr('Autre'), icon: <Wallet className="me-2 h-4 w-4" /> },
 ];
-const GIVE_BACK = { cash: 'Rendez au client', card: 'À rembourser sur la carte du client', other: 'À rembourser au client' };
+const GIVE_BACK = { cash: tr('Rendez au client'), card: tr('À rembourser sur la carte du client'), other: tr('À rembourser au client') };
 const plain = (error) => String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 /**
@@ -26,7 +27,7 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
   const locale = config?.layout?.document?.tokens?.locale ?? {};
   const currency = getCurrencySymbol(locale.currency || config?.theme?.currency || 'TND');
   const currencyPosition = locale.currencyPosition || config?.theme?.currencyPosition || 'after';
-  const money = (cents) => formatReceiptMoney(cents, currency, currencyPosition);
+  const money = (cents) => figures(formatReceiptMoney(cents, currency, currencyPosition));
 
   const [query, setQuery] = useState(initialQuery);
   const [found, setFound] = useState(null);
@@ -86,11 +87,11 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
   const open = sale ? sale.lines.filter((line) => line.remaining > 0) : [];
   const everything = open.length > 0 && open.every((line) => quantityOf(line) === line.remaining);
   let missing = '';
-  if (!sale?.registerOpen) missing = "Ouvrez la caisse avant de rendre de l'argent.";
-  else if (count === 0) missing = 'Choisissez ce que le client rend.';
-  else if (!reason) missing = 'Choisissez la raison du retour.';
+  if (!sale?.registerOpen) missing = tr('Ouvrez la caisse avant de rendre de l\'argent.');
+  else if (count === 0) missing = tr('Choisissez ce que le client rend.');
+  else if (!reason) missing = tr('Choisissez la raison du retour.');
 
-  const printReceipt = (result) => Promise.resolve(print(api, result, { currency, currencyPosition })).catch((failure) => setError(`Le ticket n'est pas sorti : ${plain(failure)}`));
+  const printReceipt = (result) => Promise.resolve(print(api, result, { currency, currencyPosition })).catch((failure) => setError(tr('Le ticket n\'est pas sorti : {failure}', { failure: plain(failure) })));
 
   /** The shop's own print and drawer settings, as after a sale; they never undo the return. */
   const afterRefund = async (result) => {
@@ -98,7 +99,7 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
     if (settingOn(settings.printReceipts, config?.layout?.document?.tokens?.receipt?.printAuto === true)) printReceipt(result);
     if (result.method === 'cash' && settingOn(settings.cashDrawerEnabled, false) && settingOn(settings.cashDrawerAutoOpen, true)) {
       const drawer = await api.openCashDrawer?.().catch(() => ({ success: false }));
-      if (drawer?.success === false) setError("Le tiroir-caisse ne s'est pas ouvert.");
+      if (drawer?.success === false) setError(tr('Le tiroir-caisse ne s\'est pas ouvert.'));
     }
   };
 
@@ -132,8 +133,8 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
   const doneStep = () => (
     <>
       <DialogHeader>
-        <DialogTitle>Retour enregistré</DialogTitle>
-        <DialogDescription>{receipt.receiptNumber}, pour le ticket {receipt.refundOf}</DialogDescription>
+        <DialogTitle>{tr('Retour enregistré')}</DialogTitle>
+        <DialogDescription>{tr('{receiptNumber}, pour le ticket {refundOf}', { receiptNumber: receipt.receiptNumber, refundOf: receipt.refundOf })}</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col items-center gap-2 rounded-xl bg-muted/50 px-4 py-8 text-center">
         <CheckCircle className="h-10 w-10 text-success" />
@@ -142,8 +143,8 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
       </div>
       {problem}
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-12" onClick={() => printReceipt(receipt)}><Printer className="mr-2 h-4 w-4" /> Imprimer</Button>
-        <Button className="h-12" data-testid="refund-done" onClick={onClose}>Terminé</Button>
+        <Button variant="outline" className="h-12" onClick={() => printReceipt(receipt)}><Printer className="me-2 h-4 w-4" />{' '}{tr('Imprimer')}</Button>
+        <Button className="h-12" data-testid="refund-done" onClick={onClose}>{tr('Terminé')}</Button>
       </div>
     </>
   );
@@ -156,21 +157,21 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{line.name}</p>
             <p className="text-sm text-muted-foreground">
-              {quantityText(line.quantity, line.unit)} pour {money(line.paidCents)}{line.returned > 0 ? `, ${quantityText(line.returned, line.unit)} déjà rendu${line.returned > 1 ? 's' : ''}` : ''}
+              {tr('{v} pour {v2}{v3}', { v: quantityText(line.quantity, line.unit), v2: money(line.paidCents), v3: line.returned > 0 ? tr(', {v} déjà rendu{v2}', { v: quantityText(line.returned, line.unit), v2: line.returned > 1 ? 's' : '' }) : '' })}
             </p>
           </div>
           {line.remaining > 0 && (
             <div className="flex items-center gap-1">
-              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Un ${line.name} de moins`} disabled={quantity === 0} onClick={() => setQuantity(line, line.unit ? 0 : quantity - 1)}><Minus className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={tr('Un {name} de moins', { name: line.name })} disabled={quantity === 0} onClick={() => setQuantity(line, line.unit ? 0 : quantity - 1)}><Minus className="h-4 w-4" /></Button>
               <span className={`text-center text-lg font-semibold tabular-nums ${line.unit ? 'min-w-20' : 'w-9'}`} data-testid="refund-quantity">{quantityText(quantity, line.unit)}</span>
-              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={`Un ${line.name} de plus`} disabled={quantity === line.remaining} onClick={() => setQuantity(line, line.unit ? line.remaining : quantity + 1)}><Plus className="h-4 w-4" /></Button>
+              <Button variant="outline" size="icon" className="h-11 w-11" aria-label={tr('Un {name} de plus', { name: line.name })} disabled={quantity === line.remaining} onClick={() => setQuantity(line, line.unit ? line.remaining : quantity + 1)}><Plus className="h-4 w-4" /></Button>
             </div>
           )}
         </div>
         {quantity > 0 && line.managesStock && (
           <label className="mt-1 flex min-h-9 items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5 accent-primary" checked={Boolean(restock[line.itemId])} onChange={(event) => setRestock((now) => ({ ...now, [line.itemId]: event.target.checked }))} />
-            Remettre en stock
+            {tr('Remettre en stock')}
           </label>
         )}
       </li>
@@ -181,45 +182,45 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
     <>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="-ml-2 h-9 w-9" aria-label="Choisir un autre ticket" onClick={() => { setSale(null); setError(''); }}><ArrowLeft className="h-5 w-5" /></Button>
-          Ticket {sale.receiptNumber}
+          <Button variant="ghost" size="icon" className="-ms-2 h-9 w-9" aria-label={tr('Choisir un autre ticket')} onClick={() => { setSale(null); setError(''); }}><ArrowLeft className="h-5 w-5" /></Button>
+          {tr('Ticket {receiptNumber}', { receiptNumber: sale.receiptNumber })}
         </DialogTitle>
-        <DialogDescription>{[sale.time, sale.cashier, `payé ${money(sale.totalCents)}`].filter(Boolean).join(' · ')}</DialogDescription>
+        <DialogDescription>{[sale.time, sale.cashier, tr('payé {v}', { v: money(sale.totalCents) })].filter(Boolean).join(' · ')}</DialogDescription>
       </DialogHeader>
       {open.length === 0 ? (
-        <p className="rounded-lg bg-muted/50 px-4 py-6 text-center text-muted-foreground">Tout ce ticket a déjà été rendu.</p>
+        <p className="rounded-lg bg-muted/50 px-4 py-6 text-center text-muted-foreground">{tr('Tout ce ticket a déjà été rendu.')}</p>
       ) : (
         <>
           <div className="-mx-2 min-h-0 flex-1 space-y-4 overflow-y-auto px-2">
             <section>
               <div className="mb-2 flex items-center justify-between">
-                <h3 className="font-semibold">Que rend le client ?</h3>
-                <Button variant="outline" className="h-10" data-testid="refund-all" onClick={() => setPicked(everything ? {} : Object.fromEntries(open.map((line) => [line.itemId, line.remaining])))}>{everything ? 'Tout enlever' : 'Tout rendre'}</Button>
+                <h3 className="font-semibold">{tr('Que rend le client ?')}</h3>
+                <Button variant="outline" className="h-10" data-testid="refund-all" onClick={() => setPicked(everything ? {} : Object.fromEntries(open.map((line) => [line.itemId, line.remaining])))}>{everything ? tr('Tout enlever') : tr('Tout rendre')}</Button>
               </div>
               <ul className="divide-y rounded-xl border">{sale.lines.map(lineRow)}</ul>
             </section>
             <section>
-              <h3 className="mb-2 font-semibold">Pourquoi ?</h3>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Raison du retour">
+              <h3 className="mb-2 font-semibold">{tr('Pourquoi ?')}</h3>
+              <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Raison du retour')}>
                 {REFUND_REASONS.map(({ id, label }) => (
                   <Button key={id} variant={reason === id ? 'default' : 'outline'} className="h-10" aria-pressed={reason === id} onClick={() => setReason(id)}>{label}</Button>
                 ))}
               </div>
-              {reason === 'other' && <Input className="mt-2 h-11" value={note} maxLength={300} placeholder="Précisez (facultatif)" onChange={(event) => setNote(event.target.value)} />}
+              {reason === 'other' && <Input className="mt-2 h-11" value={note} maxLength={300} placeholder={tr('Précisez (facultatif)')} onChange={(event) => setNote(event.target.value)} />}
             </section>
             <section>
-              <h3 className="mb-2 font-semibold">Rembourser en</h3>
-              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Moyen de remboursement">
+              <h3 className="mb-2 font-semibold">{tr('Rembourser en')}</h3>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label={tr('Moyen de remboursement')}>
                 {METHODS.map(({ id, label, icon }) => (
                   <Button key={id} variant={method === id ? 'default' : 'outline'} className="h-11" aria-pressed={method === id} onClick={() => setMethod(id)}>{icon}{label}</Button>
                 ))}
               </div>
-              {short && <p className="mt-2 text-sm text-warning" data-testid="refund-short">Il n'y a que {money(sale.drawerCents)} dans le tiroir d'après la caisse.</p>}
+              {short && <p className="mt-2 text-sm text-warning" data-testid="refund-short">{tr('Il n\'y a que {v} dans le tiroir d\'après la caisse.', { v: money(sale.drawerCents) })}</p>}
             </section>
           </div>
           {problem}
           <div className="border-t pt-4">
-            <Button className="h-14 w-full text-lg" data-testid="refund-confirm" disabled={Boolean(missing) || busy} onClick={confirm}>Rembourser {money(totalCents)}</Button>
+            <Button className="h-14 w-full text-lg" data-testid="refund-confirm" disabled={Boolean(missing) || busy} onClick={confirm}>{tr('Rembourser {totalCents}', { totalCents: money(totalCents) })}</Button>
             {missing && <p className="mt-2 text-center text-sm text-muted-foreground" data-testid="refund-missing">{missing}</p>}
           </div>
         </>
@@ -230,23 +231,23 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
   const findStep = () => (
     <>
       <DialogHeader>
-        <DialogTitle>Retour client</DialogTitle>
-        <DialogDescription>Trouvez le ticket à rembourser.</DialogDescription>
+        <DialogTitle>{tr('Retour client')}</DialogTitle>
+        <DialogDescription>{tr('Trouvez le ticket à rembourser.')}</DialogDescription>
       </DialogHeader>
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-        <Input autoFocus data-testid="refund-search" className="h-12 pl-10 text-base" value={query} placeholder="Numéro du ticket, produit ou client" onChange={(event) => { setError(''); setQuery(event.target.value); }} />
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+        <Input autoFocus data-testid="refund-search" className="h-12 ps-10 text-base" value={query} placeholder={tr('Numéro du ticket, produit ou client')} onChange={(event) => { setError(''); setQuery(event.target.value); }} />
       </div>
       {problem}
       <ul className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         {found?.map((row) => (
           <li key={row.saleId} className="border-b last:border-0">
-            <button type="button" data-testid="refund-ticket" disabled={row.returned === 'all'} onClick={() => pick(row.saleId)} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-muted/60 disabled:opacity-55">
+            <button type="button" data-testid="refund-ticket" disabled={row.returned === 'all'} onClick={() => pick(row.saleId)} className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-start hover:bg-muted/60 disabled:opacity-55">
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline gap-2">
                   <span className="font-semibold">{row.receiptNumber}</span>
                   <span className="text-sm text-muted-foreground">{[row.day, row.time].filter(Boolean).join(' ')}</span>
-                  {row.returned !== 'none' && <span className="rounded-full bg-muted px-2 text-xs font-medium">{row.returned === 'all' ? 'Rendu' : 'Rendu en partie'}</span>}
+                  {row.returned !== 'none' && <span className="rounded-full bg-muted px-2 text-xs font-medium">{row.returned === 'all' ? tr('Rendu') : tr('Rendu en partie')}</span>}
                 </span>
                 <span className="block truncate text-sm text-muted-foreground">{row.content}</span>
               </span>
@@ -254,7 +255,7 @@ export default function RefundDialog({ config, query: initialQuery = '', onClose
             </button>
           </li>
         ))}
-        {found?.length === 0 && <li className="py-8 text-center text-muted-foreground">{query.trim() ? 'Aucun ticket ne correspond.' : 'Aucune vente pour le moment.'}</li>}
+        {found?.length === 0 && <li className="py-8 text-center text-muted-foreground">{query.trim() ? tr('Aucun ticket ne correspond.') : tr('Aucune vente pour le moment.')}</li>}
       </ul>
     </>
   );

@@ -67,7 +67,7 @@ export function ProductGridDense(props: ProductGridProps) {
               </span>
             ) : null}
             {props.showPrices ? (
-              <span className="shrink-0 text-right tabular-nums" style={{ minWidth: 72, fontWeight: 600 }}>
+              <span className="shrink-0 text-end tabular-nums" style={{ minWidth: 72, fontWeight: 600 }}>
                 {tile.inStock ? tile.priceLabel : t('widgets.productGrid.outOfStock')}
               </span>
             ) : null}

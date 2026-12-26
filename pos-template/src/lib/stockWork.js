@@ -1,16 +1,17 @@
 /** What the delivery, counting and supplier pages share. */
 import { fitsUnit, lineCents, roundQuantity } from './units';
+import { tr } from '@/lib/i18n';
 
 /** An IPC failure in the words of the main process, without Electron's prefix. */
 export const reasonOf = (error) => String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
 /** `till` is the open register's cash: it lowers what the drawer must hold at closing. */
 export const PAYMENT_METHODS = [
-  { id: 'till', label: 'Argent de la caisse' },
-  { id: 'cash', label: 'Espèces hors caisse' },
-  { id: 'card', label: 'Carte' },
-  { id: 'transfer', label: 'Virement' },
-  { id: 'cheque', label: 'Chèque' },
+  { id: 'till', label: tr('Argent de la caisse') },
+  { id: 'cash', label: tr('Espèces hors caisse') },
+  { id: 'card', label: tr('Carte') },
+  { id: 'transfer', label: tr('Virement') },
+  { id: 'cheque', label: tr('Chèque') },
 ];
 
 /** Today in the shop, as a date field wants it. */

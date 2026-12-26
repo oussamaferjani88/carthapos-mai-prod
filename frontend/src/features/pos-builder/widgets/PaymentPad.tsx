@@ -200,6 +200,7 @@ export function PaymentPad({
         {showOperators ? (
           <div
             data-testid="payment-pad-operators"
+            dir="ltr"
             className="grid shrink-0"
             style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}
           >
@@ -221,7 +222,7 @@ export function PaymentPad({
           </div>
         ) : null}
 
-        <div className="grid shrink-0" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+        <div dir="ltr" className="grid shrink-0" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
           {DIGITS.map((digit) => (
             <PadKey
               key={digit}
@@ -406,11 +407,11 @@ export function TillDialog({
         </DialogHeader>
         <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
           <dt>{t('demo.tillOpening')}</dt>
-          <dd className="text-right tabular-nums">{formatCents(register.openingFloatCents, currency, currencyPosition)}</dd>
+          <dd className="text-end tabular-nums">{formatCents(register.openingFloatCents, currency, currencyPosition)}</dd>
           <dt>{t('demo.tillCash')}</dt>
-          <dd className="text-right tabular-nums">{formatCents(register.cashCents, currency, currencyPosition)}</dd>
+          <dd className="text-end tabular-nums">{formatCents(register.cashCents, currency, currencyPosition)}</dd>
           <dt>{t('demo.tillCard')}</dt>
-          <dd className="text-right tabular-nums">{formatCents(register.cardCents, currency, currencyPosition)}</dd>
+          <dd className="text-end tabular-nums">{formatCents(register.cardCents, currency, currencyPosition)}</dd>
         </dl>
       </DialogContent>
     </Dialog>

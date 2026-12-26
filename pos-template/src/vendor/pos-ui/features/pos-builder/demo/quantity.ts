@@ -6,6 +6,7 @@
  * The till's main process has the same rules (pos-template/src/electron/stock/units.cjs),
  * which has the last word; a test pins the two.
  */
+import { figures } from './money';
 export interface Measure {
   readonly unit: string;
   readonly decimals: number;
@@ -42,13 +43,13 @@ export const articlesOf = (quantity: number, unit?: string | null): number => (m
 /** « 0.350 kg », « 2 ». */
 export function quantityText(quantity: number, unit?: string | null): string {
   const measure = measureOf(unit);
-  return measure ? `${(Number(quantity) || 0).toFixed(measure.decimals)} ${measure.unit}` : String(roundQuantity(quantity));
+  return measure ? figures(`${(Number(quantity) || 0).toFixed(measure.decimals)} ${measure.unit}`) : String(roundQuantity(quantity));
 }
 
 /** « /kg » after a price per kilo; nothing for a price per piece. */
 /** « 2.40/kg », « 3.00 · −20 % »: a tile's price, with the promotion running on the product. */
 export const tilePrice = (money: string, product: { readonly unit?: string | null; readonly offer?: string }): string =>
-  `${money}${perUnit(product.unit)}${product.offer ? ` · ${product.offer}` : ''}`;
+  (product.offer || measureOf(product.unit) ? figures(`${money}${perUnit(product.unit)}${product.offer ? ` · ${product.offer}` : ''}`) : money);
 
 export const perUnit = (unit?: string | null): string => {
   const measure = measureOf(unit);

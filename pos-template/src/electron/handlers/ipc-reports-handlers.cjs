@@ -3,6 +3,7 @@
  * No raw SQL from renderer. All queries are server-side and parameterized.
  */
 
+const { tr, getLocale } = require('../i18n/index.cjs');
 const { ipcMain } = require('electron');
 // A return is a negative sale: sums are net by themselves, counts leave it out.
 const { averageSaleSql, saleCountSql } = require('../sales/refundSale.cjs');
@@ -242,8 +243,8 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
         const dt = t.created_at ? new Date(`${String(t.created_at).replace(' ', 'T').replace(/Z$/, '')}Z`) : null;
         return {
           ...t,
-          date: dt ? dt.toLocaleDateString('fr-FR') : '',
-          time: dt ? dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '',
+          date: dt ? dt.toLocaleDateString(getLocale()) : '',
+          time: dt ? dt.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) : '',
           cashier: t.cashier_name || '',
           customer: t.customer_name || '',
           paymentMethod: t.payment_method || '',
@@ -470,7 +471,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
         if (lastClosed) {
           shiftInfo = lastClosed;
         } else {
-          return { error: 'Aucun shift trouvé. Veuillez d\'abord ouvrir une caisse.', data: null };
+          return { error: tr('Aucun shift trouvé. Veuillez d\'abord ouvrir une caisse.'), data: null };
         }
       }
 
@@ -594,7 +595,7 @@ function registerReportsHandlers(ipcMainInstance, databaseManager) {
           if (lastShift) {
             shiftId = lastShift.id;
           } else {
-            throw new Error('Aucun shift trouvé. Veuillez d\'abord ouvrir une caisse.');
+            throw new Error(tr('Aucun shift trouvé. Veuillez d\'abord ouvrir une caisse.'));
           }
         }
       }

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { getCurrencySymbol } from '../utils/currency';
 import { CreditCard, Plus, Smartphone, Wifi, CheckCircle, XCircle, Clock, DollarSign } from 'lucide-react';
 import { PageHeader, PageTabs, StatStrip } from '../components/PageKit';
+import { tr, getLocale } from '@/lib/i18n';
 
 const PaymentAdvanced = () => {
   const formatCurrency = (v) => `${(parseFloat(v) || 0).toFixed(2)} ${getCurrencySymbol('TND')}`;
@@ -9,9 +10,9 @@ const PaymentAdvanced = () => {
   const [paymentMethods, setPaymentMethods] = useState([
     {
       id: 1,
-      name: 'Terminal CB',
+      name: tr('Terminal CB'),
       type: 'card',
-      provider: 'Ingenico',
+      provider: tr('Ingenico'),
       status: 'connected',
       lastTransaction: '2024-08-17 14:30',
       dailyTotal: 1250.50,
@@ -31,7 +32,7 @@ const PaymentAdvanced = () => {
       id: 3,
       name: 'Apple Pay',
       type: 'contactless',
-      provider: 'Apple',
+      provider: tr('Apple'),
       status: 'connected',
       lastTransaction: '2024-08-17 14:15',
       dailyTotal: 89.50,
@@ -41,7 +42,7 @@ const PaymentAdvanced = () => {
       id: 4,
       name: 'Google Pay',
       type: 'contactless',
-      provider: 'Google',
+      provider: tr('Google'),
       status: 'disconnected',
       lastTransaction: null,
       dailyTotal: 0,
@@ -58,7 +59,7 @@ const PaymentAdvanced = () => {
       status: 'completed',
       timestamp: '2024-08-17 14:30:15',
       reference: 'TXN-001-2024',
-      customer: 'Marie D.'
+      customer: tr('Marie D.')
     },
     {
       id: 2,
@@ -68,7 +69,7 @@ const PaymentAdvanced = () => {
       status: 'completed',
       timestamp: '2024-08-17 14:15:32',
       reference: 'TXN-002-2024',
-      customer: 'Jean M.'
+      customer: tr('Jean M.')
     },
     {
       id: 3,
@@ -78,7 +79,7 @@ const PaymentAdvanced = () => {
       status: 'pending',
       timestamp: '2024-08-17 13:45:28',
       reference: 'TXN-003-2024',
-      customer: 'Sophie L.'
+      customer: tr('Sophie L.')
     },
     {
       id: 4,
@@ -88,7 +89,7 @@ const PaymentAdvanced = () => {
       status: 'failed',
       timestamp: '2024-08-17 13:20:11',
       reference: 'TXN-004-2024',
-      customer: 'Pierre B.'
+      customer: tr('Pierre B.')
     }
   ]);
 
@@ -152,14 +153,14 @@ const PaymentAdvanced = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Paiements" subtitle="Les moyens de paiement et leurs transactions" />
+      <PageHeader title={tr('Paiements')} subtitle={tr('Les moyens de paiement et leurs transactions')} />
 
       <StatStrip
         items={[
-          { label: 'Aujourd\'hui', value: formatCurrency(stats.dailyTotal) },
-          { label: 'Transactions', value: stats.totalTransactions },
-          { label: 'Paiements acceptés', value: `${stats.successRate}%` },
-          { label: 'En attente', value: stats.pendingTransactions },
+          { label: tr('Aujourd\'hui'), value: formatCurrency(stats.dailyTotal) },
+          { label: tr('Transactions'), value: stats.totalTransactions },
+          { label: tr('Paiements acceptés'), value: `${stats.successRate}%` },
+          { label: tr('En attente'), value: stats.pendingTransactions },
         ]}
       />
 
@@ -167,8 +168,8 @@ const PaymentAdvanced = () => {
         value={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'overview', label: 'Méthodes de Paiement', icon: CreditCard },
-          { id: 'transactions', label: 'Transactions', icon: Clock },
+          { id: 'overview', label: tr('Méthodes de Paiement'), icon: CreditCard },
+          { id: 'transactions', label: tr('Transactions'), icon: Clock },
         ]}
       />
 
@@ -191,19 +192,19 @@ const PaymentAdvanced = () => {
                       </div>
                     </div>
                     <span className={`px-2 py-1 rounded-full text-xs ${statusColors[method.status]}`}>
-                      {method.status === 'connected' ? 'Connecté' : 'Déconnecté'}
+                      {method.status === 'connected' ? tr('Connecté') : tr('Déconnecté')}
                     </span>
                   </div>
 
                   <div className="space-y-2 mb-4">
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Total journalier:</span>
+                      <span className="text-muted-foreground">{tr('Total journalier:')}</span>
                       <span className="font-medium text-foreground">{formatCurrency(method.dailyTotal)}</span>
                     </div>
                     {method.lastTransaction && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Dernière transaction:</span>
-                        <span className="text-foreground">{new Date(method.lastTransaction).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className="text-muted-foreground">{tr('Dernière transaction:')}</span>
+                        <span className="text-foreground">{new Date(method.lastTransaction).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                       </div>
                     )}
                   </div>
@@ -217,14 +218,14 @@ const PaymentAdvanced = () => {
                           : 'bg-success text-success-foreground hover:bg-success/90'
                       }`}
                     >
-                      {method.enabled ? 'Désactiver' : 'Activer'}
+                      {method.enabled ? tr('Désactiver') : tr('Activer')}
                     </button>
                     {method.status === 'disconnected' && (
                       <button
                         onClick={() => handleRefreshConnection(method.id)}
                         className="px-3 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90"
                       >
-                        Reconnecter
+                        {tr('Reconnecter')}
                       </button>
                     )}
                   </div>
@@ -235,23 +236,23 @@ const PaymentAdvanced = () => {
 
           {/* Add New Payment Method */}
           <div className="bg-card border border-border rounded-xl p-5">
-            <h3 className="text-lg font-semibold mb-4">Ajouter une Méthode de Paiement</h3>
+            <h3 className="text-lg font-semibold mb-4">{tr('Ajouter une Méthode de Paiement')}</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <button className="p-4 border border-dashed border-border rounded-lg hover:border-primary hover:bg-primary/5 transition-colors">
                 <CreditCard className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Terminal CB</p>
+                <p className="text-sm text-muted-foreground">{tr('Terminal CB')}</p>
               </button>
               <button className="p-4 border border-dashed border-border rounded-lg hover:border-primary hover:bg-primary/5 transition-colors">
                 <Wifi className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Sans Contact</p>
+                <p className="text-sm text-muted-foreground">{tr('Sans Contact')}</p>
               </button>
               <button className="p-4 border border-dashed border-border rounded-lg hover:border-primary hover:bg-primary/5 transition-colors">
                 <Smartphone className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Paiement Mobile</p>
+                <p className="text-sm text-muted-foreground">{tr('Paiement Mobile')}</p>
               </button>
               <button className="p-4 border border-dashed border-border rounded-lg hover:border-primary hover:bg-primary/5 transition-colors">
                 <Plus className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Autre</p>
+                <p className="text-sm text-muted-foreground">{tr('Autre')}</p>
               </button>
             </div>
           </div>
@@ -266,23 +267,23 @@ const PaymentAdvanced = () => {
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Référence
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Référence')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Client
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Client')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Montant
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Montant')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Méthode
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Méthode')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Statut
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Statut')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Heure
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Heure')}
                     </th>
                   </tr>
                 </thead>
@@ -309,16 +310,16 @@ const PaymentAdvanced = () => {
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-2">
                             <span className={`px-2 py-1 rounded-full text-xs ${transactionStatusColors[transaction.status]}`}>
-                              {transaction.status === 'completed' && <CheckCircle className="w-3 h-3 inline mr-1" />}
-                              {transaction.status === 'pending' && <Clock className="w-3 h-3 inline mr-1" />}
-                              {transaction.status === 'failed' && <XCircle className="w-3 h-3 inline mr-1" />}
-                              {transaction.status === 'completed' ? 'Terminé' : 
-                               transaction.status === 'pending' ? 'En attente' : 'Échoué'}
+                              {transaction.status === 'completed' && <CheckCircle className="w-3 h-3 inline me-1" />}
+                              {transaction.status === 'pending' && <Clock className="w-3 h-3 inline me-1" />}
+                              {transaction.status === 'failed' && <XCircle className="w-3 h-3 inline me-1" />}
+                              {transaction.status === 'completed' ? tr('Terminé') : 
+                               transaction.status === 'pending' ? tr('En attente') : tr('Échoué')}
                             </span>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-sm text-muted-foreground">
-                          {new Date(transaction.timestamp).toLocaleString('fr-FR')}
+                          {new Date(transaction.timestamp).toLocaleString(getLocale())}
                         </td>
                       </tr>
                     );

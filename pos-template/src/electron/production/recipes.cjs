@@ -13,6 +13,7 @@
  * are never exact. A production says what is missing and goes on if the owner insists.
  * The cost price of what has a recipe is worked out from the ingredients', and follows them.
  */
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { StockRefusal } = require('../stock/stockRefusal.cjs');
 const { fitsUnit, measureOf, quantityText, roundQuantity } = require('../stock/units.cjs');
@@ -168,24 +169,24 @@ async function listProduction(db) {
 
 /** A recipe, whole: { productId, made, mode, items: [{ productId, quantity }] }. */
 async function saveRecipe(db, sent) {
-  const mode = MODES.includes(sent?.mode) ? sent.mode : refuse('invalid-mode', 'Dites quand ce produit est préparé');
+  const mode = MODES.includes(sent?.mode) ? sent.mode : refuse('invalid-mode', tr('Dites quand ce produit est préparé'));
   const items = (Array.isArray(sent.items) ? sent.items : []).map((item) => ({ id: idOf(item?.productId), quantity: Number(item?.quantity) }));
-  if (items.length === 0) refuse('empty', 'Ajoutez au moins un ingrédient');
-  if (items.length > MAX_ITEMS) refuse('too-many', `${MAX_ITEMS} ingrédients au plus`);
-  if (new Set(items.map((item) => item.id)).size !== items.length) refuse('duplicate', 'Un ingrédient est présent deux fois');
+  if (items.length === 0) refuse('empty', tr('Ajoutez au moins un ingrédient'));
+  if (items.length > MAX_ITEMS) refuse('too-many', tr('{MAX_ITEMS} ingrédients au plus', { MAX_ITEMS }));
+  if (new Set(items.map((item) => item.id)).size !== items.length) refuse('duplicate', tr('Un ingrédient est présent deux fois'));
   return db.runTransaction(async (tx) => {
-    const product = await tx.get(`SELECT id, name, unit FROM products WHERE id = ? AND ${SHELF_SQL('products')}`, [idOf(sent.productId)]) ?? refuse('unknown-product', 'Choisissez un produit');
+    const product = await tx.get(`SELECT id, name, unit FROM products WHERE id = ? AND ${SHELF_SQL('products')}`, [idOf(sent.productId)]) ?? refuse('unknown-product', tr('Choisissez un produit'));
     const made = Number(sent.made);
-    if (!(made > 0) || made > 100000 || !fitsUnit(made, product.unit)) refuse('invalid-quantity', 'Indiquez combien cette recette donne');
+    if (!(made > 0) || made > 100000 || !fitsUnit(made, product.unit)) refuse('invalid-quantity', tr('Indiquez combien cette recette donne'));
     for (const item of items) {
-      const ingredient = await tx.get('SELECT name FROM products WHERE id = ?', [item.id]) ?? refuse('unknown-product', 'Ingrédient introuvable');
+      const ingredient = await tx.get('SELECT name FROM products WHERE id = ?', [item.id]) ?? refuse('unknown-product', tr('Ingrédient introuvable'));
       // An egg in twelve biscuits is a part of an egg: three decimals, whatever the unit.
-      if (!(item.quantity > 0) || item.quantity > 100000 || !fitsUnit(item.quantity, 'kg')) refuse('invalid-quantity', `Indiquez la quantité de « ${ingredient.name} »`);
+      if (!(item.quantity > 0) || item.quantity > 100000 || !fitsUnit(item.quantity, 'kg')) refuse('invalid-quantity', tr('Indiquez la quantité de « {name} »', { name: ingredient.name }));
     }
     const recipes = await readRecipes(tx.all);
     recipes.set(product.id, { made, mode, items });
     const leadsBack = (id, seen) => id === product.id || (!seen.has(id) && (recipes.get(id)?.items ?? []).some((item) => leadsBack(item.id, new Set([...seen, id]))));
-    if (items.some((item) => leadsBack(item.id, new Set()))) refuse('loop', `« ${product.name} » ne peut pas être son propre ingrédient`);
+    if (items.some((item) => leadsBack(item.id, new Set()))) refuse('loop', tr('« {name} » ne peut pas être son propre ingrédient', { name: product.name }));
     const before = await tx.get('SELECT mode FROM recipes WHERE product_id = ?', [product.id]);
     await tx.run('INSERT INTO recipes (product_id, made, mode) VALUES (?, ?, ?) ON CONFLICT(product_id) DO UPDATE SET made = excluded.made, mode = excluded.mode, updated_at = CURRENT_TIMESTAMP', [product.id, made, mode]);
     await tx.run('DELETE FROM recipe_items WHERE product_id = ?', [product.id]);
@@ -204,21 +205,21 @@ const removeRecipe = (db, sentId) => db.runTransaction(async ({ run }) => {
 
 /** What is used and never sold as it is: flour, a dough. { id?, name, unit, costCents, threshold, stock (new only) } */
 async function saveIngredient(db, author, sent) {
-  const name = text(sent?.name, 120) || refuse('no-name', "Donnez un nom à l'ingrédient");
+  const name = text(sent?.name, 120) || refuse('no-name', tr('Donnez un nom à l\'ingrédient'));
   const unit = text(sent.unit, 20) || 'pièce';
   const costCents = Number(sent.costCents ?? 0);
-  if (!Number.isInteger(costCents) || costCents < 0 || costCents > 100000000) refuse('invalid-amount', "Prix d'achat invalide");
+  if (!Number.isInteger(costCents) || costCents < 0 || costCents > 100000000) refuse('invalid-amount', tr('Prix d\'achat invalide'));
   const threshold = Number(sent.threshold ?? 0);
   const stock = Number(sent.stock ?? 0);
-  for (const quantity of [threshold, stock]) if (!(quantity >= 0) || quantity > 100000 || !fitsUnit(quantity, unit)) refuse('invalid-quantity', 'Quantité invalide');
+  for (const quantity of [threshold, stock]) if (!(quantity >= 0) || quantity > 100000 || !fitsUnit(quantity, unit)) refuse('invalid-quantity', tr('Quantité invalide'));
   return db.runTransaction(async (tx) => {
     const twin = await tx.get('SELECT id FROM products WHERE name = ? COLLATE NOCASE AND id <> ?', [name, idOf(sent.id) ?? 0]);
-    if (twin) refuse('duplicate', `« ${name} » existe déjà`);
+    if (twin) refuse('duplicate', tr('« {name} » existe déjà', { name }));
     let id = idOf(sent.id);
     if (id) {
-      const row = await tx.get('SELECT unit FROM products WHERE id = ? AND is_ingredient = 1', [id]) ?? refuse('unknown-product', 'Ingrédient introuvable');
+      const row = await tx.get('SELECT unit FROM products WHERE id = ? AND is_ingredient = 1', [id]) ?? refuse('unknown-product', tr('Ingrédient introuvable'));
       const used = row.unit !== unit && await tx.get('SELECT 1 AS n FROM recipe_items WHERE ingredient_id = ?', [id]);
-      if (used) refuse('unit-used', "L'unité ne change plus : des recettes l'utilisent");
+      if (used) refuse('unit-used', tr('L\'unité ne change plus : des recettes l\'utilisent'));
       await tx.run('UPDATE products SET name = ?, unit = ?, cost_price = ?, min_stock = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [name, unit, costCents / 100, threshold, id]);
     } else {
       id = (await tx.run('INSERT INTO products (name, price, cost_price, family, category, stock, min_stock, unit, manage_stock, is_ingredient) VALUES (?, 0, ?, ?, ?, 0, ?, ?, 1, 1)', [name, costCents / 100, FAMILY, FAMILY, threshold, unit])).lastID;
@@ -233,18 +234,18 @@ async function saveIngredient(db, author, sent) {
 async function produce(db, author, sent, { batches = false } = {}) {
   const batch = batches ? readBatch(sent) : null;
   return db.runTransaction(async (tx) => {
-    const product = await tx.get('SELECT id, name, unit FROM products WHERE id = ?', [idOf(sent?.productId)]) ?? refuse('unknown-product', 'Choisissez un produit');
+    const product = await tx.get('SELECT id, name, unit FROM products WHERE id = ?', [idOf(sent?.productId)]) ?? refuse('unknown-product', tr('Choisissez un produit'));
     const recipes = await readRecipes(tx.all);
-    if (recipes.get(product.id)?.mode !== 'batch') refuse('no-recipe', `« ${product.name} » n'a pas de recette préparée à l'avance`);
+    if (recipes.get(product.id)?.mode !== 'batch') refuse('no-recipe', tr('« {name} » n\'a pas de recette préparée à l\'avance', { name: product.name }));
     const quantity = Number(sent.quantity);
-    if (!(quantity > 0) || quantity > 100000 || !fitsUnit(quantity, product.unit)) refuse('invalid-quantity', 'Quantité invalide');
+    if (!(quantity > 0) || quantity > 100000 || !fitsUnit(quantity, product.unit)) refuse('invalid-quantity', tr('Quantité invalide'));
     const needs = [...needsOf(recipes, product.id, quantity)];
     const short = [];
     for (const [id, need] of needs) {
       const row = await tx.get('SELECT name, unit, stock, manage_stock FROM products WHERE id = ?', [id]);
       if (isManaged(row.manage_stock) && (Number(row.stock) || 0) < roundQuantity(need)) short.push(`${row.name} : il faut ${quantityText(roundQuantity(need), row.unit)}, il reste ${quantityText(Math.max(0, Number(row.stock) || 0), row.unit)}`);
     }
-    if (short.length > 0 && sent.force !== true) refuse('short', 'Il manque des ingrédients', { short });
+    if (short.length > 0 && sent.force !== true) refuse('short', tr('Il manque des ingrédients'), { short });
     const costCents = Math.round(unitCost(recipes, await costsOf(tx.all), product.id) * quantity);
     const { lastID: id } = await tx.run('INSERT INTO productions (product_id, product_name, quantity, cost, user_name) VALUES (?, ?, ?, ?, ?)', [product.id, product.name, quantity, costCents / 100, author.name]);
     const reference = `PROD-${id}`;
@@ -265,10 +266,10 @@ async function produce(db, author, sent, { batches = false } = {}) {
 /** A production entered by mistake: the units leave, the ingredients come back. */
 async function cancelProduction(db, author, sentId) {
   return db.runTransaction(async (tx) => {
-    const made = await tx.get('SELECT * FROM productions WHERE id = ?', [idOf(sentId)]) ?? refuse('not-found', 'Production introuvable');
-    if (made.status === 'cancelled') refuse('cancelled', 'Cette production est déjà annulée');
-    const product = await tx.get('SELECT stock, unit FROM products WHERE id = ?', [made.product_id]) ?? refuse('unknown-product', "Ce produit n'existe plus");
-    if ((product.stock || 0) < made.quantity) refuse('already-sold', `Une partie est déjà partie : il en reste ${quantityText(Math.max(0, product.stock || 0), product.unit)} sur ${quantityText(made.quantity, product.unit)}`);
+    const made = await tx.get('SELECT * FROM productions WHERE id = ?', [idOf(sentId)]) ?? refuse('not-found', tr('Production introuvable'));
+    if (made.status === 'cancelled') refuse('cancelled', tr('Cette production est déjà annulée'));
+    const product = await tx.get('SELECT stock, unit FROM products WHERE id = ?', [made.product_id]) ?? refuse('unknown-product', tr('Ce produit n\'existe plus'));
+    if ((product.stock || 0) < made.quantity) refuse('already-sold', tr('Une partie est déjà partie : il en reste {v} sur {quantity}', { v: quantityText(Math.max(0, product.stock || 0), product.unit), quantity: quantityText(made.quantity, product.unit) }));
     const move = { reason: `Production annulée : ${made.product_name}`, reference: `PROD-${made.id}`, type: 'correction', userName: author.name };
     if (made.batch_id) await takeBack(tx, made.batch_id, made.quantity);
     await moveStock(tx, { ...move, productId: made.product_id, delta: -made.quantity });
@@ -281,11 +282,11 @@ async function cancelProduction(db, author, sentId) {
 /** Thrown away: unsold bread, a spoiled ingredient. */
 async function recordLoss(db, author, sent) {
   return db.runTransaction(async (tx) => {
-    const product = await tx.get('SELECT id, name, stock, unit, manage_stock FROM products WHERE id = ?', [idOf(sent?.productId)]) ?? refuse('unknown-product', 'Choisissez un produit');
-    if (!isManaged(product.manage_stock)) refuse('not-managed', `Le stock de « ${product.name} » n'est pas suivi`);
+    const product = await tx.get('SELECT id, name, stock, unit, manage_stock FROM products WHERE id = ?', [idOf(sent?.productId)]) ?? refuse('unknown-product', tr('Choisissez un produit'));
+    if (!isManaged(product.manage_stock)) refuse('not-managed', tr('Le stock de « {name} » n\'est pas suivi', { name: product.name }));
     const quantity = Number(sent.quantity);
-    if (!(quantity > 0) || !fitsUnit(quantity, product.unit)) refuse('invalid-quantity', 'Quantité invalide');
-    if (quantity > (product.stock || 0)) refuse('too-many', `Il n'y a que ${quantityText(Math.max(0, product.stock || 0), product.unit)} de « ${product.name} » en stock`);
+    if (!(quantity > 0) || !fitsUnit(quantity, product.unit)) refuse('invalid-quantity', tr('Quantité invalide'));
+    if (quantity > (product.stock || 0)) refuse('too-many', tr('Il n\'y a que {v} de « {name} » en stock', { v: quantityText(Math.max(0, product.stock || 0), product.unit), name: product.name }));
     await moveStock(tx, { productId: product.id, delta: -quantity, type: 'waste', reason: text(sent.reason, 100) || 'Perte', reference: 'PRODUCTION', userName: author.name });
     return {};
   });

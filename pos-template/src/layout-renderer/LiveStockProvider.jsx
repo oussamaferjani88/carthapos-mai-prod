@@ -18,6 +18,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 
 import { DashboardDataContext, POS_BUILDER_NAMESPACE, StockContext, i18n } from '../vendor/pos-ui';
+import { tr } from '@/lib/i18n';
 import { roundQuantity } from '../lib/units';
 
 const t = (key, options) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE, ...options });
@@ -32,8 +33,8 @@ const REFUSAL_KEYS = {
 
 function noticeForError(error) {
   const message = String(error?.message || error);
-  if (/Non authentifié/.test(message)) return t('widgets.sales.notices.notSignedIn');
-  if (/Accès refusé/.test(message)) return t('widgets.stock.notices.notAuthorised');
+  if (message.includes(tr('Non authentifié'))) return t('widgets.sales.notices.notSignedIn');
+  if (message.includes(tr('Accès refusé'))) return t('widgets.stock.notices.notAuthorised');
   return t('widgets.stock.notices.failed', { reason: message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') });
 }
 
@@ -103,7 +104,7 @@ export function useLiveStock({ api, canWrite = true, actions }) {
     rows: (products ?? []).map((product) => ({
       id: product.id,
       name: product.name,
-      category: product.category,
+      category: product.category === 'Ingrédients' ? tr('Ingrédients') : product.category, // the till's own family (production/recipes.cjs)
       stock: product.stock,
       threshold: product.threshold,
       ...(product.unit ? { unit: product.unit } : {}),

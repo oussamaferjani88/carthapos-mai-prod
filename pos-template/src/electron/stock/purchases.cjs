@@ -11,6 +11,7 @@
  * so the drawer still balances when it is closed.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { fitsUnit, measureOf, quantityText } = require('./units.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { moveStock } = require('./stockLevel.cjs');
@@ -40,7 +41,7 @@ async function dayOf(tx, value) {
   const { today } = await tx.get("SELECT DATE('now', 'localtime') AS today");
   const day = text(value, 10);
   if (!day) return today;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > today) refuse('invalid-date', 'Date de réception invalide');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || day > today) refuse('invalid-date', tr('Date de réception invalide'));
   return day;
 }
 
@@ -81,13 +82,13 @@ async function supplierAccounts(db) {
 
 /** Money given to a supplier, inside the caller's transaction. */
 async function payInto(tx, author, { supplierId, purchaseId, amountCents, method }) {
-  if (!PAYMENT_METHODS.includes(method)) refuse('invalid-method', 'Choisissez un moyen de paiement');
+  if (!PAYMENT_METHODS.includes(method)) refuse('invalid-method', tr('Choisissez un moyen de paiement'));
   let shiftId = null;
   if (method === 'till') {
     const shift = await tx.get("SELECT id, opening_float, cash_sales, paid_out FROM shifts WHERE status = 'open' AND user_id = ? ORDER BY opened_at DESC LIMIT 1", [author.id]);
-    if (!shift) refuse('register-closed', "Votre caisse est fermée : ouvrez-la d'abord, ou choisissez un autre moyen de paiement");
+    if (!shift) refuse('register-closed', tr('Votre caisse est fermée : ouvrez-la d\'abord, ou choisissez un autre moyen de paiement'));
     const inDrawer = centsFromDb(shift.opening_float) + centsFromDb(shift.cash_sales) - centsFromDb(shift.paid_out);
-    if (inDrawer < amountCents) refuse('drawer-short', "Il n'y a pas assez d'argent dans la caisse");
+    if (inDrawer < amountCents) refuse('drawer-short', tr('Il n\'y a pas assez d\'argent dans la caisse'));
     shiftId = shift.id;
     await tx.run('UPDATE shifts SET paid_out = ROUND(COALESCE(paid_out, 0) + ?, 2) WHERE id = ?', [amountCents / 100, shiftId]);
   }
@@ -101,33 +102,33 @@ async function payInto(tx, author, { supplierId, purchaseId, amountCents, method
  */
 async function receiveDelivery(db, author, sent, { batches = false } = {}) {
   const lines = Array.isArray(sent?.lines) ? sent.lines : [];
-  if (lines.length === 0) refuse('empty', 'Ajoutez au moins un produit');
-  if (lines.length > MAX_LINES) refuse('too-many', `${MAX_LINES} produits au plus par réception`);
+  if (lines.length === 0) refuse('empty', tr('Ajoutez au moins un produit'));
+  if (lines.length > MAX_LINES) refuse('too-many', tr('{MAX_LINES} produits au plus par réception', { MAX_LINES }));
   const wanted = lines.map((line) => {
     const productId = idOf(line?.productId);
     const quantity = Number(line?.quantity);
-    if (!productId) refuse('unknown-product', 'Article introuvable');
-    if (!(quantity > 0) || quantity > MAX_QUANTITY) refuse('invalid-quantity', 'Quantité invalide');
-    if (!fitsUnit(quantity, 'kg')) refuse('invalid-quantity', 'Quantité invalide');
-    return { productId, quantity, costCents: cents(line?.costCents, "Prix d'achat"), batch: batches ? readBatch(line) : null };
+    if (!productId) refuse('unknown-product', tr('Article introuvable'));
+    if (!(quantity > 0) || quantity > MAX_QUANTITY) refuse('invalid-quantity', tr('Quantité invalide'));
+    if (!fitsUnit(quantity, 'kg')) refuse('invalid-quantity', tr('Quantité invalide'));
+    return { productId, quantity, costCents: cents(line?.costCents, tr('Prix d\'achat')), batch: batches ? readBatch(line) : null };
   });
   const keyOf = ({ productId, batch }) => JSON.stringify([productId, batch?.number.toLowerCase(), batch?.expiresOn]);
-  if (new Set(wanted.map(keyOf)).size !== wanted.length) refuse('duplicate', batches ? 'Un produit est présent deux fois avec le même lot' : 'Un produit est présent deux fois');
+  if (new Set(wanted.map(keyOf)).size !== wanted.length) refuse('duplicate', batches ? tr('Un produit est présent deux fois avec le même lot') : tr('Un produit est présent deux fois'));
   const totalCents = wanted.reduce((sum, line) => sum + Math.round(line.quantity * line.costCents), 0);
-  if (totalCents > MAX_CENTS) refuse('invalid-amount', 'Total invalide');
-  const paidCents = cents(sent?.paidCents ?? 0, 'Montant payé');
-  if (paidCents > totalCents) refuse('too-much', 'Le montant payé dépasse le total de la réception');
+  if (totalCents > MAX_CENTS) refuse('invalid-amount', tr('Total invalide'));
+  const paidCents = cents(sent?.paidCents ?? 0, tr('Montant payé'));
+  if (paidCents > totalCents) refuse('too-much', tr('Le montant payé dépasse le total de la réception'));
 
   return db.runTransaction(async (tx) => {
     const supplier = await tx.get('SELECT id, name FROM suppliers WHERE id = ?', [idOf(sent?.supplierId)]);
-    if (!supplier) refuse('unknown-supplier', 'Choisissez un fournisseur');
+    if (!supplier) refuse('unknown-supplier', tr('Choisissez un fournisseur'));
     const { lastID: id } = await tx.run(
       'INSERT INTO purchases (supplier_id, supplier_name, reference, purchase_date, total, notes, user_name) VALUES (?, ?, ?, ?, ?, ?, ?)',
       [supplier.id, supplier.name, text(sent?.reference, 60), await dayOf(tx, sent?.date), totalCents / 100, text(sent?.notes, 300), author.name]);
     for (const line of wanted) {
       const product = await tx.get('SELECT id, name, cost_price, manage_stock, unit FROM products WHERE id = ?', [line.productId]);
-      if (!product) refuse('unknown-product', 'Article introuvable');
-      if (!fitsUnit(line.quantity, product.unit)) refuse('invalid-quantity', `« ${product.name} » : quantité entière`);
+      if (!product) refuse('unknown-product', tr('Article introuvable'));
+      if (!fitsUnit(line.quantity, product.unit)) refuse('invalid-quantity', tr('« {name} » : quantité entière', { name: product.name }));
       const batchId = line.batch && isManaged(product.manage_stock) ? await addToBatch(tx, { productId: product.id, ...line.batch, quantity: line.quantity, userName: author.name }) : null;
       await tx.run('INSERT INTO purchase_items (purchase_id, product_id, product_name, quantity, unit_cost, previous_cost, batch_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [id, product.id, product.name, line.quantity, line.costCents / 100, product.cost_price, batchId]);
@@ -149,14 +150,14 @@ async function cancelDelivery(db, author, sentId) {
   const id = idOf(sentId);
   return db.runTransaction(async (tx) => {
     const delivery = await tx.get('SELECT * FROM purchases WHERE id = ?', [id]);
-    if (!delivery) refuse('not-found', 'Réception introuvable');
-    if (delivery.status === 'cancelled') refuse('cancelled', 'Cette réception est déjà annulée');
+    if (!delivery) refuse('not-found', tr('Réception introuvable'));
+    if (delivery.status === 'cancelled') refuse('cancelled', tr('Cette réception est déjà annulée'));
     for (const item of await tx.all('SELECT * FROM purchase_items WHERE purchase_id = ? ORDER BY id DESC', [id])) {
       const product = await tx.get('SELECT id, name, stock, cost_price, manage_stock, unit FROM products WHERE id = ?', [item.product_id]);
       if (!product) continue;
       if (isManaged(product.manage_stock)) {
         const left = product.stock || 0;
-        if (left < item.quantity) refuse('already-sold', `Des unités de « ${product.name} » sont déjà parties : il en reste ${quantityText(left, product.unit)} sur ${quantityText(item.quantity, product.unit)} reçues`);
+        if (left < item.quantity) refuse('already-sold', tr('Des unités de « {name} » sont déjà parties : il en reste {left} sur {quantity} reçues', { name: product.name, left: quantityText(left, product.unit), quantity: quantityText(item.quantity, product.unit) }));
         if (item.batch_id) await takeBack(tx, item.batch_id, item.quantity);
         await moveStock(tx, { productId: product.id, delta: -item.quantity, type: 'correction', reason: `Réception annulée (${delivery.supplier_name})`, reference: `ACHAT-${id}`, userName: author.name });
       }
@@ -174,12 +175,12 @@ async function cancelDelivery(db, author, sentId) {
 async function paySupplier(db, author, sent) {
   const supplierId = idOf(sent?.supplierId);
   const only = idOf(sent?.purchaseId);
-  const amount = cents(sent?.amountCents, 'Montant');
-  if (amount === 0) refuse('invalid-amount', 'Indiquez un montant');
+  const amount = cents(sent?.amountCents, tr('Montant'));
+  if (amount === 0) refuse('invalid-amount', tr('Indiquez un montant'));
   return db.runTransaction(async (tx) => {
     const due = (await withDue(tx.all, supplierId ?? -1)).filter((delivery) => delivery.dueCents > 0 && (!only || delivery.id === only));
     const owed = due.reduce((sum, delivery) => sum + delivery.dueCents, 0);
-    if (amount > owed) refuse('too-much', 'Le montant dépasse ce qui est dû');
+    if (amount > owed) refuse('too-much', tr('Le montant dépasse ce qui est dû'));
     let left = amount;
     for (const delivery of due) {
       const part = Math.min(left, delivery.dueCents);

@@ -19,6 +19,7 @@
  *   BiValidator        -> validates before export
  */
 
+const { tr } = require('../i18n/index.cjs');
 const path = require('path');
 const fs = require('fs');
 const zlib = require('zlib');
@@ -132,7 +133,7 @@ class IPCBiExportHandler {
     }
     if (validation.errors.length > 0) {
       this.logger.error('BI export validation errors:', validation.errors.join('; '));
-      throw new Error('Validation des donnees BI echouee:\n' + validation.errors.join('\n'));
+      throw new Error(tr('Validation des donnees BI echouee:\n') + validation.errors.join('\n'));
     }
 
     // 6. Generate CSV files

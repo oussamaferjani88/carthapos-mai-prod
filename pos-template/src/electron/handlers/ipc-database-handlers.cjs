@@ -3,6 +3,7 @@
  * Handles products, tables, categories, families, settings, and generic DB operations.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { runNamedQuery } = require('../security/namedQueries.cjs');
 const { vatRateIdForNewProduct } = require('../sales/defaultVat.cjs');
 const { followItem } = require('../stock/variants.cjs');
@@ -56,7 +57,7 @@ function registerDatabaseHandlers(getDatabase, ipcMainOverride, databaseManager)
 
    // Add product
    ipcMain.handle('add-product', async (event, product, perms) => {
-     if (!canWrite(perms, 'canCreate')) throw new Error("Accès refusé: vous n'avez pas la permission d'ajouter des produits");
+     if (!canWrite(perms, 'canCreate')) throw new Error(tr('Accès refusé: vous n\'avez pas la permission d\'ajouter des produits'));
      const startTime = Date.now();
      try {
        const db = getDatabase();
@@ -96,7 +97,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
 
    // Update product
    ipcMain.handle('update-product', async (event, id, product, perms) => {
-     if (!canWrite(perms, 'canUpdate')) throw new Error("Accès refusé: vous n'avez pas la permission de modifier des produits");
+     if (!canWrite(perms, 'canUpdate')) throw new Error(tr('Accès refusé: vous n\'avez pas la permission de modifier des produits'));
      const startTime = Date.now();
      try {
        const db = getDatabase();
@@ -137,7 +138,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
 
    // Delete product
    ipcMain.handle('delete-product', async (event, id, perms) => {
-     if (!canWrite(perms, 'canDelete')) throw new Error("Accès refusé: vous n'avez pas la permission de supprimer des produits");
+     if (!canWrite(perms, 'canDelete')) throw new Error(tr('Accès refusé: vous n\'avez pas la permission de supprimer des produits'));
      const startTime = Date.now();
      try {
        const db = getDatabase();
@@ -157,12 +158,12 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
 
        const deps = [];
        const dishes = await recipesUsing(all, ids);
-       if (dishes.length > 0) deps.push(`recette de ${dishes.map((dish) => dish.name).join(', ')}`);
-       if (checks.sale_items > 0) deps.push(`${checks.sale_items} vente(s)`);
-       if (checks.stock_movements > 0) deps.push(`${checks.stock_movements} mouvement(s) de stock`);
+       if (dishes.length > 0) deps.push(tr('recette de {names}', { names: dishes.map((dish) => dish.name).join(', ') }));
+       if (checks.sale_items > 0) deps.push(tr('{count} vente(s)', { count: checks.sale_items }));
+       if (checks.stock_movements > 0) deps.push(tr('{count} mouvement(s) de stock', { count: checks.stock_movements }));
 
        if (deps.length > 0) {
-         throw new Error(`Impossible de supprimer ce produit: ${deps.join(', ')} liée(s). Archiviez-le ou supprimez d'abord les enregistrements dépendants.`);
+         throw new Error(tr('Impossible de supprimer ce produit: {v} liée(s). Archiviez-le ou supprimez d\'abord les enregistrements dépendants.', { v: deps.join(', ') }));
        }
        
        return new Promise((resolve, reject) => {
@@ -316,12 +317,12 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
       });
 
       const deps = [];
-      if (checks.sales > 0) deps.push(`${checks.sales} vente(s)`);
-      if (checks.held_orders > 0) deps.push(`${checks.held_orders} commande(s) en attente`);
-      if (checks.reservations > 0) deps.push(`${checks.reservations} réservation(s)`);
+      if (checks.sales > 0) deps.push(tr('{count} vente(s)', { count: checks.sales }));
+      if (checks.held_orders > 0) deps.push(tr('{count} commande(s) en attente', { count: checks.held_orders }));
+      if (checks.reservations > 0) deps.push(tr('{count} réservation(s)', { count: checks.reservations }));
 
       if (deps.length > 0) {
-        throw new Error(`Impossible de supprimer cette table: ${deps.join(', ')} liée(s). Supprimez d'abord les enregistrements dépendants.`);
+        throw new Error(tr('Impossible de supprimer cette table: {v} liée(s). Supprimez d\'abord les enregistrements dépendants.', { v: deps.join(', ') }));
       }
 
       return new Promise((resolve, reject) => {
@@ -548,13 +549,13 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
   // Database execute — BLOCKED from renderer, all writes must use named IPC handlers
   ipcMain.handle('database:execute', async (event, sql, params = []) => {
     console.error('❌ [SECURITY] database:execute called from renderer — BLOCKED');
-    throw new Error('Accès refusé: les écritures directes ne sont pas autorisées. Utilisez les handlers dédiés.');
+    throw new Error(tr('Accès refusé: les écritures directes ne sont pas autorisées. Utilisez les handlers dédiés.'));
   });
 
   // Database transaction — BLOCKED from renderer
   ipcMain.handle('database:transaction', async (event, queries) => {
     console.error('❌ [SECURITY] database:transaction called from renderer — BLOCKED');
-    throw new Error('Accès refusé: les transactions directes ne sont pas autorisées.');
+    throw new Error(tr('Accès refusé: les transactions directes ne sont pas autorisées.'));
   });
 
   // ── Named handler: Move products from one family to another ──
@@ -817,7 +818,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
         });
 
         if (count > 0) {
-          throw new Error(`Impossible de supprimer ce taux de TVA: ${count} produit(s) l'utilise(nt). Modifiez d'abord les produits concernés.`);
+          throw new Error(tr('Impossible de supprimer ce taux de TVA: {count} produit(s) l\'utilise(nt). Modifiez d\'abord les produits concernés.', { count }));
         }
 
         return new Promise((resolve, reject) => {
@@ -906,7 +907,7 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
           });
         });
 
-        if (!dept) throw new Error('Département non trouvé');
+        if (!dept) throw new Error(tr('Département non trouvé'));
 
         // Referential integrity: check products and kitchen orders using this department
         const checks = await new Promise((resolve, reject) => {
@@ -923,11 +924,11 @@ const { name, price, cost_price, category, family, barcode, stock, min_stock, un
         });
 
         const deps = [];
-        if (checks.products > 0) deps.push(`${checks.products} produit(s)`);
-        if (checks.orders > 0) deps.push(`${checks.orders} commande(s) cuisine`);
+        if (checks.products > 0) deps.push(tr('{count} produit(s)', { count: checks.products }));
+        if (checks.orders > 0) deps.push(tr('{count} commande(s) cuisine', { count: checks.orders }));
 
         if (deps.length > 0) {
-          throw new Error(`Impossible de supprimer ce département: ${deps.join(', ')} lié(s). Réaffectez ou supprimez d'abord les enregistrements dépendants.`);
+          throw new Error(tr('Impossible de supprimer ce département: {v} lié(s). Réaffectez ou supprimez d\'abord les enregistrements dépendants.', { v: deps.join(', ') }));
         }
 
         return new Promise((resolve, reject) => {

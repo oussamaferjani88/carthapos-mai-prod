@@ -9,6 +9,7 @@
  * asks for it to become zero.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { centsFromDb } = require('../money.cjs');
 const { fitsUnit, measureOf, roundQuantity } = require('./units.cjs');
 const { moveStock } = require('./stockLevel.cjs');
@@ -21,16 +22,16 @@ const FAMILY = "COALESCE(NULLIF(family, ''), category, '')";
 const refuse = (code, message) => { throw new StockRefusal(code, message); };
 
 const openRow = (get) => get("SELECT * FROM stock_counts WHERE status = 'open' ORDER BY id DESC LIMIT 1", []);
-const needOpen = async (get) => (await openRow(get)) ?? refuse('no-count', "Aucun inventaire n'est en cours");
+const needOpen = async (get) => (await openRow(get)) ?? refuse('no-count', tr('Aucun inventaire n\'est en cours'));
 /** The products a count covers: those followed in stock, of one family when it names one. */
 const scopeOf = (family) => (family ? { sql: `${MANAGED} AND ${FAMILY} = ?`, params: [family] } : { sql: MANAGED, params: [] });
 
 async function startCount(db, author, sentFamily) {
   const family = typeof sentFamily === 'string' ? sentFamily.trim().slice(0, 120) : '';
   return db.runTransaction(async ({ run, get }) => {
-    if (await openRow(get)) refuse('count-open', 'Un inventaire est déjà en cours');
+    if (await openRow(get)) refuse('count-open', tr('Un inventaire est déjà en cours'));
     const { sql, params } = scopeOf(family);
-    if ((await get(`SELECT COUNT(*) AS n FROM products WHERE ${sql}`, params)).n === 0) refuse('empty', 'Aucun produit suivi en stock à compter');
+    if ((await get(`SELECT COUNT(*) AS n FROM products WHERE ${sql}`, params)).n === 0) refuse('empty', tr('Aucun produit suivi en stock à compter'));
     const { lastID } = await run('INSERT INTO stock_counts (family, user_name) VALUES (?, ?)', [family, author.name]);
     return { id: lastID };
   });
@@ -45,7 +46,7 @@ async function setCounted(db, { productId, quantity, add } = {}) {
     const count = await needOpen(get);
     const { sql, params } = scopeOf(count.family);
     const product = await get(`SELECT id, name, stock, cost_price, unit FROM products WHERE id = ? AND ${sql}`, [Number(productId), ...params]);
-    if (!product) refuse('not-in-count', count.family ? `Ce produit n'est pas dans la famille « ${count.family} »` : "Ce produit n'est pas suivi en stock");
+    if (!product) refuse('not-in-count', count.family ? tr('Ce produit n\'est pas dans la famille « {family} »', { family: count.family }) : tr('Ce produit n\'est pas suivi en stock'));
     const key = [count.id, product.id];
     if (quantity === null) {
       await run('DELETE FROM stock_count_items WHERE count_id = ? AND product_id = ?', key);
@@ -54,7 +55,7 @@ async function setCounted(db, { productId, quantity, add } = {}) {
     const line = await get('SELECT counted, expected FROM stock_count_items WHERE count_id = ? AND product_id = ?', key);
     const adding = add !== undefined;
     const counted = adding ? roundQuantity((line?.counted ?? 0) + Number(add)) : Number(quantity);
-    if (!fitsUnit(counted, product.unit) || counted < 0 || counted > MAX_QUANTITY) refuse('invalid-quantity', 'Quantité invalide');
+    if (!fitsUnit(counted, product.unit) || counted < 0 || counted > MAX_QUANTITY) refuse('invalid-quantity', tr('Quantité invalide'));
     const expected = adding && line ? line.expected : product.stock || 0;
     await run('INSERT OR REPLACE INTO stock_count_items (count_id, product_id, product_name, counted, expected, unit_cost) VALUES (?, ?, ?, ?, ?, ?)',
       [...key, product.name, counted, expected, product.cost_price || 0]);
@@ -99,7 +100,7 @@ async function closeCount(db, author, zeroMissing = false) {
          WHERE ${sql} AND id NOT IN (SELECT product_id FROM stock_count_items WHERE count_id = ?)`, [count.id, ...params, count.id]);
     }
     const items = await all('SELECT * FROM stock_count_items WHERE count_id = ?', [count.id]);
-    if (items.length === 0) refuse('empty', "Aucun produit n'a été compté");
+    if (items.length === 0) refuse('empty', tr('Aucun produit n\'a été compté'));
     let missing = 0;
     let surplus = 0;
     let valueCents = 0;

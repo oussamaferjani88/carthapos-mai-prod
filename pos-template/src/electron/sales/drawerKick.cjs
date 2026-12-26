@@ -11,6 +11,7 @@
  * print triggers; there is no pulse the POS can send to it without a raw-print module.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const net = require('net');
 
 /** ESC p 0 25 250: pin 2, 50 ms on, 500 ms off (the common default). */
@@ -31,7 +32,7 @@ function kickNetworkDrawer({ host, port = 9100, timeoutMs = TIMEOUT_MS, connect 
       else resolve();
     };
     const socket = connect({ host, port: portNumber });
-    const timer = setTimeout(() => done(new Error(`Imprimante ${host}:${portNumber} injoignable`)), timeoutMs);
+    const timer = setTimeout(() => done(new Error(tr('Imprimante {host}:{portNumber} injoignable', { host, portNumber }))), timeoutMs);
     socket.on('error', (error) => done(error));
     socket.on('connect', () => {
       socket.write(KICK, (error) => {
@@ -54,13 +55,13 @@ const DRAWER_PRINTER_SQL = `SELECT * FROM printer_configs
  */
 async function openDrawer(getPrinter, kick = kickNetworkDrawer) {
   const printer = await getPrinter(DRAWER_PRINTER_SQL);
-  if (!printer) return { success: true, method: 'none', message: 'Aucune imprimante de reçus configurée' };
+  if (!printer) return { success: true, method: 'none', message: tr('Aucune imprimante de reçus configurée') };
   const network = printer.connection_type === 'ethernet' || printer.connection_type === 'network_ip';
-  if (!network) return { success: true, method: 'driver', message: "Tiroir ouvert par le pilote de l'imprimante à l'impression" };
-  if (!printer.ip_address) return { success: false, method: 'network', message: 'Adresse IP de l\'imprimante non configurée' };
+  if (!network) return { success: true, method: 'driver', message: tr('Tiroir ouvert par le pilote de l\'imprimante à l\'impression') };
+  if (!printer.ip_address) return { success: false, method: 'network', message: tr('Adresse IP de l\'imprimante non configurée') };
   try {
     await kick({ host: printer.ip_address, port: printer.port });
-    return { success: true, method: 'network', message: 'Tiroir ouvert' };
+    return { success: true, method: 'network', message: tr('Tiroir ouvert') };
   } catch (error) {
     return { success: false, method: 'network', message: error.message };
   }

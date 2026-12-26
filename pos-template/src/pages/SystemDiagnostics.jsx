@@ -76,7 +76,7 @@ export default function SystemDiagnostics() {
           </p>
         </div>
         <Button onClick={runDiagnostics} variant="outline">
-          <RefreshCw className="mr-2 h-4 w-4" />
+          <RefreshCw className="me-2 h-4 w-4" />
           Actualiser
         </Button>
       </div>
@@ -85,7 +85,7 @@ export default function SystemDiagnostics() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Activity className="mr-2 h-5 w-5" />
+            <Activity className="me-2 h-5 w-5" />
             Performance du Système
           </CardTitle>
         </CardHeader>
@@ -94,7 +94,7 @@ export default function SystemDiagnostics() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium flex items-center">
-                  <Cpu className="mr-2 h-4 w-4" />
+                  <Cpu className="me-2 h-4 w-4" />
                   Processeur
                 </span>
                 <Badge variant="outline" className={getStatusColor(diagnostics.cpu.status)}>
@@ -112,7 +112,7 @@ export default function SystemDiagnostics() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium flex items-center">
-                  <Server className="mr-2 h-4 w-4" />
+                  <Server className="me-2 h-4 w-4" />
                   Mémoire
                 </span>
                 <Badge variant="outline" className={getStatusColor(diagnostics.memory.status)}>
@@ -133,7 +133,7 @@ export default function SystemDiagnostics() {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium flex items-center">
-                  <HardDrive className="mr-2 h-4 w-4" />
+                  <HardDrive className="me-2 h-4 w-4" />
                   Stockage
                 </span>
                 <Badge variant="outline" className={getStatusColor(diagnostics.disk.status)}>
@@ -158,7 +158,7 @@ export default function SystemDiagnostics() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Wifi className="mr-2 h-5 w-5" />
+            <Wifi className="me-2 h-5 w-5" />
             Connectivité Réseau
           </CardTitle>
         </CardHeader>
@@ -183,7 +183,7 @@ export default function SystemDiagnostics() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Usb className="mr-2 h-5 w-5" />
+            <Usb className="me-2 h-5 w-5" />
             Matériel Connecté
           </CardTitle>
         </CardHeader>
@@ -232,7 +232,7 @@ export default function SystemDiagnostics() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Monitor className="mr-2 h-5 w-5" />
+            <Monitor className="me-2 h-5 w-5" />
             Informations Système
           </CardTitle>
         </CardHeader>

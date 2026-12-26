@@ -524,3 +524,27 @@ body {
   }
 }
 
+
+/* Arabic: the screen reads from right to left. The classes are logical (ms, pe, text-start…);
+   what is left is what has no logical form. */
+[dir='rtl'] :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-arrow-left, .lucide-arrow-right, .lucide-log-out, .lucide-undo-2, .lucide-delete) {
+  transform: scaleX(-1);
+}
+[dir='rtl'] [dir='ltr'] :is(.lucide-chevron-left, .lucide-chevron-right, .lucide-arrow-left, .lucide-arrow-right, .lucide-log-out, .lucide-undo-2, .lucide-delete) {
+  transform: none;
+}
+/* Arabic letters join: any spacing between them breaks the words. */
+[dir='rtl'] * {
+  letter-spacing: 0 !important;
+}
+/* Figures, addresses and charts keep their own direction. */
+[dir='rtl'] input:is([type='tel'], [type='email'], [type='url'], [type='number'], [type='password']) {
+  direction: ltr;
+  text-align: right;
+}
+[dir='rtl'] :is(input[type='password'].text-center, input[type='number'].text-center) {
+  text-align: center;
+}
+[dir='rtl'] .recharts-wrapper {
+  direction: ltr;
+}

@@ -37,6 +37,7 @@ import {
   Box, Truck, Percent, Tag, Eye, X, ShoppingCart, DollarSign, TrendingUp, ChefHat, Shirt
 } from 'lucide-react';
 import { perUnit, quantityText } from '../lib/units';
+import { figures, tr } from '@/lib/i18n';
 
 const FamilyIcon = ({ iconName, className = 'w-4 h-4' }) => {
   const IconComponent = getIconComponent(iconName);
@@ -45,23 +46,23 @@ const FamilyIcon = ({ iconName, className = 'w-4 h-4' }) => {
 };
 
 const SORT_OPTIONS = [
-  { value: 'name-asc', label: 'Nom A→Z' },
-  { value: 'name-desc', label: 'Nom Z→A' },
-  { value: 'price-asc', label: 'Prix ↑' },
-  { value: 'price-desc', label: 'Prix ↓' },
-  { value: 'stock-asc', label: 'Stock ↑' },
-  { value: 'stock-desc', label: 'Stock ↓' },
-  { value: 'newest', label: 'Récents' },
-  { value: 'margin', label: 'Marge ↓' }
+  { value: 'name-asc', label: tr('Nom A→Z') },
+  { value: 'name-desc', label: tr('Nom Z→A') },
+  { value: 'price-asc', label: tr('Prix ↑') },
+  { value: 'price-desc', label: tr('Prix ↓') },
+  { value: 'stock-asc', label: tr('Stock ↑') },
+  { value: 'stock-desc', label: tr('Stock ↓') },
+  { value: 'newest', label: tr('Récents') },
+  { value: 'margin', label: tr('Marge ↓') }
 ];
 
 const DEMO_PRODUCTS = [
-  { id: 1, name: 'Café Expresso', family: 'Boissons', price: 2.50, cost_price: 0.80, barcode: '1234567890123', image: null, stock: 120, min_stock: 20, unit: 'unit', supplier: 'Torréfaction locale', description: 'Café italien corsé', price_type: 'ttc' },
-  { id: 2, name: 'Croissant Nature', family: 'Viennoiseries', price: 1.80, cost_price: 0.60, barcode: '1234567891234', image: null, stock: 45, min_stock: 10, unit: 'unit', supplier: 'Boulangerie Martin', description: 'Croissant au beurre', price_type: 'ttc' },
-  { id: 3, name: 'Sandwich Jambon', family: 'Sandwichs', price: 4.50, cost_price: 2.10, barcode: '1234567892345', image: null, stock: 8, min_stock: 5, unit: 'unit', supplier: '', description: 'Pain frais, jambon', price_type: 'ttc' },
-  { id: 4, name: 'Eau Minérale 50cl', family: 'Boissons', price: 1.20, cost_price: 0.30, barcode: '1234567893456', image: null, stock: 200, min_stock: 30, unit: 'bouteille', supplier: 'Source Verte', description: 'Eau minérale naturelle', price_type: 'ttc' },
-  { id: 5, name: 'Salade César', family: 'Salades', price: 7.90, cost_price: 3.50, barcode: '', image: null, stock: 0, min_stock: 5, unit: 'unit', supplier: '', description: 'Salade verte, croûtons, parmesan', price_type: 'ttc' },
-  { id: 6, name: 'Muffin Chocolat', family: 'Pâtisseries', price: 2.80, cost_price: 0.90, barcode: '1234567895678', image: null, stock: 3, min_stock: 10, unit: 'unit', supplier: '', description: 'Muffin moelleux aux pépites', price_type: 'ttc' }
+  { id: 1, name: 'Café Expresso', family: tr('Boissons'), price: 2.50, cost_price: 0.80, barcode: '1234567890123', image: null, stock: 120, min_stock: 20, unit: 'unit', supplier: tr('Torréfaction locale'), description: tr('Café italien corsé'), price_type: 'ttc' },
+  { id: 2, name: 'Croissant Nature', family: tr('Viennoiseries'), price: 1.80, cost_price: 0.60, barcode: '1234567891234', image: null, stock: 45, min_stock: 10, unit: 'unit', supplier: tr('Boulangerie Martin'), description: tr('Croissant au beurre'), price_type: 'ttc' },
+  { id: 3, name: 'Sandwich Jambon', family: tr('Sandwichs'), price: 4.50, cost_price: 2.10, barcode: '1234567892345', image: null, stock: 8, min_stock: 5, unit: 'unit', supplier: '', description: tr('Pain frais, jambon'), price_type: 'ttc' },
+  { id: 4, name: 'Eau Minérale 50cl', family: tr('Boissons'), price: 1.20, cost_price: 0.30, barcode: '1234567893456', image: null, stock: 200, min_stock: 30, unit: 'bouteille', supplier: tr('Source Verte'), description: tr('Eau minérale naturelle'), price_type: 'ttc' },
+  { id: 5, name: 'Salade César', family: tr('Salades'), price: 7.90, cost_price: 3.50, barcode: '', image: null, stock: 0, min_stock: 5, unit: 'unit', supplier: '', description: tr('Salade verte, croûtons, parmesan'), price_type: 'ttc' },
+  { id: 6, name: 'Muffin Chocolat', family: tr('Pâtisseries'), price: 2.80, cost_price: 0.90, barcode: '1234567895678', image: null, stock: 3, min_stock: 10, unit: 'unit', supplier: '', description: tr('Muffin moelleux aux pépites'), price_type: 'ttc' }
 ];
 
 const NO_MODULES = [];
@@ -80,9 +81,9 @@ export default function Products({ enabledModules = NO_MODULES }) {
 
   const formatPrice = useCallback((price) => {
     const val = parseFloat(price) || 0;
-    return config.currencyPosition === 'before'
+    return figures(config.currencyPosition === 'before'
       ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`);
   }, [config]);
 
   const isBarcodeEnabled = electronConfig?.modules
@@ -106,7 +107,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const permGuard = useCallback((action) => {
     const p = permsRef.current;
     const ok = action === 'create' ? p.canCreate : action === 'delete' ? p.canDelete : p.canUpdate;
-    if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur les produits.");
+    if (!ok) alert(tr('Action non autorisée : vous avez un accès en lecture seule sur les produits.'));
     return ok;
   }, []);
 
@@ -219,12 +220,12 @@ export default function Products({ enabledModules = NO_MODULES }) {
     const trimmed = newFamily.trim();
     if (familyErrorTimerRef.current) clearTimeout(familyErrorTimerRef.current);
     if (!trimmed) {
-      setFamilyError('Veuillez entrer un nom');
+      setFamilyError(tr('Veuillez entrer un nom'));
       familyErrorTimerRef.current = setTimeout(() => setFamilyError(''), 3000);
       return;
     }
     if (families.some(f => f.name === trimmed)) {
-      setFamilyError('Cette famille existe déjà');
+      setFamilyError(tr('Cette famille existe déjà'));
       familyErrorTimerRef.current = setTimeout(() => setFamilyError(''), 3000);
       return;
     }
@@ -238,7 +239,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
       setNewFamilyIcon('');
       familyInputRef.current?.focus();
     } catch (error) {
-      setFamilyError('Erreur lors de l\'ajout');
+      setFamilyError(tr('Erreur lors de l\'ajout'));
       familyErrorTimerRef.current = setTimeout(() => setFamilyError(''), 3000);
     }
   }, [newFamily, newFamilyIcon, families]);
@@ -274,7 +275,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
       }
       setFamilies(prev => prev.filter(f => f.name !== familyToDeleteInfo.name));
     } catch (error) {
-      setFamilyError('Erreur lors de la suppression');
+      setFamilyError(tr('Erreur lors de la suppression'));
     }
     setConfirmDeleteFamily(false);
     setFamilyToDeleteInfo(null);
@@ -286,7 +287,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
     if (!trimmed) { setEditingFamilyName(null); return; }
     if (trimmed === oldName) { setEditingFamilyName(null); return; }
     if (families.some(f => f.name === trimmed)) {
-      setFamilyError('Cette famille existe déjà');
+      setFamilyError(tr('Cette famille existe déjà'));
       familyErrorTimerRef.current = setTimeout(() => setFamilyError(''), 3000);
       return;
     }
@@ -303,7 +304,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
       setFamilies(prev => prev.map(f => f.name === oldName ? { ...f, name: trimmed } : f));
       if (selectedFamily === oldName) setSelectedFamily(trimmed);
     } catch {
-      setFamilyError('Erreur lors du renommage');
+      setFamilyError(tr('Erreur lors du renommage'));
     }
     setEditingFamilyName(null);
     setEditingFamilyNewName('');
@@ -365,7 +366,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
     const newProducts = [];
     for (const p of toDuplicate) {
       const { variants, ...rest } = p;
-      const dup = { ...rest, stock: 0, id: undefined, name: `${p.name} (copie)`, barcode: '' };
+      const dup = { ...rest, stock: 0, id: undefined, name: tr('{name} (copie)', { name: p.name }), barcode: '' };
       newProducts.push(dup);
     }
     setProducts(prev => [...prev, ...newProducts.map((p, i) => ({ ...p, id: `temp_dup_${Date.now()}_${i}` }))]);
@@ -502,7 +503,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
 
   const handleDelete = useCallback(async (product) => {
     if (!permGuard('delete')) return;
-    if (!confirm(`Supprimer "${product.name}" ?`)) return;
+    if (!confirm(tr('Supprimer « {name} » ?', { name: product.name }))) return;
     setProducts(prev => prev.filter(p => p.id !== product.id));
     try {
       if (window.electronAPI) {
@@ -511,7 +512,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
       }
     } catch (error) {
       setProducts(prev => [...prev, product]);
-      toast.error(`« ${product.name} » n'est pas supprimé`, { description: reasonOf(error), duration: 8000 });
+      toast.error(tr('« {name} » n\'est pas supprimé', { name: product.name }), { description: reasonOf(error), duration: 8000 });
     }
   }, [user]);
 
@@ -525,7 +526,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
 
   const handleBulkDelete = useCallback(async () => {
     if (!permGuard('delete')) return;
-    if (!confirm(`Supprimer ${selectedIds.size} produit(s) ?`)) return;
+    if (!confirm(tr('Supprimer {size} produit(s) ?', { size: selectedIds.size }))) return;
     const toDelete = products.filter(p => selectedIds.has(p.id));
     setProducts(prev => prev.filter(p => !selectedIds.has(p.id)));
     try {
@@ -533,7 +534,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
         if (window.electronAPI) await window.electronAPI.deleteProduct(p.id, permsRef.current);
       }
       setSelectedIds(new Set());
-    } catch (error) { toast.error('Certains produits ne sont pas supprimés', { description: reasonOf(error), duration: 8000 }); await loadData(); }
+    } catch (error) { toast.error(tr('Certains produits ne sont pas supprimés'), { description: reasonOf(error), duration: 8000 }); await loadData(); }
   }, [selectedIds, products, loadData]);
 
   const handleBulkGenerateBarcodes = useCallback(async () => {
@@ -564,7 +565,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const generateBulkBarcodes = useCallback(async () => {
     if (!permGuard('update')) return;
     if (withoutBarcode.length === 0) return;
-    if (!confirm(`Générer des codes-barres pour ${withoutBarcode.length} produit(s) ?`)) return;
+    if (!confirm(tr('Générer des codes-barres pour {length} produit(s) ?', { length: withoutBarcode.length }))) return;
     for (const p of withoutBarcode) {
       const barcode = newBarcode();
       setProducts(prev => prev.map(pr => pr.id === p.id ? { ...pr, barcode } : pr));
@@ -587,7 +588,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
       setQuickViewProduct(found);
       setQuickViewOpen(true);
     } else if (canCreate) createWithBarcode(code);
-    else toast.error(`Aucun produit avec le code ${code}`, { id: 'product-scan' });
+    else toast.error(tr('Aucun produit avec le code {code}', { code }), { id: 'product-scan' });
   });
   // The same when the code was scanned, or typed, into the search field.
   const searchedCode = isBarcodeEnabled && /^\d{6,14}$/.test(searchTerm.trim()) ? searchTerm.trim() : null;
@@ -596,7 +597,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const handleExportCSV = useCallback((only) => {
     const listed = only ? products.filter(p => only.has(p.id)) : sortedAndFiltered;
     const sized = listed.some(p => p.variants);
-    const headers = ['Nom', ...(sized ? ['Taille', 'Couleur'] : []), 'Famille', 'Prix', 'Coût', 'Stock', 'Stock Min', 'Unité', ...(isSupplierEnabled ? ['Fournisseur'] : []), ...(isKitchenEnabled ? ['Cuisine'] : []), 'Code-barres', 'Description'];
+    const headers = [tr('Nom'), ...(sized ? [tr('Taille'), tr('Couleur')] : []), tr('Famille'), tr('Prix'), tr('Coût'), tr('Stock'), tr('Stock Min'), tr('Unité'), ...(isSupplierEnabled ? [tr('Fournisseur')] : []), ...(isKitchenEnabled ? [tr('Cuisine')] : []), tr('Code-barres'), tr('Description')];
     const followed = (p) => !(p.manage_stock === 0 || p.manage_stock === false);
     const rows = listed.flatMap(p => (p.variants ?? [p]).map(row => [
       p.name, ...(sized ? [row.size || '', row.color || ''] : []), p.family || '', row.price, row.cost_price || 0, followed(row) ? row.stock || 0 : '', row.min_stock || 0, p.unit || '', ...(isSupplierEnabled ? [p.supplier || ''] : []), ...(isKitchenEnabled ? [p.requires_kitchen === 1 || p.requires_kitchen === true ? 'oui' : 'non'] : []), row.barcode ? `="${row.barcode}"` : '', p.description || ''
@@ -615,7 +616,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
     return (
       <div className="space-y-6 p-6">
         <div className="flex justify-between items-center">
-          <h1 className="text-2xl font-bold">Produits</h1>
+          <h1 className="text-2xl font-bold">{tr('Produits')}</h1>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => (
@@ -637,28 +638,28 @@ export default function Products({ enabledModules = NO_MODULES }) {
     <div className="space-y-4">
       {/* TOOLBAR */}
       <div className="flex flex-col gap-4">
-        <PageHeader title="Produits" subtitle={`${stats.total} produit${stats.total > 1 ? 's' : ''} dans ${stats.families} famille${stats.families > 1 ? 's' : ''}`}>
+        <PageHeader title={tr('Produits')} subtitle={tr('{total} produit{v} dans {families} famille{v2}', { total: stats.total, v: stats.total > 1 ? 's' : '', families: stats.families, v2: stats.families > 1 ? 's' : '' })}>
             {isBarcodeEnabled && stats.total > 0 && withoutBarcode.length > 0 && (
               <Button variant="outline" className="h-11" onClick={generateBulkBarcodes} disabled={!canManage}>
-                <Barcode className="h-4 w-4 mr-1" /> Créer les codes-barres ({withoutBarcode.length})
+                <Barcode className="h-4 w-4 me-1" />{' '}{tr('Créer les codes-barres ({length})', { length: withoutBarcode.length })}
               </Button>
             )}
             <Button variant="outline" className="h-11" onClick={() => setImportOpen(true)} disabled={!canCreate}>
-              <Upload className="h-4 w-4 mr-1" /> Importer
+              <Upload className="h-4 w-4 me-1" />{' '}{tr('Importer')}
             </Button>
             <Button variant="outline" className="h-11" onClick={() => handleExportCSV()} disabled={!canManage}>
-              <Download className="h-4 w-4 mr-1" /> Exporter
+              <Download className="h-4 w-4 me-1" />{' '}{tr('Exporter')}
             </Button>
             <Button variant="outline" className="h-11" onClick={() => setFamilyDialogOpen(true)} disabled={!canManage}>
-              <Settings className="h-4 w-4 mr-1" /> Familles
+              <Settings className="h-4 w-4 me-1" />{' '}{tr('Familles')}
             </Button>
             {isKitchenEnabled && kitchenFamilies.length > 0 && (
               <Button variant="outline" className="h-11" onClick={() => setKitchenOpen(true)} disabled={!canUpdate}>
-                <ChefHat className="h-4 w-4 mr-1" /> Cuisine
+                <ChefHat className="h-4 w-4 me-1" />{' '}{tr('Cuisine')}
               </Button>
             )}
             <Button className="h-11" onClick={() => { setEditingProduct(null); setCopyOf(null); setDialogOpen(true); }} disabled={!canCreate}>
-              <Plus className="h-4 w-4 mr-1" /> Nouveau produit
+              <Plus className="h-4 w-4 me-1" />{' '}{tr('Nouveau produit')}
             </Button>
         </PageHeader>
 
@@ -666,51 +667,51 @@ export default function Products({ enabledModules = NO_MODULES }) {
           <div role="status" data-testid="kitchen-unsaid" className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3">
             <ChefHat className="h-5 w-5 shrink-0 text-warning" />
             <p className="min-w-0 flex-1 text-sm">
-              <span className="block font-semibold">Ces produits ne partent pas en cuisine</span>
-              {unsaidFamilies.slice(0, 5).map((entry) => entry.name || 'Sans famille').join(', ')}{unsaidFamilies.length > 5 ? ` et ${unsaidFamilies.length - 5} autres` : ''}. Dites une fois lesquels se préparent.
+              <span className="block font-semibold">{tr('Ces produits ne partent pas en cuisine')}</span>
+              {tr('{v}{v2}. Dites une fois lesquels se préparent.', { v: unsaidFamilies.slice(0, 5).map((entry) => entry.name || tr('Sans famille')).join(', '), v2: unsaidFamilies.length > 5 ? tr(' et {v} autres', { v: unsaidFamilies.length - 5 }) : '' })}
             </p>
-            <Button className="h-11" onClick={() => setKitchenOpen(true)} disabled={!canUpdate}>Choisir</Button>
+            <Button className="h-11" onClick={() => setKitchenOpen(true)} disabled={!canUpdate}>{tr('Choisir')}</Button>
           </div>
         )}
 
         <StatStrip
           items={[
-            { label: 'Produits', value: stats.total },
-            { label: 'Familles', value: stats.families },
-            { label: 'Prix moyen', value: formatPrice(stats.avgPrice) },
-            { label: 'Marge moyenne', value: `${stats.avgMargin.toFixed(0)} %` },
+            { label: tr('Produits'), value: stats.total },
+            { label: tr('Familles'), value: stats.families },
+            { label: tr('Prix moyen'), value: formatPrice(stats.avgPrice) },
+            { label: tr('Marge moyenne'), value: `${stats.avgMargin.toFixed(0)} %` },
           ]}
         />
 
         {/* Search / Filter / Sort / View */}
         <div className="flex items-center gap-2 flex-wrap">
-          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder={isSupplierEnabled ? 'Nom, famille, fournisseur, code-barres…' : 'Nom, famille, code-barres…'} />
+          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder={isSupplierEnabled ? tr('Nom, famille, fournisseur, code-barres…') : tr('Nom, famille, code-barres…')} />
           <Select value={selectedFamily} onValueChange={setSelectedFamily}>
             <SelectTrigger className="w-[210px] h-11 bg-card">
-              <Tag className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+              <Tag className="h-3.5 w-3.5 me-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Toutes les familles</SelectItem>
+              <SelectItem value="all">{tr('Toutes les familles')}</SelectItem>
               {families.map(f => (<SelectItem key={f.name} value={f.name}>{f.name}</SelectItem>))}
             </SelectContent>
           </Select>
           {isKitchenEnabled && (
           <Select value={kitchenFilter} onValueChange={setKitchenFilter}>
             <SelectTrigger className="w-[190px] h-11 bg-card">
-              <ChefHat className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+              <ChefHat className="h-3.5 w-3.5 me-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tous les produits</SelectItem>
-              <SelectItem value="kitchen">Produits cuisine</SelectItem>
-              <SelectItem value="non-kitchen">Non-cuisine</SelectItem>
+              <SelectItem value="all">{tr('Tous les produits')}</SelectItem>
+              <SelectItem value="kitchen">{tr('Produits cuisine')}</SelectItem>
+              <SelectItem value="non-kitchen">{tr('Non-cuisine')}</SelectItem>
             </SelectContent>
           </Select>
           )}
           <Select value={sortBy} onValueChange={setSortBy}>
             <SelectTrigger className="w-[165px] h-11 bg-card">
-              <ArrowUpDown className="h-3.5 w-3.5 mr-2 text-muted-foreground" />
+              <ArrowUpDown className="h-3.5 w-3.5 me-2 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -719,8 +720,8 @@ export default function Products({ enabledModules = NO_MODULES }) {
           </Select>
           <Tabs value={viewMode} onValueChange={setViewMode}>
             <TabsList className="h-11">
-              <TabsTrigger value="cards" aria-label="Vignettes" className="h-9 px-3.5"><LayoutGrid className="h-3.5 w-3.5" /></TabsTrigger>
-              <TabsTrigger value="table" aria-label="Liste" className="h-9 px-3.5"><List className="h-3.5 w-3.5" /></TabsTrigger>
+              <TabsTrigger value="cards" aria-label={tr('Vignettes')} className="h-9 px-3.5"><LayoutGrid className="h-3.5 w-3.5" /></TabsTrigger>
+              <TabsTrigger value="table" aria-label={tr('Liste')} className="h-9 px-3.5"><List className="h-3.5 w-3.5" /></TabsTrigger>
             </TabsList>
           </Tabs>
         </div>
@@ -731,21 +732,21 @@ export default function Products({ enabledModules = NO_MODULES }) {
         <div className="flex flex-col items-center justify-center py-20 text-center">
           <Package className="h-12 w-12 text-muted-foreground/30 mb-4" />
           <h3 className="text-lg font-medium mb-1">
-            {searchTerm || selectedFamily !== 'all' || kitchenFilter !== 'all' ? 'Aucun produit trouvé' : 'Aucun produit'}
+            {searchTerm || selectedFamily !== 'all' || kitchenFilter !== 'all' ? tr('Aucun produit trouvé') : tr('Aucun produit')}
           </h3>
           <p className="text-sm text-muted-foreground mt-1">
             {searchTerm || selectedFamily !== 'all' || kitchenFilter !== 'all'
-              ? 'Essayez de modifier vos critères de recherche'
-              : 'Commencez par créer votre premier produit'}
+              ? tr('Essayez de modifier vos critères de recherche')
+              : tr('Commencez par créer votre premier produit')}
           </p>
           {searchedCode && canCreate && !products.some(p => p.barcode === searchedCode || p.variants?.some(v => v.barcode === searchedCode)) && (
             <Button className="mt-4 h-11" onClick={() => createWithBarcode(searchedCode)}>
-              <Plus className="h-4 w-4 mr-1" /> Créer le produit {searchedCode}
+              <Plus className="h-4 w-4 me-1" />{' '}{tr('Créer le produit {searchedCode}', { searchedCode })}
             </Button>
           )}
           {!searchTerm && selectedFamily === 'all' && kitchenFilter === 'all' && canCreate && (
             <Button onClick={() => { setEditingProduct(null); setCopyOf(null); setDialogOpen(true); }}>
-              <Plus className="h-4 w-4 mr-1" /> Créer un produit
+              <Plus className="h-4 w-4 me-1" />{' '}{tr('Créer un produit')}
             </Button>
           )}
         </div>
@@ -768,7 +769,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
                 onClick={() => { setQuickViewProduct(product); setQuickViewOpen(true); }}
               >
                 {/* Selection checkbox */}
-                <div className="absolute top-3 left-3 z-10" onClick={(e) => e.stopPropagation()}>
+                <div className="absolute top-3 start-3 z-10" onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     checked={isSelected}
                     onCheckedChange={() => toggleSelect(product.id)}
@@ -786,11 +787,11 @@ export default function Products({ enabledModules = NO_MODULES }) {
                     </div>
                   )}
                   {/* Stock badge */}
-                  <div className="absolute top-2 right-2">
+                  <div className="absolute top-2 end-2">
                     {!isNonManaged && (outOfStock ? (
-                      <Badge variant="destructive" className="text-xs shadow-sm">Rupture</Badge>
+                      <Badge variant="destructive" className="text-xs shadow-sm">{tr('Rupture')}</Badge>
                     ) : lowStock ? (
-                      <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30 shadow-sm">Stock faible</Badge>
+                      <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30 shadow-sm">{tr('Stock faible')}</Badge>
                     ) : null)}
                   </div>
 
@@ -806,15 +807,15 @@ export default function Products({ enabledModules = NO_MODULES }) {
                       )}
                       {isKitchenEnabled && (product.requires_kitchen === 1 || product.requires_kitchen === true) && (
                         <Badge variant="outline" className="text-xs bg-warning-soft text-warning border-warning/30">
-                          <ChefHat className="h-3 w-3 mr-0.5" />
-                          {product.preparation_department || 'Cuisine'}
+                          <ChefHat className="h-3 w-3 me-0.5" />
+                          {tr(product.preparation_department || 'Cuisine')}
                         </Badge>
                       )}
                       {product.variants && (
-                        <Badge variant="outline" className="text-xs">{product.variants.length} {product.variants.length > 1 ? 'tailles / couleurs' : 'taille / couleur'}</Badge>
+                        <Badge variant="outline" className="text-xs">{product.variants.length} {product.variants.length > 1 ? tr('tailles / couleurs') : tr('taille / couleur')}</Badge>
                       )}
                       {product.unit && product.unit !== 'unit' && product.unit !== 'pièce' && (
-                        <Badge variant="outline" className="text-xs">{product.unit}</Badge>
+                        <Badge variant="outline" className="text-xs">{tr(product.unit)}</Badge>
                       )}
                     </div>
                   </div>
@@ -827,14 +828,14 @@ export default function Products({ enabledModules = NO_MODULES }) {
                   {/* Prices */}
                   <div className="mb-2 flex items-end justify-between">
                     <div>
-                      <p className="text-lg font-bold tabular-nums">{formatPrice(product.price)}{perUnit(product.unit)}</p>
+                      <p className="text-lg font-bold tabular-nums">{figures(`${formatPrice(product.price)}${perUnit(product.unit)}`)}</p>
                       {product.cost_price > 0 && (
-                        <p className="text-xs text-muted-foreground">Coût: {formatPrice(product.cost_price)}</p>
+                        <p className="text-xs text-muted-foreground">{tr('Coût: {v}', { v: formatPrice(product.cost_price) })}</p>
                       )}
                     </div>
                     {margin !== null && (
                       <Badge variant="outline" className={`text-xs ${parseFloat(margin) > 0 ? 'text-success border-success/30' : 'text-destructive border-destructive/30'}`}>
-                        {parseFloat(margin) > 0 ? '+' : ''}{margin} %
+                        {figures(`${parseFloat(margin) > 0 ? '+' : ''}${margin} %`)}
                       </Badge>
                     )}
                   </div>
@@ -842,7 +843,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
                   {/* Stock bar */}
                   {isNonManaged ? (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">Stock non géré</span>
+                      <span className="text-xs font-medium text-muted-foreground">{tr('Stock non géré')}</span>
                       <span className="text-xs font-medium tabular-nums text-muted-foreground">—</span>
                     </div>
                   ) : (
@@ -856,21 +857,21 @@ export default function Products({ enabledModules = NO_MODULES }) {
                         }}
                       />
                     </div>
-                    <span className={`text-xs font-medium tabular-nums ${negativeStock ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{quantityText(stock, product.unit)} en stock</span>
+                    <span className={`text-xs font-medium tabular-nums ${negativeStock ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>{tr('{stock} en stock', { stock: quantityText(stock, product.unit) })}</span>
                   </div>
                   )}
 
                   {/* Quick actions - visible on hover */}
                   <div className="flex items-center gap-1 mt-auto border-t pt-2" onClick={(e) => e.stopPropagation()}>
                     <Button variant="ghost" size="sm" className="h-9 flex-1 px-2" onClick={() => { setEditingProduct(product); setDialogOpen(true); }} disabled={!canEdit}>
-                      Modifier
+                      {tr('Modifier')}
                     </Button>
                     {hasVariants && canEdit && (
-                      <Button variant="ghost" size="icon" className="h-9 w-9" title="Tailles et couleurs" aria-label={`Tailles et couleurs : ${product.name}`} onClick={() => setVariantsOf(product)}>
+                      <Button variant="ghost" size="icon" className="h-9 w-9" title={tr('Tailles et couleurs')} aria-label={tr('Tailles et couleurs : {name}', { name: product.name })} onClick={() => setVariantsOf(product)}>
                         <Shirt className="h-4 w-4" />
                       </Button>
                     )}
-                    <Button variant="ghost" size="icon" className="h-9 w-9" title="Dupliquer" aria-label={`Dupliquer ${product.name}`} onClick={() => handleDuplicate(product)}>
+                    <Button variant="ghost" size="icon" className="h-9 w-9" title={tr('Dupliquer')} aria-label={tr('Dupliquer {name}', { name: product.name })} onClick={() => handleDuplicate(product)}>
                       <Copy className="h-4 w-4" />
                     </Button>
                     {isBarcodeEnabled && !product.barcode && !product.variants && (
@@ -974,8 +975,8 @@ export default function Products({ enabledModules = NO_MODULES }) {
       <Dialog open={familyDialogOpen} onOpenChange={setFamilyDialogOpen}>
         <DialogContent className="sm:max-w-[500px] max-h-[80vh] flex flex-col">
           <DialogHeader className="flex-shrink-0">
-            <DialogTitle>Gérer les familles</DialogTitle>
-            <DialogDescription>Ajoutez, modifiez ou supprimez des familles pour organiser vos produits</DialogDescription>
+            <DialogTitle>{tr('Gérer les familles')}</DialogTitle>
+            <DialogDescription>{tr('Ajoutez, modifiez ou supprimez des familles pour organiser vos produits')}</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col flex-1 min-h-0 gap-4">
@@ -983,26 +984,26 @@ export default function Products({ enabledModules = NO_MODULES }) {
               <div className="flex-1 space-y-2">
                 <Input
                   ref={familyInputRef}
-                  placeholder="Nouvelle famille"
+                  placeholder={tr('Nouvelle famille')}
                   value={newFamily}
                   onChange={(e) => { setNewFamily(e.target.value); if (familyError) setFamilyError(''); }}
                   onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddFamily())}
                 />
                 {familyError && <p className="text-xs text-destructive">{familyError}</p>}
                 <div>
-                  <Label className="text-xs text-muted-foreground">Icône (optionnelle)</Label>
+                  <Label className="text-xs text-muted-foreground">{tr('Icône (optionnelle)')}</Label>
                   <CategoryIconPicker selectedIcon={newFamilyIcon} onSelect={setNewFamilyIcon} />
                 </div>
               </div>
-              <Button onClick={handleAddFamily} className="self-start mt-0" disabled={!canManage}><Plus className="h-4 w-4 mr-1" /> Ajouter</Button>
+              <Button onClick={handleAddFamily} className="self-start mt-0" disabled={!canManage}><Plus className="h-4 w-4 me-1" />{' '}{tr('Ajouter')}</Button>
             </div>
 
             <div className="flex flex-col flex-1 min-h-0">
-              <Label className="text-xs text-muted-foreground mb-2 flex-shrink-0">Familles ({families.length})</Label>
+              <Label className="text-xs text-muted-foreground mb-2 flex-shrink-0">{tr('Familles ({length})', { length: families.length })}</Label>
               {families.length === 0 ? (
                 <div className="text-center py-6 text-muted-foreground">
                   <Package className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">Aucune famille</p>
+                  <p className="text-sm">{tr('Aucune famille')}</p>
                 </div>
               ) : (
                 <ScrollArea className="flex-1 min-h-0 border rounded-lg">
@@ -1025,7 +1026,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
                                 }}
                                 className="h-7 text-sm flex-1"
                               />
-                              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => handleRenameFamily(family.name)}>OK</Button>
+                              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => handleRenameFamily(family.name)}>{tr('OK')}</Button>
                               <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => { setEditingFamilyName(null); setEditingFamilyNewName(''); }}>✕</Button>
                             </div>
                           ) : (
@@ -1038,24 +1039,24 @@ export default function Products({ enabledModules = NO_MODULES }) {
                               {confirmDeleteFamily && familyToDeleteInfo?.name === family.name ? (
                                 <div className="flex items-center gap-2">
                                   <span className="text-[10px] text-destructive">
-                                    {familyToDeleteInfo.count > 0 ? `${familyToDeleteInfo.count} produit(s)` : ''}
+                                    {familyToDeleteInfo.count > 0 ? tr('{count} produit(s)', { count: familyToDeleteInfo.count }) : ''}
                                   </span>
                                   <Select value={moveToFamily} onValueChange={setMoveToFamily}>
                                     <SelectTrigger className="h-6 text-[10px] w-32">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                      <SelectItem value="__none__">Sans famille</SelectItem>
+                                      <SelectItem value="__none__">{tr('Sans famille')}</SelectItem>
                                       {families.filter(f => f.name !== family.name).map(f => (
                                         <SelectItem key={f.name} value={f.name}>{f.name}</SelectItem>
                                       ))}
                                     </SelectContent>
                                   </Select>
                                   <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px] text-destructive" onClick={confirmDeleteFamilyAction}>
-                                    Confirmer
+                                    {tr('Confirmer')}
                                   </Button>
                                   <Button variant="ghost" size="sm" className="h-6 px-2 text-[10px]" onClick={() => { setConfirmDeleteFamily(false); setFamilyToDeleteInfo(null); }}>
-                                    Annuler
+                                    {tr('Annuler')}
                                   </Button>
                                 </div>
                               ) : (
@@ -1089,7 +1090,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
           </div>
 
           <DialogFooter className="flex-shrink-0">
-            <Button variant="outline" onClick={() => { setFamilyDialogOpen(false); setConfirmDeleteFamily(false); setFamilyToDeleteInfo(null); }}>Fermer</Button>
+            <Button variant="outline" onClick={() => { setFamilyDialogOpen(false); setConfirmDeleteFamily(false); setFamilyToDeleteInfo(null); }}>{tr('Fermer')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1098,18 +1099,18 @@ export default function Products({ enabledModules = NO_MODULES }) {
       <Dialog open={bulkFamilyOpen} onOpenChange={setBulkFamilyOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Attribuer une famille</DialogTitle>
-            <DialogDescription>Sélectionnez une famille à appliquer aux {selectedIds.size} produit(s) sélectionné(s)</DialogDescription>
+            <DialogTitle>{tr('Attribuer une famille')}</DialogTitle>
+            <DialogDescription>{tr('Sélectionnez une famille à appliquer aux {size} produit(s) sélectionné(s)', { size: selectedIds.size })}</DialogDescription>
           </DialogHeader>
           <Select value={bulkFamilyValue} onValueChange={setBulkFamilyValue}>
-            <SelectTrigger><SelectValue placeholder="Choisir une famille" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={tr('Choisir une famille')} /></SelectTrigger>
             <SelectContent>
               {families.map(f => (<SelectItem key={f.name} value={f.name}>{f.name}</SelectItem>))}
             </SelectContent>
           </Select>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkFamilyOpen(false)}>Annuler</Button>
-            <Button onClick={handleBulkAssignFamily} disabled={!bulkFamilyValue}>Appliquer</Button>
+            <Button variant="outline" onClick={() => setBulkFamilyOpen(false)}>{tr('Annuler')}</Button>
+            <Button onClick={handleBulkAssignFamily} disabled={!bulkFamilyValue}>{tr('Appliquer')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1119,13 +1120,13 @@ export default function Products({ enabledModules = NO_MODULES }) {
         <Dialog open={bulkSupplierOpen} onOpenChange={setBulkSupplierOpen}>
           <DialogContent className="sm:max-w-[400px]">
             <DialogHeader>
-              <DialogTitle>Attribuer un fournisseur</DialogTitle>
-              <DialogDescription>Entrez le nom du fournisseur pour les {selectedIds.size} produit(s) sélectionné(s)</DialogDescription>
+              <DialogTitle>{tr('Attribuer un fournisseur')}</DialogTitle>
+              <DialogDescription>{tr('Entrez le nom du fournisseur pour les {size} produit(s) sélectionné(s)', { size: selectedIds.size })}</DialogDescription>
             </DialogHeader>
-            <Input placeholder="Nom du fournisseur" value={bulkSupplierValue} onChange={(e) => setBulkSupplierValue(e.target.value)} autoFocus />
+            <Input placeholder={tr('Nom du fournisseur')} value={bulkSupplierValue} onChange={(e) => setBulkSupplierValue(e.target.value)} autoFocus />
             <DialogFooter>
-              <Button variant="outline" onClick={() => setBulkSupplierOpen(false)}>Annuler</Button>
-              <Button onClick={handleBulkAssignSupplier}>Appliquer</Button>
+              <Button variant="outline" onClick={() => setBulkSupplierOpen(false)}>{tr('Annuler')}</Button>
+              <Button onClick={handleBulkAssignSupplier}>{tr('Appliquer')}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -1135,21 +1136,21 @@ export default function Products({ enabledModules = NO_MODULES }) {
       <Dialog open={bulkVatOpen} onOpenChange={setBulkVatOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
-            <DialogTitle>Attribuer un taux de TVA</DialogTitle>
-            <DialogDescription>Sélectionnez un taux de TVA pour les {selectedIds.size} produit(s) sélectionné(s)</DialogDescription>
+            <DialogTitle>{tr('Attribuer un taux de TVA')}</DialogTitle>
+            <DialogDescription>{tr('Sélectionnez un taux de TVA pour les {size} produit(s) sélectionné(s)', { size: selectedIds.size })}</DialogDescription>
           </DialogHeader>
           <Select value={bulkVatValue} onValueChange={setBulkVatValue}>
-            <SelectTrigger><SelectValue placeholder="Aucune TVA" /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={tr('Aucune TVA')} /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">Aucune TVA</SelectItem>
+              <SelectItem value="none">{tr('Aucune TVA')}</SelectItem>
               {vatRates.filter(v => v.is_active).map(vr => (
                 <SelectItem key={vr.id} value={vr.id.toString()}>{vr.name} ({vr.rate}%)</SelectItem>
               ))}
             </SelectContent>
           </Select>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBulkVatOpen(false)}>Annuler</Button>
-            <Button onClick={handleBulkAssignVat}>Appliquer</Button>
+            <Button variant="outline" onClick={() => setBulkVatOpen(false)}>{tr('Annuler')}</Button>
+            <Button onClick={handleBulkAssignVat}>{tr('Appliquer')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

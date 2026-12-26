@@ -12,7 +12,7 @@ import { useLowTile } from './KpiTileLow';
 export function KpiTileMinimal(props: KpiTileProps) {
   const { label, value, percent, trend, showTrend } = useKpiFigure(props);
   const { ref, low, deltaFits } = useLowTile(label, value);
-  const align = props.align ?? 'left';
+  const align = props.align === 'right' ? 'end' : props.align === 'center' ? 'center' : 'start';
   return (
     <div ref={ref} className="min-w-0" style={{ height: '100%' }}>
       {low ?? (

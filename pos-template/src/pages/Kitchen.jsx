@@ -32,23 +32,24 @@ import {
 } from '../components/ui/select';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '../components/ui/sheet';
 import { quantityText } from '../lib/units';
+import { tr, getLocale } from '@/lib/i18n';
 
 const VALID_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
 
 const STATUS_CONFIG = {
-  pending:   { label: 'En attente', color: 'bg-warning', textColor: 'text-warning', border: 'border-warning/30', ring: 'ring-warning/30', next: 'preparing', nextLabel: 'Commencer', nextIcon: Play },
-  preparing: { label: 'En cours',   color: 'bg-primary',  textColor: 'text-primary-text',  border: 'border-primary/30',  ring: 'ring-ring/30',  next: 'ready',     nextLabel: 'Prêt',      nextIcon: Check },
-  ready:     { label: 'Prêt',       color: 'bg-success', textColor: 'text-success', border: 'border-success/30', ring: 'ring-success/30', next: 'served',    nextLabel: 'Servi',     nextIcon: Check },
-  served:    { label: 'Servi',      color: 'bg-success',  textColor: 'text-success',  border: 'border-success/30',  ring: 'ring-success/30',  next: 'completed', nextLabel: 'Terminé',  nextIcon: Check },
-  completed: { label: 'Terminé',    color: 'bg-border',   textColor: 'text-muted-foreground',   border: 'border-border',   ring: 'ring-border',   next: null, nextLabel: null, nextIcon: null },
-  cancelled: { label: 'Annulé',     color: 'bg-destructive',    textColor: 'text-destructive',    border: 'border-destructive/30',    ring: 'ring-destructive/30',    next: null, nextLabel: null, nextIcon: null },
+  pending:   { label: tr('En attente'), color: 'bg-warning', textColor: 'text-warning', border: 'border-warning/30', ring: 'ring-warning/30', next: 'preparing', nextLabel: tr('Commencer'), nextIcon: Play },
+  preparing: { label: tr('En cours'),   color: 'bg-primary',  textColor: 'text-primary-text',  border: 'border-primary/30',  ring: 'ring-ring/30',  next: 'ready',     nextLabel: tr('Prêt'),      nextIcon: Check },
+  ready:     { label: tr('Prêt'),       color: 'bg-success', textColor: 'text-success', border: 'border-success/30', ring: 'ring-success/30', next: 'served',    nextLabel: tr('Servi'),     nextIcon: Check },
+  served:    { label: tr('Servi'),      color: 'bg-success',  textColor: 'text-success',  border: 'border-success/30',  ring: 'ring-success/30',  next: 'completed', nextLabel: tr('Terminé'),  nextIcon: Check },
+  completed: { label: tr('Terminé'),    color: 'bg-border',   textColor: 'text-muted-foreground',   border: 'border-border',   ring: 'ring-border',   next: null, nextLabel: null, nextIcon: null },
+  cancelled: { label: tr('Annulé'),     color: 'bg-destructive',    textColor: 'text-destructive',    border: 'border-destructive/30',    ring: 'ring-destructive/30',    next: null, nextLabel: null, nextIcon: null },
 };
 
 const PRIORITY_MAP = {
-  low:    { label: 'Faible',  icon: CircleDot, color: 'text-muted-foreground',    bg: 'bg-muted',  border: 'border-border' },
-  normal: { label: 'Normal',  icon: ArrowRight, color: 'text-primary-text',   bg: 'bg-primary-soft',  border: 'border-primary/30' },
-  high:   { label: 'Haute',   icon: ArrowUpCircle, color: 'text-warning', bg: 'bg-warning-soft', border: 'border-warning/30' },
-  urgent: { label: 'Urgente', icon: AlertTriangle, color: 'text-destructive',  bg: 'bg-destructive-soft',   border: 'border-destructive' },
+  low:    { label: tr('Faible'),  icon: CircleDot, color: 'text-muted-foreground',    bg: 'bg-muted',  border: 'border-border' },
+  normal: { label: tr('Normal'),  icon: ArrowRight, color: 'text-primary-text',   bg: 'bg-primary-soft',  border: 'border-primary/30' },
+  high:   { label: tr('Haute'),   icon: ArrowUpCircle, color: 'text-warning', bg: 'bg-warning-soft', border: 'border-warning/30' },
+  urgent: { label: tr('Urgente'), icon: AlertTriangle, color: 'text-destructive',  bg: 'bg-destructive-soft',   border: 'border-destructive' },
 };
 
 const DEPT_ICONS = {
@@ -57,12 +58,12 @@ const DEPT_ICONS = {
 };
 
 const KITCHEN_STATUS_MAP = {
-  order_received: { label: 'En attente', color: 'bg-warning-soft text-warning border-warning/30', icon: Clock },
-  preparing:      { label: 'En cours',   color: 'bg-primary-soft text-primary-text border-primary/30',   icon: Play },
-  ready:          { label: 'Prêt',       color: 'bg-success-soft text-success border-success/30', icon: Check },
-  served:         { label: 'Servi',      color: 'bg-success-soft text-success border-success/30', icon: CheckCircle2 },
-  completed:      { label: 'Terminé',    color: 'bg-muted text-muted-foreground border-border',    icon: Check },
-  cancelled:      { label: 'Annulé',     color: 'bg-destructive-soft text-destructive border-destructive/30',       icon: Ban },
+  order_received: { label: tr('En attente'), color: 'bg-warning-soft text-warning border-warning/30', icon: Clock },
+  preparing:      { label: tr('En cours'),   color: 'bg-primary-soft text-primary-text border-primary/30',   icon: Play },
+  ready:          { label: tr('Prêt'),       color: 'bg-success-soft text-success border-success/30', icon: Check },
+  served:         { label: tr('Servi'),      color: 'bg-success-soft text-success border-success/30', icon: CheckCircle2 },
+  completed:      { label: tr('Terminé'),    color: 'bg-muted text-muted-foreground border-border',    icon: Check },
+  cancelled:      { label: tr('Annulé'),     color: 'bg-destructive-soft text-destructive border-destructive/30',       icon: Ban },
 };
 
 const HISTORY_LIMIT = 20;
@@ -70,7 +71,7 @@ const HISTORY_LIMIT = 20;
 /** « Table 4 », or how a counter order leaves: « Comptoir », « À emporter », « Livraison ». */
 function placeOf(order) {
   const place = String(order.table_number || '').replace(/^table\s+/i, '');
-  return !place ? 'Comptoir' : ['Comptoir', 'À emporter', 'Livraison'].includes(place) ? place : `Table ${place}`;
+  return !place ? tr('Comptoir') : ['Comptoir', 'À emporter', 'Livraison'].includes(place) ? tr(place) : tr('Table {place}', { place });
 }
 
 function formatElapsed(created_at, started_at) {
@@ -87,7 +88,7 @@ function formatElapsed(created_at, started_at) {
   else { color = 'text-destructive animate-pulse'; level = 4; }
   let text;
   if (minutes < 1) text = `${seconds}s`;
-  else if (minutes < 60) text = seconds > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${minutes} min`;
+  else if (minutes < 60) text = seconds > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : tr('{minutes} min', { minutes });
   else { const h = Math.floor(minutes / 60); const m = minutes % 60; text = m > 0 ? `${h}h${m}min` : `${h}h`; }
   return { minutes, seconds, totalSeconds, text, color, level };
 }
@@ -95,8 +96,8 @@ function formatElapsed(created_at, started_at) {
 function getRemainingTime(elapsedMinutes, estimatedMinutes) {
   if (!estimatedMinutes || estimatedMinutes <= 0) return null;
   const remaining = estimatedMinutes - elapsedMinutes;
-  if (remaining <= 0) return { text: `+${Math.abs(remaining)}min`, overdue: true, abs: Math.abs(remaining) };
-  return { text: `${remaining}min`, overdue: false, abs: remaining };
+  if (remaining <= 0) return { text: tr('+{remaining}min', { remaining: Math.abs(remaining) }), overdue: true, abs: Math.abs(remaining) };
+  return { text: tr('{remaining}min', { remaining }), overdue: false, abs: remaining };
 }
 
 function getDeptIcon(dept) {
@@ -141,7 +142,7 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
   const items = Array.isArray(order.items) ? order.items : [];
   const showItems = items.slice(0, 6);
   const remainingItems = items.length - 6;
-  const orderTime = order.created_at ? fromDb(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const orderTime = order.created_at ? fromDb(order.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) : '—';
 
   return (
     <div
@@ -149,45 +150,45 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
       onDragStart={(e) => { e.dataTransfer.setData('application/kitchen-order', JSON.stringify({ id: order.id, status: order.status })); e.dataTransfer.effectAllowed = 'move'; onDragStart?.(order); }}
       className={`cursor-grab touch-manipulation select-none rounded-xl border bg-card p-3.5 active:cursor-grabbing ${isOverdue ? 'border-destructive ring-1 ring-destructive' : ''} ${selected ? 'border-primary ring-2 ring-primary' : ''}`}
       role="article"
-      aria-label={`Commande ${order.sale_id ? `#${order.sale_id}` : `#${order.id}`}, ${placeOf(order)}, ${cfg.label}, ${pri.label}`}
+      aria-label={tr('Commande {number}, {place}, {state}, {priority}', { number: `#${order.sale_id || order.id}`, place: placeOf(order), state: cfg.label, priority: pri.label })}
       tabIndex={0}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onView(order); }}}
     >
       <div className="flex items-start gap-2.5">
-        <button type="button" onClick={(e) => { e.stopPropagation(); onSelect?.(order.id); }} className="-ml-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-pressed={Boolean(selected)} aria-label={selected ? 'Désélectionner' : 'Sélectionner'}>
+        <button type="button" onClick={(e) => { e.stopPropagation(); onSelect?.(order.id); }} className="-ms-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-pressed={Boolean(selected)} aria-label={selected ? tr('Désélectionner') : tr('Sélectionner')}>
           {selected ? <CheckSquare className="h-5 w-5 text-primary-text" /> : <Square className="h-5 w-5 text-muted-foreground" />}
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-xl font-bold leading-7">{placeOf(order)}</p>
           <p className="truncate text-sm text-muted-foreground">
-            #{order.sale_id || order.id} à {orderTime}{order.server_name ? `, ${order.server_name}` : ''}{order.customer_name ? ` pour ${order.customer_name}` : ''}
+            {tr('#{number} à {time}', { number: order.sale_id || order.id, time: orderTime })}{order.server_name ? `, ${order.server_name}` : ''}{order.customer_name ? tr(' pour {customer_name}', { customer_name: order.customer_name }) : ''}
           </p>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="shrink-0 text-end">
           <p className={`text-xl font-bold leading-7 tabular-nums ${isOverdue ? 'text-destructive' : elapsed.level >= 1 ? 'text-warning' : 'text-success'}`}>{elapsed.text}</p>
-          {remaining ? <p className={`text-[13px] tabular-nums ${remaining.overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{remaining.overdue ? `${remaining.text} de retard` : `reste ${remaining.text}`}</p>
-            : isOverdue ? <p className="text-[13px] font-semibold text-destructive">En retard</p> : null}
+          {remaining ? <p className={`text-[13px] tabular-nums ${remaining.overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{remaining.overdue ? tr('{text} de retard', { text: remaining.text }) : tr('reste {text}', { text: remaining.text })}</p>
+            : isOverdue ? <p className="text-[13px] font-semibold text-destructive">{tr('En retard')}</p> : null}
         </div>
       </div>
 
       {order.department || order.priority === 'urgent' || order.priority === 'high' || order.priority === 'low' ? (
         <div className="mt-2 flex flex-wrap gap-1.5 text-[13px] font-medium">
           {order.priority && order.priority !== 'normal' ? <span className={`flex items-center gap-1 rounded-md px-2 py-1 ${pri.bg} ${pri.color}`}><PriIcon className="h-3.5 w-3.5" /> {pri.label}</span> : null}
-          {order.department ? <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">{order.department === 'kitchen' ? 'Cuisine' : order.department}</span> : null}
+          {order.department ? <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">{order.department === 'kitchen' ? tr('Cuisine') : tr(order.department)}</span> : null}
         </div>
       ) : null}
 
       <ul className="mt-3 space-y-1.5 border-t pt-3">
         {showItems.map((item, idx) => (
           <li key={idx} className="flex items-baseline gap-2.5 text-base">
-            <span className="min-w-7 shrink-0 text-right font-bold tabular-nums">{item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity}×`}</span>
+            <span className="min-w-7 shrink-0 text-end font-bold tabular-nums">{item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity}×`}</span>
             <span className="min-w-0 flex-1 font-medium leading-snug">
               {item.name || item.product_name}
               {item.special_instructions ? <span className="block text-sm font-semibold text-warning">{item.special_instructions}</span> : null}
             </span>
           </li>
         ))}
-        {remainingItems > 0 ? <li className="pl-[38px] text-sm text-muted-foreground">et {remainingItems} autre{remainingItems > 1 ? 's' : ''}</li> : null}
+        {remainingItems > 0 ? <li className="ps-[38px] text-sm text-muted-foreground">{tr('et {remainingItems} autre{v}', { remainingItems, v: remainingItems > 1 ? 's' : '' })}</li> : null}
       </ul>
 
       {order.notes ? <p className="mt-2.5 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">{order.notes}</p> : null}
@@ -204,13 +205,13 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
             className={`h-11 flex-1 text-[15px] font-semibold ${cfg.next === 'preparing' || cfg.next === 'ready' ? '' : 'bg-success text-success-foreground hover:bg-success/90'}`}
             aria-label={cfg.nextLabel}
           >
-            <cfg.nextIcon className="mr-1 h-4 w-4" /> {cfg.nextLabel}
+            <cfg.nextIcon className="me-1 h-4 w-4" /> {cfg.nextLabel}
           </Button>
         ) : null}
-        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onView(order)} aria-label="Détails"><Eye className="h-4 w-4" /></Button>
-        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onPrint(order)} aria-label="Imprimer"><Printer className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onView(order)} aria-label={tr('Détails')}><Eye className="h-4 w-4" /></Button>
+        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onPrint(order)} aria-label={tr('Imprimer')}><Printer className="h-4 w-4" /></Button>
         {order.status !== 'completed' && order.status !== 'cancelled' ? (
-          <Button variant="outline" size="icon" className="h-11 w-11 text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => onCancel(order)} aria-label="Annuler"><Ban className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" className="h-11 w-11 text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => onCancel(order)} aria-label={tr('Annuler')}><Ban className="h-4 w-4" /></Button>
         ) : null}
       </div>
     </div>
@@ -220,15 +221,15 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
 /** The day behind the board: one quiet line, louder only when something is late. */
 const StatsBar = React.memo(function StatsBar({ statsBar, stats }) {
   const facts = [
-    [statsBar.served, 'servies'], [statsBar.completed, 'terminées'], [statsBar.cancelled, 'annulées'],
-    stats.active_queue > 0 && [stats.active_queue, 'en file'],
-    stats.avg_prep_time > 0 && [`${stats.avg_prep_time} min`, 'en moyenne'],
-    stats.completed_with_time > 0 && [`${stats.sla_compliance} %`, 'dans les temps'],
-    stats.performance_pct > 0 && [`${stats.performance_pct} %`, 'de performance'],
+    [statsBar.served, tr('servies')], [statsBar.completed, tr('terminées')], [statsBar.cancelled, tr('annulées')],
+    stats.active_queue > 0 && [stats.active_queue, tr('en file')],
+    stats.avg_prep_time > 0 && [tr('{avg_prep_time} min', { avg_prep_time: stats.avg_prep_time }), tr('en moyenne')],
+    stats.completed_with_time > 0 && [`${stats.sla_compliance} %`, tr('dans les temps')],
+    stats.performance_pct > 0 && [`${stats.performance_pct} %`, tr('de performance')],
   ].filter(Boolean);
   return (
     <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-      {stats.overdue_count > 0 ? <span className="font-semibold text-destructive">{stats.overdue_count} en retard</span> : null}
+      {stats.overdue_count > 0 ? <span className="font-semibold text-destructive">{tr('{overdue_count} en retard', { overdue_count: stats.overdue_count })}</span> : null}
       {facts.map(([value, label]) => <span key={label}><b className="font-semibold tabular-nums text-foreground">{value}</b> {label}</span>)}
     </p>
   );
@@ -251,7 +252,7 @@ const DepartmentTabs = React.memo(function DepartmentTabs({ departments, orders,
       <div className="flex items-center gap-1.5 overflow-x-auto">
         <button onClick={() => onSelect('all')}
           className={`h-11 rounded-lg border bg-card px-4 text-sm font-medium transition-colors shrink-0 ${activeDept === 'all' ? 'border-primary !bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-          Tous
+          {tr('Tous')}
         </button>
         {departments.filter(d => d.is_active).map(dept => {
           const deptOrderCount = orders.filter(o => (o.department || 'kitchen').toLowerCase() === dept.name.toLowerCase()).length;
@@ -262,16 +263,16 @@ const DepartmentTabs = React.memo(function DepartmentTabs({ departments, orders,
             <button key={dept.id} onClick={() => onSelect(dept.name.toLowerCase())}
               className={`h-11 rounded-lg border bg-card px-4 text-sm font-medium transition-colors shrink-0 flex items-center gap-1.5 ${activeDept === dept.name.toLowerCase() ? 'border-primary !bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
               
-              {dept.name}
+              {tr(dept.name)}
               {deptOrderCount > 0 && <span className={`text-xs px-1.5 rounded-full font-bold ${activeDept === dept.name.toLowerCase() ? 'bg-white/20' : 'bg-muted'}`}>{deptOrderCount}</span>}
-              {heat && <span className={`w-2 h-2 rounded-full ${busyColor} shrink-0`} title={`${heat.busy_level} — ${heat.current_load} en cours`} />}
+              {heat && <span className={`w-2 h-2 rounded-full ${busyColor} shrink-0`} title={tr('{busy_level} — {current_load} en cours', { busy_level: heat.busy_level, current_load: heat.current_load })} />}
               {sla && sla.sla_pct < 100 && <span className={`text-xs font-bold ${sla.sla_pct >= 80 ? 'text-success' : sla.sla_pct >= 50 ? 'text-warning' : 'text-destructive'}`}>{sla.sla_pct}%</span>}
             </button>
           );
         })}
         <button onClick={onAddDept}
           className="h-11 w-11 flex items-center justify-center rounded-lg transition-colors shrink-0 text-muted-foreground hover:bg-primary/10 hover:text-primary border border-dashed border-muted-foreground/30 hover:border-primary/50"
-          title="Ajouter un département" aria-label="Ajouter un département">
+          title={tr('Ajouter un département')} aria-label={tr('Ajouter un département')}>
           <Plus className="h-3.5 w-3.5" />
         </button>
       </div>
@@ -285,37 +286,37 @@ function FilterPanel({ show, departments, filterPriority, setFilterPriority, fil
     <div className="shrink-0 rounded-xl border bg-card px-4 py-3">
       <div className="flex items-center gap-4 flex-wrap">
         <div className="flex items-center gap-2">
-          <Label className="text-sm text-muted-foreground">Priorité</Label>
+          <Label className="text-sm text-muted-foreground">{tr('Priorité')}</Label>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
             <SelectTrigger className="h-10 w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Toutes</SelectItem>
-              <SelectItem value="low">Faible</SelectItem>
-              <SelectItem value="normal">Normal</SelectItem>
-              <SelectItem value="high">Haute</SelectItem>
-              <SelectItem value="urgent">Urgente</SelectItem>
+              <SelectItem value="all">{tr('Toutes')}</SelectItem>
+              <SelectItem value="low">{tr('Faible')}</SelectItem>
+              <SelectItem value="normal">{tr('Normal')}</SelectItem>
+              <SelectItem value="high">{tr('Haute')}</SelectItem>
+              <SelectItem value="urgent">{tr('Urgente')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <div className="flex items-center gap-2">
-          <Label className="text-sm text-muted-foreground">Serveur</Label>
-          <Input className="h-10 w-44" placeholder="Nom du serveur..." value={filterServer} onChange={e => setFilterServer(e.target.value)} />
+          <Label className="text-sm text-muted-foreground">{tr('Serveur')}</Label>
+          <Input className="h-10 w-44" placeholder={tr('Nom du serveur...')} value={filterServer} onChange={e => setFilterServer(e.target.value)} />
         </div>
         <div className="flex items-center gap-2">
           <Switch checked={filterOverdueOnly} onCheckedChange={setFilterOverdueOnly} />
           <Label className="text-sm text-muted-foreground cursor-pointer" onClick={() => setFilterOverdueOnly(p => !p)}>
-            <AlertTriangle className="h-3 w-3 inline mr-1 text-destructive" /> En retard uniquement
+            <AlertTriangle className="h-3 w-3 inline me-1 text-destructive" />{' '}{tr('En retard uniquement')}
           </Label>
         </div>
         <Button variant="ghost" className="h-10 text-sm text-muted-foreground" onClick={onReset}>
-          <X className="h-3 w-3 mr-1" /> Réinitialiser
+          <X className="h-3 w-3 me-1" />{' '}{tr('Réinitialiser')}
         </Button>
       </div>
     </div>
   );
 }
 
-const ALL_LABELS = { pending: 'Tout commencer', preparing: 'Tout est prêt', ready: 'Tout est servi' };
+const ALL_LABELS = { pending: tr('Tout commencer'), preparing: tr('Tout est prêt'), ready: tr('Tout est servi') };
 
 const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart, onReady, onServe, onComplete, onView, onPrint, onCancel, overdueThreshold, selectedIds, onSelect, onDrop, dragOverCol, setDragOverCol, onAll }) {
   const cfg = STATUS_CONFIG[colKey];
@@ -326,7 +327,7 @@ const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart,
         <span className={`h-3 w-3 rounded-full ${cfg.color}`} />
         <span className="text-base font-bold">{cfg.label}</span>
         <span className="rounded-md bg-muted px-2 py-0.5 text-sm font-bold tabular-nums">{orders.length}</span>
-        {onAll && orders.length > 1 ? <button type="button" onClick={onAll} className="ml-auto h-10 rounded-lg px-3 text-sm font-semibold text-primary-text hover:bg-primary-soft">{ALL_LABELS[colKey]}</button> : null}
+        {onAll && orders.length > 1 ? <button type="button" onClick={onAll} className="ms-auto h-10 rounded-lg px-3 text-sm font-semibold text-primary-text hover:bg-primary-soft">{ALL_LABELS[colKey]}</button> : null}
       </div>
       <ScrollArea
         className={`min-h-0 flex-1 transition-colors ${isDragOver ? 'bg-primary-soft' : ''}`}
@@ -337,7 +338,7 @@ const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart,
         <div className="space-y-2.5 p-2.5">
           {orders.length === 0 ? (
             <div className={`py-12 text-center text-sm text-muted-foreground ${isDragOver ? 'text-primary font-medium' : ''}`}>
-              {isDragOver ? 'Déposez ici' : 'Aucune commande'}
+              {isDragOver ? tr('Déposez ici') : tr('Aucune commande')}
             </div>
           ) : (
             orders.map(order => (
@@ -365,23 +366,23 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
       <SheetContent className="w-[420px] sm:w-[480px]">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            Commande {order.sale_id ? `#${order.sale_id}` : `#${order.id}`}
+            {tr('Commande {v}', { v: order.sale_id ? `#${order.sale_id}` : `#${order.id}` })}
           </SheetTitle>
           <SheetDescription>{placeOf(order)} · {cfg.label}</SheetDescription>
         </SheetHeader>
 
         <div className="grid grid-cols-2 gap-3 mt-4">
           {[
-            { label: 'Commande', value: `#${order.sale_id || order.id}` },
-            { label: 'Table', value: placeOf(order) },
-            { label: 'Priorité', value: pri.label, className: pri.color },
-            { label: 'Département', value: `${getDeptIcon(order.department)} ${order.department || 'kitchen'}` },
-            { label: 'Créée le', value: order.created_at ? fromDb(order.created_at).toLocaleString('fr-FR') : '—' },
-            { label: 'Temps écoulé', value: elapsed.text, className: elapsed.color },
-            order.server_name && { label: 'Serveur', value: order.server_name },
-            order.customer_name && { label: 'Client', value: order.customer_name },
-            order.estimated_minutes && { label: 'Prépar. estimée', value: `~${order.estimated_minutes} min` },
-            order.total > 0 && { label: 'Total', value: `${Number(order.total).toFixed(2)} ${getCurrencySymbol(config?.theme?.currency || 'TND')}` },
+            { label: tr('Commande'), value: `#${order.sale_id || order.id}` },
+            { label: tr('Table'), value: placeOf(order) },
+            { label: tr('Priorité'), value: pri.label, className: pri.color },
+            { label: tr('Département'), value: `${getDeptIcon(order.department)} ${tr(order.department || 'Cuisine')}` },
+            { label: tr('Créée le'), value: order.created_at ? fromDb(order.created_at).toLocaleString(getLocale()) : '—' },
+            { label: tr('Temps écoulé'), value: elapsed.text, className: elapsed.color },
+            order.server_name && { label: tr('Serveur'), value: order.server_name },
+            order.customer_name && { label: tr('Client'), value: order.customer_name },
+            order.estimated_minutes && { label: tr('Prépar. estimée'), value: `~${order.estimated_minutes} min` },
+            order.total > 0 && { label: tr('Total'), value: `${Number(order.total).toFixed(2)} ${getCurrencySymbol(config?.theme?.currency || 'TND')}` },
           ].filter(Boolean).map((item, i) => (
             <div key={i} className="p-3 rounded-xl border bg-card/50">
               <p className="text-[11px] text-muted-foreground uppercase tracking-wide">{item.label}</p>
@@ -393,7 +394,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
         <Separator className="my-4" />
 
         <div>
-          <h4 className="font-medium mb-2 text-sm">Articles ({(order.items || []).length})</h4>
+          <h4 className="font-medium mb-2 text-sm">{tr('Articles ({length})', { length: (order.items || []).length })}</h4>
           <div className="space-y-1.5">
             {(order.items || []).map((item, idx) => (
               <div key={idx} className="flex items-start justify-between p-2.5 rounded-lg border bg-muted/30">
@@ -410,7 +411,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
           <>
             <Separator className="my-4" />
             <div>
-              <h4 className="font-medium mb-2 text-sm">Notes</h4>
+              <h4 className="font-medium mb-2 text-sm">{tr('Notes')}</h4>
               <div className="p-3 bg-warning-soft border border-warning/30 rounded-xl text-sm text-warning">{order.notes}</div>
             </div>
           </>
@@ -418,7 +419,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
 
         {order.cancel_reason && (
           <div className="mt-4 p-3 bg-destructive-soft border border-destructive/30 rounded-xl text-sm text-destructive">
-            <strong>Raison d'annulation:</strong> {order.cancel_reason}
+            <strong>{tr('Raison d\'annulation:')}</strong> {order.cancel_reason}
           </div>
         )}
 
@@ -428,16 +429,16 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
           {cfg.next && (
             <Button onClick={() => { onStatusChange(order.id, cfg.next); onClose(); }}
               className={`flex-1 ${cfg.next === 'ready' ? 'bg-primary hover:bg-primary/90' : cfg.next === 'served' ? 'bg-success hover:bg-success/90' : cfg.next === 'completed' ? 'bg-success hover:bg-success/90' : 'bg-warning hover:bg-warning/90'}`}>
-              {cfg.nextIcon && <cfg.nextIcon className="h-4 w-4 mr-1" />} {cfg.nextLabel}
+              {cfg.nextIcon && <cfg.nextIcon className="h-4 w-4 me-1" />} {cfg.nextLabel}
             </Button>
           )}
           {order.status !== 'completed' && order.status !== 'cancelled' && (
             <Button variant="outline" onClick={() => onCancel(order)} className="text-destructive border-destructive/30">
-              <Ban className="h-4 w-4 mr-1" /> Annuler
+              <Ban className="h-4 w-4 me-1" />{' '}{tr('Annuler')}
             </Button>
           )}
           <Button variant="outline" onClick={() => onPrint(order)}>
-            <Printer className="h-4 w-4 mr-1" /> Imprimer
+            <Printer className="h-4 w-4 me-1" />{' '}{tr('Imprimer')}
           </Button>
         </div>
       </SheetContent>
@@ -451,14 +452,14 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
     <div className="flex-1 overflow-auto">
       <div className="flex items-center gap-3 mb-4">
         <ClipboardCheck className="h-5 w-5 text-primary" />
-        <h2 className="text-lg font-bold">Statistiques de la cuisine</h2>
+        <h2 className="text-lg font-bold">{tr('Statistiques de la cuisine')}</h2>
       </div>
       <Tabs value={analyticsTab} onValueChange={setAnalyticsTab}>
         <TabsList className="mb-4">
-          <TabsTrigger value="departments" className="text-sm"><BarChart3 className="h-3.5 w-3.5 mr-1" /> Départements</TabsTrigger>
-          <TabsTrigger value="employees" className="text-sm"><Users className="h-3.5 w-3.5 mr-1" /> Employés</TabsTrigger>
-          <TabsTrigger value="products" className="text-sm"><Package className="h-3.5 w-3.5 mr-1" /> Produits</TabsTrigger>
-          <TabsTrigger value="sla" className="text-sm"><Activity className="h-3.5 w-3.5 mr-1" /> Délais</TabsTrigger>
+          <TabsTrigger value="departments" className="text-sm"><BarChart3 className="h-3.5 w-3.5 me-1" />{' '}{tr('Départements')}</TabsTrigger>
+          <TabsTrigger value="employees" className="text-sm"><Users className="h-3.5 w-3.5 me-1" />{' '}{tr('Employés')}</TabsTrigger>
+          <TabsTrigger value="products" className="text-sm"><Package className="h-3.5 w-3.5 me-1" />{' '}{tr('Produits')}</TabsTrigger>
+          <TabsTrigger value="sla" className="text-sm"><Activity className="h-3.5 w-3.5 me-1" />{' '}{tr('Délais')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="departments">
@@ -470,37 +471,37 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-xl">{ds.dept_icon || '📋'}</span>
                     <div>
-                      <h3 className="font-semibold text-sm">{ds.department === 'kitchen' ? 'Cuisine' : ds.department}</h3>
-                      <p className="text-[13px] text-muted-foreground">Objectif : {ds.sla_target_minutes} min</p>
+                      <h3 className="font-semibold text-sm">{ds.department === 'kitchen' ? tr('Cuisine') : tr(ds.department)}</h3>
+                      <p className="text-[13px] text-muted-foreground">{tr('Objectif : {sla_target_minutes} min', { sla_target_minutes: ds.sla_target_minutes })}</p>
                     </div>
-                    <Badge className={`ml-auto ${ds.busy_level === 'overloaded' ? 'bg-destructive-soft text-destructive' : ds.busy_level === 'very_busy' ? 'bg-warning-soft text-warning' : ds.busy_level === 'busy' ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
-                      {ds.busy_level === 'overloaded' ? 'Surchargé' : ds.busy_level === 'very_busy' ? 'Très actif' : ds.busy_level === 'busy' ? 'Actif' : 'Normal'}
+                    <Badge className={`ms-auto ${ds.busy_level === 'overloaded' ? 'bg-destructive-soft text-destructive' : ds.busy_level === 'very_busy' ? 'bg-warning-soft text-warning' : ds.busy_level === 'busy' ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`}>
+                      {ds.busy_level === 'overloaded' ? tr('Surchargé') : ds.busy_level === 'very_busy' ? tr('Très actif') : ds.busy_level === 'busy' ? tr('Actif') : tr('Normal')}
                     </Badge>
                   </div>
                   <div className="space-y-2">
-                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">Charge</span><span className="font-medium">{ds.current_load} en cours</span></div>
+                    <div className="flex justify-between text-sm"><span className="text-muted-foreground">{tr('Charge')}</span><span className="font-medium">{tr('{current_load} en cours', { current_load: ds.current_load })}</span></div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden"><div className={`h-full rounded-full ${loadColor} transition-all`} style={{ width: `${ds.load_pct}%` }} /></div>
                     <div className="grid grid-cols-3 gap-2 text-center">
-                      <div><p className="text-lg font-bold text-warning">{ds.pending}</p><p className="text-[13px] text-muted-foreground">Attente</p></div>
-                      <div><p className="text-lg font-bold text-primary-text">{ds.preparing}</p><p className="text-[13px] text-muted-foreground">Cours</p></div>
-                      <div><p className="text-lg font-bold text-success">{ds.ready}</p><p className="text-[13px] text-muted-foreground">Prêt</p></div>
+                      <div><p className="text-lg font-bold text-warning">{ds.pending}</p><p className="text-[13px] text-muted-foreground">{tr('Attente')}</p></div>
+                      <div><p className="text-lg font-bold text-primary-text">{ds.preparing}</p><p className="text-[13px] text-muted-foreground">{tr('Cours')}</p></div>
+                      <div><p className="text-lg font-bold text-success">{ds.ready}</p><p className="text-[13px] text-muted-foreground">{tr('Prêt')}</p></div>
                     </div>
                     <div className="flex justify-between text-sm pt-1 border-t">
-                      <span className="text-muted-foreground">Attente moy.</span><span className="font-medium">{ds.avg_wait_time}min</span>
+                      <span className="text-muted-foreground">{tr('Attente moy.')}</span><span className="font-medium">{tr('{avg_wait_time}min', { avg_wait_time: ds.avg_wait_time })}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Prépa. moy.</span><span className="font-medium">{ds.avg_prep_time}min</span>
+                      <span className="text-muted-foreground">{tr('Prépa. moy.')}</span><span className="font-medium">{tr('{avg_prep_time}min', { avg_prep_time: ds.avg_prep_time })}</span>
                     </div>
                     {ds.overdue > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-destructive">En retard</span><span className="font-bold text-destructive">{ds.overdue}</span>
+                        <span className="text-destructive">{tr('En retard')}</span><span className="font-bold text-destructive">{ds.overdue}</span>
                       </div>
                     )}
                   </div>
                 </div>
               );
             })}
-            {(!departmentStats || departmentStats.length === 0) && <p className="text-sm text-muted-foreground col-span-full text-center py-8">Aucune donnée de département disponible</p>}
+            {(!departmentStats || departmentStats.length === 0) && <p className="text-sm text-muted-foreground col-span-full text-center py-8">{tr('Aucune donnée de département disponible')}</p>}
           </div>
         </TabsContent>
 
@@ -508,13 +509,13 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
           <div className="rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
-                <th className="text-left px-4 py-3 font-medium text-sm text-muted-foreground">Serveur</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Total</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Terminées</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Actives</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Annulées</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Prépa. moy.</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Taux</th>
+                <th className="text-start px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Serveur')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Total')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Terminées')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Actives')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Annulées')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Prépa. moy.')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Taux')}</th>
               </tr></thead>
               <tbody>
                 {(employeeStats || []).map(es => (
@@ -524,13 +525,13 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
                     <td className="text-center px-4 py-3 text-success font-medium">{es.completed}</td>
                     <td className="text-center px-4 py-3 text-primary-text font-medium">{es.active}</td>
                     <td className="text-center px-4 py-3 text-destructive font-medium">{es.cancelled}</td>
-                    <td className="text-center px-4 py-3">{es.avg_prep_time}min</td>
+                    <td className="text-center px-4 py-3">{tr('{avg_prep_time}min', { avg_prep_time: es.avg_prep_time })}</td>
                     <td className="text-center px-4 py-3">
                       <span className={`font-bold ${es.completion_rate >= 80 ? 'text-success' : es.completion_rate >= 50 ? 'text-warning' : 'text-destructive'}`}>{es.completion_rate}%</span>
                     </td>
                   </tr>
                 ))}
-                {(!employeeStats || employeeStats.length === 0) && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground text-sm">Aucune donnée employé</td></tr>}
+                {(!employeeStats || employeeStats.length === 0) && <tr><td colSpan={7} className="text-center py-8 text-muted-foreground text-sm">{tr('Aucune donnée employé')}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -540,10 +541,10 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
           <div className="rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
-                <th className="text-left px-4 py-3 font-medium text-sm text-muted-foreground">Produit</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Préparé</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Terminé</th>
-                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">Annulé</th>
+                <th className="text-start px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Produit')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Préparé')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Terminé')}</th>
+                <th className="text-center px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Annulé')}</th>
               </tr></thead>
               <tbody>
                 {(productAnalytics || []).map((pa, i) => (
@@ -554,7 +555,7 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
                     <td className="text-center px-4 py-3 text-destructive">{pa.cancelled}</td>
                   </tr>
                 ))}
-                {(!productAnalytics || productAnalytics.length === 0) && <tr><td colSpan={4} className="text-center py-8 text-muted-foreground text-sm">Aucune donnée produit</td></tr>}
+                {(!productAnalytics || productAnalytics.length === 0) && <tr><td colSpan={4} className="text-center py-8 text-muted-foreground text-sm">{tr('Aucune donnée produit')}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -565,17 +566,17 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
             {(slaSummary || []).map(s => (
               <div key={s.department} className={`p-5 rounded-xl border shadow-sm ${s.sla_pct >= 80 ? 'bg-success-soft border-success/30' : s.sla_pct >= 50 ? 'bg-warning-soft border-warning/30' : 'bg-destructive-soft border-destructive/30'}`}>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-sm">{s.department === 'kitchen' ? 'Cuisine' : s.department}</h3>
+                  <h3 className="font-semibold text-sm">{s.department === 'kitchen' ? tr('Cuisine') : tr(s.department)}</h3>
                   <span className={`text-2xl font-extrabold ${s.sla_pct >= 80 ? 'text-success' : s.sla_pct >= 50 ? 'text-warning' : 'text-destructive'}`}>{s.sla_pct}%</span>
                 </div>
-                <p className="text-sm text-muted-foreground mb-2">Objectif : {s.sla_target_minutes} min</p>
+                <p className="text-sm text-muted-foreground mb-2">{tr('Objectif : {sla_target_minutes} min', { sla_target_minutes: s.sla_target_minutes })}</p>
                 <div className="h-3 bg-card rounded-full overflow-hidden shadow-inner">
                   <div className={`h-full rounded-full transition-all duration-500 ${s.sla_pct >= 80 ? 'bg-success' : s.sla_pct >= 50 ? 'bg-warning' : 'bg-destructive'}`} style={{ width: `${s.sla_pct}%` }} />
                 </div>
-                <p className="text-[13px] text-muted-foreground mt-2">{s.within_sla}/{s.finished} commandes dans les temps</p>
+                <p className="text-[13px] text-muted-foreground mt-2">{tr('{within_sla}/{finished} commandes dans les temps', { within_sla: s.within_sla, finished: s.finished })}</p>
               </div>
             ))}
-            {(!slaSummary || slaSummary.length === 0) && <p className="text-sm text-muted-foreground col-span-full text-center py-8">Aucune commande terminée pour le moment</p>}
+            {(!slaSummary || slaSummary.length === 0) && <p className="text-sm text-muted-foreground col-span-full text-center py-8">{tr('Aucune commande terminée pour le moment')}</p>}
           </div>
         </TabsContent>
       </Tabs>
@@ -588,47 +589,47 @@ function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryS
     <div className="flex-1 overflow-auto">
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <History className="h-5 w-5 text-muted-foreground" />
-        <h2 className="text-lg font-bold">Historique</h2>
+        <h2 className="text-lg font-bold">{tr('Historique')}</h2>
         <Select value={historyStatus} onValueChange={setHistoryStatus}>
           <SelectTrigger className="w-40 h-11 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous statuts</SelectItem>
-            <SelectItem value="completed">Terminées</SelectItem>
-            <SelectItem value="cancelled">Annulées</SelectItem>
-            <SelectItem value="served">Servies</SelectItem>
+            <SelectItem value="all">{tr('Tous statuts')}</SelectItem>
+            <SelectItem value="completed">{tr('Terminées')}</SelectItem>
+            <SelectItem value="cancelled">{tr('Annulées')}</SelectItem>
+            <SelectItem value="served">{tr('Servies')}</SelectItem>
           </SelectContent>
         </Select>
         <Select value={historyDept} onValueChange={setHistoryDept}>
           <SelectTrigger className="w-40 h-11 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tous les postes</SelectItem>
-            {(departments || []).filter(d => d.is_active).map(d => <SelectItem key={d.id} value={d.name.toLowerCase()}>{d.icon} {d.name}</SelectItem>)}
+            <SelectItem value="all">{tr('Tous les postes')}</SelectItem>
+            {(departments || []).filter(d => d.is_active).map(d => <SelectItem key={d.id} value={d.name.toLowerCase()}>{d.icon} {tr(d.name)}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={historyPriority} onValueChange={setHistoryPriority}>
           <SelectTrigger className="w-28 h-10 text-sm"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Toutes prios</SelectItem>
-            <SelectItem value="urgent">Urgente</SelectItem>
-            <SelectItem value="high">Haute</SelectItem>
-            <SelectItem value="normal">Normal</SelectItem>
-            <SelectItem value="low">Faible</SelectItem>
+            <SelectItem value="all">{tr('Toutes prios')}</SelectItem>
+            <SelectItem value="urgent">{tr('Urgente')}</SelectItem>
+            <SelectItem value="high">{tr('Haute')}</SelectItem>
+            <SelectItem value="normal">{tr('Normal')}</SelectItem>
+            <SelectItem value="low">{tr('Faible')}</SelectItem>
           </SelectContent>
         </Select>
         <Input type="date" className="h-10 w-36 text-sm" value={historyDateFrom} onChange={e => setHistoryDateFrom(e.target.value)} />
         <Input type="date" className="h-10 w-36 text-sm" value={historyDateTo} onChange={e => setHistoryDateTo(e.target.value)} />
         <Button size="sm" variant="outline" className="h-10" onClick={onLoad} disabled={historyLoading}>
-          <RotateCcw className={`h-3.5 w-3.5 mr-1 ${historyLoading ? 'animate-spin' : ''}`} /> Charger
+          <RotateCcw className={`h-3.5 w-3.5 me-1 ${historyLoading ? 'animate-spin' : ''}`} />{' '}{tr('Charger')}
         </Button>
         <Button size="sm" variant="outline" className="h-10" onClick={onExport} disabled={!historyOrders.length}>
-          <Download className="h-3.5 w-3.5 mr-1" /> CSV
+          <Download className="h-3.5 w-3.5 me-1" /> CSV
         </Button>
       </div>
 
       {historyOrders.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
           <History className="h-10 w-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm font-medium">Cliquez sur "Charger" pour afficher l'historique</p>
+          <p className="text-sm font-medium">{tr('Cliquez sur "Charger" pour afficher l\'historique')}</p>
         </div>
       ) : (
         <>
@@ -650,13 +651,13 @@ function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryS
                     </div>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-1">
-                    <span>{order.created_at ? fromDb(order.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
+                    <span>{order.created_at ? fromDb(order.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) : '—'}</span>
                     <span>·</span>
                     <span>{order.server_name || '—'}</span>
-                    {order.department && <span>· {order.department}</span>}
+                    {order.department && <span>· {tr(order.department)}</span>}
                   </div>
                   <div className="text-sm text-muted-foreground">
-                    {(order.items || []).length} article(s)
+                    {tr('{length} article(s)', { length: (order.items || []).length })}
                     {order._elapsed && order._elapsed.text !== '—' && <span> · {order._elapsed.text}</span>}
                     {order.total > 0 && <span> · {Number(order.total).toFixed(2)} {getCurrencySymbol('TND')}</span>}
                   </div>
@@ -667,11 +668,11 @@ function HistoryView({ historyOrders, historyLoading, historyStatus, setHistoryS
           </div>
           <div className="flex items-center justify-center gap-4 mt-6">
             <Button variant="outline" size="sm" disabled={historyPage <= 1} onClick={() => setHistoryPage(p => p - 1)}>
-              <ChevronLeft className="h-4 w-4 mr-1" /> Précédent
+              <ChevronLeft className="h-4 w-4 me-1" />{' '}{tr('Précédent')}
             </Button>
-            <span className="text-sm font-medium text-muted-foreground">Page {historyPage}</span>
+            <span className="text-sm font-medium text-muted-foreground">{tr('Page {historyPage}', { historyPage })}</span>
             <Button variant="outline" size="sm" disabled={historyOrders.length < HISTORY_LIMIT} onClick={() => setHistoryPage(p => p + 1)}>
-              Suivant <ChevronRight className="h-4 w-4 ml-1" />
+              {tr('Suivant')}{' '}<ChevronRight className="h-4 w-4 ms-1" />
             </Button>
           </div>
         </>
@@ -687,7 +688,7 @@ export default function Kitchen() {
   const permGuard = useCallback((action) => {
     const p = permsRef.current;
     const ok = action === 'create' ? p.canCreate : action === 'delete' ? p.canDelete : p.canUpdate;
-    if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur la cuisine.");
+    if (!ok) alert(tr('Action non autorisée : vous avez un accès en lecture seule sur la cuisine.'));
     return ok;
   }, []);
   const [orders, setOrders] = useState([]);
@@ -766,7 +767,7 @@ export default function Kitchen() {
   }, [soundEnabled]);
 
   const showDesktopNotification = useCallback((title, body) => {
-    if (!('Notification' in window)) return;
+    if (!(tr('Notification') in window)) return;
     if (Notification.permission === 'granted') {
       try { new Notification(title, { body, icon: '/favicon.ico' }); } catch {}
     } else if (Notification.permission !== 'denied') {
@@ -792,8 +793,8 @@ export default function Kitchen() {
       if (prevOrderCount.current > 0 && data && data.length > prevOrderCount.current) {
         playSound('new');
         const newCount = data.length - prevOrderCount.current;
-        toast({ title: 'Nouvelle commande cuisine', description: `${newCount} nouvelle(s) commande(s)` });
-        showDesktopNotification('Nouvelle commande cuisine', `${newCount} nouvelle(s) commande(s)`);
+        toast({ title: tr('Nouvelle commande cuisine'), description: tr('{newCount} nouvelle(s) commande(s)', { newCount }) });
+        showDesktopNotification(tr('Nouvelle commande cuisine'), tr('{newCount} nouvelle(s) commande(s)', { newCount }));
       }
       prevOrderCount.current = data ? data.length : 0;
     } catch (e) {
@@ -818,8 +819,8 @@ export default function Kitchen() {
     const onCreated = (order) => {
       setOrders(prev => { const exists = prev.some(o => o.id === order.id); if (exists) return prev; return [order, ...prev]; });
       playSound(order.priority === 'urgent' ? 'urgent' : 'new');
-      toast({ title: 'Nouvelle commande', description: `${placeOf(order)} — ${order.department || 'Cuisine'}` });
-      showDesktopNotification('Nouvelle commande', `${placeOf(order)} — ${order.department || 'Cuisine'}`);
+      toast({ title: tr('Nouvelle commande'), description: `${placeOf(order)} — ${tr(order.department || 'Cuisine')}` });
+      showDesktopNotification(tr('Nouvelle commande'), `${placeOf(order)} — ${tr(order.department || 'Cuisine')}`);
     };
     const onUpdated = (order) => { setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...order } : o)); };
     const onCancelled = (order) => { setOrders(prev => prev.map(o => o.id === order.id ? { ...o, ...order } : o)); playSound('cancelled'); };
@@ -842,7 +843,7 @@ export default function Kitchen() {
       // The broadcast also updates the other screens; this one never waits for it.
       await loadOrders();
     } catch (e) {
-      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+      toast({ title: tr('Erreur'), description: e.message, variant: 'destructive' });
       await loadOrders();
     } finally {
       setUpdatingIds(prev => { const n = new Set(prev); n.delete(orderId); return n; });
@@ -860,9 +861,9 @@ export default function Kitchen() {
     if (!permGuard('update')) return;
     try {
       await window.electronAPI.batchUpdateKitchenStatus(ids, status);
-      toast({ title: `${ids.length} commande(s) mise(s) à jour` });
+      toast({ title: tr('{length} commande(s) mise(s) à jour', { length: ids.length }) });
       if (status === 'ready') playSound('ready');
-    } catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
+    } catch (e) { toast({ title: tr('Erreur'), description: e.message, variant: 'destructive' }); }
     setSelectedIds(new Set());
     await loadOrders();
   }, [toast, playSound, loadOrders]);
@@ -871,10 +872,10 @@ export default function Kitchen() {
     if (!cancelTarget) return;
     try {
       await window.electronAPI.cancelKitchenOrder(cancelTarget.id, cancelReason);
-      toast({ title: 'Commande annulée' });
+      toast({ title: tr('Commande annulée') });
       setCancelDialogOpen(false); setCancelTarget(null); setCancelReason(''); setDrawerOpen(false);
       await loadOrders();
-    } catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
+    } catch (e) { toast({ title: tr('Erreur'), description: e.message, variant: 'destructive' }); }
   }, [cancelTarget, cancelReason, toast, loadOrders]);
 
   const toggleSelect = useCallback((orderId) => {
@@ -886,16 +887,16 @@ export default function Kitchen() {
   }, []);
 
   const handleSaveDept = useCallback(async () => {
-    if (!newDeptName.trim()) { toast({ title: 'Nom requis', variant: 'destructive' }); return; }
+    if (!newDeptName.trim()) { toast({ title: tr('Nom requis'), variant: 'destructive' }); return; }
     if (!permGuard('create')) return;
     setSavingDept(true);
     try {
       await window.electronAPI.addKitchenDepartment({ name: newDeptName.trim(), icon: newDeptIcon, color: newDeptColor });
-      toast({ title: `Département "${newDeptName.trim()}" créé` });
+      toast({ title: tr('Département "{v}" créé', { v: newDeptName.trim() }) });
       setShowDeptDialog(false); setNewDeptName(''); setNewDeptIcon('🍽️'); setNewDeptColor('#3B82F6');
       const deptData = await window.electronAPI.getKitchenDepartments() || [];
       setDepartments(deptData);
-    } catch (e) { toast({ title: 'Erreur', description: e.message, variant: 'destructive' }); }
+    } catch (e) { toast({ title: tr('Erreur'), description: e.message, variant: 'destructive' }); }
     setSavingDept(false);
   }, [newDeptName, newDeptIcon, newDeptColor, toast]);
 
@@ -903,10 +904,10 @@ export default function Kitchen() {
   const printOrder = useCallback(async (order) => {
     try {
       const result = await window.electronAPI.printKitchenOrder(order.id);
-      if (result.printed) toast({ title: `Commande imprimée sur ${result.printer}` });
+      if (result.printed) toast({ title: tr('Commande imprimée sur {printer}', { printer: result.printer }) });
       else if (result.reason === 'no-printer') printHtml(receiptHtml(result.lines.map((line) => (line.sep ? { text: '─'.repeat(32) } : { ...line, text: line.text ?? `${line.label}  ${line.value}` }))));
       else throw new Error(result.message);
-    } catch (e) { toast({ title: "La commande n'est pas sortie", description: e.message, variant: 'destructive' }); }
+    } catch (e) { toast({ title: tr('La commande n\'est pas sortie'), description: e.message, variant: 'destructive' }); }
   }, [toast]);
 
   const loadHistory = useCallback(async () => {
@@ -942,15 +943,15 @@ export default function Kitchen() {
 
   const exportHistoryCsv = useCallback(() => {
     if (!historyOrders.length) return;
-    const headers = ['#', 'Table', 'Statut', 'Priorité', 'Serveur', 'Client', 'Département', 'Articles', 'Total', 'Créé le', 'Temps total'];
+    const headers = ['#', tr('Table'), tr('Statut'), tr('Priorité'), tr('Serveur'), tr('Client'), tr('Département'), tr('Articles'), tr('Total'), tr('Créé le'), tr('Temps total')];
     const rows = historyOrders.map(o => [
       o.sale_id || o.id, o.table_number || '', STATUS_CONFIG[o.status]?.label || o.status,
       PRIORITY_MAP[o.priority]?.label || o.priority, o.server_name || '', o.customer_name || '',
       o.department || '', (o.items || []).length, o.total || 0,
-      o.created_at ? fromDb(o.created_at).toLocaleString('fr-FR') : '', o._elapsed?.text || ''
+      o.created_at ? fromDb(o.created_at).toLocaleString(getLocale()) : '', o._elapsed?.text || ''
     ]);
     exportToCsv(`kitchen-history-${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
-    toast({ title: 'Export CSV généré' });
+    toast({ title: tr('Export CSV généré') });
   }, [historyOrders, toast]);
 
   const toggleFullscreen = useCallback(() => {
@@ -1014,25 +1015,25 @@ export default function Kitchen() {
   return (
     <div ref={mainRef} className="flex h-full min-h-[560px] flex-col gap-3 bg-background">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="mr-auto">
-          <h1 className="text-2xl font-bold leading-tight tracking-tight">Cuisine</h1>
+        <div className="me-auto">
+          <h1 className="text-2xl font-bold leading-tight tracking-tight">{tr('Cuisine')}</h1>
           <StatsBar statsBar={statsBar} stats={stats} />
         </div>
         <PageTabs
           value={view}
           onChange={setView}
           tabs={[
-            { id: 'kanban', label: 'Commandes', icon: ChefHat },
-            { id: 'history', label: 'Historique', icon: History },
-            { id: 'analytics', label: 'Statistiques', icon: BarChart3 },
+            { id: 'kanban', label: tr('Commandes'), icon: ChefHat },
+            { id: 'history', label: tr('Historique'), icon: History },
+            { id: 'analytics', label: tr('Statistiques'), icon: BarChart3 },
           ]}
         />
         <div className="flex gap-1.5">
-          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => setSoundEnabled(p => !p)} aria-label={soundEnabled ? 'Couper le son' : 'Activer le son'}>
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => setSoundEnabled(p => !p)} aria-label={soundEnabled ? tr('Couper le son') : tr('Activer le son')}>
             {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
           </Button>
-          <Button variant="outline" size="icon" className="h-11 w-11" onClick={loadOrders} aria-label="Actualiser"><RotateCcw className="h-5 w-5" /></Button>
-          <Button variant="outline" size="icon" className="h-11 w-11" onClick={toggleFullscreen} aria-label="Plein écran">
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={loadOrders} aria-label={tr('Actualiser')}><RotateCcw className="h-5 w-5" /></Button>
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={toggleFullscreen} aria-label={tr('Plein écran')}>
             {fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
           </Button>
         </div>
@@ -1041,15 +1042,15 @@ export default function Kitchen() {
       {view === 'kanban' ? (
         <div className="flex flex-wrap items-center gap-2">
           <DepartmentTabs departments={departments} orders={orders} departmentStats={departmentStats} slaSummary={slaSummary} activeDept={activeDept} onSelect={setActiveDept} onAddDept={() => setShowDeptDialog(true)} />
-          <SearchField value={search} onChange={setSearch} placeholder="Table, serveur, article…" className="ml-auto max-w-[230px]"  />
+          <SearchField value={search} onChange={setSearch} placeholder={tr('Table, serveur, article…')} className="ms-auto max-w-[230px]"  />
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="h-11 w-32 bg-card"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="active">Actives</SelectItem>
-              <SelectItem value="all">Toutes</SelectItem>
+              <SelectItem value="active">{tr('Actives')}</SelectItem>
+              <SelectItem value="all">{tr('Toutes')}</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant={showFilters ? 'default' : 'outline'} className="h-11" onClick={() => setShowFilters(p => !p)}><SlidersHorizontal className="mr-1.5 h-4 w-4" /> Filtres</Button>
+          <Button variant={showFilters ? 'default' : 'outline'} className="h-11" onClick={() => setShowFilters(p => !p)}><SlidersHorizontal className="me-1.5 h-4 w-4" />{' '}{tr('Filtres')}</Button>
         </div>
       ) : null}
 
@@ -1062,14 +1063,14 @@ export default function Kitchen() {
       {view === 'kanban' && selectedCount > 0 && (
         <div className="shrink-0 rounded-xl border border-primary bg-primary-soft px-4 py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-primary-text">{selectedCount} sélectionnée(s)</span>
+            <span className="text-sm font-medium text-primary-text">{tr('{selectedCount} sélectionnée(s)', { selectedCount })}</span>
             <Separator orientation="vertical" className="h-5" />
-            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'preparing')}><Play className="h-3.5 w-3.5 mr-1" /> Commencer</Button>
-            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'ready')}><Check className="h-3.5 w-3.5 mr-1" /> Prêt</Button>
-            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'served')}><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Servi</Button>
-            <Button size="sm" variant="outline" className="h-10 text-destructive" onClick={() => { const first = orders.find(o => selectedIds.has(o.id)); if (first) { setCancelTarget(first); setCancelReason(''); setCancelDialogOpen(true); } }}><Ban className="h-3.5 w-3.5 mr-1" /> Annuler</Button>
-            <Button size="sm" variant="ghost" className="h-10 text-muted-foreground" onClick={() => { [...selectedIds].forEach(id => { const o = orders.find(x => x.id === id); if (o) printOrder(o); }); }}><Printer className="h-3.5 w-3.5 mr-1" /> Imprimer</Button>
-            <Button variant="ghost" size="sm" className="h-10 ml-auto" onClick={() => setSelectedIds(new Set())}><X className="h-3 w-3 mr-1" /> Tout désélectionner</Button>
+            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'preparing')}><Play className="h-3.5 w-3.5 me-1" />{' '}{tr('Commencer')}</Button>
+            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'ready')}><Check className="h-3.5 w-3.5 me-1" />{' '}{tr('Prêt')}</Button>
+            <Button size="sm" variant="outline" className="h-10" onClick={() => batchUpdate([...selectedIds], 'served')}><CheckCircle2 className="h-3.5 w-3.5 me-1" />{' '}{tr('Servi')}</Button>
+            <Button size="sm" variant="outline" className="h-10 text-destructive" onClick={() => { const first = orders.find(o => selectedIds.has(o.id)); if (first) { setCancelTarget(first); setCancelReason(''); setCancelDialogOpen(true); } }}><Ban className="h-3.5 w-3.5 me-1" />{' '}{tr('Annuler')}</Button>
+            <Button size="sm" variant="ghost" className="h-10 text-muted-foreground" onClick={() => { [...selectedIds].forEach(id => { const o = orders.find(x => x.id === id); if (o) printOrder(o); }); }}><Printer className="h-3.5 w-3.5 me-1" />{' '}{tr('Imprimer')}</Button>
+            <Button variant="ghost" size="sm" className="h-10 ms-auto" onClick={() => setSelectedIds(new Set())}><X className="h-3 w-3 me-1" />{' '}{tr('Tout désélectionner')}</Button>
           </div>
         </div>
       )}
@@ -1079,8 +1080,8 @@ export default function Kitchen() {
           {filteredOrders.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full">
               <ChefHat className="mb-3 h-10 w-10 text-muted-foreground" />
-              <h3 className="mb-1 text-lg font-semibold">Aucune commande</h3>
-              <p className="text-muted-foreground">{search ? 'Aucun résultat pour cette recherche' : 'Aucune commande active en cuisine'}</p>
+              <h3 className="mb-1 text-lg font-semibold">{tr('Aucune commande')}</h3>
+              <p className="text-muted-foreground">{search ? tr('Aucun résultat pour cette recherche') : tr('Aucune commande active en cuisine')}</p>
             </div>
           ) : (
             <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-3">
@@ -1123,20 +1124,20 @@ export default function Kitchen() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center text-destructive">
-              <AlertTriangle className="mr-2 h-5 w-5" /> Annuler la commande
+              <AlertTriangle className="me-2 h-5 w-5" />{' '}{tr('Annuler la commande')}
             </DialogTitle>
             <DialogDescription>
-              Voulez-vous vraiment annuler la commande {cancelTarget?.sale_id ? `#${cancelTarget.sale_id}` : `#${cancelTarget?.id}`} ? Cette action est irréversible.
+              {tr('Voulez-vous vraiment annuler la commande {v} ? Cette action est irréversible.', { v: cancelTarget?.sale_id ? `#${cancelTarget.sale_id}` : `#${cancelTarget?.id}` })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label className="text-sm">Raison de l'annulation (optionnel)</Label>
-            <Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Ex: Client parti, erreur de commande..." />
+            <Label className="text-sm">{tr('Raison de l\'annulation (optionnel)')}</Label>
+            <Input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder={tr('Ex: Client parti, erreur de commande...')} />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelDialogOpen(false)}>Retour</Button>
+            <Button variant="outline" onClick={() => setCancelDialogOpen(false)}>{tr('Retour')}</Button>
             <Button variant="destructive" onClick={handleCancel}>
-              <Ban className="h-4 w-4 mr-1" /> Confirmer l'annulation
+              <Ban className="h-4 w-4 me-1" />{' '}{tr('Confirmer l\'annulation')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1146,27 +1147,27 @@ export default function Kitchen() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Plus className="h-5 w-5 text-primary" /> Ajouter un département
+              <Plus className="h-5 w-5 text-primary" />{' '}{tr('Ajouter un département')}
             </DialogTitle>
-            <DialogDescription>Créez un nouveau département de préparation cuisine.</DialogDescription>
+            <DialogDescription>{tr('Créez un nouveau département de préparation cuisine.')}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label className="text-sm font-medium">Nom du département *</Label>
+              <Label className="text-sm font-medium">{tr('Nom du département *')}</Label>
               <Input value={newDeptName} onChange={(e) => setNewDeptName(e.target.value)}
-                placeholder="Ex: Cuisine, Bar, Pâtisserie..." autoFocus
+                placeholder={tr('Ex: Cuisine, Bar, Pâtisserie...')} autoFocus
                 onKeyDown={(e) => { if (e.key === 'Enter' && newDeptName.trim()) handleSaveDept(); }} />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-sm font-medium">Icône</Label>
+                <Label className="text-sm font-medium">{tr('Icône')}</Label>
                 <div className="flex items-center gap-2">
                   <Input value={newDeptIcon} onChange={(e) => setNewDeptIcon(e.target.value)} className="w-16 text-center text-lg" />
                   <span className="text-2xl">{newDeptIcon || '🍽️'}</span>
                 </div>
               </div>
               <div className="space-y-2">
-                <Label className="text-sm font-medium">Couleur</Label>
+                <Label className="text-sm font-medium">{tr('Couleur')}</Label>
                 <div className="flex items-center gap-2">
                   <input type="color" value={newDeptColor} onChange={(e) => setNewDeptColor(e.target.value)}
                     className="w-10 h-10 rounded-lg border cursor-pointer p-0.5" />
@@ -1176,10 +1177,10 @@ export default function Kitchen() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowDeptDialog(false); setNewDeptName(''); setNewDeptIcon('🍽️'); setNewDeptColor('#3B82F6'); }}>Annuler</Button>
+            <Button variant="outline" onClick={() => { setShowDeptDialog(false); setNewDeptName(''); setNewDeptIcon('🍽️'); setNewDeptColor('#3B82F6'); }}>{tr('Annuler')}</Button>
             <Button onClick={handleSaveDept} disabled={!newDeptName.trim() || savingDept}>
-              {savingDept ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
-              Créer
+              {savingDept ? <Loader2 className="h-4 w-4 me-1 animate-spin" /> : <Plus className="h-4 w-4 me-1" />}
+              {tr('Créer')}
             </Button>
           </DialogFooter>
         </DialogContent>

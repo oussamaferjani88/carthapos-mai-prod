@@ -8,6 +8,7 @@ import { Shield, Lock, User, UserCheck, Settings, Store } from 'lucide-react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { isPreviewMode, isProductionMode } from '../utils/environment';
+import { tr } from '@/lib/i18n';
 
 const RENDER_WARN_THRESHOLD = 10;
 
@@ -43,21 +44,21 @@ const POSWithAuth = ({ config, children }) => {
       username: 'admin', 
       password: 'admin123', 
       role: 'admin', 
-      name: 'Administrateur',
+      name: tr('Administrateur'),
       permissions: ['all'] 
     },
     { 
       username: 'caissier', 
       password: 'caissier123', 
       role: 'cashier', 
-      name: 'Caissier',
+      name: tr('Caissier'),
       permissions: ['sales', 'customers'] 
     },
     { 
       username: 'manager', 
       password: 'manager123', 
       role: 'manager', 
-      name: 'Manager',
+      name: tr('Manager'),
       permissions: ['sales', 'products', 'customers', 'reports', 'inventory'] 
     }
   ];
@@ -104,7 +105,7 @@ const POSWithAuth = ({ config, children }) => {
       
       form.reset();
     } catch (err) {
-      setError('Mot de passe incorrect');
+      setError(tr('Mot de passe incorrect'));
     } finally {
       setLoading(false);
     }
@@ -130,10 +131,10 @@ const POSWithAuth = ({ config, children }) => {
 
   const getRoleLabel = (role) => {
     switch (role) {
-      case 'superadmin': return 'Super admin';
-      case 'admin': return 'Administrateur';
-      case 'manager': return 'Manager';
-      case 'cashier': return 'Caissier';
+      case 'superadmin': return tr('Super admin');
+      case 'admin': return tr('Administrateur');
+      case 'manager': return tr('Manager');
+      case 'cashier': return tr('Caissier');
       default: return role;
     }
   };
@@ -178,7 +179,7 @@ const POSWithAuth = ({ config, children }) => {
               {config?.theme?.logo || config?.businessInfo?.logo ? (
                 <img 
                   src={config?.theme?.logo || config?.businessInfo?.logo} 
-                  alt={config?.theme?.businessName || 'Logo'}
+                  alt={config?.theme?.businessName || tr('Logo')}
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.target.style.display = 'none';
@@ -197,10 +198,10 @@ const POSWithAuth = ({ config, children }) => {
               {config?.theme?.businessName || config?.businessInfo?.name || 'POS System'}
             </CardTitle>
             <p className="text-sm mb-1" style={{ color: config?.theme?.textMutedColor || '#6b7280' }}>
-              {config?.theme?.welcomeText || `Bienvenue chez ${config?.theme?.businessName || 'POS System'}`}
+              {config?.theme?.welcomeText || tr('Bienvenue chez {v}', { v: config?.theme?.businessName || 'POS System' })}
             </p>
             <CardDescription className="text-base">
-              {previewMode && loginStep === 1 ? 'Sélectionnez votre rôle' : 'Connexion sécurisée'}
+              {previewMode && loginStep === 1 ? tr('Sélectionnez votre rôle') : tr('Connexion sécurisée')}
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4">
@@ -208,7 +209,7 @@ const POSWithAuth = ({ config, children }) => {
             {previewMode && loginStep === 1 && (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground text-center mb-4">
-                  Choisissez votre rôle pour vous connecter
+                  {tr('Choisissez votre rôle pour vous connecter')}
                 </p>
                 
                 {/* Admin Button */}
@@ -220,9 +221,9 @@ const POSWithAuth = ({ config, children }) => {
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Settings className="w-6 h-6 text-white" />
                     </div>
-                    <div className="text-left flex-1">
-                      <h3 className="font-semibold text-lg text-foreground">Administrateur</h3>
-                      <p className="text-sm text-muted-foreground">Accès complet au système</p>
+                    <div className="text-start flex-1">
+                      <h3 className="font-semibold text-lg text-foreground">{tr('Administrateur')}</h3>
+                      <p className="text-sm text-muted-foreground">{tr('Accès complet au système')}</p>
                     </div>
                     <div className="text-primary-text opacity-0 group-hover:opacity-100 transition-opacity">
                       <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -241,9 +242,9 @@ const POSWithAuth = ({ config, children }) => {
                     <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-success to-success flex items-center justify-center group-hover:scale-110 transition-transform">
                       <User className="w-6 h-6 text-white" />
                     </div>
-                    <div className="text-left flex-1">
-                      <h3 className="font-semibold text-lg text-foreground">Caissier</h3>
-                      <p className="text-sm text-muted-foreground">Gestion des ventes</p>
+                    <div className="text-start flex-1">
+                      <h3 className="font-semibold text-lg text-foreground">{tr('Caissier')}</h3>
+                      <p className="text-sm text-muted-foreground">{tr('Gestion des ventes')}</p>
                     </div>
                     <div className="text-success opacity-0 group-hover:opacity-100 transition-opacity">
                       <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -256,7 +257,7 @@ const POSWithAuth = ({ config, children }) => {
                 {/* Demo accounts info - Only in preview mode */}
                 {previewMode && (
                   <div className="mt-6 text-xs bg-muted/50 p-4 rounded-lg space-y-2">
-                    <p className="font-medium text-center mb-3">Comptes de démonstration :</p>
+                    <p className="font-medium text-center mb-3">{tr('Comptes de démonstration :')}</p>
                     <div className="space-y-2">
                       {defaultUsers.map((user, index) => (
                         <div key={index} className="flex justify-between items-center text-xs">
@@ -295,9 +296,9 @@ const POSWithAuth = ({ config, children }) => {
                         )}
                       </div>
                       <div className="flex-1">
-                        <p className="text-xs text-muted-foreground">Connexion en tant que</p>
+                        <p className="text-xs text-muted-foreground">{tr('Connexion en tant que')}</p>
                         <p className="font-semibold text-foreground">
-                          {selectedRole === 'admin' ? 'Administrateur' : 'Caissier'}
+                          {selectedRole === 'admin' ? tr('Administrateur') : tr('Caissier')}
                         </p>
                       </div>
                       <button
@@ -305,15 +306,15 @@ const POSWithAuth = ({ config, children }) => {
                         onClick={handleBack}
                         className="text-sm text-primary-text hover:text-primary-text font-medium"
                       >
-                        Changer
+                        {tr('Changer')}
                       </button>
                     </div>
                   </div>
                 ) : (
                   <div className="bg-gradient-to-r from-primary-soft to-primary-soft border border-primary/30 rounded-lg p-4">
-                    <p className="text-sm text-primary-text font-medium">Connexion sécurisée POS</p>
+                    <p className="text-sm text-primary-text font-medium">{tr('Connexion sécurisée POS')}</p>
                     <p className="text-xs text-primary-text mt-1">
-                      Entrez vos identifiants administrateur ou caissier.
+                      {tr('Entrez vos identifiants administrateur ou caissier.')}
                     </p>
                   </div>
                 )}
@@ -321,8 +322,8 @@ const POSWithAuth = ({ config, children }) => {
                 {!previewMode && (
                   <div className="space-y-2">
                     <Label htmlFor="username" className="flex items-center text-sm font-medium">
-                      <User className="w-4 h-4 mr-2" />
-                      Nom d'utilisateur
+                      <User className="w-4 h-4 me-2" />
+                      {tr('Nom d\'utilisateur')}
                     </Label>
                     <Input
                       id="username"
@@ -340,8 +341,8 @@ const POSWithAuth = ({ config, children }) => {
                 {/* Password Field */}
                 <div className="space-y-2">
                   <Label htmlFor="password" className="flex items-center text-sm font-medium">
-                    <Lock className="w-4 h-4 mr-2" />
-                    Mot de passe
+                    <Lock className="w-4 h-4 me-2" />
+                    {tr('Mot de passe')}
                   </Label>
                   <div className="relative">
                     <Input
@@ -350,16 +351,16 @@ const POSWithAuth = ({ config, children }) => {
                       type={showPassword ? "text" : "password"}
                       defaultValue=""
                       placeholder="••••••••"
-                      className="h-11 pr-10"
+                      className="h-11 pe-10"
                       required
                       autoFocus={previewMode}
                     />
                     <button
                       type="button"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       onClick={() => setShowPassword((v) => !v)}
                       tabIndex={-1}
-                      aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                      aria-label={showPassword ? tr('Masquer le mot de passe') : tr('Afficher le mot de passe')}
                     >
                       {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                     </button>
@@ -385,10 +386,10 @@ const POSWithAuth = ({ config, children }) => {
                 >
                   {loading ? (
                     <div className="flex items-center">
-                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-border border-t-transparent mr-2"></div>
-                      Connexion...
+                      <div className="animate-spin rounded-full h-4 w-4 border-2 border-border border-t-transparent me-2"></div>
+                      {tr('Connexion...')}
                     </div>
-                  ) : 'Se connecter'}
+                  ) : tr('Se connecter')}
                 </Button>
 
                 {/* Back Button (preview mode only) */}
@@ -398,7 +399,7 @@ const POSWithAuth = ({ config, children }) => {
                     onClick={handleBack}
                     className="w-full text-sm text-muted-foreground hover:text-foreground py-2"
                   >
-                    ← Retour à la sélection de rôle
+                    {tr('← Retour à la sélection de rôle')}
                   </button>
                 )}
               </form>
@@ -418,7 +419,7 @@ const POSWithAuth = ({ config, children }) => {
           >
             <div className="text-xs space-y-1">
               {config.businessInfo.address && <p>{config.businessInfo.address}</p>}
-              {config.businessInfo.phone && <p>{config.businessInfo.phone}</p>}
+              {config.businessInfo.phone && <p><bdi dir="ltr">{config.businessInfo.phone}</bdi></p>}
               {config.businessInfo.email && <p>{config.businessInfo.email}</p>}
             </div>
           </div>

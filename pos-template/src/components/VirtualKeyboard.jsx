@@ -1,5 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { getLanguage, tr } from '@/lib/i18n';
 import { Keyboard, X, GripVertical, Delete, CornerDownLeft, ArrowUp } from 'lucide-react';
 
 const LAYOUTS = {
@@ -12,6 +13,13 @@ const LAYOUTS = {
     ['A', 'Z', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
     ['Q', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
     ['SHIFT', 'W', 'X', 'C', 'V', 'B', 'N', 'M', '⌫'],
+  ],
+  // Same places as on an Arabic keyboard.
+  ar: [
+    ['ض', 'ص', 'ث', 'ق', 'ف', 'غ', 'ع', 'ه', 'خ', 'ح', 'ج', 'د'],
+    ['ش', 'س', 'ي', 'ب', 'ل', 'ا', 'ت', 'ن', 'م', 'ك', 'ط'],
+    ['ئ', 'ء', 'ؤ', 'ر', 'ى', 'ة', 'و', 'ز', 'ظ', '⌫'],
+    ['أ', 'إ', 'آ', 'ذ', '،', '؟'],
   ],
   numbers: [
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
@@ -31,6 +39,7 @@ const LAYOUTS = {
 };
 
 const LAYOUT_TABS = [
+  ...(getLanguage() === 'ar' ? [{ id: 'ar', label: 'أبت' }] : []),
   { id: 'abc', label: 'ABC' },
   { id: 'numbers', label: '123' },
   { id: 'symbols', label: '#+=' },
@@ -66,7 +75,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
   const [isOpen, setIsOpen] = useState(false);
   const [shift, setShift] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
-  const [layout, setLayout] = useState('abc');
+  const [layout, setLayout] = useState(getLanguage() === 'ar' ? 'ar' : 'abc');
   const [isDark, setIsDark] = useState(false);
   const [activePress, setActivePress] = useState(null);
 
@@ -163,6 +172,17 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
     setKbPos({ x, y });
     setKbSize({ w, h });
     setIsOpen(true);
+  }, []);
+
+  // An address or a password is typed in Latin letters, whatever the till's language.
+  useEffect(() => {
+    if (getLanguage() !== 'ar') return undefined;
+    const onFocus = ({ target }) => {
+      if (target?.tagName !== 'INPUT') return;
+      if (['password', 'email', 'url'].includes(target.type)) setLayout((now) => (now === 'ar' ? 'abc' : now));
+    };
+    document.addEventListener('focusin', onFocus, true);
+    return () => document.removeEventListener('focusin', onFocus, true);
   }, []);
 
   const closeKeyboard = useCallback(() => {
@@ -366,7 +386,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
       <div
         className="fixed z-[60] select-none"
         style={{
-          right: FAB_RIGHT,
+          insetInlineEnd: FAB_RIGHT,
           bottom: FAB_BOTTOM,
           touchAction: 'none',
         }}
@@ -383,7 +403,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
             boxShadow: isOpen ? '0 4px 16px rgba(0,0,0,0.3)' : theme.fabShadow,
             color: '#ffffff',
           }}
-          aria-label="Clavier"
+          aria-label={tr('Clavier')}
         >
           {isOpen ? (
             <X className="w-5 h-5 transition-transform duration-200 rotate-0" />
@@ -397,6 +417,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
       {isOpen && (
         <div
           ref={panelRef}
+          dir="ltr"
           className="fixed z-[70] select-none"
           style={{
             left: kbPos.x, top: kbPos.y,
@@ -431,7 +452,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
             >
               <div className="flex items-center gap-2">
                 <Keyboard className="w-3.5 h-3.5" style={{ color: isDark ? 'rgba(139,92,246,0.8)' : '#6366f1' }} />
-                <span className="font-semibold text-xs" style={{ color: isDark ? 'rgba(255,255,255,0.6)' : '#64748b' }}>Clavier</span>
+                <span className="font-semibold text-xs" style={{ color: isDark ? 'rgba(255,255,255,0.6)' : '#64748b' }}>{tr('Clavier')}</span>
                 <GripVertical className="w-3 h-3" style={{ color: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)' }} />
               </div>
               <div className="flex items-center gap-1">
@@ -501,7 +522,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
                           transform: isPressed ? 'scale(0.92)' : 'scale(1)',
                         }}
                       >
-                        {isShift ? <ArrowUp className="w-3.5 h-3.5" /> : isBackspace ? <Delete className="w-4 h-4" /> : key}
+                        {isShift ? <ArrowUp className="w-3.5 h-3.5" /> : isBackspace ? <Delete className="w-4 h-4" /> : isWide ? tr('Espace') : key}
                       </button>
                     );
                   })}
@@ -537,7 +558,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
                   border: theme.keyBorder,
                 }}
               >
-                Espace
+                {tr('Espace')}
               </button>
               <button
                 type="button"
@@ -559,7 +580,7 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
                   boxShadow: theme.enterShadow,
                 }}
               >
-                <CornerDownLeft className="w-3.5 h-3.5 mr-1" /> Entrer
+                <CornerDownLeft className="w-3.5 h-3.5 mr-1" /> {tr('Entrer')}
               </button>
             </div>
 

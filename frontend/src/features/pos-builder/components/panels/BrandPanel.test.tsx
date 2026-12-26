@@ -114,7 +114,7 @@ describe('BrandPanel', () => {
     const select = screen.getByLabelText(
       i18next.t('posBuilder:brand.language'),
     ) as HTMLSelectElement;
-    expect([...select.options].map((option) => option.value)).toEqual(['fr', 'en', 'es', 'de']);
+    expect([...select.options].map((option) => option.value)).toEqual(['fr', 'en', 'ar']);
     expect([...select.options].map((option) => option.value)).toEqual(POS_LANGUAGES);
   });
 

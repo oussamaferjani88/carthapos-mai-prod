@@ -5,6 +5,7 @@ import { reasonOf } from '../lib/stockWork';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
+import { tr } from '@/lib/i18n';
 
 const ANY = 'any';
 
@@ -29,7 +30,7 @@ export default function KitchenFamiliesDialog({ open, families, departments = []
     setRefusal('');
     try {
       await window.electronAPI.posKitchenFamiliesSave(Object.entries(answers).map(([name, value]) => ({ name, ...value })));
-      toast.success('Cuisine enregistrée');
+      toast.success(tr('Cuisine enregistrée'));
       onSaved();
       onClose();
     } catch (error) {
@@ -43,8 +44,8 @@ export default function KitchenFamiliesDialog({ open, families, departments = []
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
       <DialogContent className="flex max-h-[92vh] flex-col gap-4 sm:max-w-2xl" data-testid="kitchen-families">
         <DialogHeader>
-          <DialogTitle className="text-xl">Ce qui se prépare en cuisine</DialogTitle>
-          <DialogDescription>Le choix vaut pour toute la famille, et pour les produits que vous y ajouterez.</DialogDescription>
+          <DialogTitle className="text-xl">{tr('Ce qui se prépare en cuisine')}</DialogTitle>
+          <DialogDescription>{tr('Le choix vaut pour toute la famille, et pour les produits que vous y ajouterez.')}</DialogDescription>
         </DialogHeader>
         <ul className="-mx-2 min-h-0 flex-1 divide-y overflow-y-auto px-2">
           {sorted.map((family) => {
@@ -53,23 +54,23 @@ export default function KitchenFamiliesDialog({ open, families, departments = []
             return (
               <li key={family.name} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3" data-testid={`kitchen-family-${family.name}`}>
                 <div className="min-w-0 flex-1 basis-40">
-                  <p className="truncate font-medium">{family.name || 'Sans famille'}</p>
+                  <p className="truncate font-medium">{family.name || tr('Sans famille')}</p>
                   <p className="text-sm text-muted-foreground">
-                    {partly ? `${family.inKitchen} sur ${family.products} en cuisine` : `${family.products} produit${family.products > 1 ? 's' : ''}`}
+                    {partly ? tr('{inside} sur {products} en cuisine', { inside: family.inKitchen, products: family.products }) : tr('{products} produit{v}', { products: family.products, v: family.products > 1 ? 's' : '' })}
                   </p>
                 </div>
                 {cooked && active.length > 1 ? (
                   <Select value={active.some((entry) => entry.name === department) ? department : ANY} onValueChange={(value) => answer(family, { cooked: true, department: value === ANY ? '' : value })}>
-                    <SelectTrigger aria-label={`Poste pour ${family.name}`} className="w-40 data-[size=default]:h-11"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label={tr('Poste pour {name}', { name: family.name })} className="w-40 data-[size=default]:h-11"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={ANY}>Cuisine</SelectItem>
-                      {active.filter((entry) => entry.name !== 'Cuisine').map((entry) => <SelectItem key={entry.id} value={entry.name}>{entry.name}</SelectItem>)}
+                      <SelectItem value={ANY}>{tr('Cuisine')}</SelectItem>
+                      {active.filter((entry) => entry.name !== 'Cuisine').map((entry) => <SelectItem key={entry.id} value={entry.name}>{tr(entry.name)}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 ) : null}
-                <div className="flex gap-1" role="group" aria-label={`${family.name} : en cuisine ?`}>
-                  <Button type="button" className="h-11 w-16" variant={cooked === true ? 'default' : 'outline'} aria-pressed={cooked === true} onClick={() => answer(family, { cooked: true })}>Oui</Button>
-                  <Button type="button" className="h-11 w-16" variant={cooked === false ? 'default' : 'outline'} aria-pressed={cooked === false} onClick={() => answer(family, { cooked: false })}>Non</Button>
+                <div className="flex gap-1" role="group" aria-label={tr('{name} : en cuisine ?', { name: family.name })}>
+                  <Button type="button" className="h-11 w-16" variant={cooked === true ? 'default' : 'outline'} aria-pressed={cooked === true} onClick={() => answer(family, { cooked: true })}>{tr('Oui')}</Button>
+                  <Button type="button" className="h-11 w-16" variant={cooked === false ? 'default' : 'outline'} aria-pressed={cooked === false} onClick={() => answer(family, { cooked: false })}>{tr('Non')}</Button>
                 </div>
               </li>
             );
@@ -77,8 +78,8 @@ export default function KitchenFamiliesDialog({ open, families, departments = []
         </ul>
         {refusal ? <p role="alert" className="text-sm font-medium text-destructive">{refusal}</p> : null}
         <div className="flex gap-2 border-t pt-4">
-          <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={onClose}>Annuler</Button>
-          <Button type="button" className="h-12 flex-1" disabled={busy || Object.keys(answers).length === 0} onClick={save}>Enregistrer</Button>
+          <Button type="button" variant="outline" className="h-12 flex-1" disabled={busy} onClick={onClose}>{tr('Annuler')}</Button>
+          <Button type="button" className="h-12 flex-1" disabled={busy || Object.keys(answers).length === 0} onClick={save}>{tr('Enregistrer')}</Button>
         </div>
       </DialogContent>
     </Dialog>

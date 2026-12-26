@@ -27,34 +27,36 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
+import { figures, tr, getLocale } from '@/lib/i18n';
+import { trSaved } from '@/lib/savedText';
 
 const PAGE_SIZE = 25;
 
 const STATUS_FILTERS = [
-  { value: 'all', label: 'Tous les clients' },
-  { value: 'active', label: 'Actifs' },
-  { value: 'inactive', label: 'Inactifs' },
-  { value: 'with_purchases', label: 'Avec achats' },
-  { value: 'without_purchases', label: 'Sans achats' },
-  { value: 'recently_added', label: 'Récemment ajoutés' },
-  { value: 'recently_active', label: 'Récemment actifs' },
+  { value: 'all', label: tr('Tous les clients') },
+  { value: 'active', label: tr('Actifs') },
+  { value: 'inactive', label: tr('Inactifs') },
+  { value: 'with_purchases', label: tr('Avec achats') },
+  { value: 'without_purchases', label: tr('Sans achats') },
+  { value: 'recently_added', label: tr('Récemment ajoutés') },
+  { value: 'recently_active', label: tr('Récemment actifs') },
 ];
 
 const NO_MODULES = [];
 
 const SORT_OPTIONS = [
-  { value: 'name-asc', label: 'Nom A→Z' },
-  { value: 'name-desc', label: 'Nom Z→A' },
-  { value: 'created_at-desc', label: 'Récents' },
-  { value: 'created_at-asc', label: 'Anciens' },
-  { value: 'loyalty_points-desc', label: 'Points ↑' },
-  { value: 'loyalty_points-asc', label: 'Points ↓' },
-  { value: 'total_spent-desc', label: 'Dépensé ↑' },
-  { value: 'total_spent-asc', label: 'Dépensé ↓' },
-  { value: 'visit_count-desc', label: 'Visites ↑' },
-  { value: 'visit_count-asc', label: 'Visites ↓' },
-  { value: 'last_visit_date-desc', label: 'Dernière visite ↑' },
-  { value: 'last_visit_date-asc', label: 'Dernière visite ↓' },
+  { value: 'name-asc', label: tr('Nom A→Z') },
+  { value: 'name-desc', label: tr('Nom Z→A') },
+  { value: 'created_at-desc', label: tr('Récents') },
+  { value: 'created_at-asc', label: tr('Anciens') },
+  { value: 'loyalty_points-desc', label: tr('Points ↑') },
+  { value: 'loyalty_points-asc', label: tr('Points ↓') },
+  { value: 'total_spent-desc', label: tr('Dépensé ↑') },
+  { value: 'total_spent-asc', label: tr('Dépensé ↓') },
+  { value: 'visit_count-desc', label: tr('Visites ↑') },
+  { value: 'visit_count-asc', label: tr('Visites ↓') },
+  { value: 'last_visit_date-desc', label: tr('Dernière visite ↑') },
+  { value: 'last_visit_date-asc', label: tr('Dernière visite ↓') },
 ];
 
 export default function Customers({ enabledModules = NO_MODULES }) {
@@ -67,7 +69,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
   const permGuard = (action) => {
     const p = permsRef.current;
     const ok = action === 'create' ? p.canCreate : action === 'delete' ? p.canDelete : p.canUpdate;
-    if (!ok) alert("Action non autorisée : vous avez un accès en lecture seule sur les clients.");
+    if (!ok) alert(tr('Action non autorisée : vous avez un accès en lecture seule sur les clients.'));
     return ok;
   };
   const getConfig = () => {
@@ -80,27 +82,27 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
   const formatCurrency = (v) => {
     const val = parseFloat(v) || 0;
-    return config.currencyPosition === 'before'
+    return figures(config.currencyPosition === 'before'
       ? `${getCurrencySymbol(config.currency)}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`;
+      : `${val.toFixed(2)} ${getCurrencySymbol(config.currency)}`);
   };
 
   const formatPrice = (v) => {
     const val = parseFloat(v) || 0;
     const symbol = getCurrencySymbol(config.currency || 'TND');
-    return config.currencyPosition === 'before'
+    return figures(config.currencyPosition === 'before'
       ? `${symbol}${val.toFixed(2)}`
-      : `${val.toFixed(2)} ${symbol}`;
+      : `${val.toFixed(2)} ${symbol}`);
   };
 
   const formatDate = (d) => {
     if (!d) return '-';
-    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleDateString(); } catch { return '-'; }
+    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleDateString(getLocale()); } catch { return '-'; }
   };
 
   const formatDateTime = (d) => {
     if (!d) return '-';
-    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleString(); } catch { return '-'; }
+    try { return new Date(d.endsWith('Z') ? d : d + 'Z').toLocaleString(getLocale()); } catch { return '-'; }
   };
 
   const [customers, setCustomers] = useState([]);
@@ -151,12 +153,12 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
   const validateForm = () => {
     const errors = {};
-    if (!formData.name.trim()) errors.name = 'Le nom est obligatoire';
+    if (!formData.name.trim()) errors.name = tr('Le nom est obligatoire');
     if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      errors.email = 'Format d\'email invalide';
+      errors.email = tr('Format d\'email invalide');
     }
     if (formData.phone && !/^[\d\s\+\-\(\)]{6,}$/.test(formData.phone)) {
-      errors.phone = 'Format de téléphone invalide';
+      errors.phone = tr('Format de téléphone invalide');
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
@@ -192,7 +194,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
       await loadCustomers();
     } catch (error) {
       console.error('Error saving customer:', error);
-      setFormErrors({ submit: 'Erreur lors de la sauvegarde: ' + (error.message || '') });
+      setFormErrors({ submit: tr('Erreur lors de la sauvegarde: ') + (error.message || '') });
     } finally {
       setSaving(false);
     }
@@ -233,7 +235,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
       setDeleteError('');
       await loadCustomers();
     } catch (error) {
-      setDeleteError(error.message || 'Impossible de supprimer ce client. Il a peut-être des ventes ou rendez-vous associés.');
+      setDeleteError(error.message || tr('Impossible de supprimer ce client. Il a peut-être des ventes ou rendez-vous associés.'));
     }
   };
 
@@ -252,11 +254,11 @@ export default function Customers({ enabledModules = NO_MODULES }) {
   };
 
   const handleExportCSV = () => {
-    const headers = ['Nom', 'Email', 'Téléphone', 'Adresse', ...(hasLoyalty ? ['Points fidélité'] : []), 'Total dépensé', 'Visites', 'Dernière visite', 'Actif', 'Notes', 'Tags', 'Date inscription'];
+    const headers = [tr('Nom'), tr('Email'), tr('Téléphone'), tr('Adresse'), ...(hasLoyalty ? [tr('Points fidélité')] : []), tr('Total dépensé'), tr('Visites'), tr('Dernière visite'), tr('Actif'), tr('Notes'), tr('Tags'), tr('Date inscription')];
     const rows = filteredAndSorted.map(c => [
       c.name, c.email || '', c.phone || '', c.address || '', ...(hasLoyalty ? [c.loyalty_points || 0] : []),
       c.total_spent || 0, c.visit_count || 0, c.last_visit_date || '',
-      c.is_active ? 'Oui' : 'Non', c.notes || '', c.tags || '', c.created_at || ''
+      c.is_active ? tr('Oui') : tr('Non'), c.notes || '', c.tags || '', c.created_at || ''
     ]);
     const csv = [headers, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -281,11 +283,12 @@ export default function Customers({ enabledModules = NO_MODULES }) {
       for (let i = 1; i < lines.length; i++) {
         const values = lines[i].split(',').map(v => v.trim().replace(/"/g, ''));
         const row = {};
+        const cell = (title) => row[title] || row[tr(title)]; // the list may come from a till in another language
         hdrs.forEach((h, idx) => { row[h] = values[idx] || ''; });
         const customerData = {
-          name: row['Nom'] || '', email: row['Email'] || '', phone: row['Téléphone'] || '',
-          address: row['Adresse'] || '', loyalty_points: parseInt(row['Points fidélité'] || '0') || 0,
-          notes: row['Notes'] || '', tags: row['Tags'] || ''
+          name: cell('Nom') || '', email: cell('Email') || '', phone: cell('Téléphone') || '',
+          address: cell('Adresse') || '', loyalty_points: parseInt(cell('Points fidélité') || '0') || 0,
+          notes: cell('Notes') || '', tags: cell('Tags') || ''
         };
         if (!customerData.name) continue;
         try {
@@ -295,7 +298,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
       }
       if (count > 0) {
         await loadCustomers();
-        setImportResult(`${count} client(s) importé(s)`);
+        setImportResult(tr('{count} client(s) importé(s)', { count }));
         setTimeout(() => setImportResult(''), 3000);
       }
     };
@@ -453,38 +456,38 @@ export default function Customers({ enabledModules = NO_MODULES }) {
       <div className="space-y-4">
         {/* HEADER */}
         <PageHeader
-          title="Clients"
-          subtitle={<>{stats.total} client{stats.total > 1 ? 's' : ''} enregistré{stats.total > 1 ? 's' : ''}{importResult ? <span className="ml-2 font-medium text-success">{importResult}</span> : null}</>}
+          title={tr('Clients')}
+          subtitle={<>{tr('{total} client{v} enregistré{v2}', { total: stats.total, v: stats.total > 1 ? 's' : '', v2: stats.total > 1 ? 's' : '' })}{importResult ? <span className="ms-2 font-medium text-success">{importResult}</span> : null}</>}
         >
             <Button variant="outline" className="h-11" onClick={handleImportCSV} disabled={!canCreate}>
-              <Upload className="h-4 w-4 mr-1" /> Importer
+              <Upload className="h-4 w-4 me-1" />{' '}{tr('Importer')}
             </Button>
             <Button variant="outline" className="h-11" onClick={handleExportCSV} disabled={!canManage || filteredAndSorted.length === 0}>
-              <Download className="h-4 w-4 mr-1" /> Exporter
+              <Download className="h-4 w-4 me-1" />{' '}{tr('Exporter')}
             </Button>
             {canCreate && (
               <Button className="h-11" onClick={openCreateDialog}>
-                <Plus className="h-4 w-4 mr-1" /> Nouveau client
+                <Plus className="h-4 w-4 me-1" />{' '}{tr('Nouveau client')}
               </Button>
             )}
         </PageHeader>
 
         <StatStrip
           items={[
-            { label: 'Actifs', value: stats.active },
+            { label: tr('Actifs'), value: stats.active },
             ...(hasLoyalty ? [
-              { label: `Niveau ${loyaltyLevels[0].name}`, value: stats.vip },
-              { label: 'Points en circulation', value: stats.totalPoints.toLocaleString('fr-FR') },
+              { label: tr('Niveau {name}', { name: tr(loyaltyLevels[0].name) }), value: stats.vip },
+              { label: tr('Points en circulation'), value: stats.totalPoints.toLocaleString(getLocale()) },
             ] : []),
-            { label: 'Chiffre d\'affaires', value: formatPrice(stats.totalRevenue) },
-            { label: 'Panier moyen', value: formatPrice(stats.avgTicket) },
-            { label: 'Visites par client', value: stats.avgVisits.toFixed(1) },
+            { label: tr('Chiffre d\'affaires'), value: formatPrice(stats.totalRevenue) },
+            { label: tr('Panier moyen'), value: formatPrice(stats.avgTicket) },
+            { label: tr('Visites par client'), value: stats.avgVisits.toFixed(1) },
           ]}
         />
 
         {/* SEARCH + FILTERS */}
         <div className="flex flex-wrap items-center gap-2">
-          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder="Nom, téléphone, email, adresse…" />
+          <SearchField value={searchTerm} onChange={setSearchTerm} placeholder={tr('Nom, téléphone, email, adresse…')} />
           <Select value={filterStatus} onValueChange={setFilterStatus}>
             <SelectTrigger className="w-[160px] h-11 bg-card">
               <SelectValue />
@@ -497,12 +500,12 @@ export default function Customers({ enabledModules = NO_MODULES }) {
           </Select>
           {hasLoyalty && (
             <Select value={filterLevel} onValueChange={setFilterLevel}>
-              <SelectTrigger className="w-[140px] h-11 bg-card">
-                <Award className="h-3.5 w-3.5 mr-1 text-muted-foreground" />
+              <SelectTrigger className="w-[170px] h-11 bg-card">
+                <Award className="h-3.5 w-3.5 me-1 text-muted-foreground" />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tous niveaux</SelectItem>
+                <SelectItem value="all">{tr('Tous niveaux')}</SelectItem>
                 {loyaltyLevels.map(l => (
                   <SelectItem key={l.name} value={l.name}>{l.name}</SelectItem>
                 ))}
@@ -511,7 +514,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
           )}
           <Select value={sortBy} onValueChange={setSortBy}>
             <SelectTrigger className="w-[180px] h-11 bg-card">
-              <ArrowUpDown className="h-3.5 w-3.5 mr-1 text-muted-foreground" />
+              <ArrowUpDown className="h-3.5 w-3.5 me-1 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -522,13 +525,13 @@ export default function Customers({ enabledModules = NO_MODULES }) {
           </Select>
           {(searchTerm || filterStatus !== 'all' || filterLevel !== 'all') && (
             <Button variant="ghost" size="sm" className="h-11" onClick={() => { setSearchTerm(''); setFilterStatus('all'); setFilterLevel('all'); }}>
-              <X className="h-3.5 w-3.5 mr-1" /> Réinitialiser
+              <X className="h-3.5 w-3.5 me-1" />{' '}{tr('Réinitialiser')}
             </Button>
           )}
         </div>
 
         <p className="text-xs text-muted-foreground">
-          {filteredAndSorted.length} client{filteredAndSorted.length !== 1 ? 's' : ''} affiché{filteredAndSorted.length !== 1 ? 's' : ''} sur {customers.length}
+          {tr('{length} client{v} affiché{v2} sur {length2}', { length: filteredAndSorted.length, v: filteredAndSorted.length !== 1 ? 's' : '', v2: filteredAndSorted.length !== 1 ? 's' : '', length2: customers.length })}
         </p>
 
         {/* CUSTOMER TABLE */}
@@ -539,14 +542,14 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-10"></TableHead>
-                    <TableHead>Nom</TableHead>
-                    <TableHead>Contact</TableHead>
-                    {hasLoyalty && <TableHead>Fidélité</TableHead>}
-                    <TableHead className="text-right">Visites</TableHead>
-                    <TableHead className="text-right">Total dépensé</TableHead>
-                    <TableHead>Dernière visite</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead className="w-28">Actions</TableHead>
+                    <TableHead>{tr('Nom')}</TableHead>
+                    <TableHead>{tr('Contact')}</TableHead>
+                    {hasLoyalty && <TableHead>{tr('Fidélité')}</TableHead>}
+                    <TableHead className="text-end">{tr('Visites')}</TableHead>
+                    <TableHead className="text-end">{tr('Total dépensé')}</TableHead>
+                    <TableHead>{tr('Dernière visite')}</TableHead>
+                    <TableHead>{tr('Statut')}</TableHead>
+                    <TableHead className="w-28">{tr('Actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -555,8 +558,8 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                       <TableCell colSpan={hasLoyalty ? 9 : 8} className="text-center py-12 text-muted-foreground">
                         <Users className="h-8 w-8 mx-auto mb-2 opacity-30" />
                         <p>{searchTerm || filterStatus !== 'all' || filterLevel !== 'all'
-                          ? 'Aucun client trouvé pour cette recherche'
-                          : 'Aucun client enregistré'}</p>
+                          ? tr('Aucun client trouvé pour cette recherche')
+                          : tr('Aucun client enregistré')}</p>
                       </TableCell>
                     </TableRow>
                   ) : paginatedCustomers.map((customer) => {
@@ -593,7 +596,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                               <div className="flex items-center gap-1"><Mail className="h-3 w-3 flex-shrink-0" /><span className="truncate max-w-[150px]">{customer.email}</span></div>
                             )}
                             {customer.phone && (
-                              <div className="flex items-center gap-1"><Phone className="h-3 w-3 flex-shrink-0" /><span>{customer.phone}</span></div>
+                              <div className="flex items-center gap-1"><Phone className="h-3 w-3 flex-shrink-0" /><span dir="ltr">{customer.phone}</span></div>
                             )}
                             {customer.address && (
                               <div className="flex items-center gap-1"><MapPin className="h-3 w-3 flex-shrink-0" /><span className="truncate max-w-[150px]">{customer.address}</span></div>
@@ -603,17 +606,17 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                         {hasLoyalty && (
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <Badge className={`${level.color} text-[10px]`}>{level.name}</Badge>
-                              <span className="text-xs text-muted-foreground tabular-nums">{customer.loyalty_points || 0} pts</span>
+                              <Badge className={`${level.color} text-[10px]`}>{tr(level.name)}</Badge>
+                              <span className="text-xs text-muted-foreground tabular-nums">{tr('{v} pts', { v: customer.loyalty_points || 0 })}</span>
                             </div>
                           </TableCell>
                         )}
-                        <TableCell className="text-right text-sm tabular-nums">{customer.visit_count || 0}</TableCell>
-                        <TableCell className="text-right text-sm font-medium tabular-nums">{formatPrice(customer.total_spent)}</TableCell>
+                        <TableCell className="text-end text-sm tabular-nums">{customer.visit_count || 0}</TableCell>
+                        <TableCell className="text-end text-sm font-medium tabular-nums">{formatPrice(customer.total_spent)}</TableCell>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{formatDate(customer.last_visit_date)}</TableCell>
                         <TableCell>
                           <Badge variant={isActive ? 'default' : 'secondary'} className="text-[10px]">
-                            {isActive ? 'Actif' : 'Inactif'}
+                            {isActive ? tr('Actif') : tr('Inactif')}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -625,7 +628,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                     <Edit2 className="h-3.5 w-3.5" />
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Modifier</TooltipContent>
+                                <TooltipContent>{tr('Modifier')}</TooltipContent>
                               </Tooltip>
                             )}
                             <Tooltip>
@@ -634,7 +637,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                   <Eye className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>Détails</TooltipContent>
+                              <TooltipContent>{tr('Détails')}</TooltipContent>
                             </Tooltip>
                             {canUpdate && (
                               <Tooltip>
@@ -652,7 +655,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                     }
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>{isActive ? 'Désactiver' : 'Activer'}</TooltipContent>
+                                <TooltipContent>{isActive ? tr('Désactiver') : tr('Activer')}</TooltipContent>
                               </Tooltip>
                             )}
                             {canDelete && (
@@ -662,7 +665,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>Supprimer</TooltipContent>
+                              <TooltipContent>{tr('Supprimer')}</TooltipContent>
                             </Tooltip>
                             )}
                           </div>
@@ -676,7 +679,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
             {totalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t">
                 <p className="text-xs text-muted-foreground">
-                  Page {page} / {totalPages}
+                  {tr('Page {page} / {totalPages}', { page, totalPages })}
                 </p>
                 <div className="flex items-center gap-1">
                   <Button variant="outline" size="sm" className="h-7" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
@@ -695,22 +698,22 @@ export default function Customers({ enabledModules = NO_MODULES }) {
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="sm:max-w-[520px] max-h-[85vh] flex flex-col">
             <DialogHeader className="flex-shrink-0">
-              <DialogTitle>{editingCustomer ? 'Modifier le client' : 'Nouveau client'}</DialogTitle>
+              <DialogTitle>{editingCustomer ? tr('Modifier le client') : tr('Nouveau client')}</DialogTitle>
             </DialogHeader>
-            <ScrollArea className="flex-1 min-h-0 pr-4">
+            <ScrollArea className="flex-1 min-h-0 pe-4">
               <form onSubmit={handleSubmit} className="space-y-4 pb-2">
                 <div className="grid gap-2">
-                  <Label>Nom *</Label>
+                  <Label>{tr('Nom *')}</Label>
                   <Input
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Nom complet"
+                    placeholder={tr('Nom complet')}
                     className={formErrors.name ? 'border-destructive' : ''}
                   />
                   {formErrors.name && <p className="text-xs text-destructive">{formErrors.name}</p>}
                 </div>
                 <div className="grid gap-2">
-                  <Label>Email</Label>
+                  <Label>{tr('Email')}</Label>
                   <Input
                     type="email"
                     value={formData.email}
@@ -721,7 +724,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                   {formErrors.email && <p className="text-xs text-destructive">{formErrors.email}</p>}
                 </div>
                 <div className="grid gap-2">
-                  <Label>Téléphone</Label>
+                  <Label>{tr('Téléphone')}</Label>
                   <Input
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -731,18 +734,18 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                   {formErrors.phone && <p className="text-xs text-destructive">{formErrors.phone}</p>}
                 </div>
                 <div className="grid gap-2">
-                  <Label>Adresse</Label>
+                  <Label>{tr('Adresse')}</Label>
                   <Textarea
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    placeholder="Adresse complète"
+                    placeholder={tr('Adresse complète')}
                     rows={2}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   {hasLoyalty && (
                     <div className="grid gap-2">
-                      <Label>Points de fidélité</Label>
+                      <Label>{tr('Points de fidélité')}</Label>
                       <Input
                         type="number"
                         value={formData.loyalty_points}
@@ -752,21 +755,21 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                     </div>
                   )}
                   <div className={hasLoyalty ? 'grid gap-2' : 'col-span-2 grid gap-2'}>
-                    <Label>Tags</Label>
+                    <Label>{tr('Tags')}</Label>
                     <Input
                       value={formData.tags}
                       onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                      placeholder="vip, fidèle, ..."
+                      placeholder={tr('vip, fidèle, ...')}
                     />
-                    <p className="text-[10px] text-muted-foreground">Séparez par des virgules</p>
+                    <p className="text-[10px] text-muted-foreground">{tr('Séparez par des virgules')}</p>
                   </div>
                 </div>
                 <div className="grid gap-2">
-                  <Label>Notes</Label>
+                  <Label>{tr('Notes')}</Label>
                   <Textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                    placeholder="Notes internes sur le client..."
+                    placeholder={tr('Notes internes sur le client...')}
                     rows={3}
                   />
                 </div>
@@ -776,10 +779,10 @@ export default function Customers({ enabledModules = NO_MODULES }) {
               </form>
             </ScrollArea>
             <DialogFooter className="flex-shrink-0 pt-2">
-              <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>Annuler</Button>
+              <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>{tr('Annuler')}</Button>
               <Button onClick={handleSubmit} disabled={saving}>
-                {saving && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-                {editingCustomer ? 'Enregistrer' : 'Créer'}
+                {saving && <Loader2 className="h-4 w-4 me-1 animate-spin" />}
+                {editingCustomer ? tr('Enregistrer') : tr('Créer')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -807,53 +810,53 @@ export default function Customers({ enabledModules = NO_MODULES }) {
             {detailCustomer && (
               <Tabs value={detailTab} onValueChange={setDetailTab} className="flex-1 min-h-0 flex flex-col">
                 <TabsList className="flex-shrink-0 h-10 w-full justify-start">
-                  <TabsTrigger value="profile" className="text-xs"><User className="h-3.5 w-3.5 mr-1" />Profil</TabsTrigger>
-                  <TabsTrigger value="purchases" className="text-xs"><ShoppingBag className="h-3.5 w-3.5 mr-1" />Achats</TabsTrigger>
-                  <TabsTrigger value="stats" className="text-xs"><TrendingUp className="h-3.5 w-3.5 mr-1" />Statistiques</TabsTrigger>
-                  <TabsTrigger value="favorites" className="text-xs"><Heart className="h-3.5 w-3.5 mr-1" />Favoris</TabsTrigger>
-                  <TabsTrigger value="activity" className="text-xs"><Activity className="h-3.5 w-3.5 mr-1" />Activité</TabsTrigger>
+                  <TabsTrigger value="profile" className="text-xs"><User className="h-3.5 w-3.5 me-1" />{tr('Profil')}</TabsTrigger>
+                  <TabsTrigger value="purchases" className="text-xs"><ShoppingBag className="h-3.5 w-3.5 me-1" />{tr('Achats')}</TabsTrigger>
+                  <TabsTrigger value="stats" className="text-xs"><TrendingUp className="h-3.5 w-3.5 me-1" />{tr('Statistiques')}</TabsTrigger>
+                  <TabsTrigger value="favorites" className="text-xs"><Heart className="h-3.5 w-3.5 me-1" />{tr('Favoris')}</TabsTrigger>
+                  <TabsTrigger value="activity" className="text-xs"><Activity className="h-3.5 w-3.5 me-1" />{tr('Activité')}</TabsTrigger>
                 </TabsList>
 
                 <ScrollArea className="flex-1 min-h-0 mt-4">
                   {/* TAB: PROFILE */}
                   {detailTab === 'profile' && (
-                    <div className="space-y-4 pr-2">
+                    <div className="space-y-4 pe-2">
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Nom</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Nom')}</Label>
                           <p className="text-sm font-medium">{detailCustomer.name}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Email</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Email')}</Label>
                           <p className="text-sm">{detailCustomer.email || '-'}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Téléphone</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Téléphone')}</Label>
                           <p className="text-sm">{detailCustomer.phone || '-'}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Adresse</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Adresse')}</Label>
                           <p className="text-sm">{detailCustomer.address || '-'}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Inscription</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Inscription')}</Label>
                           <p className="text-sm">{formatDate(detailCustomer.created_at)}</p>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Statut</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Statut')}</Label>
                           <Badge variant={detailCustomer.is_active !== false ? 'default' : 'secondary'} className="text-xs">
-                            {detailCustomer.is_active !== false ? 'Actif' : 'Inactif'}
+                            {detailCustomer.is_active !== false ? tr('Actif') : tr('Inactif')}
                           </Badge>
                         </div>
                       </div>
                       {hasLoyalty && (
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Fidélité</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Fidélité')}</Label>
                           <div className="flex items-center gap-3">
                             <Badge className={`${getActiveLevel(detailCustomer).color} text-xs`}>
                               {getActiveLevel(detailCustomer).name}
                             </Badge>
-                            <span className="text-lg font-bold tabular-nums">{detailCustomer.loyalty_points || 0} pts</span>
+                            <span className="text-lg font-bold tabular-nums">{tr('{v} pts', { v: detailCustomer.loyalty_points || 0 })}</span>
                           </div>
                         </div>
                       )}
@@ -861,7 +864,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                         const tagsList = Array.isArray(detailCustomer.tags) ? detailCustomer.tags : (detailCustomer.tags ? detailCustomer.tags.split(',').map(t => t.trim()).filter(Boolean) : []);
                         return tagsList.length > 0 ? (
                           <div className="space-y-1">
-                            <Label className="text-muted-foreground text-xs">Tags</Label>
+                            <Label className="text-muted-foreground text-xs">{tr('Tags')}</Label>
                             <div className="flex items-center gap-1 flex-wrap">
                               {tagsList.map((tag, i) => (
                                 <Badge key={i} variant="secondary" className="text-xs">{tag}</Badge>
@@ -872,7 +875,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                       })()}
                       {detailCustomer.notes && (
                         <div className="space-y-1">
-                          <Label className="text-muted-foreground text-xs">Notes</Label>
+                          <Label className="text-muted-foreground text-xs">{tr('Notes')}</Label>
                           <p className="text-sm whitespace-pre-wrap bg-muted/50 p-3 rounded-lg">{detailCustomer.notes}</p>
                         </div>
                       )}
@@ -881,20 +884,20 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
                   {/* TAB: PURCHASES */}
                   {detailTab === 'purchases' && (
-                    <div className="space-y-3 pr-2">
+                    <div className="space-y-3 pe-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         <Select value={purchasesFilter} onValueChange={setPurchasesFilter}>
                           <SelectTrigger className="w-[160px] h-8">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="all">Tous les paiements</SelectItem>
-                            <SelectItem value="cash">Espèces</SelectItem>
-                            <SelectItem value="card">Carte</SelectItem>
-                            <SelectItem value="credit">Crédit</SelectItem>
+                            <SelectItem value="all">{tr('Tous les paiements')}</SelectItem>
+                            <SelectItem value="cash">{tr('Espèces')}</SelectItem>
+                            <SelectItem value="card">{tr('Carte')}</SelectItem>
+                            <SelectItem value="credit">{tr('Crédit')}</SelectItem>
                           </SelectContent>
                         </Select>
-                        <span className="text-xs text-muted-foreground">{detailPurchasesFiltered.length} achat(s)</span>
+                        <span className="text-xs text-muted-foreground">{tr('{length} achat(s)', { length: detailPurchasesFiltered.length })}</span>
                       </div>
                       {loadingDetail ? (
                         <div className="flex justify-center py-8">
@@ -903,7 +906,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                       ) : detailPurchasesFiltered.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground">
                           <ShoppingBag className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                          <p>Aucun achat trouvé</p>
+                          <p>{tr('Aucun achat trouvé')}</p>
                         </div>
                       ) : (
                         <div className="space-y-2">
@@ -914,15 +917,15 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                   <Receipt className="h-4 w-4 text-muted-foreground" />
                                 </div>
                                 <div>
-                                  <p className="text-sm font-medium">Vente #{p.id}</p>
+                                  <p className="text-sm font-medium">{tr('Vente #{id}', { id: p.id })}</p>
                                   <p className="text-xs text-muted-foreground">{formatDateTime(p.created_at)}</p>
-                                  {p.cashier_name && <p className="text-[10px] text-muted-foreground">Caissier: {p.cashier_name}</p>}
+                                  {p.cashier_name && <p className="text-[10px] text-muted-foreground">{tr('Caissier: {cashier_name}', { cashier_name: p.cashier_name })}</p>}
                                 </div>
                               </div>
-                              <div className="text-right">
+                              <div className="text-end">
                                 <p className="text-sm font-semibold tabular-nums">{formatPrice(p.total)}</p>
                                 <div className="flex items-center gap-1 justify-end text-xs text-muted-foreground">
-                                  <span>{p.total_items || p.item_count || 0} article(s)</span>
+                                  <span>{tr('{v} article(s)', { v: p.total_items || p.item_count || 0 })}</span>
                                   {p.payment_method && (
                                     <>
                                       <span>·</span>
@@ -931,7 +934,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                   )}
                                 </div>
                                 {p.discount > 0 && (
-                                  <p className="text-[10px] text-success">-{formatPrice(p.discount)}</p>
+                                  <p className="text-[10px] text-success">{figures(`-${formatPrice(p.discount)}`)}</p>
                                 )}
                               </div>
                             </div>
@@ -943,7 +946,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
                   {/* TAB: STATISTICS */}
                   {detailTab === 'stats' && (
-                    <div className="space-y-4 pr-2">
+                    <div className="space-y-4 pe-2">
                       {loadingDetail ? (
                         <div className="flex justify-center py-8">
                           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -952,10 +955,10 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                         <>
                           <div className={`grid grid-cols-2 gap-3 ${hasLoyalty ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
                             {[
-                              { label: 'Visites', value: detailStats?.visit_count || detailCustomer.visit_count || 0, icon: ShoppingBag, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
-                              { label: 'Total dépensé', value: formatPrice(detailStats?.total_spent || detailCustomer.total_spent), icon: DollarSign, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
-                              { label: 'Panier moyen', value: formatPrice(detailStats?.average_ticket), icon: TrendingUp, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
-                              ...(hasLoyalty ? [{ label: 'Points fidélité', value: detailCustomer.loyalty_points || 0, icon: Award, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' }] : []),
+                              { label: tr('Visites'), value: detailStats?.visit_count || detailCustomer.visit_count || 0, icon: ShoppingBag, color: '#3b82f6', bg: 'color-mix(in srgb, #3b82f6 15%, transparent)' },
+                              { label: tr('Total dépensé'), value: formatPrice(detailStats?.total_spent || detailCustomer.total_spent), icon: DollarSign, color: '#22c55e', bg: 'color-mix(in srgb, #22c55e 15%, transparent)' },
+                              { label: tr('Panier moyen'), value: formatPrice(detailStats?.average_ticket), icon: TrendingUp, color: '#8b5cf6', bg: 'color-mix(in srgb, #8b5cf6 15%, transparent)' },
+                              ...(hasLoyalty ? [{ label: tr('Points fidélité'), value: detailCustomer.loyalty_points || 0, icon: Award, color: '#f59e0b', bg: 'color-mix(in srgb, #f59e0b 15%, transparent)' }] : []),
                             ].map((s, i) => (
                               <Card key={i}>
                                 <CardContent className="p-3 text-center">
@@ -971,7 +974,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
                           {detailStats?.monthly_spending && detailStats.monthly_spending.length > 0 && (
                             <div className="space-y-2">
-                              <Label className="text-xs text-muted-foreground">Dépenses mensuelles</Label>
+                              <Label className="text-xs text-muted-foreground">{tr('Dépenses mensuelles')}</Label>
                               <div className="space-y-1">
                                 {detailStats.monthly_spending.map((m, i) => {
                                   const maxSpend = Math.max(...detailStats.monthly_spending.map(x => x.total || 0), 1);
@@ -982,7 +985,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                       <div className="flex-1 h-4 bg-muted rounded-full overflow-hidden">
                                         <div className="h-full bg-primary/60 rounded-full" style={{ width: `${width}%` }} />
                                       </div>
-                                      <span className="w-20 text-right font-medium tabular-nums">{formatPrice(m.total)}</span>
+                                      <span className="w-20 text-end font-medium tabular-nums">{formatPrice(m.total)}</span>
                                     </div>
                                   );
                                 })}
@@ -992,22 +995,22 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
                           {detailStats?.visit_frequency && (
                             <div className="space-y-2">
-                              <Label className="text-xs text-muted-foreground">Fréquence des visites</Label>
+                              <Label className="text-xs text-muted-foreground">{tr('Fréquence des visites')}</Label>
                               <div className="grid grid-cols-2 gap-3">
                                 <div className="bg-muted/50 rounded-lg p-3">
-                                  <p className="text-[10px] text-muted-foreground">Première visite</p>
+                                  <p className="text-[10px] text-muted-foreground">{tr('Première visite')}</p>
                                   <p className="text-sm font-medium">{formatDate(detailStats.visit_frequency.first_visit)}</p>
                                 </div>
                                 <div className="bg-muted/50 rounded-lg p-3">
-                                  <p className="text-[10px] text-muted-foreground">Dernière visite</p>
+                                  <p className="text-[10px] text-muted-foreground">{tr('Dernière visite')}</p>
                                   <p className="text-sm font-medium">{formatDate(detailStats.visit_frequency.last_visit)}</p>
                                 </div>
                                 <div className="bg-muted/50 rounded-lg p-3">
-                                  <p className="text-[10px] text-muted-foreground">Total visites</p>
+                                  <p className="text-[10px] text-muted-foreground">{tr('Total visites')}</p>
                                   <p className="text-sm font-medium">{detailStats.visit_frequency.total_visits || 0}</p>
                                 </div>
                                 <div className="bg-muted/50 rounded-lg p-3">
-                                  <p className="text-[10px] text-muted-foreground">Jours entre visites (moy.)</p>
+                                  <p className="text-[10px] text-muted-foreground">{tr('Jours entre visites (moy.)')}</p>
                                   <p className="text-sm font-medium">{detailStats.visit_frequency.avg_days_between ? detailStats.visit_frequency.avg_days_between.toFixed(0) + ' j' : '-'}</p>
                                 </div>
                               </div>
@@ -1020,7 +1023,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
                   {/* TAB: FAVORITES */}
                   {detailTab === 'favorites' && (
-                    <div className="space-y-3 pr-2">
+                    <div className="space-y-3 pe-2">
                       {loadingDetail ? (
                         <div className="flex justify-center py-8">
                           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -1028,7 +1031,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                       ) : detailFavorites.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground">
                           <Heart className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                          <p>Aucun produit favori</p>
+                          <p>{tr('Aucun produit favori')}</p>
                         </div>
                       ) : (
                         <div className="space-y-2">
@@ -1042,20 +1045,20 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                   <p className="text-sm font-medium">{f.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                     {f.avg_purchase_price != null && (
-                                      <span>Prix moy: {formatPrice(f.avg_purchase_price)}</span>
+                                      <span>{tr('Prix moy: {v}', { v: formatPrice(f.avg_purchase_price) })}</span>
                                     )}
                                     {f.current_price != null && f.current_price !== f.avg_purchase_price && (
-                                      <span>· Actuel: {formatPrice(f.current_price)}</span>
+                                      <span>{tr('· Actuel: {v}', { v: formatPrice(f.current_price) })}</span>
                                     )}
                                     {f.last_purchased_at && (
-                                      <span>· Dernier: {formatDate(f.last_purchased_at)}</span>
+                                      <span>{tr('· Dernier: {v}', { v: formatDate(f.last_purchased_at) })}</span>
                                     )}
                                   </div>
                                 </div>
                               </div>
-                              <div className="text-right">
+                              <div className="text-end">
                                 <p className="text-sm font-semibold tabular-nums">×{f.total_qty || 0}</p>
-                                <p className="text-[10px] text-muted-foreground">{f.times_bought || 0} fois</p>
+                                <p className="text-[10px] text-muted-foreground">{tr('{v} fois', { v: f.times_bought || 0 })}</p>
                               </div>
                             </div>
                           ))}
@@ -1066,7 +1069,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
 
                   {/* TAB: ACTIVITY */}
                   {detailTab === 'activity' && (
-                    <div className="space-y-3 pr-2">
+                    <div className="space-y-3 pe-2">
                       {loadingDetail ? (
                         <div className="flex justify-center py-8">
                           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -1074,21 +1077,21 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                       ) : detailActivity.length === 0 ? (
                         <div className="text-center py-8 text-muted-foreground">
                           <Activity className="h-8 w-8 mx-auto mb-2 opacity-30" />
-                          <p>Aucune activité enregistrée</p>
+                          <p>{tr('Aucune activité enregistrée')}</p>
                         </div>
                       ) : (
                         <div className="relative">
-                          <div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
+                          <div className="absolute start-4 top-0 bottom-0 w-px bg-border" />
                           <div className="space-y-4">
                             {detailActivity.map((act, i) => {
                               const typeColors = {
-                                sale: { bg: 'bg-success-soft', icon: ShoppingBag, color: 'text-success', label: 'Vente' },
-                                purchase: { bg: 'bg-primary-soft', icon: ShoppingBag, color: 'text-primary-text', label: 'Achat' },
-                                loyalty: { bg: 'bg-purple-500/15', icon: Gift, color: 'text-purple-600 dark:text-purple-300', label: 'Fidélité' },
-                                appointment: { bg: 'bg-warning-soft', icon: CalendarDays, color: 'text-warning', label: 'Rendez-vous' },
-                                reservation: { bg: 'bg-primary-soft', icon: CalendarDays, color: 'text-primary-text', label: 'Réservation' },
-                                refund: { bg: 'bg-destructive-soft', icon: ShoppingBag, color: 'text-destructive', label: 'Retour' },
-                                note: { bg: 'bg-muted', icon: FileText, color: 'text-muted-foreground', label: 'Note' },
+                                sale: { bg: 'bg-success-soft', icon: ShoppingBag, color: 'text-success', label: tr('Vente') },
+                                purchase: { bg: 'bg-primary-soft', icon: ShoppingBag, color: 'text-primary-text', label: tr('Achat') },
+                                loyalty: { bg: 'bg-purple-500/15', icon: Gift, color: 'text-purple-600 dark:text-purple-300', label: tr('Fidélité') },
+                                appointment: { bg: 'bg-warning-soft', icon: CalendarDays, color: 'text-warning', label: tr('Rendez-vous') },
+                                reservation: { bg: 'bg-primary-soft', icon: CalendarDays, color: 'text-primary-text', label: tr('Réservation') },
+                                refund: { bg: 'bg-destructive-soft', icon: ShoppingBag, color: 'text-destructive', label: tr('Retour') },
+                                note: { bg: 'bg-muted', icon: FileText, color: 'text-muted-foreground', label: tr('Note') },
                               };
                               const style = typeColors[act.type] || typeColors.sale;
                               return (
@@ -1108,10 +1111,10 @@ export default function Customers({ enabledModules = NO_MODULES }) {
                                       <p className="text-xs text-muted-foreground">{act.service_name}</p>
                                     )}
                                     {act.payment_method && (
-                                      <p className="text-[10px] text-muted-foreground">Paiement: {act.payment_method}</p>
+                                      <p className="text-[10px] text-muted-foreground">{tr('Paiement: {payment_method}', { payment_method: act.payment_method })}</p>
                                     )}
                                     {act.notes && (
-                                      <p className="text-xs text-muted-foreground mt-0.5">{act.notes}</p>
+                                      <p className="text-xs text-muted-foreground mt-0.5">{trSaved(act.notes)}</p>
                                     )}
                                   </div>
                                 </div>
@@ -1127,10 +1130,10 @@ export default function Customers({ enabledModules = NO_MODULES }) {
             )}
 
             <DialogFooter className="flex-shrink-0 pt-2">
-              <Button variant="outline" onClick={() => setDetailOpen(false)}>Fermer</Button>
+              <Button variant="outline" onClick={() => setDetailOpen(false)}>{tr('Fermer')}</Button>
               {detailCustomer && canUpdate && (
                 <Button onClick={() => { setDetailOpen(false); openEditDialog(detailCustomer); }}>
-                  <Edit2 className="h-4 w-4 mr-1" /> Modifier
+                  <Edit2 className="h-4 w-4 me-1" />{' '}{tr('Modifier')}
                 </Button>
               )}
             </DialogFooter>
@@ -1143,29 +1146,28 @@ export default function Customers({ enabledModules = NO_MODULES }) {
             <AlertDialogHeader>
               <AlertDialogTitle className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-destructive" />
-                Supprimer le client
+                {tr('Supprimer le client')}
               </AlertDialogTitle>
               <AlertDialogDescription>
                 {deleteError ? (
                   <span className="text-destructive">{deleteError}</span>
                 ) : (
                   <>
-                    Êtes-vous sûr de vouloir supprimer <strong>{deleteTarget?.name}</strong> ?
-                    Cette action est irréversible.
+                    {tr('Êtes-vous sûr de vouloir supprimer')}{' '}<strong>{deleteTarget?.name}</strong>{' '}{tr('? Cette action est irréversible.')}
                   </>
                 )}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => { setDeleteTarget(null); setDeleteError(''); }}>
-                {deleteError ? 'Fermer' : 'Annuler'}
+                {deleteError ? tr('Fermer') : tr('Annuler')}
               </AlertDialogCancel>
               {!deleteError && (
                 <AlertDialogAction
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={() => deleteTarget && handleDelete(deleteTarget)}
                 >
-                  Supprimer
+                  {tr('Supprimer')}
                 </AlertDialogAction>
               )}
             </AlertDialogFooter>

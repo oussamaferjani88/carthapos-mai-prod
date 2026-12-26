@@ -4,7 +4,7 @@ import { Minus, Plus } from 'lucide-react';
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { type DemoPaymentMethod } from '../../demo/demoState';
-import { formatCents, withCurrency } from '../../demo/money';
+import { figures, formatCents, withCurrency } from '../../demo/money';
 import { articlesOf, lineCents, perUnit, quantityText } from '../../demo/quantity';
 import { MOCK_CART_SUBTOTAL, MOCK_CART_TAX, MOCK_CART_TOTAL } from '../mockData';
 import { useSampleShop } from '../tradeSamples';
@@ -53,7 +53,7 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
         detail: line.detail,
         quantity: line.quantity,
         measure: line.unit,
-        unit: `${money(line.unitPriceCents)}${perUnit(line.unit)}`,
+        unit: figures(`${money(line.unitPriceCents)}${perUnit(line.unit)}`),
         amount: money(lineCents(line)),
       }))
     : samples.cart.map((line) => ({
@@ -68,7 +68,7 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
         const value = sales.totals;
         return {
           subtotal: money(value.subtotalCents),
-          discount: value.discountCents > 0 ? `−${money(value.discountCents)}` : '—',
+          discount: value.discountCents > 0 ? figures(`−${money(value.discountCents)}`) : '—',
           tax: money(value.taxCents),
           total: money(value.totalCents),
         };
@@ -156,7 +156,7 @@ export function CartMinimal({ currency, currencyPosition }: CartProps) {
                 </button>
               </span>
               )}
-              <span className="shrink-0 tabular-nums" style={{ minWidth: 64, textAlign: 'right', fontWeight: 600 }}>
+              <span className="shrink-0 tabular-nums" style={{ minWidth: 64, textAlign: 'end', fontWeight: 600 }}>
                 {line.amount}
               </span>
             </li>

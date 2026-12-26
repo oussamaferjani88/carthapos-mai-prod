@@ -14,7 +14,7 @@ import {
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { useSales, type SalesView } from './salesData';
 import { selectLastReceipt, type DemoPaymentMethod } from '../demo/demoState';
-import { formatCents, withCurrency } from '../demo/money';
+import { figures, formatCents, withCurrency } from '../demo/money';
 import { lineCents, perUnit, quantityText } from '../demo/quantity';
 import { MOCK_CART_SUBTOTAL, MOCK_CART_TAX, MOCK_CART_TOTAL } from './mockData';
 import { useSampleShop } from './tradeSamples';
@@ -77,7 +77,7 @@ function StaticCart({ showTotals, showGlyphs, showEmptyState, showAutoPrint, cur
           {t('widgets.cart.title')}
         </span>
         <span
-          className="ml-auto shrink-0"
+          className="ms-auto shrink-0"
           style={{
             padding: '1px 8px',
             borderRadius: 9999,
@@ -139,9 +139,9 @@ function StaticCart({ showTotals, showGlyphs, showEmptyState, showAutoPrint, cur
           }}
         >
           <dt style={mutedTextStyle()}>{t('widgets.cart.subtotal')}</dt>
-          <dd style={{ margin: 0, textAlign: 'right' }}>{formatAmount(MOCK_CART_SUBTOTAL, currency, currencyPosition)}</dd>
+          <dd style={{ margin: 0, textAlign: 'end' }}>{formatAmount(MOCK_CART_SUBTOTAL, currency, currencyPosition)}</dd>
           <dt style={mutedTextStyle()}>{t('widgets.cart.tax')}</dt>
-          <dd style={{ margin: 0, textAlign: 'right' }}>{formatAmount(MOCK_CART_TAX, currency, currencyPosition)}</dd>
+          <dd style={{ margin: 0, textAlign: 'end' }}>{formatAmount(MOCK_CART_TAX, currency, currencyPosition)}</dd>
         </dl>
       ) : null}
 
@@ -180,7 +180,7 @@ function StaticCart({ showTotals, showGlyphs, showEmptyState, showAutoPrint, cur
           </span>
           <span
             aria-hidden
-            className="ml-auto inline-flex shrink-0 items-center"
+            className="ms-auto inline-flex shrink-0 items-center"
             style={{
               width: 28,
               height: 16,
@@ -251,7 +251,7 @@ function DemoCart({
           title={empty && heldCount > 0 ? t('widgets.cart.recall') : t('widgets.cart.hold')}
           disabled={empty && heldCount === 0}
           onClick={() => dispatch({ type: empty ? 'cart/recall' : 'cart/hold' })}
-          className="ml-auto inline-flex shrink-0 items-center"
+          className="ms-auto inline-flex shrink-0 items-center"
           style={{
             gap: 4,
             padding: '1px 8px',
@@ -341,7 +341,7 @@ function DemoCart({
                 <LineDetail detail={line.detail} />
               </span>
               <span className="shrink-0" style={mutedTextStyle(truncateStyle)}>
-                {money(line.unitPriceCents)}{perUnit(line.unit)}
+                {figures(`${money(line.unitPriceCents)}${perUnit(line.unit)}`)}
               </span>
               <button
                 type="button"
@@ -369,17 +369,17 @@ function DemoCart({
           }}
         >
           <dt style={mutedTextStyle()}>{t('widgets.cart.subtotal')}</dt>
-          <dd style={{ margin: 0, textAlign: 'right' }}>{money(totals.subtotalCents)}</dd>
+          <dd style={{ margin: 0, textAlign: 'end' }}>{money(totals.subtotalCents)}</dd>
           {totals.discountCents > 0 ? (
             <>
               <dt data-testid="cart-discount" style={mutedTextStyle()}>
                 {t('widgets.cart.discount')}
               </dt>
-              <dd style={{ margin: 0, textAlign: 'right' }}>-{money(totals.discountCents)}</dd>
+              <dd style={{ margin: 0, textAlign: 'end' }}>{figures(`-${money(totals.discountCents)}`)}</dd>
             </>
           ) : null}
           <dt style={mutedTextStyle()}>{t('widgets.cart.tax')}</dt>
-          <dd style={{ margin: 0, textAlign: 'right' }}>{money(totals.taxCents)}</dd>
+          <dd style={{ margin: 0, textAlign: 'end' }}>{money(totals.taxCents)}</dd>
         </dl>
       ) : null}
 
@@ -425,7 +425,7 @@ function DemoCart({
           </span>
           <span
             aria-hidden
-            className="ml-auto inline-flex shrink-0 items-center"
+            className="ms-auto inline-flex shrink-0 items-center"
             style={{
               width: 28,
               height: 16,
@@ -566,13 +566,13 @@ export function ReceiptDialog({
         {receipt.offers?.map((offer) => (
           <div key={offer.name} className="flex justify-between text-sm" data-testid="receipt-offer">
             <span>{offer.name}</span>
-            <span className="tabular-nums">−{money(offer.cents)}</span>
+            <span className="tabular-nums">{figures(`−${money(offer.cents)}`)}</span>
           </div>
         ))}
         {plainDiscount > 0 ? (
           <div className="flex justify-between text-sm" data-testid="receipt-discount">
             <span>{t('widgets.cart.receipt.discount')}</span>
-            <span className="tabular-nums">−{money(plainDiscount)}</span>
+            <span className="tabular-nums">{figures(`−${money(plainDiscount)}`)}</span>
           </div>
         ) : null}
         <div className="flex justify-between border-t pt-2 text-sm font-semibold">

@@ -4,6 +4,7 @@ import { HardDrive } from 'lucide-react';
 import { agoText, callBackup } from '../../lib/backups';
 import { reasonOf } from '../../lib/stockWork';
 import { Button } from '../ui/button';
+import { tr } from '@/lib/i18n';
 
 const SNOOZE_KEY = 'backup-reminder-until';
 const CHECK_MS = 30 * 60 * 1000;
@@ -56,16 +57,16 @@ export default function BackupReminder({ user }) {
       <div className="flex gap-3">
         <HardDrive className="mt-0.5 h-6 w-6 shrink-0 text-warning" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">{damaged ? 'La caisse a retrouvé une copie de ses données' : 'Pensez à sauvegarder votre caisse'}</p>
+          <p className="font-semibold">{damaged ? tr('La caisse a retrouvé une copie de ses données') : tr('Pensez à sauvegarder votre caisse')}</p>
           <p className="text-sm text-muted-foreground">
-            {damaged ? 'Les données étaient abîmées. Ouvrez Paramètres, Sauvegardes pour savoir de quand date la copie.'
-              : `${status.lastOutside ? `Dernière sauvegarde ${agoText(status.lastOutside.at)}.` : 'Vos ventes ne sont que sur ce PC.'} Branchez votre clé USB, puis touchez Sauvegarder.`}
+            {damaged ? tr('Les données étaient abîmées. Ouvrez Paramètres, Sauvegardes pour savoir de quand date la copie.')
+              : tr('{v} Branchez votre clé USB, puis touchez Sauvegarder.', { v: status.lastOutside ? tr('Dernière sauvegarde {v}.', { v: agoText(status.lastOutside.at) }) : tr('Vos ventes ne sont que sur ce PC.') })}
           </p>
           {answer ? <p className="mt-1 text-sm text-destructive" role="alert">{answer}</p> : null}
           <div className="mt-3 flex gap-2">
-            {damaged ? <Button className="h-10" onClick={() => { window.location.hash = '#/settings?section=backup'; }}>Voir</Button>
-              : <Button className="h-10" disabled={busy} onClick={save}>{busy ? 'Sauvegarde en cours…' : 'Sauvegarder'}</Button>}
-            {damaged ? null : <Button variant="ghost" className="h-10" disabled={busy} onClick={later}>Demain</Button>}
+            {damaged ? <Button className="h-10" onClick={() => { window.location.hash = '#/settings?section=backup'; }}>{tr('Voir')}</Button>
+              : <Button className="h-10" disabled={busy} onClick={save}>{busy ? tr('Sauvegarde en cours…') : tr('Sauvegarder')}</Button>}
+            {damaged ? null : <Button variant="ghost" className="h-10" disabled={busy} onClick={later}>{tr('Demain')}</Button>}
           </div>
         </div>
       </div>

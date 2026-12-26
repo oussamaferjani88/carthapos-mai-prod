@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { categoryLabel } from '../categoryLabel';
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSampleShop } from '../tradeSamples';
 import { useSales } from '../salesData';
@@ -31,7 +32,7 @@ export function useFamilies(): readonly Family[] {
   }
   return sales.categories.map((category, index) => ({
     key: category,
-    label: category,
+    label: categoryLabel(category, t),
     all: index === 0,
     color: categoryColor(category, sales.categories),
     active: category === sales.selectedCategory,

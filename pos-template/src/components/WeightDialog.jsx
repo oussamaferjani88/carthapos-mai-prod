@@ -7,9 +7,10 @@ import { quantityOf } from '../lib/stockWork';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
+import { tr } from '@/lib/i18n';
 
 const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', 'back'];
-const WORDS = { kg: 'Poids', g: 'Poids', m: 'Longueur' };
+const WORDS = { kg: tr('Poids'), g: tr('Poids'), m: tr('Longueur') };
 
 /**
  * How much of a product sold by weight (or by litre, by metre): typed on the pad or the
@@ -50,11 +51,11 @@ export default function WeightDialog({ asked, stock, money, scale = null, onConf
         <div className="relative">
           <Input
             autoFocus
-            aria-label={`${WORDS[unit] ?? 'Quantité'} en ${unit}`}
+            aria-label={tr('{what} en {unit}', { what: WORDS[unit] ?? tr('Quantité'), unit: tr(unit) })}
             data-testid="weight-input"
             inputMode="decimal"
             autoComplete="off"
-            className="h-16 pr-14 text-right text-3xl font-bold tabular-nums md:text-3xl"
+            className="h-16 pe-14 text-end text-3xl font-bold tabular-nums md:text-3xl"
             placeholder={(before ?? 0).toFixed(decimals)}
             data-from-scale={taken}
             value={taken ? onScale.toFixed(decimals) : text}
@@ -63,23 +64,23 @@ export default function WeightDialog({ asked, stock, money, scale = null, onConf
             onChange={(event) => { if (/^\d{0,6}([.,]\d{0,3})?$/.test(event.target.value)) setText(taken ? event.nativeEvent.data ?? '' : event.target.value); }}
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); confirm(); } }}
           />
-          <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xl text-muted-foreground">{unit}</span>
+          <span className="pointer-events-none absolute end-4 top-1/2 -translate-y-1/2 text-xl text-muted-foreground">{unit}</span>
         </div>
         {scale && (measured === 'kg' || measured === 'g') ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="weight-scale">
             <Scale className="h-4 w-4" />
-            {weight.status === 'missing' ? 'La balance ne répond pas : tapez le poids' : taken ? (weight.stable ? 'Poids de la balance' : 'La balance bouge encore…') : text !== '' ? 'Poids tapé à la main' : 'Posez le produit sur la balance'}
+            {weight.status === 'missing' ? tr('La balance ne répond pas : tapez le poids') : taken ? (weight.stable ? tr('Poids de la balance') : tr('La balance bouge encore…')) : text !== '' ? tr('Poids tapé à la main') : tr('Posez le produit sur la balance')}
           </p>
         ) : null}
-        {tooMuch ? <p role="alert" className="text-sm font-medium text-destructive">Il en reste {quantityText(stock, unit)}</p> : null}
-        <div className="grid grid-cols-3 gap-2">
+        {tooMuch ? <p role="alert" className="text-sm font-medium text-destructive">{tr('Il en reste {stock}', { stock: quantityText(stock, unit) })}</p> : null}
+        <div dir="ltr" className="grid grid-cols-3 gap-2">
           {KEYS.map((key) => (
             <Button
               key={key}
               type="button"
               variant="outline"
               className="h-14 text-xl font-semibold"
-              aria-label={key === 'back' ? 'Effacer' : key === '.' ? 'Virgule' : key}
+              aria-label={key === 'back' ? tr('Effacer') : key === '.' ? tr('Virgule') : key}
               disabled={key === '.' && decimals === 0}
               onClick={() => press(key)}
             >
@@ -88,9 +89,9 @@ export default function WeightDialog({ asked, stock, money, scale = null, onConf
           ))}
         </div>
         <div className="flex gap-2 border-t pt-4">
-          {before !== undefined ? <Button type="button" variant="outline" className="h-12" onClick={onRemove}>Retirer</Button> : null}
+          {before !== undefined ? <Button type="button" variant="outline" className="h-12" onClick={onRemove}>{tr('Retirer')}</Button> : null}
           <Button type="button" className="h-12 min-w-0 flex-1 text-base font-semibold" data-testid="weight-confirm" disabled={!ready} onClick={confirm}>
-            <span className="truncate">{before === undefined ? 'Ajouter' : 'Changer'}{quantity > 0 ? `, ${money(lineCents({ unitPriceCents: line.unitPriceCents, quantity }))}` : ''}</span>
+            <span className="truncate">{before === undefined ? tr('Ajouter') : tr('Changer')}{quantity > 0 ? `, ${money(lineCents({ unitPriceCents: line.unitPriceCents, quantity }))}` : ''}</span>
           </Button>
         </div>
       </DialogContent>

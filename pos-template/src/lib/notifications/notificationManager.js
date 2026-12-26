@@ -35,7 +35,7 @@ class NotificationManager {
     this.container = document.createElement('div');
     this.container.id = 'notification-container';
     this.container.className = `
-      fixed top-4 right-4 z-[9999] space-y-2 pointer-events-none
+      fixed top-4 end-4 z-[9999] space-y-2 pointer-events-none
       max-w-sm w-full
     `;
     this.container.style.zIndex = '9999';
@@ -107,7 +107,7 @@ class NotificationManager {
         <div class="flex-shrink-0">
           ${this.renderIcon(notification.icon, notification.type)}
         </div>
-        <div class="ml-3 flex-1">
+        <div class="ms-3 flex-1">
           <div class="text-sm font-medium text-foreground">
             ${this.escapeHtml(notification.message)}
           </div>
@@ -116,7 +116,7 @@ class NotificationManager {
             ${new Date(notification.timestamp).toLocaleTimeString('fr-FR')}
           </div>
         </div>
-        <div class="ml-4 flex-shrink-0">
+        <div class="ms-4 flex-shrink-0">
           <button 
             class="text-muted-foreground hover:text-muted-foreground focus:outline-none"
             onclick="window.notificationManager.remove('${notification.id}')"
@@ -194,7 +194,7 @@ class NotificationManager {
 
     const actionsHtml = notification.actions.map(action => `
       <button 
-        class="text-xs px-2 py-1 rounded text-primary-text hover:bg-primary-soft mr-2 mt-1"
+        class="text-xs px-2 py-1 rounded text-primary-text hover:bg-primary-soft me-2 mt-1"
         onclick="window.notificationManager.executeAction('${notification.id}', '${action.id}')"
       >
         ${this.escapeHtml(action.label)}

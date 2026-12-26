@@ -11,6 +11,7 @@
  *   waits as `<db>.restore`, so a power cut at any moment leaves the old data or the new,
  *   never half of each.
  */
+const { tr } = require('../i18n/index.cjs');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -30,11 +31,11 @@ class BackupError extends Error {
 function explain(error) {
   if (error instanceof BackupError) return error;
   const text = `${error?.code ?? ''} ${error?.message ?? ''}`;
-  if (/ENOSPC|SQLITE_FULL/.test(text)) return new BackupError('full', 'Il n\'y a plus assez de place. Libérez de l\'espace ou choisissez un autre endroit.');
-  if (/EACCES|EPERM|EROFS|SQLITE_READONLY/.test(text)) return new BackupError('denied', 'Impossible d\'écrire à cet endroit. Choisissez un autre dossier.');
-  if (/ENOENT|ENODEV|ENXIO|EIO|UNKNOWN|SQLITE_CANTOPEN/.test(text)) return new BackupError('missing', 'Cet endroit n\'est plus accessible. La clé USB est-elle branchée ?');
-  if (isDamage(error)) return new BackupError('damaged', 'Les données sont abîmées et ne peuvent pas être copiées.');
-  return new BackupError('failed', `La sauvegarde a échoué : ${error?.message ?? 'erreur inconnue'}`);
+  if (/ENOSPC|SQLITE_FULL/.test(text)) return new BackupError('full', tr('Il n\'y a plus assez de place. Libérez de l\'espace ou choisissez un autre endroit.'));
+  if (/EACCES|EPERM|EROFS|SQLITE_READONLY/.test(text)) return new BackupError('denied', tr('Impossible d\'écrire à cet endroit. Choisissez un autre dossier.'));
+  if (/ENOENT|ENODEV|ENXIO|EIO|UNKNOWN|SQLITE_CANTOPEN/.test(text)) return new BackupError('missing', tr('Cet endroit n\'est plus accessible. La clé USB est-elle branchée ?'));
+  if (isDamage(error)) return new BackupError('damaged', tr('Les données sont abîmées et ne peuvent pas être copiées.'));
+  return new BackupError('failed', tr('La sauvegarde a échoué : {v}', { v: error?.message ?? tr('erreur inconnue') }));
 }
 
 const isDamage = (error) => /SQLITE_(CORRUPT|NOTADB)|malformed|not a database/i.test(`${error?.code ?? ''} ${error?.message ?? ''}`);
@@ -58,7 +59,7 @@ async function withDatabase(file, mode, work) {
 const remove = (file) => fs.rmSync(file, { force: true });
 const checkWhole = async ({ get }) => {
   const row = await get('PRAGMA integrity_check(1)');
-  if (Object.values(row ?? {})[0] !== 'ok') throw new BackupError('damaged', 'Ce fichier est abîmé. Essayez une autre sauvegarde.');
+  if (Object.values(row ?? {})[0] !== 'ok') throw new BackupError('damaged', tr('Ce fichier est abîmé. Essayez une autre sauvegarde.'));
 };
 
 /** Writes a checked backup of `dbPath` at `target` (a local file that takes its name only once good). */
@@ -98,7 +99,7 @@ async function deliver(file, target) {
     await fs.promises.copyFile(file, draft);
     const handle = await fs.promises.open(draft, 'r+');
     try { await handle.sync(); } finally { await handle.close(); }
-    if (await digest(file) !== await digest(draft)) throw new BackupError('unreliable', 'La copie ne correspond pas à l\'original : cette clé ou ce disque n\'est pas fiable. Utilisez-en un autre.');
+    if (await digest(file) !== await digest(draft)) throw new BackupError('unreliable', tr('La copie ne correspond pas à l\'original : cette clé ou ce disque n\'est pas fiable. Utilisez-en un autre.'));
     await fs.promises.rename(draft, target);
     return target;
   } catch (error) {
@@ -114,12 +115,12 @@ async function inspect(file) {
     const handle = fs.openSync(file, 'r');
     try { fs.readSync(handle, head, 0, 16, 0); } finally { fs.closeSync(handle); }
   } catch (error) { throw explain(error); }
-  if (head.toString('latin1') !== 'SQLite format 3\0') throw new BackupError('not-a-backup', 'Ce fichier n\'est pas une sauvegarde de la caisse.');
+  if (head.toString('latin1') !== 'SQLite format 3\0') throw new BackupError('not-a-backup', tr('Ce fichier n\'est pas une sauvegarde de la caisse.'));
   try {
     return await withDatabase(file, sqlite3.OPEN_READONLY, async (db) => {
       await checkWhole(db);
       const tables = new Set((await db.all("SELECT name FROM sqlite_master WHERE type = 'table'")).map((row) => row.name));
-      if (NEEDED_TABLES.some((name) => !tables.has(name))) throw new BackupError('not-a-backup', 'Ce fichier n\'est pas une sauvegarde de la caisse.');
+      if (NEEDED_TABLES.some((name) => !tables.has(name))) throw new BackupError('not-a-backup', tr('Ce fichier n\'est pas une sauvegarde de la caisse.'));
       const info = tables.has('backup_info') ? await db.get('SELECT shop, created_at FROM backup_info') : null;
       const count = async (sql) => (await db.get(`SELECT COUNT(*) AS n FROM ${sql}`)).n;
       return {
@@ -133,7 +134,7 @@ async function inspect(file) {
       };
     });
   } catch (error) {
-    if (isDamage(error)) throw new BackupError('damaged', 'Ce fichier est abîmé. Essayez une autre sauvegarde.');
+    if (isDamage(error)) throw new BackupError('damaged', tr('Ce fichier est abîmé. Essayez une autre sauvegarde.'));
     throw explain(error);
   }
 }

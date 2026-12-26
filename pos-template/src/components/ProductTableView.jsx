@@ -6,6 +6,7 @@ import { Badge } from './ui/badge';
 import { Checkbox } from './ui/checkbox';
 import { getImageStyle } from '../utils/imageSettings';
 import { perUnit, quantityText } from '../lib/units';
+import { figures, tr } from '@/lib/i18n';
 
 const ProductTableView = memo(function ProductTableView({
   products,
@@ -31,12 +32,12 @@ const ProductTableView = memo(function ProductTableView({
 
   const getStockBadge = (product) => {
     if (product.manage_stock === 0 || product.manage_stock === false) {
-      return <Badge variant="outline" className="text-xs text-muted-foreground">Stock non géré</Badge>;
+      return <Badge variant="outline" className="text-xs text-muted-foreground">{tr('Stock non géré')}</Badge>;
     }
     const stock = product.stock ?? 0;
     const minStock = product.min_stock ?? 0;
-    if (stock === 0) return <Badge variant="destructive" className="text-xs">Rupture</Badge>;
-    if (minStock > 0 && stock <= minStock) return <Badge variant="outline" className="text-xs text-warning border-warning/30 bg-warning-soft">Faible</Badge>;
+    if (stock === 0) return <Badge variant="destructive" className="text-xs">{tr('Rupture')}</Badge>;
+    if (minStock > 0 && stock <= minStock) return <Badge variant="outline" className="text-xs text-warning border-warning/30 bg-warning-soft">{tr('Faible')}</Badge>;
     return <Badge variant="default" className="text-xs bg-success-soft text-success border-success/30">{quantityText(stock, product.unit)}</Badge>;
   };
 
@@ -56,19 +57,19 @@ const ProductTableView = memo(function ProductTableView({
               <Checkbox
                 checked={allSelected}
                 onCheckedChange={(checked) => onSelectAll(checked)}
-                aria-label="Tout sélectionner"
+                aria-label={tr('Tout sélectionner')}
               />
             </TableHead>
-            <TableHead className="w-12">Img</TableHead>
-            <TableHead>Produit</TableHead>
-            <TableHead>Famille</TableHead>
-            <TableHead className="text-right">Prix</TableHead>
-            <TableHead className="text-right">Coût</TableHead>
-            <TableHead className="text-right">Marge</TableHead>
-            <TableHead className="text-center">Stock</TableHead>
-            {showBarcode && <TableHead>Code-barres</TableHead>}
-            {showSupplier && <TableHead>Fournisseur</TableHead>}
-            <TableHead className="text-right w-32">Actions</TableHead>
+            <TableHead className="w-12">{tr('Img')}</TableHead>
+            <TableHead>{tr('Produit')}</TableHead>
+            <TableHead>{tr('Famille')}</TableHead>
+            <TableHead className="text-end">{tr('Prix')}</TableHead>
+            <TableHead className="text-end">{tr('Coût')}</TableHead>
+            <TableHead className="text-end">{tr('Marge')}</TableHead>
+            <TableHead className="text-center">{tr('Stock')}</TableHead>
+            {showBarcode && <TableHead>{tr('Code-barres')}</TableHead>}
+            {showSupplier && <TableHead>{tr('Fournisseur')}</TableHead>}
+            <TableHead className="text-end w-32">{tr('Actions')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -76,7 +77,7 @@ const ProductTableView = memo(function ProductTableView({
             <TableRow>
               <TableCell colSpan={9 + (showBarcode ? 1 : 0) + (showSupplier ? 1 : 0)} className="h-32 text-center">
                 <Package className="h-8 w-8 mx-auto mb-2 text-muted-foreground/30" />
-                <p className="text-sm text-muted-foreground">Aucun produit trouvé</p>
+                <p className="text-sm text-muted-foreground">{tr('Aucun produit trouvé')}</p>
               </TableCell>
             </TableRow>
           ) : (
@@ -90,7 +91,7 @@ const ProductTableView = memo(function ProductTableView({
                   <Checkbox
                     checked={selectedIds.has(product.id)}
                     onCheckedChange={() => onToggleSelect(product.id)}
-                    aria-label={`Sélectionner ${product.name}`}
+                    aria-label={tr('Sélectionner {name}', { name: product.name })}
                   />
                 </TableCell>
                 <TableCell>
@@ -107,18 +108,18 @@ const ProductTableView = memo(function ProductTableView({
                     <p className="font-medium text-sm">{product.name}</p>
                     {product.price_type && (
                       <Badge variant="outline" className="text-[10px] mt-0.5 px-1 py-0">
-                        {product.price_type === 'ht' ? 'HT' : 'TTC'}
+                        {product.price_type === 'ht' ? tr('HT') : tr('TTC')}
                       </Badge>
                     )}
-                    {product.variants && <span className="ml-1 text-xs text-muted-foreground">{product.variants.map((v) => [v.size, v.color].filter(Boolean).join(' ')).slice(0, 4).join(', ')}{product.variants.length > 4 ? '…' : ''}</span>}
+                    {product.variants && <span className="ms-1 text-xs text-muted-foreground">{product.variants.map((v) => [v.size, v.color].filter(Boolean).join(' ')).slice(0, 4).join(', ')}{product.variants.length > 4 ? '…' : ''}</span>}
                   </div>
                 </TableCell>
                 <TableCell>
                   <Badge variant="secondary" className="text-xs">{product.family || '—'}</Badge>
                 </TableCell>
-                <TableCell className="text-right font-semibold tabular-nums">{formatPrice(product.price)}{perUnit(product.unit)}</TableCell>
-                <TableCell className="text-right tabular-nums text-muted-foreground">{formatPrice(product.cost_price || 0)}</TableCell>
-                <TableCell className="text-right">{getMargin(product)}</TableCell>
+                <TableCell className="text-end font-semibold tabular-nums">{figures(`${formatPrice(product.price)}${perUnit(product.unit)}`)}</TableCell>
+                <TableCell className="text-end tabular-nums text-muted-foreground">{formatPrice(product.cost_price || 0)}</TableCell>
+                <TableCell className="text-end">{getMargin(product)}</TableCell>
                 <TableCell className="text-center">{getStockBadge(product)}</TableCell>
                 {showBarcode && (
                   <TableCell>
@@ -126,13 +127,13 @@ const ProductTableView = memo(function ProductTableView({
                       <span className="font-mono text-xs text-muted-foreground">{product.barcode}</span>
                     ) : canUpdate && !product.variants ? (
                       <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={(e) => { e.stopPropagation(); onGenerateBarcode(product); }}>
-                        <Barcode className="h-3 w-3 mr-1" /> Générer
+                        <Barcode className="h-3 w-3 me-1" />{' '}{tr('Générer')}
                       </Button>
                     ) : <span className="text-xs text-muted-foreground">—</span>}
                   </TableCell>
                 )}
                 {showSupplier && <TableCell className="text-sm text-muted-foreground">{product.supplier || '—'}</TableCell>}
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                <TableCell className="text-end" onClick={(e) => e.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => onView(product)}>
                       <Eye className="h-3.5 w-3.5" />
@@ -143,7 +144,7 @@ const ProductTableView = memo(function ProductTableView({
                       </Button>
                     )}
                     {canUpdate && onVariants && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Tailles et couleurs" aria-label={`Tailles et couleurs : ${product.name}`} onClick={() => onVariants(product)}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title={tr('Tailles et couleurs')} aria-label={tr('Tailles et couleurs : {name}', { name: product.name })} onClick={() => onVariants(product)}>
                         <Shirt className="h-3.5 w-3.5" />
                       </Button>
                     )}

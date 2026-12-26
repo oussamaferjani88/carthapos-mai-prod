@@ -4,6 +4,7 @@ import { useTranslation } from '../../../../shims/react-i18next.js';
 import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useSales } from '../salesData';
 import { useSampleShop } from '../tradeSamples';
+import { categoryLabel } from '../categoryLabel';
 import type { CategoryBarProps } from '../CategoryBar';
 
 /**
@@ -20,7 +21,7 @@ export function CategoryBarComptoir(_props: CategoryBarProps) {
   const items = sales
     ? sales.categories.map((category) => ({
         key: category,
-        label: category,
+        label: categoryLabel(category, t),
         active: category === sales.selectedCategory,
         onSelect: () => sales.dispatch({ type: 'catalog/setCategory', category }),
       }))

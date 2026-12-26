@@ -139,7 +139,7 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
           type="button"
           data-testid="order-table"
           onClick={act(() => (sales?.onPickTable ? sales.onPickTable() : setTableOpen(true)))}
-          className="flex shrink-0 items-center justify-between text-left"
+          className="flex shrink-0 items-center justify-between text-start"
           style={{
             gap: 8,
             padding: '6px 10px',
@@ -353,7 +353,7 @@ function NoteButton({ line, onOpen }: { readonly line: OrderLine; readonly onOpe
       type="button"
       data-testid={`order-note-${line.id}`}
       onClick={onOpen}
-      className="inline-flex min-w-0 items-center text-left"
+      className="inline-flex min-w-0 items-center text-start"
       style={{
         gap: 4,
         padding: 0,

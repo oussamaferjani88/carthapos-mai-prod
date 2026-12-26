@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 /** The loyalty programme on screen (its rules are in electron/sales/loyalty.cjs). */
 
 /** The highest level first, as the programme gives them. */
@@ -22,12 +23,12 @@ export function levelOf(points, levels = DEFAULT_LEVELS) {
 
 /** What a reward gives: « 5.00 DT de remise », « 10 % de remise », « Café offert ». */
 export function rewardText(reward, moneyCents) {
-  if (reward.type === 'percent') return `${reward.value} % de remise`;
-  if (reward.type === 'amount') return `${moneyCents(reward.value)} de remise`;
-  return reward.productName ? `1 ${reward.productName} offert` : 'Le produit offert a été supprimé';
+  if (reward.type === 'percent') return tr('{value} % de remise', { value: reward.value });
+  if (reward.type === 'amount') return tr('{v} de remise', { v: moneyCents(reward.value) });
+  return reward.productName ? tr('1 {productName} offert', { productName: reward.productName }) : tr('Le produit offert a été supprimé');
 }
 
 /** « 1 point pour chaque 10.00 DT ». */
-export const ruleText = (program, moneyCents) => `${program.points} point${program.points > 1 ? 's' : ''} pour chaque ${moneyCents(program.perCents)} dépensé`;
+export const ruleText = (program, moneyCents) => tr('{points} point{v} pour chaque {v2} dépensé', { points: program.points, v: program.points > 1 ? 's' : '', v2: moneyCents(program.perCents) });
 
 export const plainError = (error) => String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');

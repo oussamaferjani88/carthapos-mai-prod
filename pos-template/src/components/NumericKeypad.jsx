@@ -1,4 +1,5 @@
 import React from 'react';
+import { tr } from '@/lib/i18n';
 
 const DIGITS = [
   ['7', '8', '9'],
@@ -23,10 +24,10 @@ export default function NumericKeypad({
   displayValue,
 }) {
   return (
-    <div className="select-none touch-manipulation" style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
+    <div dir="ltr" className="select-none touch-manipulation" style={{ WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}>
       {displayValue != null && (
         <div
-          className={`${BTN} mb-1.5 px-3 text-right font-mono text-sm tracking-wide text-foreground bg-muted border border-border overflow-hidden`}
+          className={`${BTN} mb-1.5 px-3 text-end font-mono text-sm tracking-wide text-foreground bg-muted border border-border overflow-hidden`}
           style={{ ...displayBarH, textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
           {displayValue || '\u00A0'}
@@ -121,7 +122,7 @@ export default function NumericKeypad({
           className={`${BTN} text-sm bg-warning hover:bg-warning/90 active:bg-warning/90 text-warning-foreground border border-warning`}
           style={btnH}
         >
-          DEL
+          {tr('DEL')}
         </button>
         <button
           type="button"

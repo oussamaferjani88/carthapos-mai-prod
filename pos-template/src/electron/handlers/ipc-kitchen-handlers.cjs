@@ -13,6 +13,7 @@
  *  - Server-side total calculation
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { activeSessions } = require('./ipc-session-store.cjs');
 
 const VALID_STATUSES = ['pending', 'preparing', 'ready', 'served', 'completed', 'cancelled'];
@@ -51,7 +52,7 @@ function getCurrentUser(event) {
 function requireAuth(event, { throwOnFail = true } = {}) {
   const user = getCurrentUser(event);
   if (!user || !AUTH_ROLES.includes(user.role)) {
-    if (throwOnFail) throw new Error('Accès refusé. Connectez-vous pour continuer.');
+    if (throwOnFail) throw new Error(tr('Accès refusé. Connectez-vous pour continuer.'));
     return null;
   }
   return user;
@@ -554,7 +555,7 @@ function registerKitchenHandlers(ipcMainInstance, databaseManager, getMainWindow
   // ── Delete Kitchen Order (admin only) ──────────────────────────────
   ipcMainInstance.handle('kitchen:delete-order', async (event, id) => {
     const user = requireAuth(event);
-    if (user.role !== 'admin' && user.role !== 'superadmin' && user.role !== 'manager') throw new Error('Accès refusé.');
+    if (user.role !== 'admin' && user.role !== 'superadmin' && user.role !== 'manager') throw new Error(tr('Accès refusé.'));
     if (!id) throw new Error('Order ID is required');
     await databaseManager.runQuery('DELETE FROM kitchen_orders WHERE id = ?', [id]);
     broadcastKitchenEvent('kitchen:order-deleted', { id });

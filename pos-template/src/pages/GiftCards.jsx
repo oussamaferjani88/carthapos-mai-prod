@@ -3,12 +3,13 @@ import { Gift, CreditCard, Plus, Check, X, DollarSign, Users, Calendar, BarChart
 import { PageHeader, PageTabs, StatStrip } from '../components/PageKit';
 import { getCurrencySymbol } from '../utils/currency';
 import { usePermissions } from '../contexts/PermissionsContext';
+import { figures, tr, getLocale } from '@/lib/i18n';
 
 const GiftCards = () => {
   const { canCreate, canUpdate } = usePermissions('gift_cards');
   const formatCurrency = (amount) => {
     const val = parseFloat(amount) || 0;
-    return `${val.toFixed(2)} ${getCurrencySymbol('TND')}`;
+    return figures(`${val.toFixed(2)} ${getCurrencySymbol('TND')}`);
   };
   
   const [giftCards, setGiftCards] = useState([
@@ -20,11 +21,11 @@ const GiftCards = () => {
       status: 'active',
       purchaseDate: '2024-08-01',
       expiryDate: '2025-08-01',
-      purchaser: 'Marie Dubois',
+      purchaser: tr('Marie Dubois'),
       purchaserEmail: 'marie.dubois@email.com',
-      recipient: 'Sophie Martin',
+      recipient: tr('Sophie Martin'),
       recipientEmail: 'sophie.martin@email.com',
-      message: 'Joyeux anniversaire !',
+      message: tr('Joyeux anniversaire !'),
       lastUsed: '2024-08-15'
     },
     {
@@ -35,11 +36,11 @@ const GiftCards = () => {
       status: 'active',
       purchaseDate: '2024-08-10',
       expiryDate: '2025-08-10',
-      purchaser: 'Jean Dupont',
+      purchaser: tr('Jean Dupont'),
       purchaserEmail: 'jean.dupont@email.com',
-      recipient: 'Lisa Dupont',
+      recipient: tr('Lisa Dupont'),
       recipientEmail: 'lisa.dupont@email.com',
-      message: 'Pour te faire plaisir',
+      message: tr('Pour te faire plaisir'),
       lastUsed: null
     },
     {
@@ -50,11 +51,11 @@ const GiftCards = () => {
       status: 'used',
       purchaseDate: '2024-07-20',
       expiryDate: '2025-07-20',
-      purchaser: 'Pierre Lambert',
+      purchaser: tr('Pierre Lambert'),
       purchaserEmail: 'pierre.lambert@email.com',
-      recipient: 'Anna Lambert',
+      recipient: tr('Anna Lambert'),
       recipientEmail: 'anna.lambert@email.com',
-      message: 'Bon shopping !',
+      message: tr('Bon shopping !'),
       lastUsed: '2024-08-12'
     }
   ]);
@@ -66,7 +67,7 @@ const GiftCards = () => {
       type: 'purchase',
       amount: 50.00,
       date: '2024-08-01',
-      description: 'Achat carte cadeau'
+      description: tr('Achat carte cadeau')
     },
     {
       id: 2,
@@ -82,7 +83,7 @@ const GiftCards = () => {
       type: 'purchase',
       amount: 25.00,
       date: '2024-08-10',
-      description: 'Achat carte cadeau'
+      description: tr('Achat carte cadeau')
     },
     {
       id: 4,
@@ -90,7 +91,7 @@ const GiftCards = () => {
       type: 'purchase',
       amount: 100.00,
       date: '2024-07-20',
-      description: 'Achat carte cadeau'
+      description: tr('Achat carte cadeau')
     },
     {
       id: 5,
@@ -98,7 +99,7 @@ const GiftCards = () => {
       type: 'redeem',
       amount: -100.00,
       date: '2024-08-12',
-      description: 'Utilisation complète'
+      description: tr('Utilisation complète')
     }
   ]);
 
@@ -122,9 +123,9 @@ const GiftCards = () => {
   };
 
   const statusLabels = {
-    active: 'Active',
-    used: 'Utilisée',
-    expired: 'Expirée'
+    active: tr('Active'),
+    used: tr('Utilisée'),
+    expired: tr('Expirée')
   };
 
   const generateGiftCardCode = () => {
@@ -135,7 +136,7 @@ const GiftCards = () => {
   };
 
   const handleCreateGiftCard = () => {
-    if (!canCreate) { alert("Action non autorisée : accès en lecture seule sur les cartes cadeaux."); return; }
+    if (!canCreate) { alert(tr('Action non autorisée : accès en lecture seule sur les cartes cadeaux.')); return; }
     const expiryDate = new Date();
     expiryDate.setMonth(expiryDate.getMonth() + parseInt(newCard.expiryMonths));
     
@@ -161,7 +162,7 @@ const GiftCards = () => {
       type: 'purchase',
       amount: parseFloat(newCard.value),
       date: new Date().toISOString().split('T')[0],
-      description: 'Achat carte cadeau'
+      description: tr('Achat carte cadeau')
     };
 
     setGiftCards([...giftCards, card]);
@@ -179,7 +180,7 @@ const GiftCards = () => {
   };
 
   const handleRedeemCard = (cardId, amount) => {
-    if (!canUpdate) { alert("Action non autorisée : accès en lecture seule sur les cartes cadeaux."); return; }
+    if (!canUpdate) { alert(tr('Action non autorisée : accès en lecture seule sur les cartes cadeaux.')); return; }
     const card = giftCards.find(c => c.id === cardId);
     if (!card || card.currentValue < amount) return;
 
@@ -234,16 +235,16 @@ const GiftCards = () => {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Cartes cadeaux" subtitle="Les cartes vendues et ce qu’il reste dessus">
-        {canCreate ? <button type="button" onClick={() => setShowNewCardForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" /> Nouvelle carte</button> : null}
+      <PageHeader title={tr('Cartes cadeaux')} subtitle={tr('Les cartes vendues et ce qu’il reste dessus')}>
+        {canCreate ? <button type="button" onClick={() => setShowNewCardForm(true)} className="flex h-11 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"><Plus className="h-4 w-4" />{' '}{tr('Nouvelle carte')}</button> : null}
       </PageHeader>
 
       <StatStrip
         items={[
-          { label: 'Cartes', value: stats.totalCards },
-          { label: 'Cartes actives', value: stats.activeCards },
-          { label: 'Valeur restante', value: formatCurrency(stats.remainingValue) },
-          { label: 'Déjà utilisé', value: `${stats.redemptionRate}%` },
+          { label: tr('Cartes'), value: stats.totalCards },
+          { label: tr('Cartes actives'), value: stats.activeCards },
+          { label: tr('Valeur restante'), value: formatCurrency(stats.remainingValue) },
+          { label: tr('Déjà utilisé'), value: `${stats.redemptionRate}%` },
         ]}
       />
 
@@ -251,8 +252,8 @@ const GiftCards = () => {
         value={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'cards', label: 'Cartes Cadeaux', icon: Gift },
-          { id: 'transactions', label: 'Transactions', icon: CreditCard },
+          { id: 'cards', label: tr('Cartes Cadeaux'), icon: Gift },
+          { id: 'transactions', label: tr('Transactions'), icon: CreditCard },
         ]}
       />
 
@@ -260,13 +261,13 @@ const GiftCards = () => {
       {showNewCardForm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-card border border-border rounded-xl p-5 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold mb-4">Nouvelle Carte Cadeau</h3>
+            <h3 className="text-lg font-semibold mb-4">{tr('Nouvelle Carte Cadeau')}</h3>
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <input
                   type="number"
                   step="0.01"
-                  placeholder={`Valeur (${getCurrencySymbol('TND')})`}
+                  placeholder={tr('Valeur ({v})', { v: getCurrencySymbol('TND') })}
                   value={newCard.value}
                   onChange={(e) => setNewCard({...newCard, value: e.target.value})}
                   className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
@@ -276,22 +277,22 @@ const GiftCards = () => {
                   onChange={(e) => setNewCard({...newCard, expiryMonths: e.target.value})}
                   className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 >
-                  <option value={6}>6 mois</option>
-                  <option value={12}>12 mois</option>
-                  <option value={24}>24 mois</option>
+                  <option value={6}>{tr('6 mois')}</option>
+                  <option value={12}>{tr('12 mois')}</option>
+                  <option value={24}>{tr('24 mois')}</option>
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <input
                   type="text"
-                  placeholder="Nom acheteur"
+                  placeholder={tr('Nom acheteur')}
                   value={newCard.purchaser}
                   onChange={(e) => setNewCard({...newCard, purchaser: e.target.value})}
                   className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="email"
-                  placeholder="Email acheteur"
+                  placeholder={tr('Email acheteur')}
                   value={newCard.purchaserEmail}
                   onChange={(e) => setNewCard({...newCard, purchaserEmail: e.target.value})}
                   className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
@@ -300,21 +301,21 @@ const GiftCards = () => {
               <div className="grid grid-cols-2 gap-4">
                 <input
                   type="text"
-                  placeholder="Nom bénéficiaire"
+                  placeholder={tr('Nom bénéficiaire')}
                   value={newCard.recipient}
                   onChange={(e) => setNewCard({...newCard, recipient: e.target.value})}
                   className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
                 <input
                   type="email"
-                  placeholder="Email bénéficiaire"
+                  placeholder={tr('Email bénéficiaire')}
                   value={newCard.recipientEmail}
                   onChange={(e) => setNewCard({...newCard, recipientEmail: e.target.value})}
                   className="h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
                 />
               </div>
               <textarea
-                placeholder="Message personnalisé"
+                placeholder={tr('Message personnalisé')}
                 value={newCard.message}
                 onChange={(e) => setNewCard({...newCard, message: e.target.value})}
                 className="w-full h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
@@ -326,13 +327,13 @@ const GiftCards = () => {
                   disabled={!newCard.value || !newCard.purchaser || !newCard.recipient}
                   className="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 disabled:opacity-50"
                 >
-                  Créer la Carte
+                  {tr('Créer la Carte')}
                 </button>
                 <button
                   onClick={() => setShowNewCardForm(false)}
                   className="flex-1 px-4 py-2 bg-muted text-muted-foreground rounded-md hover:bg-muted/80"
                 >
-                  Annuler
+                  {tr('Annuler')}
                 </button>
               </div>
             </div>
@@ -347,7 +348,7 @@ const GiftCards = () => {
           <div className="flex gap-4">
             <input
               type="text"
-              placeholder="Rechercher par code, acheteur ou bénéficiaire..."
+              placeholder={tr('Rechercher par code, acheteur ou bénéficiaire...')}
               value={searchCode}
               onChange={(e) => setSearchCode(e.target.value)}
               className="flex-1 h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background"
@@ -365,29 +366,29 @@ const GiftCards = () => {
                       {statusLabels[card.status]}
                     </span>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <p className="text-2xl font-bold text-foreground">{formatCurrency(card.currentValue)}</p>
-                    <p className="text-sm text-muted-foreground">sur {formatCurrency(card.initialValue)}</p>
+                    <p className="text-sm text-muted-foreground">{tr('sur {v}', { v: formatCurrency(card.initialValue) })}</p>
                   </div>
                 </div>
 
                 <div className="space-y-2 mb-4">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">De:</span>
+                    <span className="text-muted-foreground">{tr('De:')}</span>
                     <span className="text-foreground">{card.purchaser}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Pour:</span>
+                    <span className="text-muted-foreground">{tr('Pour:')}</span>
                     <span className="text-foreground">{card.recipient}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Expire le:</span>
-                    <span className="text-foreground">{new Date(card.expiryDate).toLocaleDateString('fr-FR')}</span>
+                    <span className="text-muted-foreground">{tr('Expire le:')}</span>
+                    <span className="text-foreground">{new Date(card.expiryDate).toLocaleDateString(getLocale())}</span>
                   </div>
                   {card.lastUsed && (
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Dernière utilisation:</span>
-                      <span className="text-foreground">{new Date(card.lastUsed).toLocaleDateString('fr-FR')}</span>
+                      <span className="text-muted-foreground">{tr('Dernière utilisation:')}</span>
+                      <span className="text-foreground">{new Date(card.lastUsed).toLocaleDateString(getLocale())}</span>
                     </div>
                   )}
                 </div>
@@ -404,7 +405,7 @@ const GiftCards = () => {
                       type="number"
                       step="0.01"
                       max={card.currentValue}
-                      placeholder="Montant à débiter"
+                      placeholder={tr('Montant à débiter')}
                       className="flex-1 h-11 px-3 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary bg-background text-sm"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter') {
@@ -427,7 +428,7 @@ const GiftCards = () => {
                       }}
                       className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm"
                     >
-                      Utiliser
+                      {tr('Utiliser')}
                     </button>
                   </div>
                 )}
@@ -445,20 +446,20 @@ const GiftCards = () => {
               <table className="w-full">
                 <thead className="bg-muted/50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Date
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Date')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Code Carte
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Code Carte')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Type
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Type')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Montant
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Montant')}
                     </th>
-                    <th className="px-6 py-3 text-left text-sm font-medium text-muted-foreground">
-                      Description
+                    <th className="px-6 py-3 text-start text-sm font-medium text-muted-foreground">
+                      {tr('Description')}
                     </th>
                   </tr>
                 </thead>
@@ -468,7 +469,7 @@ const GiftCards = () => {
                     return (
                       <tr key={transaction.id} className="hover:bg-muted/50">
                         <td className="px-6 py-4 text-sm text-foreground">
-                          {new Date(transaction.date).toLocaleDateString('fr-FR')}
+                          {new Date(transaction.date).toLocaleDateString(getLocale())}
                         </td>
                         <td className="px-6 py-4 text-sm font-mono text-foreground">
                           {card?.code || 'N/A'}
@@ -479,12 +480,12 @@ const GiftCards = () => {
                               ? 'bg-success-soft text-success dark:bg-success dark:text-success'
                               : 'bg-primary-soft text-primary-text dark:bg-primary dark:text-primary-text'
                           }`}>
-                            {transaction.type === 'purchase' ? 'Achat' : 'Utilisation'}
+                            {transaction.type === 'purchase' ? tr('Achat') : tr('Utilisation')}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm font-medium">
                           <span className={transaction.amount >= 0 ? 'text-success' : 'text-destructive'}>
-                            {transaction.amount >= 0 ? '+' : ''}{formatCurrency(transaction.amount)}
+                            {figures(`${transaction.amount >= 0 ? '+' : ''}${formatCurrency(transaction.amount)}`)}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm text-muted-foreground">

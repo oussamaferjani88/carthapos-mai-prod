@@ -4,6 +4,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Alert, AlertDescription } from './ui/alert';
 import { KeyRound, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { tr } from '@/lib/i18n';
 
 /**
  * First launch of the generic installer: the client types the activation key shown in
@@ -25,13 +26,13 @@ function isCompleteActivationKey(formatted) {
 }
 
 const MESSAGES = {
-  INVALID_KEY: "Clé d'activation inconnue. Vérifiez-la dans votre portail (Mes Projets).",
-  ALREADY_BOUND: 'Cette clé est déjà activée sur un autre poste. Contactez le support pour transférer la licence.',
-  NETWORK_ERROR: "Impossible de joindre le serveur. L'activation nécessite une connexion Internet.",
-  INVALID_SIGNATURE: 'La réponse du serveur est invalide. Réessayez ou contactez le support.',
-  MACHINE_MISMATCH: 'La licence reçue ne correspond pas à ce poste. Contactez le support.',
-  LICENSE_CORRUPTED: 'La licence reçue est illisible. Réessayez.',
-  ACTIVATION_REFUSED: "L'activation a été refusée (licence suspendue, expirée ou révoquée). Contactez le support."
+  INVALID_KEY: tr('Clé d\'activation inconnue. Vérifiez-la dans votre portail (Mes Projets).'),
+  ALREADY_BOUND: tr('Cette clé est déjà activée sur un autre poste. Contactez le support pour transférer la licence.'),
+  NETWORK_ERROR: tr('Impossible de joindre le serveur. L\'activation nécessite une connexion Internet.'),
+  INVALID_SIGNATURE: tr('La réponse du serveur est invalide. Réessayez ou contactez le support.'),
+  MACHINE_MISMATCH: tr('La licence reçue ne correspond pas à ce poste. Contactez le support.'),
+  LICENSE_CORRUPTED: tr('La licence reçue est illisible. Réessayez.'),
+  ACTIVATION_REFUSED: tr('L\'activation a été refusée (licence suspendue, expirée ou révoquée). Contactez le support.')
 };
 
 export default function ActivationKeyForm() {
@@ -65,7 +66,7 @@ export default function ActivationKeyForm() {
     return (
       <Alert>
         <CheckCircle2 className="h-4 w-4" />
-        <AlertDescription>Activation réussie. Votre caisse redémarre avec votre design…</AlertDescription>
+        <AlertDescription>{tr('Activation réussie. Votre caisse redémarre avec votre design…')}</AlertDescription>
       </Alert>
     );
   }
@@ -73,7 +74,7 @@ export default function ActivationKeyForm() {
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="activation-key">Clé d'activation</Label>
+        <Label htmlFor="activation-key">{tr('Clé d\'activation')}</Label>
         <Input
           id="activation-key"
           value={key}
@@ -86,8 +87,7 @@ export default function ActivationKeyForm() {
           disabled={busy}
         />
         <p className="text-xs text-muted-foreground">
-          Votre clé se trouve dans votre portail, rubrique « Mes Projets ». Une connexion Internet est
-          nécessaire uniquement pour cette première activation.
+          {tr('Votre clé se trouve dans votre portail, rubrique « Mes Projets ». Une connexion Internet est nécessaire uniquement pour cette première activation.')}
         </p>
       </div>
 
@@ -99,8 +99,8 @@ export default function ActivationKeyForm() {
       )}
 
       <Button type="submit" className="w-full" disabled={!complete || busy}>
-        <KeyRound className={`mr-2 h-4 w-4 ${busy ? 'animate-pulse' : ''}`} />
-        {busy ? 'Activation…' : 'Activer ma caisse'}
+        <KeyRound className={`me-2 h-4 w-4 ${busy ? 'animate-pulse' : ''}`} />
+        {busy ? tr('Activation…') : tr('Activer ma caisse')}
       </Button>
     </form>
   );

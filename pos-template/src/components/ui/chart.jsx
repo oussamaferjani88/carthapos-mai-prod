@@ -1,3 +1,4 @@
+import { getLocale } from '@/lib/i18n';
 import * as React from "react"
 import * as RechartsPrimitive from "recharts"
 
@@ -199,7 +200,7 @@ function ChartTooltipContent({
                     </div>
                     {item.value && (
                       <span className="text-foreground font-mono font-medium tabular-nums">
-                        {item.value.toLocaleString()}
+                        {item.value.toLocaleString(getLocale())}
                       </span>
                     )}
                   </div>

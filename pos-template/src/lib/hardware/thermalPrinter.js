@@ -1,3 +1,4 @@
+import { tr, getLocale } from '@/lib/i18n';
 /**
  * Thermal Printer Manager
  * All configuration loaded from SQLite via IPC. Zero localStorage usage.
@@ -22,7 +23,7 @@ class ThermalPrinterManager {
         return result;
       }
       this.isConnected = true;
-      return { success: true, message: 'Mode simulation' };
+      return { success: true, message: tr('Mode simulation') };
     } catch (error) {
       this.isConnected = false;
       throw error;
@@ -38,7 +39,7 @@ class ThermalPrinterManager {
         const all = await window.electronAPI.getAllSettings();
         if (all) {
           this._cachedBusinessInfo = {
-            businessName: all.businessName || 'Mon Commerce',
+            businessName: all.businessName || tr('Mon Commerce'),
             businessAddress: all.businessAddress || '',
             businessPhone: all.businessPhone || '',
             currency: all.currency || 'TND'
@@ -46,7 +47,7 @@ class ThermalPrinterManager {
         }
       }
     } catch {
-      this._cachedBusinessInfo = { businessName: 'Mon Commerce', businessAddress: '', businessPhone: '', currency: 'TND' };
+      this._cachedBusinessInfo = { businessName: tr('Mon Commerce'), businessAddress: '', businessPhone: '', currency: 'TND' };
     }
 
     try {
@@ -60,27 +61,27 @@ class ThermalPrinterManager {
   }
 
   async printReceipt(sale) {
-    if (!this.isConnected) throw new Error('Imprimante non connectée');
+    if (!this.isConnected) throw new Error(tr('Imprimante non connectée'));
     await this._loadConfigFromDB();
     const receiptData = this.generateReceiptData(sale);
     if (window.electronAPI?.printReceipt) {
       return await window.electronAPI.printReceipt(receiptData);
     }
-    return { success: true, message: 'Ticket imprimé (simulation)' };
+    return { success: true, message: tr('Ticket imprimé (simulation)') };
   }
 
   generateReceiptData(sale) {
-    const biz = this._cachedBusinessInfo || { businessName: 'Mon Commerce', businessAddress: '', businessPhone: '', currency: 'TND' };
+    const biz = this._cachedBusinessInfo || { businessName: tr('Mon Commerce'), businessAddress: '', businessPhone: '', currency: 'TND' };
     const rc = this._cachedReceiptConfig;
     const now = new Date();
     return {
       header: { businessName: biz.businessName, businessAddress: biz.businessAddress, businessPhone: biz.businessPhone, logo: biz.businessLogo || null },
-      transaction: { id: sale.id || `T${Date.now()}`, date: now.toLocaleDateString('fr-FR'), time: now.toLocaleTimeString('fr-FR'), cashier: sale.cashier || 'Caissier', customer: sale.customer || null, table: sale.table || null },
+      transaction: { id: sale.id || `T${Date.now()}`, date: now.toLocaleDateString(getLocale()), time: now.toLocaleTimeString(getLocale()), cashier: sale.cashier || tr('Caissier'), customer: sale.customer || null, table: sale.table || null },
       items: sale.items || [],
       totals: { subtotal: sale.subtotal || 0, tax: sale.tax || 0, discount: sale.discount || 0, total: sale.total || 0, paid: sale.paid || 0, change: sale.change || 0 },
-      payment: { method: sale.paymentMethod || 'Espèces', card: sale.cardNumber || null, authorization: sale.authCode || null },
+      payment: { method: sale.paymentMethod || tr('Espèces'), card: sale.cardNumber || null, authorization: sale.authCode || null },
       footer: {
-        message: rc?.footer?.customMessages?.find(m => m.enabled)?.text || 'Merci de votre visite !',
+        message: rc?.footer?.customMessages?.find(m => m.enabled)?.text || tr('Merci de votre visite !'),
         returnPolicy: rc?.footer?.showReturnPolicy ? rc.footer.returnPolicyText : '',
         website: rc?.footer?.showWebsite ? (rc.footer.website || '') : '',
         socialMedia: rc?.footer?.showSocialMedia ? `FB: ${rc.footer.facebook || ''} IG: ${rc.footer.instagram || ''}` : ''
@@ -95,18 +96,18 @@ class ThermalPrinterManager {
       const rows = await window.electronAPI.query(
         'receipt.saleForDuplicate', [saleId]
       );
-      if (!rows || rows.length === 0) throw new Error('Vente introuvable');
+      if (!rows || rows.length === 0) throw new Error(tr('Vente introuvable'));
       return await this.printReceipt({ ...rows[0], isDuplicate: true });
     }
-    throw new Error('Base de données non disponible');
+    throw new Error(tr('Base de données non disponible'));
   }
 
   async testPrint() {
     await this._loadConfigFromDB();
     return await this.printReceipt({
-      id: 'TEST001', cashier: 'Test',
+      id: 'TEST001', cashier: tr('Test'),
       items: [{ name: 'Article test', quantity: 1, price: 10.00, total: 10.00 }],
-      subtotal: 10.00, tax: 2.00, total: 12.00, paid: 15.00, change: 3.00, paymentMethod: 'Espèces'
+      subtotal: 10.00, tax: 2.00, total: 12.00, paid: 15.00, change: 3.00, paymentMethod: tr('Espèces')
     });
   }
 

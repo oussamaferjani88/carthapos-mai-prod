@@ -39,7 +39,7 @@ export function TextBlock({ heading, body, align, look = 'classic' }: TextBlockP
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const headingText = heading || t('widgets.textBlock.previewHeading');
   const bodyText = body || t('widgets.textBlock.previewBody');
-  const textAlign = align === 'left' ? 'left' : align === 'center' ? 'center' : 'right';
+  const textAlign = align === 'left' ? 'start' : align === 'center' ? 'center' : 'end';
 
   return (
     <div

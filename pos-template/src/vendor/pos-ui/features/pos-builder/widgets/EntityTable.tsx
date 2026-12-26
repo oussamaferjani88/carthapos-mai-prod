@@ -69,7 +69,7 @@ export function EntityTable({
         style={{ ...mutedTextStyle({ fontSize: 13, fontWeight: 500 }), gridTemplateColumns, columnGap: 16, height: 40, padding: '0 14px', borderBottom: '1px solid var(--pb-border)' }}
       >
         {columns.map((column) => (
-          <span key={column.key} className="truncate" style={{ textAlign: column.align ?? 'left' }}>
+          <span key={column.key} className="truncate" style={{ textAlign: column.align === 'right' ? 'end' : column.align ?? 'start' }}>
             {t(`widgets.entityTable.${column.labelKey}`)}
           </span>
         ))}
@@ -172,7 +172,7 @@ export function SectionHeader({
       {stats.length > 0 ? (
         <div className="grid shrink-0 overflow-hidden" style={{ ...cardStyle({ padding: 0 }), gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
           {stats.map((stat, index) => (
-            <div key={stat.label} className="min-w-0" style={{ padding: '10px 16px', borderLeft: index > 0 ? '1px solid var(--pb-border)' : undefined }}>
+            <div key={stat.label} className="min-w-0" style={{ padding: '10px 16px', borderInlineStart: index > 0 ? '1px solid var(--pb-border)' : undefined }}>
               <span className="block truncate" style={mutedTextStyle({ fontSize: 13 })}>{stat.label}</span>
               <strong className="block truncate tabular-nums" style={{ fontSize: 20, lineHeight: 1.3 }}>{stat.value}</strong>
             </div>
@@ -213,7 +213,7 @@ function EntityCell({
         ? String(value)
         : '';
 
-  return <span className={`truncate tabular-nums ${align === 'right' ? 'text-right' : ''} ${lead ? 'font-semibold' : ''}`}>{text}</span>;
+  return <span className={`truncate tabular-nums ${align === 'right' ? 'text-end' : ''} ${lead ? 'font-semibold' : ''}`}>{text}</span>;
 }
 
 function isBadge(value: EntityTableCell | undefined): value is EntityTableBadge {

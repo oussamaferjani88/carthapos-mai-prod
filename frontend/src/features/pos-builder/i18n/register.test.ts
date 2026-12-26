@@ -214,8 +214,9 @@ describe('posBuilder i18n bundles', () => {
     // The canvas moves cards inside their section: no free mode, layers or alignment: 1280.
     // One panel per card: the tabs, rules and technical settings went, nine styles, photo
     // sizes and button shapes came.
-    expect(frPaths.length).toBe(1312);
-    expect(enPaths.length).toBe(1312);
+    // The summary cards' own titles and rows are translated (+13).
+    expect(frPaths.length).toBe(1325);
+    expect(enPaths.length).toBe(1325);
 
     const groups: Record<string, number> = {};
     for (const path of frPaths) {
@@ -264,7 +265,7 @@ describe('posBuilder i18n bundles', () => {
       visibility: 1,
       variants: 42,
       welcome: 5,
-      widgets: 370,
+      widgets: 383,
     });
   });
 

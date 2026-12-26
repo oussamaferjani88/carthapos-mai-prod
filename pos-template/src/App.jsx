@@ -67,6 +67,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import AdminOnlyRoute from './components/AdminOnlyRoute';
 import PermissionRoute, { ModuleNotLicensed } from './components/PermissionRoute';
 import { isPreviewMode } from './utils/environment';
+import { tr } from '@/lib/i18n';
 
 // Loading component for lazy-loaded pages
 /** `/`: the designed Dashboard when the layout has one, else the built-in Dashboard. */
@@ -254,7 +255,7 @@ function AppContent() {
 
   // A kitchen ticket that did not come out is told on whatever page is open.
   useEffect(() => window.electronAPI?.onPrintFailed?.(({ what, printer, message }) => {
-    toast.error("Un ticket de cuisine n'est pas sorti", { description: `${what}, ${printer} : ${message}`, duration: Infinity });
+    toast.error(tr('Un ticket de cuisine n\'est pas sorti'), { description: `${what}, ${printer} : ${message}`, duration: Infinity });
   }), []);
 
   const checkFirstTimeSetup = async () => {
@@ -316,7 +317,7 @@ function AppContent() {
       }
       await loginByUserSelect(userObj, method, credential);
     } catch (err) {
-      setAuthError(err.message || 'Erreur de connexion');
+      setAuthError(err.message || tr('Erreur de connexion'));
     } finally {
       setAuthLoading2(false);
     }
@@ -353,22 +354,22 @@ function AppContent() {
             </div>
           </div>
           <h2 className="text-2xl font-bold mb-3 bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-            Initialisation du POS
+            {tr('Initialisation du POS')}
           </h2>
           <p className="text-muted-foreground mb-6 text-lg">
-            Chargement de la configuration...
+            {tr('Chargement de la configuration...')}
           </p>
           <div className="space-y-2 text-sm text-muted-foreground bg-muted/30 rounded-lg p-4">
             <div className="flex justify-between items-center">
-              <span>Configuration:</span>
+              <span>{tr('Configuration:')}</span>
               <div className={`w-3 h-3 rounded-full ${configLoading ? 'bg-warning animate-pulse' : 'bg-success'}`}></div>
             </div>
             <div className="flex justify-between items-center">
-              <span>Licence:</span>
+              <span>{tr('Licence:')}</span>
               <div className={`w-3 h-3 rounded-full ${licenseLoading ? 'bg-warning animate-pulse' : 'bg-success'}`}></div>
             </div>
             <div className="flex justify-between items-center">
-              <span>Validation:</span>
+              <span>{tr('Validation:')}</span>
               <div className={`w-3 h-3 rounded-full ${licenseValid ? 'bg-success' : 'bg-destructive'}`}></div>
             </div>
           </div>

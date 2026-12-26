@@ -671,7 +671,22 @@
     "keyValueCard": {
       "name": "Key-value card",
       "tillOpen": "Till open",
-      "tillClosed": "Till closed"
+      "tillClosed": "Till closed",
+      "rows": {
+        "health": "Shape of the business",
+        "revenue": "Today's revenue",
+        "lowStock": "Low stock",
+        "outOfStock": "Products out of stock",
+        "averageTicket": "Average ticket",
+        "inventory": "Stock",
+        "totalProducts": "Total products",
+        "stockValue": "Stock value",
+        "out": "Out of stock",
+        "till": "Till",
+        "float": "Opening float",
+        "sales": "Today's sales",
+        "salesCount": "Number of sales"
+      }
     },
     "rankedList": {
       "name": "Ranking",

@@ -193,7 +193,7 @@ export default function SecuritySettings() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <UserCheck className="mr-2 h-5 w-5" />
+            <UserCheck className="me-2 h-5 w-5" />
             Utilisateur Actuel
           </CardTitle>
         </CardHeader>
@@ -212,7 +212,7 @@ export default function SecuritySettings() {
               variant="outline"
               onClick={() => setShowPasswordForm(!showPasswordForm)}
             >
-              <Key className="mr-2 h-4 w-4" />
+              <Key className="me-2 h-4 w-4" />
               Changer le mot de passe
             </Button>
           </div>
@@ -248,14 +248,14 @@ export default function SecuritySettings() {
               </div>
               <div className="flex space-x-2">
                 <Button onClick={handlePasswordChange}>
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="me-2 h-4 w-4" />
                   Sauvegarder
                 </Button>
                 <Button 
                   variant="outline" 
                   onClick={() => setShowPasswordForm(false)}
                 >
-                  <X className="mr-2 h-4 w-4" />
+                  <X className="me-2 h-4 w-4" />
                   Annuler
                 </Button>
               </div>
@@ -269,11 +269,11 @@ export default function SecuritySettings() {
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <div className="flex items-center">
-              <Users className="mr-2 h-5 w-5" />
+              <Users className="me-2 h-5 w-5" />
               Gestion des Utilisateurs
             </div>
             <Button onClick={() => setEditingUser({})}>
-              <Plus className="mr-2 h-4 w-4" />
+              <Plus className="me-2 h-4 w-4" />
               Nouvel utilisateur
             </Button>
           </CardTitle>
@@ -402,11 +402,11 @@ export default function SecuritySettings() {
               </div>
               <div className="flex space-x-2">
                 <Button onClick={() => handleUserSave(editingUser.id ? editingUser : newUser)}>
-                  <Save className="mr-2 h-4 w-4" />
+                  <Save className="me-2 h-4 w-4" />
                   Sauvegarder
                 </Button>
                 <Button variant="outline" onClick={() => setEditingUser(null)}>
-                  <X className="mr-2 h-4 w-4" />
+                  <X className="me-2 h-4 w-4" />
                   Annuler
                 </Button>
               </div>
@@ -419,7 +419,7 @@ export default function SecuritySettings() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <ShieldCheck className="mr-2 h-5 w-5" />
+            <ShieldCheck className="me-2 h-5 w-5" />
             Paramètres de Sécurité
           </CardTitle>
         </CardHeader>
@@ -477,7 +477,7 @@ export default function SecuritySettings() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Lock className="mr-2 h-5 w-5" />
+            <Lock className="me-2 h-5 w-5" />
             Journal d'Audit
           </CardTitle>
           <CardDescription>
@@ -490,7 +490,7 @@ export default function SecuritySettings() {
               <div key={entry.id} className="flex items-center justify-between p-3 border rounded">
                 <div>
                   <span className="font-medium">{entry.user}</span> - 
-                  <span className="ml-1">{entry.action}</span>
+                  <span className="ms-1">{entry.action}</span>
                   <p className="text-sm text-muted-foreground">{entry.details}</p>
                 </div>
                 <span className="text-sm text-muted-foreground">{entry.timestamp}</span>

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { isPreviewMode } from '../utils/environment';
+import { tr } from '@/lib/i18n';
 
 const AuthContext = createContext();
 
@@ -174,13 +175,13 @@ export const AuthProvider = ({ children }) => {
 
   const loginWithDemoUsers = useCallback(async (credentials) => {
     const demoUsers = [
-      { username: 'admin', password: 'admin123', role: 'admin', fullName: 'Administrateur', permissions: ['all'] },
-      { username: 'caissier', password: 'caissier123', role: 'cashier', fullName: 'Caissier', permissions: ['sales', 'reports'] },
-      { username: 'manager', password: 'manager123', role: 'manager', fullName: 'Manager', permissions: ['sales', 'products', 'customers', 'reports', 'inventory'] },
+      { username: 'admin', password: 'admin123', role: 'admin', fullName: tr('Administrateur'), permissions: ['all'] },
+      { username: 'caissier', password: 'caissier123', role: 'cashier', fullName: tr('Caissier'), permissions: ['sales', 'reports'] },
+      { username: 'manager', password: 'manager123', role: 'manager', fullName: tr('Manager'), permissions: ['sales', 'products', 'customers', 'reports', 'inventory'] },
     ];
 
     const validUser = demoUsers.find(u => u.username === credentials.username && u.password === credentials.password);
-    if (!validUser) throw new Error("Nom d'utilisateur ou mot de passe incorrect");
+    if (!validUser) throw new Error(tr('Nom d\'utilisateur ou mot de passe incorrect'));
 
     const mockUser = {
       id: validUser.username === 'admin' ? 1 : validUser.username === 'caissier' ? 2 : 3,
@@ -200,14 +201,14 @@ export const AuthProvider = ({ children }) => {
 
   const loginWithDatabase = useCallback(async (credentials) => {
     try {
-      if (!window.electronAPI) throw new Error('Système non disponible');
+      if (!window.electronAPI) throw new Error(tr('Système non disponible'));
 
       const authenticatedUser = await window.electronAPI.authenticateUser(
         credentials.username,
         credentials.password
       );
 
-      if (!authenticatedUser) throw new Error("Nom d'utilisateur ou mot de passe incorrect");
+      if (!authenticatedUser) throw new Error(tr('Nom d\'utilisateur ou mot de passe incorrect'));
 
       setUser(authenticatedUser);
       localStorage.setItem('pos_auth', 'true');
@@ -232,7 +233,7 @@ export const AuthProvider = ({ children }) => {
 
   const loginByUserSelect = useCallback(async (userObj, method, credential) => {
     try {
-      if (!window.electronAPI) throw new Error('Système non disponible');
+      if (!window.electronAPI) throw new Error(tr('Système non disponible'));
 
       let authUser;
       if (method === 'pin') {
@@ -242,7 +243,7 @@ export const AuthProvider = ({ children }) => {
       }
 
       if (!authUser || !authUser.id) {
-        throw new Error("Identifiants incorrects");
+        throw new Error(tr('Identifiants incorrects'));
       }
 
       setUser(authUser);

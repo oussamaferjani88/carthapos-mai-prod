@@ -11,6 +11,7 @@
  * A label with a price is turned into a weight, the only thing a product by the kilo is sold
  * and counted in: the line can differ from the label by the rounding of a gram.
  */
+const { tr } = require('../i18n/index.cjs');
 const { SaleRefusal } = require('../sales/saleRefusal.cjs');
 const { measureOf, roundQuantity } = require('../stock/units.cjs');
 
@@ -55,21 +56,21 @@ function labelQuantity(label, unit, unitCents) {
  */
 function learnLabel(code, written) {
   const text = String(code ?? '').trim();
-  if (!/^\d{13}$/.test(text) || !validEan(text)) refuse('invalid-label', "Ce n'est pas une étiquette de balance entière : scannez-la de nouveau");
-  if (!LABEL.test(text)) refuse('not-a-label', "Ce code est celui d'un produit emballé, pas d'une étiquette de balance (elles commencent par 2)");
-  const number = scaleCodeOf(written?.number) ?? refuse('no-number', 'Tapez le numéro du produit sur la balance');
+  if (!/^\d{13}$/.test(text) || !validEan(text)) refuse('invalid-label', tr('Ce n\'est pas une étiquette de balance entière : scannez-la de nouveau'));
+  if (!LABEL.test(text)) refuse('not-a-label', tr('Ce code est celui d\'un produit emballé, pas d\'une étiquette de balance (elles commencent par 2)'));
+  const number = scaleCodeOf(written?.number) ?? refuse('no-number', tr('Tapez le numéro du produit sur la balance'));
   const content = written?.content === 'price' ? 'price' : 'weight';
   const amount = Number(String(written?.amount ?? '').trim().replace(',', '.'));
-  if (!(amount > 0)) refuse('no-amount', content === 'price' ? "Tapez le prix écrit sur l'étiquette" : "Tapez le poids écrit sur l'étiquette");
+  if (!(amount > 0)) refuse('no-amount', content === 'price' ? tr('Tapez le prix écrit sur l\'étiquette') : tr('Tapez le poids écrit sur l\'étiquette'));
   const numbered = [5, 4, 6].filter((length) => String(Number(text.slice(2, 2 + length))) === number);
-  if (numbered.length === 0) refuse('number-not-found', `Le numéro ${number} n'est pas dans cette étiquette. Vérifiez le numéro du produit sur la balance.`);
+  if (numbered.length === 0) refuse('number-not-found', tr('Le numéro {number} n\'est pas dans cette étiquette. Vérifiez le numéro du produit sur la balance.', { number }));
   for (const value of [5, 6, 4]) {
     for (const decimals of content === 'price' ? [2, 3] : [3, 2]) {
       const code = numbered.find((length) => length + value <= 10);
       if (code && Number(text.slice(12 - value, 12)) === Math.round(amount * 10 ** decimals)) return { prefix: text.slice(0, 2), code, value, content, decimals };
     }
   }
-  return refuse('amount-not-found', content === 'price' ? "Ce prix n'est pas dans l'étiquette : elle contient peut-être le poids" : "Ce poids n'est pas dans l'étiquette : elle contient peut-être le prix");
+  return refuse('amount-not-found', content === 'price' ? tr('Ce prix n\'est pas dans l\'étiquette : elle contient peut-être le poids') : tr('Ce poids n\'est pas dans l\'étiquette : elle contient peut-être le prix'));
 }
 
 /** { labels: [layout], device: {...}|null } */
@@ -107,7 +108,7 @@ async function saveDevice(db, raw) {
     parity: ['none', 'even', 'odd'].includes(raw.parity) ? raw.parity : 'none',
     ask: typeof raw.ask === 'string' ? raw.ask.slice(0, 8) : '',
   } : null;
-  if (device && !device.port) refuse('no-port', 'Choisissez la balance');
+  if (device && !device.port) refuse('no-port', tr('Choisissez la balance'));
   await writeScale(db, { ...(await readScale(db)), device });
 }
 
@@ -116,9 +117,9 @@ async function checkScaleCode({ get }, raw, productId = 0) {
   if (raw === undefined) return undefined;
   if (raw === null || String(raw).trim() === '') return null;
   const code = scaleCodeOf(raw);
-  if (!code) throw new Error('Le numéro sur la balance est un nombre de 6 chiffres au plus');
+  if (!code) throw new Error(tr('Le numéro sur la balance est un nombre de 6 chiffres au plus'));
   const other = await get('SELECT name FROM products WHERE scale_code = ? AND id <> ?', [code, productId]);
-  if (other) throw new Error(`Le numéro ${code} est déjà celui de « ${other.name} » sur la balance`);
+  if (other) throw new Error(tr('Le numéro {code} est déjà celui de « {name} » sur la balance', { code, name: other.name }));
   return code;
 }
 

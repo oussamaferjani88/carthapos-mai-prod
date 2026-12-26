@@ -7,6 +7,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 
 import { POS_BUILDER_NAMESPACE, registerBuilderI18n, resetBuilderI18nForTests } from '../i18n/register';
 import i18n from 'i18next';
+import { summaryLabel } from './summaryLabel';
 import { GreetingHeader } from './GreetingHeader';
 import { KpiTile } from './KpiTile';
 import { KeyValueCard } from './KeyValueCard';
@@ -71,13 +72,15 @@ describe('key-value card variants', () => {
     'paints the "%s" preset from its own mock payload',
     (variant) => {
       const card = MOCK_KEY_VALUE_CARDS[variant];
+      // The data names them in French, the screen shows them in its own language.
+      const shown = (text: string) => summaryLabel(text, (key) => i18n.t(`${POS_BUILDER_NAMESPACE}:${key}`));
       render(<KeyValueCard title="" variant={variant} statusLabel="" />);
 
       // The title falls back to the preset's own title, and every row's label and
       // value must be on screen — proving the variant actually selects data.
-      expect(screen.getByText(card.title)).toBeInTheDocument();
+      expect(screen.getByText(shown(card.title))).toBeInTheDocument();
       for (const row of card.rows) {
-        expect(screen.getByText(row.label)).toBeInTheDocument();
+        expect(screen.getByText(shown(row.label))).toBeInTheDocument();
         expect(screen.getByText(row.value)).toBeInTheDocument();
       }
     },

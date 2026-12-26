@@ -71,7 +71,7 @@ export function SearchBarcode({
         )}
         {/* The barcode hint only appears once the box is wide enough to hold it
             alongside the placeholder. */}
-        <span className="@[32rem]:inline ml-auto hidden shrink-0 text-xs" style={{ color: 'var(--pb-muted)' }}>
+        <span className="@[32rem]:inline ms-auto hidden shrink-0 text-xs" style={{ color: 'var(--pb-muted)' }}>
           {t('widgets.searchBarcode.hint')}
         </span>
       </div>

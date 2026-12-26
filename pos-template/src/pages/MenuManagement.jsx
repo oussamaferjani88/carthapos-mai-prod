@@ -10,6 +10,7 @@ import { Switch } from '../components/ui/switch';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { useMoney } from '../hooks/useMoney';
 import { ruleOf } from '../lib/productOptions';
+import { tr } from '@/lib/i18n';
 
 const EMPTY = { menus: [], groups: [], products: [], families: [] };
 const plain = (error) => String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -28,14 +29,14 @@ export default function MenuManagement() {
       setSetup(await window.electronAPI.posOptionsSetup());
     } catch (error) {
       setSetup((now) => now ?? EMPTY);
-      toast.error('Les menus ne se chargent pas', { description: plain(error) });
+      toast.error(tr('Les menus ne se chargent pas'), { description: plain(error) });
     }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   const saved = (save) => async (values) => {
     const result = await save(values);
-    if (result.ok) { setEditing(null); await load(); toast.success('Enregistré'); }
+    if (result.ok) { setEditing(null); await load(); toast.success(tr('Enregistré')); }
     return result;
   };
   const remove = async () => {
@@ -62,21 +63,21 @@ export default function MenuManagement() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Menus et suppléments" subtitle="Les formules à prix fixe, et les choix demandés à la caisse">
+      <PageHeader title={tr('Menus et suppléments')} subtitle={tr('Les formules à prix fixe, et les choix demandés à la caisse')}>
         {(onMenus ? canCreate : canUpdate) && !noProducts ? (
-          <Button className="h-11" data-testid="menu-add" onClick={() => setEditing({ type: tab })}><Plus className="mr-2 h-4 w-4" /> {onMenus ? 'Nouveau menu' : 'Nouveaux choix'}</Button>
+          <Button className="h-11" data-testid="menu-add" onClick={() => setEditing({ type: tab })}><Plus className="me-2 h-4 w-4" /> {onMenus ? tr('Nouveau menu') : tr('Nouveaux choix')}</Button>
         ) : null}
       </PageHeader>
       <PageTabs value={tab} onChange={setTab} tabs={[
-        { id: 'menus', label: 'Menus', icon: UtensilsCrossed, count: menus.length },
-        { id: 'groups', label: 'Suppléments et choix', icon: SlidersHorizontal, count: groups.length },
+        { id: 'menus', label: tr('Menus'), icon: UtensilsCrossed, count: menus.length },
+        { id: 'groups', label: tr('Suppléments et choix'), icon: SlidersHorizontal, count: groups.length },
       ]} />
 
       {noProducts ? (
-        <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">Ajoutez d'abord vos produits : les menus et les choix se font avec eux.</p>
+        <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">{tr('Ajoutez d\'abord vos produits : les menus et les choix se font avec eux.')}</p>
       ) : onMenus ? (
         menus.length === 0 ? (
-          <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">Aucun menu pour l'instant. Exemple : « Menu midi » à prix fixe, avec un plat et une boisson au choix.</p>
+          <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">{tr('Aucun menu pour l\'instant. Exemple : « Menu midi » à prix fixe, avec un plat et une boisson au choix.')}</p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {menus.map((menu) => (
@@ -92,8 +93,8 @@ export default function MenuManagement() {
                 </dl>
                 {canUpdate ? (
                   <div className="mt-3 flex items-center justify-between border-t pt-3">
-                    <label className="flex h-10 cursor-pointer items-center gap-2 text-sm font-medium"><Switch checked={menu.onSale} onCheckedChange={(on) => putOnSale(menu, on)} /> {menu.onSale ? 'En vente' : 'Hors vente'}</label>
-                    <Button variant="outline" className="h-10" onClick={() => setEditing({ type: 'menus', item: menu })}><Pencil className="mr-2 h-4 w-4" /> Modifier</Button>
+                    <label className="flex h-10 cursor-pointer items-center gap-2 text-sm font-medium"><Switch checked={menu.onSale} onCheckedChange={(on) => putOnSale(menu, on)} /> {menu.onSale ? tr('En vente') : tr('Hors vente')}</label>
+                    <Button variant="outline" className="h-10" onClick={() => setEditing({ type: 'menus', item: menu })}><Pencil className="me-2 h-4 w-4" />{' '}{tr('Modifier')}</Button>
                   </div>
                 ) : null}
               </article>
@@ -101,7 +102,7 @@ export default function MenuManagement() {
           </div>
         )
       ) : groups.length === 0 ? (
-        <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">Aucun choix pour l'instant. Exemple : « Suppléments » pour les sandwichs, avec fromage, œuf ou sans oignon.</p>
+        <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">{tr('Aucun choix pour l\'instant. Exemple : « Suppléments » pour les sandwichs, avec fromage, œuf ou sans oignon.')}</p>
       ) : (
         <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {groups.map((group) => (
@@ -109,10 +110,10 @@ export default function MenuManagement() {
               <div className="min-w-0 flex-1 basis-64">
                 <p className="font-semibold">{group.name} <span className="font-normal text-muted-foreground">{ruleOf(group)}</span></p>
                 <p className="text-sm">{group.options.map((option) => option.name + (option.priceCents ? ` (+ ${moneyCents(option.priceCents)})` : '')).join(', ')}</p>
-                <p className={`truncate text-sm ${group.productIds.length ? 'text-muted-foreground' : 'text-warning'}`}>{group.productIds.length ? `Pour ${names(group.productIds).join(', ')}` : "Aucun produit concerné : ces choix ne s'affichent nulle part"}</p>
+                <p className={`truncate text-sm ${group.productIds.length ? 'text-muted-foreground' : 'text-warning'}`}>{group.productIds.length ? tr('Pour {v}', { v: names(group.productIds).join(', ') }) : tr('Aucun produit concerné : ces choix ne s\'affichent nulle part')}</p>
               </div>
-              {canUpdate ? <Button variant="outline" className="h-10" onClick={() => setEditing({ type: 'groups', item: group })}><Pencil className="mr-2 h-4 w-4" /> Modifier</Button> : null}
-              {canDelete ? <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-destructive" aria-label={`Supprimer ${group.name}`} onClick={() => setRemoving(group)}><Trash2 className="h-4 w-4" /></Button> : null}
+              {canUpdate ? <Button variant="outline" className="h-10" onClick={() => setEditing({ type: 'groups', item: group })}><Pencil className="me-2 h-4 w-4" />{' '}{tr('Modifier')}</Button> : null}
+              {canDelete ? <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:text-destructive" aria-label={tr('Supprimer {name}', { name: group.name })} onClick={() => setRemoving(group)}><Trash2 className="h-4 w-4" /></Button> : null}
             </li>
           ))}
         </ul>
@@ -123,12 +124,12 @@ export default function MenuManagement() {
       <AlertDialog open={Boolean(removing)} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Supprimer « {removing?.name} » ?</AlertDialogTitle>
-            <AlertDialogDescription>La caisse ne proposera plus ces choix. Les ventes passées ne changent pas.</AlertDialogDescription>
+            <AlertDialogTitle>{tr('Supprimer « {name} » ?', { name: removing?.name })}</AlertDialogTitle>
+            <AlertDialogDescription>{tr('La caisse ne proposera plus ces choix. Les ventes passées ne changent pas.')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={remove}>Supprimer</AlertDialogAction>
+            <AlertDialogCancel>{tr('Annuler')}</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={remove}>{tr('Supprimer')}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -68,7 +68,7 @@ export function DebugPanel() {
   }
 
   return (
-    <div className="fixed bottom-0 right-0 w-96 bg-foreground text-white rounded-t-lg shadow-2xl border-t-2 border-primary z-50 max-h-96 overflow-hidden flex flex-col">
+    <div className="fixed bottom-0 end-0 w-96 bg-foreground text-white rounded-t-lg shadow-2xl border-t-2 border-primary z-50 max-h-96 overflow-hidden flex flex-col">
       {/* Header */}
       <div className="bg-gradient-to-r from-primary to-primary px-4 py-3 flex items-center justify-between border-b border-primary">
         <h3 className="font-bold text-lg">🔧 Debug Panel</h3>

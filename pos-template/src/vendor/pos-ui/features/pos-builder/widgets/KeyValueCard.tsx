@@ -12,6 +12,7 @@ import {
 import { iconFor } from './icons';
 import { MOCK_KEY_VALUE_CARDS, type MockKeyValueRow, type MockValueTone } from './mockData';
 import { cardStyle, mutedTextStyle, truncateStyle } from './styles';
+import { summaryLabel } from './summaryLabel';
 
 /**
  * `key-value-card` — a compact list of labelled figures.
@@ -60,7 +61,7 @@ export function KeyValueCard({ title, variant, statusLabel, source = '' }: KeyVa
   // the canvas picture is identical to the unbound variant.
   const card = MOCK_KEY_VALUE_CARDS[source !== '' ? KEY_VALUE_SOURCE_VARIANT[source] : variant];
   const rows = keyValueRowsFor(source, card.rows, data);
-  const heading = title.trim() || card.title;
+  const heading = summaryLabel(title.trim() || card.title, t);
   // The pill shows for the `status` preset, and for ANY preset once the operator
   // types a label — which is what makes the control live rather than inert.
   const showPill = variant === 'status' || statusLabel.trim() !== '';
@@ -120,6 +121,7 @@ export function KeyValueCard({ title, variant, statusLabel, source = '' }: KeyVa
 }
 
 function Row({ row }: { readonly row: MockKeyValueRow }) {
+  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const Icon = row.icon ? iconFor(row.icon) : undefined;
   const tone = TONE_VARS[row.tone ?? 'neutral'];
   return (
@@ -137,7 +139,7 @@ function Row({ row }: { readonly row: MockKeyValueRow }) {
         className="min-w-0 flex-1 truncate"
         style={mutedTextStyle({ ...truncateStyle, fontSize: 'calc(var(--pb-font-size) * 0.75)' })}
       >
-        {row.label}
+        {summaryLabel(row.label, t)}
       </span>
       <span
         className="shrink-0 truncate tabular-nums"

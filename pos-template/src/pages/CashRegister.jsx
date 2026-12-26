@@ -18,6 +18,8 @@ import {
   AlertCircle, CheckCircle, XCircle, FileText, TrendingUp, TrendingDown,
   CreditCard, Smartphone, Coins, Printer, Truck, Undo2
 } from 'lucide-react';
+import { figures, getLocale, tr } from '@/lib/i18n';
+import { trSaved } from '@/lib/savedText';
 
 export default function CashRegister() {
   const { config: electronConfig } = useAppConfig();
@@ -73,12 +75,12 @@ export default function CashRegister() {
       const user = JSON.parse(localStorage.getItem('pos_user') || '{}');
       await window.electronAPI.openShift({
         user_id: user.id || 1,
-        user_name: user.full_name || user.username || 'Utilisateur',
+        user_name: user.full_name || user.username || tr('Utilisateur'),
         opening_float: parseFloat(openFloat) || 0
       });
       setOpenDialog(false);
       loadActiveShift();
-    } catch (e) { console.error(e); alert('Erreur lors de l\'ouverture de la caisse'); }
+    } catch (e) { console.error(e); alert(tr('Erreur lors de l\'ouverture de la caisse')); }
   };
 
   const handleCloseShift = async () => {
@@ -108,7 +110,7 @@ export default function CashRegister() {
       setCounts({});
       setCloseNote('');
       loadShiftHistory();
-    } catch (e) { console.error(e); alert('Erreur lors de la fermeture'); }
+    } catch (e) { console.error(e); alert(tr('Erreur lors de la fermeture')); }
   };
 
   const openShiftDetail = async (shift) => {
@@ -121,8 +123,8 @@ export default function CashRegister() {
     } catch (e) { console.error(e); }
   };
 
-  const formatDate = (d) => d ? new Date(d + 'Z').toLocaleString() : '-';
-  const formatCurrency = (v) => `${(parseFloat(v) || 0).toFixed(2)} ${getCurrencySymbol(config?.currency || 'TND')}`;
+  const formatDate = (d) => d ? new Date(d + 'Z').toLocaleString(getLocale()) : '-';
+  const formatCurrency = (v) => figures(`${(parseFloat(v) || 0).toFixed(2)} ${getCurrencySymbol(config?.currency || 'TND')}`);
 
   const getDuration = (opened, closed) => {
     if (!opened) return '-';
@@ -142,15 +144,15 @@ export default function CashRegister() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Caisse"
-        subtitle={activeShift ? `Ouverte par ${activeShift.user_name || 'Utilisateur'} le ${formatDate(activeShift.opened_at)}` : 'Le fond de caisse et les journées passées'}
+        title={tr('Caisse')}
+        subtitle={activeShift ? tr('Ouverte par {v} le {v2}', { v: activeShift.user_name || tr('Utilisateur'), v2: formatDate(activeShift.opened_at) }) : tr('Le fond de caisse et les journées passées')}
       >
-        {activeShift && !notMine && canRefund && <Button className="h-11" variant="outline" onClick={() => openRefund()}><Undo2 className="mr-2 h-4 w-4" /> Retour client</Button>}
+        {activeShift && !notMine && canRefund && <Button className="h-11" variant="outline" onClick={() => openRefund()}><Undo2 className="me-2 h-4 w-4" />{' '}{tr('Retour client')}</Button>}
         {activeShift
-          ? <Button className="h-11" variant={notMine ? 'outline' : 'destructive'} onClick={() => setCloseDialog(true)}><Square className="mr-2 h-4 w-4" /> {notMine ? `Fermer la caisse de ${activeShift.user_name || 'Utilisateur'}` : 'Fermer la caisse'}</Button>
+          ? <Button className="h-11" variant={notMine ? 'outline' : 'destructive'} onClick={() => setCloseDialog(true)}><Square className="me-2 h-4 w-4" /> {notMine ? tr('Fermer la caisse de {v}', { v: activeShift.user_name || tr('Utilisateur') }) : tr('Fermer la caisse')}</Button>
           : null}
         {!activeShift || notMine
-          ? <Button className="h-11" onClick={() => setOpenDialog(true)}><Play className="mr-2 h-4 w-4" /> {notMine ? 'Ouvrir ma caisse' : 'Ouvrir la caisse'}</Button>
+          ? <Button className="h-11" onClick={() => setOpenDialog(true)}><Play className="me-2 h-4 w-4" /> {notMine ? tr('Ouvrir ma caisse') : tr('Ouvrir la caisse')}</Button>
           : null}
       </PageHeader>
 
@@ -158,34 +160,34 @@ export default function CashRegister() {
         value={activeTab}
         onChange={setActiveTab}
         tabs={[
-          { id: 'current', label: 'Aujourd\'hui', icon: Clock },
-          { id: 'history', label: 'Historique', icon: History },
+          { id: 'current', label: tr('Aujourd\'hui'), icon: Clock },
+          { id: 'history', label: tr('Historique'), icon: History },
         ]}
       />
 
       {activeTab === 'current' && notMine ? (
         <p className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-[15px]" data-testid="other-user-till">
-          Cette caisse est celle de {activeShift.user_name || 'un autre utilisateur'}. Pour encaisser, ouvrez la vôtre.
+          {tr('Cette caisse est celle de {v}. Pour encaisser, ouvrez la vôtre.', { v: activeShift.user_name || 'un autre utilisateur' })}
         </p>
       ) : null}
 
       {activeTab === 'current' ? (activeShift ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div className="rounded-xl border bg-card p-6">
-            <p className="flex items-center gap-2 text-sm font-medium text-success"><span className="h-2.5 w-2.5 rounded-full bg-success" /> Caisse ouverte depuis {getDuration(activeShift.opened_at, null)}</p>
-            <p className="mt-5 text-sm text-muted-foreground">Dans le tiroir</p>
+            <p className="flex items-center gap-2 text-sm font-medium text-success"><span className="h-2.5 w-2.5 rounded-full bg-success" />{' '}{tr('Caisse ouverte depuis {v}', { v: getDuration(activeShift.opened_at, null) })}</p>
+            <p className="mt-5 text-sm text-muted-foreground">{tr('Dans le tiroir')}</p>
             <p className="text-4xl font-bold tabular-nums" data-testid="drawer-total">{formatCurrency((activeShift.opening_float || 0) + (activeShift.cash_sales || 0) - (activeShift.paid_out || 0))}</p>
             <dl className="mt-5 divide-y border-t text-[15px]">
-              <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Coins className="h-4 w-4" /> Fond de caisse</dt><dd className="font-semibold tabular-nums">{formatCurrency(activeShift.opening_float || 0)}</dd></div>
-              <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><DollarSign className="h-4 w-4" /> {activeShift.refund_count > 0 ? 'Espèces, retours déduits' : 'Ventes en espèces'}</dt><dd className="font-semibold tabular-nums">{(activeShift.cash_sales || 0) < 0 ? '' : '+ '}{formatCurrency(activeShift.cash_sales || 0)}</dd></div>
-              {activeShift.paid_out > 0 ? <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Truck className="h-4 w-4" /> Payé aux fournisseurs</dt><dd className="font-semibold tabular-nums">− {formatCurrency(activeShift.paid_out)}</dd></div> : null}
+              <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Coins className="h-4 w-4" />{' '}{tr('Fond de caisse')}</dt><dd className="font-semibold tabular-nums">{formatCurrency(activeShift.opening_float || 0)}</dd></div>
+              <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><DollarSign className="h-4 w-4" /> {activeShift.refund_count > 0 ? tr('Espèces, retours déduits') : tr('Ventes en espèces')}</dt><dd className="font-semibold tabular-nums">{figures(`${(activeShift.cash_sales || 0) < 0 ? '' : '+ '}${formatCurrency(activeShift.cash_sales || 0)}`)}</dd></div>
+              {activeShift.paid_out > 0 ? <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Truck className="h-4 w-4" />{' '}{tr('Payé aux fournisseurs')}</dt><dd className="font-semibold tabular-nums">{figures(`− ${formatCurrency(activeShift.paid_out)}`)}</dd></div> : null}
             </dl>
           </div>
           <div className="rounded-xl border bg-card p-6">
-            <p className="text-sm text-muted-foreground">Ventes depuis l'ouverture{activeShift.refund_count > 0 ? ', retours déduits' : ''}</p>
+            <p className="text-sm text-muted-foreground">{tr('Ventes depuis l\'ouverture{v}', { v: activeShift.refund_count > 0 ? tr(', retours déduits') : '' })}</p>
             <p className="text-4xl font-bold tabular-nums">{formatCurrency((activeShift.cash_sales || 0) + (activeShift.card_sales || 0) + (activeShift.other_sales || 0))}</p>
             <dl className="mt-5 divide-y border-t text-[15px]">
-              {[['Espèces', activeShift.cash_sales], ['Carte', activeShift.card_sales], ['Autres', activeShift.other_sales]].map(([label, amount]) => {
+              {[[tr('Espèces'), activeShift.cash_sales], [tr('Carte'), activeShift.card_sales], [tr('Autres'), activeShift.other_sales]].map(([label, amount]) => {
                 const total = (activeShift.cash_sales || 0) + (activeShift.card_sales || 0) + (activeShift.other_sales || 0);
                 return (
                   <div key={label} className="py-3">
@@ -195,7 +197,7 @@ export default function CashRegister() {
                 );
               })}
               {activeShift.refund_count > 0 && (
-                <div className="flex justify-between py-3" data-testid="shift-refunds"><dt className="flex items-center gap-2 text-muted-foreground"><Undo2 className="h-4 w-4" /> {activeShift.refund_count} retour{activeShift.refund_count > 1 ? 's' : ''}</dt><dd className="font-semibold tabular-nums">- {formatCurrency(activeShift.refund_total)}</dd></div>
+                <div className="flex justify-between py-3" data-testid="shift-refunds"><dt className="flex items-center gap-2 text-muted-foreground"><Undo2 className="h-4 w-4" />{' '}{tr('{refund_count} retour{v}', { refund_count: activeShift.refund_count, v: activeShift.refund_count > 1 ? 's' : '' })}</dt><dd className="font-semibold tabular-nums">{figures(`- ${formatCurrency(activeShift.refund_total)}`)}</dd></div>
               )}
             </dl>
           </div>
@@ -203,27 +205,27 @@ export default function CashRegister() {
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center">
           <AlertCircle className="h-9 w-9 text-muted-foreground" />
-          <p className="text-lg font-semibold">La caisse est fermée</p>
-          <p className="max-w-sm text-muted-foreground">Comptez l'argent du tiroir, puis ouvrez la caisse pour commencer à vendre.</p>
+          <p className="text-lg font-semibold">{tr('La caisse est fermée')}</p>
+          <p className="max-w-sm text-muted-foreground">{tr('Comptez l\'argent du tiroir, puis ouvrez la caisse pour commencer à vendre.')}</p>
         </div>
       )) : null}
 
       {activeTab === 'history' && (
         <div className="overflow-hidden rounded-xl border bg-card">
             {shifts.length === 0 ? (
-              <p className="text-muted-foreground text-center py-12">Aucune journée terminée pour le moment</p>
+              <p className="text-muted-foreground text-center py-12">{tr('Aucune journée terminée pour le moment')}</p>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Utilisateur</TableHead>
-                    <TableHead>Durée</TableHead>
-                    <TableHead>Fond</TableHead>
-                    <TableHead>Attendu</TableHead>
-                    <TableHead>Compté</TableHead>
-                    <TableHead>Différence</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{tr('Date')}</TableHead>
+                    <TableHead>{tr('Utilisateur')}</TableHead>
+                    <TableHead>{tr('Durée')}</TableHead>
+                    <TableHead>{tr('Fond')}</TableHead>
+                    <TableHead>{tr('Attendu')}</TableHead>
+                    <TableHead>{tr('Compté')}</TableHead>
+                    <TableHead>{tr('Différence')}</TableHead>
+                    <TableHead className="text-end">{tr('Actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -237,12 +239,12 @@ export default function CashRegister() {
                       <TableCell>{formatCurrency(s.closing_actual)}</TableCell>
                       <TableCell>
                         <span className={`font-medium ${parseFloat(s.difference) > 0 ? 'text-success' : parseFloat(s.difference) < 0 ? 'text-destructive' : ''}`}>
-                          {parseFloat(s.difference) >= 0 ? '+' : ''}{formatCurrency(s.difference)}
+                          {figures(`${parseFloat(s.difference) >= 0 ? '+' : ''}${formatCurrency(s.difference)}`)}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Button variant="outline" size="sm" onClick={() => openShiftDetail(s)}>
-                          <FileText className="h-3 w-3 mr-1" />Détail
+                          <FileText className="h-3 w-3 me-1" />{tr('Détail')}
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -254,83 +256,83 @@ export default function CashRegister() {
       )}
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Ouvrir la caisse</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr('Ouvrir la caisse')}</DialogTitle></DialogHeader>
           <div className="space-y-4">
             <div className="grid gap-2">
-              <Label>Fond de caisse initial</Label>
+              <Label>{tr('Fond de caisse initial')}</Label>
               <Input type="number" step="0.01" value={openFloat} onChange={e => setOpenFloat(e.target.value)} autoFocus inputMode="decimal" />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpenDialog(false)}>Annuler</Button>
-            <Button onClick={handleOpenShift}>Ouvrir</Button>
+            <Button variant="outline" onClick={() => setOpenDialog(false)}>{tr('Annuler')}</Button>
+            <Button onClick={handleOpenShift}>{tr('Ouvrir')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={closeDialog} onOpenChange={setCloseDialog}>
         <DialogContent className="max-w-lg">
-          <DialogHeader><DialogTitle>Fermeture de la caisse</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr('Fermeture de la caisse')}</DialogTitle></DialogHeader>
           <div className="space-y-4 max-h-96 overflow-y-auto">
             <div className="bg-muted p-3 rounded-lg text-sm space-y-1">
-              <p className="flex justify-between"><span>Fond de caisse:</span><span className="font-medium">{formatCurrency(activeShift?.opening_float)}</span></p>
-              <p className="flex justify-between"><span>Ventes espèces:</span><span className="font-medium">{formatCurrency(activeShift?.cash_sales)}</span></p>
-              {activeShift?.paid_out > 0 ? <p className="flex justify-between"><span>Payé aux fournisseurs:</span><span className="font-medium">− {formatCurrency(activeShift.paid_out)}</span></p> : null}
-              <p className="flex justify-between font-bold border-t pt-1 mt-1"><span>Total attendu:</span><span>{formatCurrency((activeShift?.opening_float || 0) + (activeShift?.cash_sales || 0) - (activeShift?.paid_out || 0))}</span></p>
+              <p className="flex justify-between"><span>{tr('Fond de caisse:')}</span><span className="font-medium">{formatCurrency(activeShift?.opening_float)}</span></p>
+              <p className="flex justify-between"><span>{tr('Ventes espèces:')}</span><span className="font-medium">{formatCurrency(activeShift?.cash_sales)}</span></p>
+              {activeShift?.paid_out > 0 ? <p className="flex justify-between"><span>{tr('Payé aux fournisseurs:')}</span><span className="font-medium">{figures(`− ${formatCurrency(activeShift.paid_out)}`)}</span></p> : null}
+              <p className="flex justify-between font-bold border-t pt-1 mt-1"><span>{tr('Total attendu:')}</span><span>{formatCurrency((activeShift?.opening_float || 0) + (activeShift?.cash_sales || 0) - (activeShift?.paid_out || 0))}</span></p>
             </div>
-            <Label className="text-base font-semibold">Comptage par dénomination</Label>
+            <Label className="text-base font-semibold">{tr('Comptage par dénomination')}</Label>
             <div className="grid grid-cols-2 gap-2">
               {denominations.map(d => (
                 <div key={d} className="flex items-center gap-2">
-                  <Label className="w-16 text-right text-sm">{d >= 1 ? `${d} ${getCurrencySymbol(config?.currency || 'TND')}` : `${(d * 100).toFixed(0)}c`}</Label>
+                  <Label className="w-16 text-end text-sm">{d >= 1 ? `${d} ${getCurrencySymbol(config?.currency || 'TND')}` : `${(d * 100).toFixed(0)}c`}</Label>
                   <Input type="number" min="0" placeholder="0" value={counts[d] || ''} onChange={e => setCounts({...counts, [d]: e.target.value})} className="h-8" />
                 </div>
               ))}
             </div>
             {Object.entries(counts).filter(([,v]) => parseInt(v) > 0).length > 0 && (
               <div className="bg-primary-soft p-3 rounded-lg text-sm">
-                <p className="flex justify-between"><span>Total compté:</span>
+                <p className="flex justify-between"><span>{tr('Total compté:')}</span>
                   <span className="font-bold">{formatCurrency(Object.entries(counts).reduce((s, [d, c]) => s + parseFloat(d) * (parseInt(c) || 0), 0))}</span>
                 </p>
               </div>
             )}
             <div className="grid gap-2">
-              <Label>Note (optionnelle)</Label>
-              <Textarea value={closeNote} onChange={e => setCloseNote(e.target.value)} rows={2} placeholder="Raison de la fermeture..." />
+              <Label>{tr('Note (optionnelle)')}</Label>
+              <Textarea value={closeNote} onChange={e => setCloseNote(e.target.value)} rows={2} placeholder={tr('Raison de la fermeture...')} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCloseDialog(false)}>Annuler</Button>
-            <Button onClick={handleCloseShift}>Fermer la caisse</Button>
+            <Button variant="outline" onClick={() => setCloseDialog(false)}>{tr('Annuler')}</Button>
+            <Button onClick={handleCloseShift}>{tr('Fermer la caisse')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={detailDialog} onOpenChange={setDetailDialog}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Détail de la journée</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr('Détail de la journée')}</DialogTitle></DialogHeader>
           {shiftDetail && (
             <div className="space-y-4">
               <div className="border rounded-lg p-4 space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Utilisateur:</span><span className="font-medium">{shiftDetail.user_name || '-'}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Ouverture:</span><span>{formatDate(shiftDetail.opened_at)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Fermeture:</span><span>{formatDate(shiftDetail.closed_at)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Durée:</span><span>{getDuration(shiftDetail.opened_at, shiftDetail.closed_at)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Utilisateur:')}</span><span className="font-medium">{shiftDetail.user_name || '-'}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Ouverture:')}</span><span>{formatDate(shiftDetail.opened_at)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Fermeture:')}</span><span>{formatDate(shiftDetail.closed_at)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Durée:')}</span><span>{getDuration(shiftDetail.opened_at, shiftDetail.closed_at)}</span></div>
               </div>
               <div className="border rounded-lg p-4 space-y-2 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Fond de caisse:</span><span>{formatCurrency(shiftDetail.opening_float)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Ventes espèces:</span><span>{formatCurrency(shiftDetail.cash_sales)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Ventes carte:</span><span>{formatCurrency(shiftDetail.card_sales)}</span></div>
-                {shiftDetail.paid_out > 0 ? <div className="flex justify-between"><span className="text-muted-foreground">Payé aux fournisseurs:</span><span>− {formatCurrency(shiftDetail.paid_out)}</span></div> : null}
-                <div className="flex justify-between font-bold border-t pt-1"><span>Total attendu:</span><span>{formatCurrency(shiftDetail.closing_expected)}</span></div>
-                <div className="flex justify-between"><span>Total compté:</span><span>{formatCurrency(shiftDetail.closing_actual)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Fond de caisse:')}</span><span>{formatCurrency(shiftDetail.opening_float)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Ventes espèces:')}</span><span>{formatCurrency(shiftDetail.cash_sales)}</span></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">{tr('Ventes carte:')}</span><span>{formatCurrency(shiftDetail.card_sales)}</span></div>
+                {shiftDetail.paid_out > 0 ? <div className="flex justify-between"><span className="text-muted-foreground">{tr('Payé aux fournisseurs:')}</span><span>{figures(`− ${formatCurrency(shiftDetail.paid_out)}`)}</span></div> : null}
+                <div className="flex justify-between font-bold border-t pt-1"><span>{tr('Total attendu:')}</span><span>{formatCurrency(shiftDetail.closing_expected)}</span></div>
+                <div className="flex justify-between"><span>{tr('Total compté:')}</span><span>{formatCurrency(shiftDetail.closing_actual)}</span></div>
                 <div className={`flex justify-between font-bold ${parseFloat(shiftDetail.difference) >= 0 ? 'text-success' : 'text-destructive'}`}>
-                  <span>Différence:</span><span>{parseFloat(shiftDetail.difference) >= 0 ? '+' : ''}{formatCurrency(shiftDetail.difference)}</span>
+                  <span>{tr('Différence:')}</span><span>{figures(`${parseFloat(shiftDetail.difference) >= 0 ? '+' : ''}${formatCurrency(shiftDetail.difference)}`)}</span>
                 </div>
               </div>
               {shiftDetail.denomination_breakdown && (
                 <div className="border rounded-lg p-4 text-sm">
-                  <p className="font-medium mb-2">Comptage détaillé</p>
+                  <p className="font-medium mb-2">{tr('Comptage détaillé')}</p>
                   {Object.entries(JSON.parse(shiftDetail.denomination_breakdown)).map(([d, c]) => (
                     <div key={d} className="flex justify-between text-xs">
                       <span>{parseFloat(d) >= 1 ? `${parseFloat(d)} ${getCurrencySymbol(config?.currency || 'TND')}` : `${(parseFloat(d) * 100).toFixed(0)}c`} × {c}</span>
@@ -341,14 +343,14 @@ export default function CashRegister() {
               )}
               {shiftDetail.note && (
                 <div className="bg-muted p-3 rounded-lg text-sm">
-                  <p className="text-muted-foreground">Note:</p>
-                  <p>{shiftDetail.note}</p>
+                  <p className="text-muted-foreground">{tr('Note:')}</p>
+                  <p>{trSaved(shiftDetail.note)}</p>
                 </div>
               )}
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDetailDialog(false)}>Fermer</Button>
+            <Button variant="outline" onClick={() => setDetailDialog(false)}>{tr('Fermer')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

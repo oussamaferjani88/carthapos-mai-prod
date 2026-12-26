@@ -154,12 +154,12 @@ export function UsersTable({ title, showSearch }: UsersTableProps) {
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full" style={{ borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={mutedTextStyle({ fontSize: 12, textAlign: 'left' })}>
+            <tr style={mutedTextStyle({ fontSize: 12, textAlign: 'start' })}>
               {(['user', 'email', 'role', 'status', 'permissions', 'actions'] as const).map((column) => (
                 <th
                   key={column}
                   scope="col"
-                  style={{ padding: '6px 8px', fontWeight: 600, borderBottom: '1px solid var(--pb-border)', textAlign: column === 'actions' ? 'right' : 'left' }}
+                  style={{ padding: '6px 8px', fontWeight: 600, borderBottom: '1px solid var(--pb-border)', textAlign: column === 'actions' ? 'end' : 'start' }}
                 >
                   {t(`widgets.usersTable.columns.${column}`)}
                 </th>
@@ -237,7 +237,7 @@ export function UsersTable({ title, showSearch }: UsersTableProps) {
                         ? t('widgets.usersTable.allRights')
                         : t('widgets.usersTable.permissionCount', { count: user.permissions.length })}
                     </td>
-                    <td style={{ padding: '8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                    <td style={{ padding: '8px', textAlign: 'end', whiteSpace: 'nowrap' }}>
                       {protectedRow ? (
                         <span style={mutedTextStyle({ fontSize: 12 })}>{t('widgets.usersTable.protected')}</span>
                       ) : (

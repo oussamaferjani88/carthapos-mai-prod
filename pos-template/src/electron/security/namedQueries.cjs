@@ -14,6 +14,7 @@
  * the same; only the transport changed.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { requirePermission, getSession } = require('./session.cjs');
 const { saleCountSql } = require('../sales/refundSale.cjs');
 const { saleProfitSql } = require('../sales/profit.cjs');
@@ -88,7 +89,7 @@ function refuse(event, reason, sent) {
   const userId = getSession(event)?.userId ?? 'no session';
   const preview = typeof sent === 'string' ? sent.replace(/\s+/g, ' ').slice(0, 120) : typeof sent;
   console.error(`❌ [SECURITY] database:query refused (${reason}) for user ${userId}: ${preview}`);
-  throw new Error(`Accès refusé: ${reason}`);
+  throw new Error(tr('Accès refusé: {reason}', { reason }));
 }
 
 const isPlainParam = (value) => value === null || ['string', 'number', 'boolean'].includes(typeof value);
@@ -99,7 +100,7 @@ const isPlainParam = (value) => value === null || ['string', 'number', 'boolean'
  */
 async function runNamedQuery(db, event, name, params = []) {
   if (typeof name !== 'string' || !Object.prototype.hasOwnProperty.call(STATEMENTS, name)) {
-    return refuse(event, 'requête inconnue (seules les requêtes nommées sont autorisées)', name);
+    return refuse(event, tr('requête inconnue (seules les requêtes nommées sont autorisées)'), name);
   }
   const statement = STATEMENTS[name];
   try {
@@ -110,7 +111,7 @@ async function runNamedQuery(db, event, name, params = []) {
   }
   const values = Array.isArray(params) ? params : [];
   if (values.length !== statement.params || !values.every(isPlainParam)) {
-    return refuse(event, `paramètres invalides pour ${name}`, name);
+    return refuse(event, tr('paramètres invalides pour {name}', { name }), name);
   }
   if (!db) throw new Error('Database not initialized');
   return new Promise((resolve, reject) => {

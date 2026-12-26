@@ -13,13 +13,12 @@
 /** The 5 currencies the POS select accepts. */
 export const POS_CURRENCIES: readonly string[] = ['TND', 'EUR', 'USD', 'GBP', 'CHF'];
 
-/** The 4 languages the POS select accepts. */
-export const POS_LANGUAGES: readonly string[] = ['fr', 'en', 'es', 'de'];
+/** The languages the till speaks (pos-template/src/lib/i18n.js). */
+export const POS_LANGUAGES: readonly string[] = ['fr', 'en', 'ar'];
 
 /** Display labels for `POS_LANGUAGES`. */
 export const POS_LANGUAGE_LABEL: Readonly<Record<string, string>> = {
   fr: 'Français',
   en: 'English',
-  es: 'Español',
-  de: 'Deutsch',
+  ar: 'العربية',
 };

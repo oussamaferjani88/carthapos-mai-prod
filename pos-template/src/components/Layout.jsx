@@ -6,6 +6,7 @@ import { POSHeader } from './POSHeader';
 import { POSNavbar } from './POSNavbar';
 import { POSContent } from './POSContent';
 import { Shield } from 'lucide-react';
+import { getLocale, tr } from '@/lib/i18n';
 
 export default function Layout({ children, config = {} }) {
   // One menu, opened by the navbar's own icon and by the header's.
@@ -40,7 +41,7 @@ export default function Layout({ children, config = {} }) {
     fontSize: theme.fontSize || '14px',
     navbarPosition: theme.navbarPosition || 'left',
     enabledModules: (config?.modules || []).filter(m => m.isEnabled !== false).map(m => m.name),
-    footerText: theme.footerText || `Powered by ${theme.businessName || 'POS System'}`,
+    footerText: theme.footerText || tr('Powered by {v}', { v: theme.businessName || 'POS System' }),
     language: theme.language || 'fr',
     shadows: theme.shadows !== false,
     animations: theme.animations !== false,
@@ -101,18 +102,18 @@ export default function Layout({ children, config = {} }) {
               <Shield className="w-3 h-3" />
               <span>{mergedConfig.footerText}</span>
               <span>•</span>
-              <span>Version 2.1.0</span>
+              <span>{tr('Version 2.1.0')}</span>
             </div>
             <div className="flex items-center space-x-4">
               <span>
-                {new Date().toLocaleTimeString(config?.theme?.language === 'fr' ? 'fr-FR' : 'en-US', { 
+                {new Date().toLocaleTimeString(getLocale(), { 
                   hour: '2-digit', 
                   minute: '2-digit' 
                 })}
               </span>
               <div className="flex items-center space-x-1">
                 <div className="w-2 h-2 bg-success rounded-full"></div>
-                <span>En ligne</span>
+                <span>{tr('En ligne')}</span>
               </div>
             </div>
           </div>

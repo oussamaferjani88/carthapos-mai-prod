@@ -30,31 +30,32 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { formatCurrency } from '../utils/currency';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { SALE_REFUNDED, openRefund } from '../lib/refund';
+import { figures, tr, getLocale } from '@/lib/i18n';
 
 const PERIOD_PRESETS = [
-  { value: 'today', label: "Aujourd'hui" },
-  { value: 'yesterday', label: 'Hier' },
-  { value: 'this_week', label: 'Cette Semaine' },
-  { value: 'last_week', label: 'Semaine Dernière' },
-  { value: 'this_month', label: 'Ce Mois' },
-  { value: 'last_month', label: 'Mois Dernier' },
-  { value: 'this_year', label: 'Cette Année' },
-  { value: 'last_year', label: 'Année Dernière' },
-  { value: 'custom', label: 'Personnalisé' },
+  { value: 'today', label: tr('Aujourd\'hui') },
+  { value: 'yesterday', label: tr('Hier') },
+  { value: 'this_week', label: tr('Cette Semaine') },
+  { value: 'last_week', label: tr('Semaine Dernière') },
+  { value: 'this_month', label: tr('Ce Mois') },
+  { value: 'last_month', label: tr('Mois Dernier') },
+  { value: 'this_year', label: tr('Cette Année') },
+  { value: 'last_year', label: tr('Année Dernière') },
+  { value: 'custom', label: tr('Personnalisé') },
 ];
 
 const PAYMENT_METHODS_FILTER = [
-  { value: 'all', label: 'Tous les moyens' },
-  { value: 'cash', label: 'Espèces' },
-  { value: 'card', label: 'Carte' },
-  { value: 'mobile', label: 'Mobile' },
-  { value: 'credit', label: 'Crédit' },
+  { value: 'all', label: tr('Tous les moyens') },
+  { value: 'cash', label: tr('Espèces') },
+  { value: 'card', label: tr('Carte') },
+  { value: 'mobile', label: tr('Mobile') },
+  { value: 'credit', label: tr('Crédit') },
 ];
 
 const SHIFT_STATUS_FILTER = [
-  { value: 'all', label: 'Tous les statuts' },
-  { value: 'open', label: 'Ouvert' },
-  { value: 'closed', label: 'Fermé' },
+  { value: 'all', label: tr('Tous les statuts') },
+  { value: 'open', label: tr('Ouvert') },
+  { value: 'closed', label: tr('Fermé') },
 ];
 
 const CATEGORY_COLORS = [
@@ -72,13 +73,13 @@ const CHART_TOOLTIP_STYLE = {
 };
 
 function formatNumber(v) {
-  return new Intl.NumberFormat('fr-FR').format(v || 0);
+  return new Intl.NumberFormat(getLocale()).format(v || 0);
 }
 
 function formatPercent(v) {
   if (v == null || isNaN(v)) return '0%';
   const sign = v >= 0 ? '+' : '';
-  return `${sign}${v.toFixed(1)}%`;
+  return figures(`${sign}${v.toFixed(1)}%`);
 }
 
 function getDateRange(period, customStart, customEnd) {
@@ -112,8 +113,8 @@ class ChartErrorBoundary extends React.Component {
         <div className="h-[300px] flex items-center justify-center">
           <div className="text-center">
             <AlertCircle className="h-10 w-10 text-destructive mx-auto mb-2" />
-            <p className="text-sm font-medium text-destructive">Erreur de graphique</p>
-            <p className="text-xs text-muted-foreground mt-1">Impossible d'afficher ce graphique</p>
+            <p className="text-sm font-medium text-destructive">{tr('Erreur de graphique')}</p>
+            <p className="text-xs text-muted-foreground mt-1">{tr('Impossible d\'afficher ce graphique')}</p>
           </div>
         </div>
       );
@@ -297,7 +298,7 @@ export default function Reports() {
       setPaymentMethods(payRes?.data || []);
     } catch (err) {
       console.error('Dashboard load error:', err);
-      setDashboardError(err.message || 'Erreur lors du chargement du tableau de bord');
+      setDashboardError(err.message || tr('Erreur lors du chargement du tableau de bord'));
     } finally {
       setDashboardLoading(false);
     }
@@ -320,7 +321,7 @@ export default function Reports() {
       setCustomerStats(custRes);
     } catch (err) {
       console.error('Analytics load error:', err);
-      setAnalyticsError(err.message || 'Erreur lors du chargement des analyses');
+      setAnalyticsError(err.message || tr('Erreur lors du chargement des analyses'));
     } finally {
       setAnalyticsLoading(false);
     }
@@ -343,7 +344,7 @@ export default function Reports() {
       setTxData(res || { data: [], total: 0, totalPages: 0, page: 1, perPage: 15 });
     } catch (err) {
       console.error('Transactions load error:', err);
-      setTxError(err.message || 'Erreur lors du chargement des transactions');
+      setTxError(err.message || tr('Erreur lors du chargement des transactions'));
     } finally {
       setTxLoading(false);
     }
@@ -367,7 +368,7 @@ export default function Reports() {
       setShiftData(res || { data: [], total: 0, totalPages: 0, page: 1, perPage: 15 });
     } catch (err) {
       console.error('Cash shifts load error:', err);
-      setShiftError(err.message || 'Erreur lors du chargement des caisses');
+      setShiftError(err.message || tr('Erreur lors du chargement des caisses'));
     } finally {
       setShiftLoading(false);
     }
@@ -385,7 +386,7 @@ export default function Reports() {
       }
     } catch (err) {
       console.error('X Report load error:', err);
-      setXReportData({ error: err.message || 'Erreur lors du chargement du rapport X' });
+      setXReportData({ error: err.message || tr('Erreur lors du chargement du rapport X') });
     } finally {
       setXReportLoading(false);
     }
@@ -465,7 +466,7 @@ export default function Reports() {
     return [
       {
         key: 'totalSales',
-        title: 'Total Ventes',
+        title: tr('Total Ventes'),
         value: formatNumber(c.totalSales),
         previous: formatNumber(p.totalSales),
         change: pctChange(c.totalSales, p.totalSales),
@@ -475,7 +476,7 @@ export default function Reports() {
       },
       {
         key: 'revenue',
-        title: "Chiffre d'Affaires",
+        title: tr('Chiffre d\'Affaires'),
         value: formatPrice(c.totalRevenue),
         previous: formatPrice(p.totalRevenue),
         change: pctChange(c.totalRevenue, p.totalRevenue),
@@ -485,7 +486,7 @@ export default function Reports() {
       },
       {
         key: 'avgSale',
-        title: 'Panier Moyen',
+        title: tr('Panier Moyen'),
         value: formatPrice(c.avgSale),
         previous: formatPrice(p.avgSale),
         change: pctChange(c.avgSale, p.avgSale),
@@ -495,7 +496,7 @@ export default function Reports() {
       },
       {
         key: 'uniqueCustomers',
-        title: 'Clients Uniques',
+        title: tr('Clients Uniques'),
         value: formatNumber(c.uniqueCustomers),
         previous: formatNumber(p.uniqueCustomers),
         change: pctChange(c.uniqueCustomers, p.uniqueCustomers),
@@ -508,16 +509,16 @@ export default function Reports() {
 
   const categoryChartData = useMemo(() => {
     return categories.map((c, i) => ({
-      name: c.name || 'Sans catégorie',
+      name: c.name || tr('Sans catégorie'),
       value: c.count || c.value || 0,
       color: themeColors[i % themeColors.length],
     }));
   }, [categories, themeColors]);
 
   const paymentChartData = useMemo(() => {
-    const labels = { cash: 'Espèces', card: 'Carte', mobile: 'Mobile', credit: 'Crédit' };
+    const labels = { cash: tr('Espèces'), card: tr('Carte'), mobile: tr('Mobile'), credit: tr('Crédit') };
     return paymentMethods.map((p, i) => ({
-      name: labels[p.method] || p.method || 'Autre',
+      name: labels[p.method] || p.method || tr('Autre'),
       value: p.count || p.total || 0,
       color: themeColors[i % themeColors.length],
     }));
@@ -530,21 +531,21 @@ export default function Reports() {
     let headers = [];
 
     if (activeTab === 'dashboard' && topProducts.length > 0) {
-      headers = ['Produit', 'Catégorie', 'Ventes', 'Quantité', 'Revenu'];
+      headers = [tr('Produit'), tr('Catégorie'), tr('Ventes'), tr('Quantité'), tr('Revenu')];
       rows = topProducts.map(p => [p.name, p.category, p.salesCount, p.totalQuantity, p.totalRevenue]);
     } else if (activeTab === 'analytics' && cashiers?.data?.length > 0) {
-      headers = ['Caissier', 'Ventes', 'Revenu Total', 'Panier Moyen'];
+      headers = [tr('Caissier'), tr('Ventes'), tr('Revenu Total'), tr('Panier Moyen')];
       rows = cashiers.data.map(c => [c.full_name, c.salesCount, c.totalRevenue, c.avgSale]);
     } else if (activeTab === 'transactions' && txData.data.length > 0) {
-      headers = ['ID', 'Date', 'Caissier', 'Client', 'Montant', 'Paiement'];
+      headers = ['ID', tr('Date'), tr('Caissier'), tr('Client'), tr('Montant'), tr('Paiement')];
       rows = txData.data.map(t => [
         t.receiptNumber || `RCP-${String(t.id).padStart(6, '0')}`,
         t.date, t.cashier, t.customer, t.total, t.paymentMethod,
       ]);
     } else if (activeTab === 'cash_shifts' && shiftData.data.length > 0) {
-      headers = ['ID', 'Caissier', 'Ouverture', 'Fermeture', 'Ventes', 'Statut'];
+      headers = ['ID', tr('Caissier'), tr('Ouverture'), tr('Fermeture'), tr('Ventes'), tr('Statut')];
       rows = shiftData.data.map(s => [
-        `#${s.id}`, s.cashier_name || s.user_name, s.opened_at, s.closed_at || 'En cours',
+        `#${s.id}`, s.cashier_name || s.user_name, s.opened_at, s.closed_at || tr('En cours'),
         s.total_sales || 0, s.status,
       ]);
     } else {
@@ -611,7 +612,7 @@ export default function Reports() {
               {formatPercent(kpi.change)}
             </span>
           )}
-          avant : {kpi.previous}
+          {tr('avant : {previous}', { previous: kpi.previous })}
         </p>
       </div>
     );
@@ -626,7 +627,7 @@ export default function Reports() {
         <p className="font-semibold text-sm mb-1">{label}</p>
         {payload.map((p, i) => (
           <p key={i} style={{ color: p.color }} className="text-xs">
-            {p.dataKey === 'revenue' ? `Revenu : ${formatPrice(p.value)}` : `Ventes : ${formatNumber(p.value)}`}
+            {p.dataKey === 'revenue' ? tr('Revenu : {v}', { v: formatPrice(p.value) }) : tr('Ventes : {v}', { v: formatNumber(p.value) })}
           </p>
         ))}
       </div>
@@ -668,7 +669,7 @@ export default function Reports() {
     return (
       <div className="flex items-center justify-between pt-4">
         <span className="text-sm text-muted-foreground">
-          {formatNumber(total)} résultat(s) — Page {page} sur {totalPages}
+          {tr('{total} résultat(s) — Page {page} sur {totalPages}', { total: formatNumber(total), page, totalPages })}
         </span>
         <div className="flex items-center gap-1">
           <Button variant="outline" size="icon" className="h-8 w-8" disabled={page <= 1} onClick={() => onPageChange(1)}>
@@ -707,16 +708,16 @@ export default function Reports() {
 
   function StatusBadge({ status }) {
     const map = {
-      completed: { label: 'Complété', variant: 'default' },
-      Complété: { label: 'Complété', variant: 'default' },
-      open: { label: 'Ouvert', variant: 'secondary' },
-      Ouvert: { label: 'Ouvert', variant: 'secondary' },
-      closed: { label: 'Fermé', variant: 'outline' },
-      Fermé: { label: 'Fermé', variant: 'outline' },
-      cancelled: { label: 'Annulé', variant: 'destructive' },
-      Annulé: { label: 'Annulé', variant: 'destructive' },
-      refunded: { label: 'Remboursé', variant: 'outline' },
-      Remboursé: { label: 'Remboursé', variant: 'outline' },
+      completed: { label: tr('Complété'), variant: 'default' },
+      Complété: { label: tr('Complété'), variant: 'default' },
+      open: { label: tr('Ouvert'), variant: 'secondary' },
+      Ouvert: { label: tr('Ouvert'), variant: 'secondary' },
+      closed: { label: tr('Fermé'), variant: 'outline' },
+      Fermé: { label: tr('Fermé'), variant: 'outline' },
+      cancelled: { label: tr('Annulé'), variant: 'destructive' },
+      Annulé: { label: tr('Annulé'), variant: 'destructive' },
+      refunded: { label: tr('Remboursé'), variant: 'outline' },
+      Remboursé: { label: tr('Remboursé'), variant: 'outline' },
     };
     const info = map[status] || { label: status, variant: 'outline' };
     return <Badge variant={info.variant}>{info.label}</Badge>;
@@ -759,14 +760,14 @@ export default function Reports() {
           ))}
         </div>
         {selectedPeriod === 'custom' && (
-          <div className="flex items-center gap-2 ml-2">
+          <div className="flex items-center gap-2 ms-2">
             <Input
               type="date"
               value={customStart}
               onChange={e => setCustomStart(e.target.value)}
               className="h-10 w-40"
             />
-            <span className="text-xs text-muted-foreground">à</span>
+            <span className="text-xs text-muted-foreground">{tr('à')}</span>
             <Input
               type="date"
               value={customEnd}
@@ -797,8 +798,8 @@ export default function Reports() {
             <CardContent className="py-4 flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
               <p className="text-sm text-destructive">{dashboardError}</p>
-              <Button variant="outline" size="sm" className="ml-auto" onClick={loadDashboard}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
+              <Button variant="outline" size="sm" className="ms-auto" onClick={loadDashboard}>
+                <RefreshCw className="h-3 w-3 me-1" />{' '}{tr('Réessayer')}
               </Button>
             </CardContent>
           </Card>
@@ -811,15 +812,15 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-muted-foreground" />
-                Évolution des Ventes
+                {tr('Évolution des Ventes')}
               </CardTitle>
-              <CardDescription>Revenus et nombre de ventes par période</CardDescription>
+              <CardDescription>{tr('Revenus et nombre de ventes par période')}</CardDescription>
             </CardHeader>
             <CardContent>
               {dashboardLoading ? (
                 <Skeleton className="h-[300px] w-full" />
               ) : salesByPeriod.length === 0 ? (
-                <EmptyState icon={ShoppingCart} title="Aucune vente" description="Les données apparaîtront après les premières ventes" />
+                <EmptyState icon={ShoppingCart} title={tr('Aucune vente')} description={tr('Les données apparaîtront après les premières ventes')} />
               ) : (
                 <ChartErrorBoundary>
                   <ResponsiveContainer width="100%" height={300}>
@@ -844,15 +845,15 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <PieChartIcon className="h-5 w-5 text-muted-foreground" />
-                Catégories
+                {tr('Catégories')}
               </CardTitle>
-              <CardDescription>Performance par catégorie</CardDescription>
+              <CardDescription>{tr('Performance par catégorie')}</CardDescription>
             </CardHeader>
             <CardContent>
               {dashboardLoading ? (
                 <Skeleton className="h-[300px] w-full" />
               ) : categoryChartData.length === 0 ? (
-                <EmptyState icon={Package} title="Aucune catégorie" />
+                <EmptyState icon={Package} title={tr('Aucune catégorie')} />
               ) : (
                 <ChartErrorBoundary>
                   <ResponsiveContainer width="100%" height={200}>
@@ -878,7 +879,7 @@ export default function Reports() {
                       <div key={c.name} className="flex items-center gap-2 text-xs">
                         <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
                         <span className="truncate">{c.name}</span>
-                        <Badge variant="outline" className="ml-auto text-[10px] px-1.5 py-0">{formatNumber(c.value)}</Badge>
+                        <Badge variant="outline" className="ms-auto text-[10px] px-1.5 py-0">{formatNumber(c.value)}</Badge>
                       </div>
                     ))}
                   </div>
@@ -895,15 +896,15 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <CreditCard className="h-5 w-5 text-muted-foreground" />
-                Modes de Paiement
+                {tr('Modes de Paiement')}
               </CardTitle>
-              <CardDescription>Répartition par moyen de paiement</CardDescription>
+              <CardDescription>{tr('Répartition par moyen de paiement')}</CardDescription>
             </CardHeader>
             <CardContent>
               {dashboardLoading ? (
                 <Skeleton className="h-[250px] w-full" />
               ) : paymentChartData.length === 0 ? (
-                <EmptyState icon={CreditCard} title="Aucune donnée de paiement" />
+                <EmptyState icon={CreditCard} title={tr('Aucune donnée de paiement')} />
               ) : (
                 <ChartErrorBoundary>
                   <ResponsiveContainer width="100%" height={250}>
@@ -933,24 +934,24 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Package className="h-5 w-5 text-muted-foreground" />
-                Top 5 Produits
+                {tr('Top 5 Produits')}
               </CardTitle>
-              <CardDescription>Produits les plus vendus</CardDescription>
+              <CardDescription>{tr('Produits les plus vendus')}</CardDescription>
             </CardHeader>
             <CardContent>
               {dashboardLoading ? (
                 <TableSkeleton rows={5} cols={4} />
               ) : topProducts.length === 0 ? (
-                <EmptyState icon={Inbox} title="Aucun produit vendu" />
+                <EmptyState icon={Inbox} title={tr('Aucun produit vendu')} />
               ) : (
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-8">#</TableHead>
-                        <TableHead>Produit</TableHead>
-                        <TableHead className="text-right">Ventes</TableHead>
-                        <TableHead className="text-right">Revenu</TableHead>
+                        <TableHead>{tr('Produit')}</TableHead>
+                        <TableHead className="text-end">{tr('Ventes')}</TableHead>
+                        <TableHead className="text-end">{tr('Revenu')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -967,8 +968,8 @@ export default function Reports() {
                               <p className="text-xs text-muted-foreground">{p.category || p.family}</p>
                             </div>
                           </TableCell>
-                          <TableCell className="text-right text-sm">{formatNumber(p.salesCount || p.totalQuantity)}</TableCell>
-                          <TableCell className="text-right text-sm font-medium">{formatPrice(p.totalRevenue)}</TableCell>
+                          <TableCell className="text-end text-sm">{formatNumber(p.salesCount || p.totalQuantity)}</TableCell>
+                          <TableCell className="text-end text-sm font-medium">{formatPrice(p.totalRevenue)}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -1010,8 +1011,8 @@ export default function Reports() {
             <CardContent className="py-4 flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
               <p className="text-sm text-destructive">{analyticsError}</p>
-              <Button variant="outline" size="sm" className="ml-auto" onClick={loadAnalytics}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
+              <Button variant="outline" size="sm" className="ms-auto" onClick={loadAnalytics}>
+                <RefreshCw className="h-3 w-3 me-1" />{' '}{tr('Réessayer')}
               </Button>
             </CardContent>
           </Card>
@@ -1023,15 +1024,15 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Users className="h-5 w-5 text-muted-foreground" />
-                Ventes par Caissier
+                {tr('Ventes par Caissier')}
               </CardTitle>
-              <CardDescription>Performance de chaque caissier</CardDescription>
+              <CardDescription>{tr('Performance de chaque caissier')}</CardDescription>
             </CardHeader>
             <CardContent>
               {analyticsLoading ? (
                 <Skeleton className="h-[300px] w-full" />
               ) : cashierData.length === 0 ? (
-                <EmptyState icon={Users} title="Aucune donnée caissier" />
+                <EmptyState icon={Users} title={tr('Aucune donnée caissier')} />
               ) : (
                 <ChartErrorBoundary>
                   <ResponsiveContainer width="100%" height={Math.max(200, cashierData.length * 50)}>
@@ -1041,7 +1042,7 @@ export default function Reports() {
                       <YAxis type="category" dataKey="name" width={120} tick={{ fontSize: 11 }} />
                       <Tooltip
                         contentStyle={CHART_TOOLTIP_STYLE}
-                        formatter={(value, name) => [name === 'revenue' ? formatPrice(value) : formatNumber(value), name === 'revenue' ? 'Revenu' : 'Ventes']}
+                        formatter={(value, name) => [name === 'revenue' ? formatPrice(value) : formatNumber(value), name === 'revenue' ? tr('Revenu') : tr('Ventes')]}
                       />
                       <Bar dataKey="revenue" fill="var(--primary)" radius={[0, 4, 4, 0]} />
                     </BarChart>
@@ -1056,15 +1057,15 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Activity className="h-5 w-5 text-muted-foreground" />
-                Tendances Revenus
+                {tr('Tendances Revenus')}
               </CardTitle>
-              <CardDescription>Évolution du chiffre d'affaires</CardDescription>
+              <CardDescription>{tr('Évolution du chiffre d\'affaires')}</CardDescription>
             </CardHeader>
             <CardContent>
               {analyticsLoading ? (
                 <Skeleton className="h-[300px] w-full" />
               ) : revenueTrends.length === 0 ? (
-                <EmptyState icon={Activity} title="Aucune tendance disponible" />
+                <EmptyState icon={Activity} title={tr('Aucune tendance disponible')} />
               ) : (
                 <ChartErrorBoundary>
                   <ResponsiveContainer width="100%" height={300}>
@@ -1080,7 +1081,7 @@ export default function Reports() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip
                         contentStyle={CHART_TOOLTIP_STYLE}
-                        formatter={(value) => [formatPrice(value), 'Revenu']}
+                        formatter={(value) => [formatPrice(value), tr('Revenu')]}
                       />
                       <Area
                         type="monotone"
@@ -1104,15 +1105,15 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Clock className="h-5 w-5 text-muted-foreground" />
-                Heures de Pointe
+                {tr('Heures de Pointe')}
               </CardTitle>
-              <CardDescription>Nombre de ventes par heure</CardDescription>
+              <CardDescription>{tr('Nombre de ventes par heure')}</CardDescription>
             </CardHeader>
             <CardContent>
               {analyticsLoading ? (
                 <Skeleton className="h-[250px] w-full" />
               ) : heatmapData.length === 0 ? (
-                <EmptyState icon={Clock} title="Aucune donnée horaire" />
+                <EmptyState icon={Clock} title={tr('Aucune donnée horaire')} />
               ) : (
                 <ChartErrorBoundary>
                   <ResponsiveContainer width="100%" height={250}>
@@ -1122,7 +1123,7 @@ export default function Reports() {
                       <YAxis tick={{ fontSize: 11 }} />
                       <Tooltip
                         contentStyle={CHART_TOOLTIP_STYLE}
-                        formatter={(value, name) => [formatNumber(value), name === 'count' ? 'Ventes' : 'Revenu']}
+                        formatter={(value, name) => [formatNumber(value), name === 'count' ? tr('Ventes') : tr('Revenu')]}
                       />
                       <Bar dataKey="count" fill={config.accentColor || '#8B5CF6'} radius={[3, 3, 0, 0]} />
                     </BarChart>
@@ -1137,9 +1138,9 @@ export default function Reports() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <UserCheck className="h-5 w-5 text-muted-foreground" />
-                Statistiques Clients
+                {tr('Statistiques Clients')}
               </CardTitle>
-              <CardDescription>Aperçu de la clientèle</CardDescription>
+              <CardDescription>{tr('Aperçu de la clientèle')}</CardDescription>
             </CardHeader>
             <CardContent>
               {analyticsLoading ? (
@@ -1150,26 +1151,26 @@ export default function Reports() {
                   <Skeleton className="h-24 w-full" />
                 </div>
               ) : !customerStats ? (
-                <EmptyState icon={Users} title="Aucune donnée client" />
+                <EmptyState icon={Users} title={tr('Aucune donnée client')} />
               ) : (
                 <div className="space-y-4">
                   <div className="grid grid-cols-3 gap-3">
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
                       <p className="text-2xl font-bold">{formatNumber(customerStats.totalCustomers || 0)}</p>
-                      <p className="text-xs text-muted-foreground">Total clients</p>
+                      <p className="text-xs text-muted-foreground">{tr('Total clients')}</p>
                     </div>
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
                       <p className="text-2xl font-bold text-success">{formatNumber(customerStats.newCustomers || 0)}</p>
-                      <p className="text-xs text-muted-foreground">Nouveaux</p>
+                      <p className="text-xs text-muted-foreground">{tr('Nouveaux')}</p>
                     </div>
                     <div className="text-center p-3 bg-muted/50 rounded-lg">
                       <p className="text-2xl font-bold text-primary-text">{customerStats.repeatRate || 0}%</p>
-                      <p className="text-xs text-muted-foreground">Clients qui reviennent</p>
+                      <p className="text-xs text-muted-foreground">{tr('Clients qui reviennent')}</p>
                     </div>
                   </div>
                   {customerStats.topSpenders?.length > 0 && (
                     <div>
-                      <p className="text-xs font-medium text-muted-foreground mb-2">Top clients</p>
+                      <p className="text-xs font-medium text-muted-foreground mb-2">{tr('Top clients')}</p>
                       <div className="space-y-1.5">
                         {customerStats.topSpenders.slice(0, 5).map((c, i) => (
                           <div key={i} className="flex items-center justify-between text-sm py-1 border-b last:border-0">
@@ -1203,10 +1204,10 @@ export default function Reports() {
       <div className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-center gap-3">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Rechercher reçu, client, produit..."
-              className="pl-8"
+              placeholder={tr('Rechercher reçu, client, produit...')}
+              className="ps-8"
               value={txSearch}
               onChange={e => { setTxSearch(e.target.value); setTxPage(1); }}
             />
@@ -1228,8 +1229,8 @@ export default function Reports() {
             <CardContent className="py-3 flex items-center gap-3">
               <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
               <p className="text-sm text-destructive">{txError}</p>
-              <Button variant="outline" size="sm" className="ml-auto" onClick={loadTransactions}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
+              <Button variant="outline" size="sm" className="ms-auto" onClick={loadTransactions}>
+                <RefreshCw className="h-3 w-3 me-1" />{' '}{tr('Réessayer')}
               </Button>
             </CardContent>
           </Card>
@@ -1243,19 +1244,19 @@ export default function Reports() {
               </div>
             ) : transactions.length === 0 ? (
               <div className="py-16">
-                <EmptyState icon={Receipt} title="Aucune transaction" description="Les transactions apparaîtront après les ventes" />
+                <EmptyState icon={Receipt} title={tr('Aucune transaction')} description={tr('Les transactions apparaîtront après les ventes')} />
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <SortHead label="Reçu" field="id" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
-                      <SortHead label="Date" field="date" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
-                      <SortHead label="Client" field="customer" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
-                      <SortHead label="Caissier" field="cashier" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
-                      <SortHead label="Montant" field="total" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
-                      <SortHead label="Paiement" field="paymentMethod" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
+                      <SortHead label={tr('Reçu')} field="id" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
+                      <SortHead label={tr('Date')} field="date" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
+                      <SortHead label={tr('Client')} field="customer" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
+                      <SortHead label={tr('Caissier')} field="cashier" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
+                      <SortHead label={tr('Montant')} field="total" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
+                      <SortHead label={tr('Paiement')} field="paymentMethod" sortBy={txSortBy} sortDir={txSortDir} onSort={handleTxSort} />
                       <TableHead className="w-12"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1268,16 +1269,16 @@ export default function Reports() {
                           <TableRow className="cursor-pointer" onClick={() => toggleTxExpand(tx.id)}>
                             <TableCell className="font-medium text-xs">
                               {receiptNo}
-                              {tx.status === 'refund' && <Badge variant="outline" className="ml-2">Retour</Badge>}
-                              {tx.refunded_total > 0 && <Badge variant="outline" className="ml-2">{tx.refunded_total >= tx.total ? 'Remboursé' : 'Remboursé en partie'}</Badge>}
+                              {tx.status === 'refund' && <Badge variant="outline" className="ms-2">{tr('Retour')}</Badge>}
+                              {tx.refunded_total > 0 && <Badge variant="outline" className="ms-2">{tx.refunded_total >= tx.total ? tr('Remboursé') : tr('Remboursé en partie')}</Badge>}
                             </TableCell>
                             <TableCell className="text-xs">
                               {tx.date}
-                              {tx.time && <span className="text-muted-foreground ml-1">{tx.time}</span>}
+                              {tx.time && <span className="text-muted-foreground ms-1">{tx.time}</span>}
                             </TableCell>
                             <TableCell className="text-xs max-w-[140px] truncate">{tx.customer || '—'}</TableCell>
                             <TableCell className="text-xs">{tx.cashier || '—'}</TableCell>
-                            <TableCell className="text-xs font-medium text-right">{formatPrice(tx.total)}</TableCell>
+                            <TableCell className="text-xs font-medium text-end">{formatPrice(tx.total)}</TableCell>
                             <TableCell className="text-xs">{tx.paymentMethod || '—'}</TableCell>
                             <TableCell>
                               <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); openTxDetail(tx); }}>
@@ -1293,17 +1294,17 @@ export default function Reports() {
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                       {tx.items.map((item, j) => (
                                         <div key={j} className="flex justify-between bg-background rounded px-2 py-1">
-                                          <span>{item.product_name || 'Produit'} × {item.quantity}{item.detail ? <span className="block text-muted-foreground">{item.detail}</span> : null}</span>
+                                          <span>{item.product_name || tr('Produit')} × {item.quantity}{item.detail ? <span className="block text-muted-foreground">{item.detail}</span> : null}</span>
                                           <span className="font-medium">{formatPrice((item.price || 0) * (item.quantity || 0))}</span>
                                         </div>
                                       ))}
                                     </div>
                                   ) : (
-                                    <p className="text-muted-foreground">Détails non disponibles</p>
+                                    <p className="text-muted-foreground">{tr('Détails non disponibles')}</p>
                                   )}
                                   <div className="flex justify-between pt-2 border-t mt-2">
-                                    <span className="text-muted-foreground">Paiement : {tx.paymentMethod}</span>
-                                    {tx.tableNumber && <span className="text-muted-foreground">Table #{tx.tableNumber}</span>}
+                                    <span className="text-muted-foreground">{tr('Paiement : {paymentMethod}', { paymentMethod: tx.paymentMethod })}</span>
+                                    {tx.tableNumber && <span className="text-muted-foreground">{tr('Table #{tableNumber}', { tableNumber: tx.tableNumber })}</span>}
                                   </div>
                                 </div>
                               </TableCell>
@@ -1333,10 +1334,10 @@ export default function Reports() {
       <div className="space-y-4">
         <div className="flex flex-col md:flex-row md:items-center gap-3">
           <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
-              placeholder="Rechercher par caissier..."
-              className="pl-8"
+              placeholder={tr('Rechercher par caissier...')}
+              className="ps-8"
               value={shiftSearch}
               onChange={e => { setShiftSearch(e.target.value); setShiftPage(1); }}
             />
@@ -1358,8 +1359,8 @@ export default function Reports() {
             <CardContent className="py-3 flex items-center gap-3">
               <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
               <p className="text-sm text-destructive">{shiftError}</p>
-              <Button variant="outline" size="sm" className="ml-auto" onClick={loadCashShifts}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
+              <Button variant="outline" size="sm" className="ms-auto" onClick={loadCashShifts}>
+                <RefreshCw className="h-3 w-3 me-1" />{' '}{tr('Réessayer')}
               </Button>
             </CardContent>
           </Card>
@@ -1373,7 +1374,7 @@ export default function Reports() {
               </div>
             ) : shifts.length === 0 ? (
               <div className="py-16">
-                <EmptyState icon={Receipt} title="Aucun shift de caisse" description="Les shifts apparaîtront une fois la caisse ouverte" />
+                <EmptyState icon={Receipt} title={tr('Aucun shift de caisse')} description={tr('Les shifts apparaîtront une fois la caisse ouverte')} />
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -1381,12 +1382,12 @@ export default function Reports() {
                   <TableHeader>
                     <TableRow>
                       <SortHead label="ID" field="id" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
-                      <SortHead label="Caissier" field="cashier_name" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
-                      <SortHead label="Ouverture" field="opened_at" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
-                      <SortHead label="Fermeture" field="closed_at" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
-                      <SortHead label="Ventes" field="total_sales" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
-                      <SortHead label="Statut" field="status" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
-                      <SortHead label="Différence" field="difference" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
+                      <SortHead label={tr('Caissier')} field="cashier_name" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
+                      <SortHead label={tr('Ouverture')} field="opened_at" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
+                      <SortHead label={tr('Fermeture')} field="closed_at" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
+                      <SortHead label={tr('Ventes')} field="total_sales" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
+                      <SortHead label={tr('Statut')} field="status" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
+                      <SortHead label={tr('Différence')} field="difference" sortBy={shiftSortBy} sortDir={shiftSortDir} onSort={handleShiftSort} />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1407,16 +1408,16 @@ export default function Reports() {
                             <TableCell className="font-medium text-xs">#{shift.id}</TableCell>
                             <TableCell className="text-xs">{shift.cashier_name || shift.user_name || '—'}</TableCell>
                             <TableCell className="text-xs">
-                              {shift.opened_at ? fromDb(shift.opened_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}
+                              {shift.opened_at ? fromDb(shift.opened_at).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' }) : '—'}
                             </TableCell>
                             <TableCell className="text-xs">
                               {shift.closed_at
-                                ? fromDb(shift.closed_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
-                                : <span className="text-warning">En cours</span>}
+                                ? fromDb(shift.closed_at).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' })
+                                : <span className="text-warning">{tr('En cours')}</span>}
                             </TableCell>
-                            <TableCell className="text-xs font-medium text-right">{formatPrice(sales)}</TableCell>
+                            <TableCell className="text-xs font-medium text-end">{formatPrice(sales)}</TableCell>
                             <TableCell><StatusBadge status={shift.status} /></TableCell>
-                            <TableCell className={`text-xs font-medium text-right ${diff === null ? 'text-muted-foreground' : diff === 0 ? 'text-success' : 'text-destructive'}`}>
+                            <TableCell className={`text-xs font-medium text-end ${diff === null ? 'text-muted-foreground' : diff === 0 ? 'text-success' : 'text-destructive'}`}>
                               {diff !== null ? formatPrice(diff) : '—'}
                             </TableCell>
                           </TableRow>
@@ -1425,30 +1426,30 @@ export default function Reports() {
                               <TableCell colSpan={7} className="bg-muted/30 p-4">
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                                   <div>
-                                    <p className="text-muted-foreground">Fond de caisse</p>
+                                    <p className="text-muted-foreground">{tr('Fond de caisse')}</p>
                                     <p className="font-medium">{formatPrice(opening)}</p>
                                   </div>
                                   <div>
-                                    <p className="text-muted-foreground">Total ventes</p>
+                                    <p className="text-muted-foreground">{tr('Total ventes')}</p>
                                     <p className="font-medium text-primary-text">{formatPrice(sales)}</p>
                                   </div>
                                   <div>
-                                    <p className="text-muted-foreground">Attendu</p>
+                                    <p className="text-muted-foreground">{tr('Attendu')}</p>
                                     <p className="font-medium">{formatPrice(expected)}</p>
                                   </div>
                                   <div>
-                                    <p className="text-muted-foreground">Fermeture réelle</p>
+                                    <p className="text-muted-foreground">{tr('Fermeture réelle')}</p>
                                     <p className="font-medium">{closing != null ? formatPrice(closing) : '—'}</p>
                                   </div>
                                   <div>
-                                    <p className="text-muted-foreground">Nombre de ventes</p>
+                                    <p className="text-muted-foreground">{tr('Nombre de ventes')}</p>
                                     <p className="font-medium">{shift.sales_count || 0}</p>
                                   </div>
                                   {diff !== null && (
                                     <div>
-                                      <p className="text-muted-foreground">Écart</p>
+                                      <p className="text-muted-foreground">{tr('Écart')}</p>
                                       <p className={`font-bold ${diff === 0 ? 'text-success' : 'text-destructive'}`}>
-                                        {diff > 0 ? '+' : ''}{formatPrice(diff)}
+                                        {figures(`${diff > 0 ? '+' : ''}${formatPrice(diff)}`)}
                                       </p>
                                     </div>
                                   )}
@@ -1481,9 +1482,9 @@ export default function Reports() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileSpreadsheet className="h-5 w-5 text-primary" />
-              Rapport X — Synthèse en cours de journée
+              {tr('Rapport X — Synthèse en cours de journée')}
             </CardTitle>
-            <CardDescription>Résumé en lecture seule des ventes en cours (ne ferme rien)</CardDescription>
+            <CardDescription>{tr('Résumé en lecture seule des ventes en cours (ne ferme rien)')}</CardDescription>
           </CardHeader>
           <CardContent>
             {xReportLoading ? (
@@ -1491,7 +1492,7 @@ export default function Reports() {
             ) : !xReportData ? (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 <FileSpreadsheet className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p>Appuyez sur Actualiser pour charger le rapport X</p>
+                <p>{tr('Appuyez sur Actualiser pour charger le rapport X')}</p>
               </div>
             ) : xReportData.error ? (
               <div className="text-center py-8 text-muted-foreground text-sm">
@@ -1501,40 +1502,40 @@ export default function Reports() {
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-                  <span>Shift #{xReportData.shiftId}</span>
+                  <span>{tr('Shift #{shiftId}', { shiftId: xReportData.shiftId })}</span>
                   {xReportData.shiftUser && <span>— {xReportData.shiftUser}</span>}
-                  <span>— {xReportData.shiftOpen ? 'En cours' : 'Fermé'}</span>
+                  <span>— {xReportData.shiftOpen ? tr('En cours') : tr('Fermé')}</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   <div className="p-3 bg-muted/50 rounded-xl">
-                    <p className="text-xs text-muted-foreground">Ventes</p>
+                    <p className="text-xs text-muted-foreground">{tr('Ventes')}</p>
                     <p className="text-xl font-bold">{xReportData.totalSales || 0}</p>
                   </div>
                   <div className="p-3 bg-muted/50 rounded-xl">
-                    <p className="text-xs text-muted-foreground">Chiffre d'affaires</p>
+                    <p className="text-xs text-muted-foreground">{tr('Chiffre d\'affaires')}</p>
                     <p className="text-xl font-bold text-success">{formatPrice(xReportData.totalRevenue || 0)}</p>
                   </div>
                   <div className="p-3 bg-muted/50 rounded-xl">
-                    <p className="text-xs text-muted-foreground">Espèces</p>
+                    <p className="text-xs text-muted-foreground">{tr('Espèces')}</p>
                     <p className="text-xl font-bold">{formatPrice(xReportData.cashTotal || 0)}</p>
                   </div>
                   <div className="p-3 bg-muted/50 rounded-xl">
-                    <p className="text-xs text-muted-foreground">Carte</p>
+                    <p className="text-xs text-muted-foreground">{tr('Carte')}</p>
                     <p className="text-xl font-bold">{formatPrice(xReportData.cardTotal || 0)}</p>
                   </div>
                 </div>
                 {xReportData.refundCount > 0 && (
-                  <p className="text-sm text-muted-foreground" data-testid="x-refunds">Retours déjà déduits : {xReportData.refundCount} ({formatPrice(xReportData.refundTotal)})</p>
+                  <p className="text-sm text-muted-foreground" data-testid="x-refunds">{tr('Retours déjà déduits : {refundCount} ({v})', { refundCount: xReportData.refundCount, v: formatPrice(xReportData.refundTotal) })}</p>
                 )}
                 {xReportData.byPaymentMethod && xReportData.byPaymentMethod.length > 0 && (
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-2">Par mode de paiement</p>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">{tr('Par mode de paiement')}</p>
                     <div className="space-y-1.5">
                       {xReportData.byPaymentMethod.map((pm, i) => (
                         <div key={i} className="flex items-center justify-between text-sm py-1 border-b last:border-0">
-                          <span>{pm.method || pm.payment_method || 'Autre'}</span>
+                          <span>{pm.method || pm.payment_method || tr('Autre')}</span>
                           <div className="flex items-center gap-3">
-                            <span className="text-muted-foreground">{pm.count || 0} vente(s)</span>
+                            <span className="text-muted-foreground">{tr('{v} vente(s)', { v: pm.count || 0 })}</span>
                             <span className="font-medium">{formatPrice(pm.total || pm.amount || 0)}</span>
                           </div>
                         </div>
@@ -1544,13 +1545,13 @@ export default function Reports() {
                 )}
                 {xReportData.byCashier && xReportData.byCashier.length > 0 && (
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-2">Par caissier</p>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">{tr('Par caissier')}</p>
                     <div className="space-y-1.5">
                       {xReportData.byCashier.map((c, i) => (
                         <div key={i} className="flex items-center justify-between text-sm py-1 border-b last:border-0">
                           <span>{c.name || c.cashier_name}</span>
                           <div className="flex items-center gap-3">
-                            <span className="text-muted-foreground">{c.salesCount || c.count || 0} vente(s)</span>
+                            <span className="text-muted-foreground">{tr('{v} vente(s)', { v: c.salesCount || c.count || 0 })}</span>
                             <span className="font-medium">{formatPrice(c.totalRevenue || c.total || 0)}</span>
                           </div>
                         </div>
@@ -1562,7 +1563,7 @@ export default function Reports() {
             )}
             <div className="mt-4 flex justify-end">
               <Button variant="outline" size="sm" onClick={loadXReport} disabled={xReportLoading}>
-                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${xReportLoading ? 'animate-spin' : ''}`} /> Actualiser
+                <RefreshCw className={`h-3.5 w-3.5 me-1.5 ${xReportLoading ? 'animate-spin' : ''}`} />{' '}{tr('Actualiser')}
               </Button>
             </div>
           </CardContent>
@@ -1574,12 +1575,12 @@ export default function Reports() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Banknote className="h-5 w-5 text-warning" />
-                Rapport Z — Fermeture de journée
+                {tr('Rapport Z — Fermeture de journée')}
               </CardTitle>
-              <CardDescription>Clôture la journée, archive le rapport et ferme la caisse</CardDescription>
+              <CardDescription>{tr('Clôture la journée, archive le rapport et ferme la caisse')}</CardDescription>
             </div>
             <Button size="sm" className="bg-warning hover:bg-warning/90" onClick={() => setZCloseDialogOpen(true)}>
-              <Banknote className="h-4 w-4 mr-1.5" /> Clôturer la journée
+              <Banknote className="h-4 w-4 me-1.5" />{' '}{tr('Clôturer la journée')}
             </Button>
           </CardHeader>
           <CardContent>
@@ -1588,20 +1589,20 @@ export default function Reports() {
             ) : zReportHistory.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 <Banknote className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p>Aucun rapport Z archivé</p>
+                <p>{tr('Aucun rapport Z archivé')}</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="text-xs">ID</TableHead>
-                      <TableHead className="text-xs">Date</TableHead>
-                      <TableHead className="text-xs">Ventes</TableHead>
-                      <TableHead className="text-xs">CA Total</TableHead>
-                      <TableHead className="text-xs">Espèces</TableHead>
-                      <TableHead className="text-xs">Carte</TableHead>
-                      <TableHead className="text-xs">Écart</TableHead>
+                      <TableHead className="text-xs">{tr('ID')}</TableHead>
+                      <TableHead className="text-xs">{tr('Date')}</TableHead>
+                      <TableHead className="text-xs">{tr('Ventes')}</TableHead>
+                      <TableHead className="text-xs">{tr('CA Total')}</TableHead>
+                      <TableHead className="text-xs">{tr('Espèces')}</TableHead>
+                      <TableHead className="text-xs">{tr('Carte')}</TableHead>
+                      <TableHead className="text-xs">{tr('Écart')}</TableHead>
                       <TableHead className="w-10"></TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1609,7 +1610,7 @@ export default function Reports() {
                     {zReportHistory.map((zr) => (
                       <TableRow key={zr.id} className="cursor-pointer" onClick={() => { setSelectedZReport(zr); setZDetailOpen(true); }}>
                         <TableCell className="text-xs font-medium">#{zr.id}</TableCell>
-                        <TableCell className="text-xs">{zr.period_end ? new Date(zr.period_end).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</TableCell>
+                        <TableCell className="text-xs">{zr.period_end ? new Date(zr.period_end).toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' }) : '—'}</TableCell>
                         <TableCell className="text-xs">{zr.total_sales || 0}</TableCell>
                         <TableCell className="text-xs font-medium">{formatPrice(zr.total_revenue || 0)}</TableCell>
                         <TableCell className="text-xs">{formatPrice(zr.cash_sales || 0)}</TableCell>
@@ -1636,25 +1637,25 @@ export default function Reports() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Banknote className="h-5 w-5 text-warning" /> Clôturer la journée
+                <Banknote className="h-5 w-5 text-warning" />{' '}{tr('Clôturer la journée')}
               </DialogTitle>
               <DialogDescription>
-                Cette action génère le rapport Z, archive les données et ferme la caisse. Êtes-vous sûr ?
+                {tr('Cette action génère le rapport Z, archive les données et ferme la caisse. Êtes-vous sûr ?')}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
               <div className="p-3 bg-warning-soft border border-warning/30 rounded-xl text-sm text-warning">
-                Le rapport Z récapitule toutes les ventes de la journée et ferme le shift en cours.
+                {tr('Le rapport Z récapitule toutes les ventes de la journée et ferme le shift en cours.')}
               </div>
               <div className="grid gap-1.5">
-                <Label className="text-xs">Montant de fermeture (espèces réelles)</Label>
+                <Label className="text-xs">{tr('Montant de fermeture (espèces réelles)')}</Label>
                 <Input type="number" step="0.01" value={zCloseClosingAmount} onChange={(e) => setZCloseClosingAmount(e.target.value)} placeholder="0.00" />
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setZCloseDialogOpen(false)}>Annuler</Button>
+              <Button variant="outline" onClick={() => setZCloseDialogOpen(false)}>{tr('Annuler')}</Button>
               <Button className="bg-warning hover:bg-warning/90" onClick={handleZClose}>
-                <Banknote className="h-4 w-4 mr-1.5" /> Confirmer la clôture
+                <Banknote className="h-4 w-4 me-1.5" />{' '}{tr('Confirmer la clôture')}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1667,25 +1668,25 @@ export default function Reports() {
               <>
                 <DialogHeader>
                   <DialogTitle className="flex items-center gap-2">
-                    <Banknote className="h-5 w-5 text-primary" /> Rapport Z #{selectedZReport.id}
+                    <Banknote className="h-5 w-5 text-primary" />{' '}{tr('Rapport Z #{id}', { id: selectedZReport.id })}
                   </DialogTitle>
                   <DialogDescription>
-                    {selectedZReport.period_end ? new Date(selectedZReport.period_end).toLocaleString('fr-FR') : ''}
+                    {selectedZReport.period_end ? new Date(selectedZReport.period_end).toLocaleString(getLocale()) : ''}
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-3">
                     {[
-                      ['Ventes totales', selectedZReport.total_sales || 0],
-                      ['Chiffre d\'affaires', formatPrice(selectedZReport.total_revenue || 0)],
-                      ['Retours', selectedZReport.refund_count > 0 ? `${selectedZReport.refund_count} (${formatPrice(-selectedZReport.refund_total)})` : 0],
-                      ['Sous-total HT', formatPrice((selectedZReport.total_revenue || 0) - (selectedZReport.total_tax || 0))],
+                      [tr('Ventes totales'), selectedZReport.total_sales || 0],
+                      [tr('Chiffre d\'affaires'), formatPrice(selectedZReport.total_revenue || 0)],
+                      [tr('Retours'), selectedZReport.refund_count > 0 ? `${selectedZReport.refund_count} (${formatPrice(-selectedZReport.refund_total)})` : 0],
+                      [tr('Sous-total HT'), formatPrice((selectedZReport.total_revenue || 0) - (selectedZReport.total_tax || 0))],
                       ['TVA totale', formatPrice(selectedZReport.total_tax || 0)],
-                      ['Réductions', formatPrice(selectedZReport.total_discounts || 0)],
-                      ['Espèces', formatPrice(selectedZReport.cash_sales || 0)],
-                      ['Carte', formatPrice(selectedZReport.card_sales || 0)],
-                      ['Autres', formatPrice(selectedZReport.other_sales || 0)],
-                      ['Écart caisse', formatPrice(selectedZReport.difference || 0)],
+                      [tr('Réductions'), formatPrice(selectedZReport.total_discounts || 0)],
+                      [tr('Espèces'), formatPrice(selectedZReport.cash_sales || 0)],
+                      [tr('Carte'), formatPrice(selectedZReport.card_sales || 0)],
+                      [tr('Autres'), formatPrice(selectedZReport.other_sales || 0)],
+                      [tr('Écart caisse'), formatPrice(selectedZReport.difference || 0)],
                     ].map(([label, val]) => (
                       <div key={label} className="flex justify-between text-sm py-1 border-b last:border-0">
                         <span className="text-muted-foreground">{label}</span>
@@ -1695,7 +1696,7 @@ export default function Reports() {
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button variant="outline" onClick={() => setZDetailOpen(false)}>Fermer</Button>
+                  <Button variant="outline" onClick={() => setZDetailOpen(false)}>{tr('Fermer')}</Button>
                 </DialogFooter>
               </>
             )}
@@ -1720,7 +1721,7 @@ export default function Reports() {
               {receiptNo}
             </DialogTitle>
             <DialogDescription>
-              {selectedTx.date} {selectedTx.time && `à ${selectedTx.time}`}
+              {selectedTx.date} {selectedTx.time && tr('à {time}', { time: selectedTx.time })}
             </DialogDescription>
           </DialogHeader>
 
@@ -1728,16 +1729,16 @@ export default function Reports() {
             {/* General info */}
             <div className="grid grid-cols-2 gap-3">
               {[
-                ['Reçu', receiptNo],
-                ['Date', selectedTx.date],
-                selectedTx.time && ['Heure', selectedTx.time],
-                ['Caissier', selectedTx.cashier || '—'],
-                selectedTx.refund_of_receipt && ['Retour du ticket', selectedTx.refund_of_receipt],
-                selectedTx.status === 'refund' && selectedTx.notes && ['Raison', selectedTx.notes],
-                selectedTx.refunded_total > 0 && ['Déjà remboursé', formatPrice(selectedTx.refunded_total)],
-                ['Client', selectedTx.customer || '—'],
-                ['Paiement', selectedTx.paymentMethod || '—'],
-                selectedTx.tableNumber && ['Table', `#${selectedTx.tableNumber}`],
+                [tr('Reçu'), receiptNo],
+                [tr('Date'), selectedTx.date],
+                selectedTx.time && [tr('Heure'), selectedTx.time],
+                [tr('Caissier'), selectedTx.cashier || '—'],
+                selectedTx.refund_of_receipt && [tr('Retour du ticket'), selectedTx.refund_of_receipt],
+                selectedTx.status === 'refund' && selectedTx.notes && [tr('Raison'), selectedTx.notes],
+                selectedTx.refunded_total > 0 && [tr('Déjà remboursé'), formatPrice(selectedTx.refunded_total)],
+                [tr('Client'), selectedTx.customer || '—'],
+                [tr('Paiement'), selectedTx.paymentMethod || '—'],
+                selectedTx.tableNumber && [tr('Table'), `#${selectedTx.tableNumber}`],
               ].filter(Boolean).map(([label, val]) => (
                 <div key={label}>
                   <p className="text-xs text-muted-foreground">{label}</p>
@@ -1748,29 +1749,29 @@ export default function Reports() {
 
             {/* Items */}
             <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Produits commandés</p>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">{tr('Produits commandés')}</p>
               <div className="border rounded-lg overflow-hidden">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">
                     <tr>
-                      <th className="text-left px-3 py-2 font-medium">Produit</th>
-                      <th className="text-center px-3 py-2 font-medium">Qté</th>
-                      <th className="text-right px-3 py-2 font-medium">Prix</th>
-                      <th className="text-right px-3 py-2 font-medium">Total</th>
+                      <th className="text-start px-3 py-2 font-medium">{tr('Produit')}</th>
+                      <th className="text-center px-3 py-2 font-medium">{tr('Qté')}</th>
+                      <th className="text-end px-3 py-2 font-medium">{tr('Prix')}</th>
+                      <th className="text-end px-3 py-2 font-medium">{tr('Total')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {selectedTx.items && selectedTx.items.length > 0 ? (
                       selectedTx.items.map((item, i) => (
                         <tr key={i} className="border-t">
-                          <td className="px-3 py-2 font-medium">{item.product_name || 'Produit'}</td>
+                          <td className="px-3 py-2 font-medium">{item.product_name || tr('Produit')}</td>
                           <td className="text-center px-3 py-2">{item.quantity}</td>
-                          <td className="text-right px-3 py-2">{formatPrice(item.price)}</td>
-                          <td className="text-right px-3 py-2 font-medium">{formatPrice((item.price || 0) * (item.quantity || 0))}</td>
+                          <td className="text-end px-3 py-2">{formatPrice(item.price)}</td>
+                          <td className="text-end px-3 py-2 font-medium">{formatPrice((item.price || 0) * (item.quantity || 0))}</td>
                         </tr>
                       ))
                     ) : (
-                      <tr><td colSpan={4} className="px-3 py-4 text-center text-muted-foreground text-xs">Détails non disponibles</td></tr>
+                      <tr><td colSpan={4} className="px-3 py-4 text-center text-muted-foreground text-xs">{tr('Détails non disponibles')}</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -1781,24 +1782,24 @@ export default function Reports() {
             <div className="bg-muted/50 rounded-xl p-4 space-y-2">
               {selectedTx.subtotal != null && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Sous-total</span>
+                  <span className="text-muted-foreground">{tr('Sous-total')}</span>
                   <span>{formatPrice(selectedTx.subtotal)}</span>
                 </div>
               )}
               {Boolean(selectedTx.discount) && (
                 <div className="flex justify-between text-sm text-warning">
-                  <span>Réduction</span>
+                  <span>{tr('Réduction')}</span>
                   <span>{formatPrice(-selectedTx.discount)}</span>
                 </div>
               )}
               {Boolean(selectedTx.tax) && (
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">TVA</span>
+                  <span className="text-muted-foreground">{tr('TVA')}</span>
                   <span className="text-success">{formatPrice(selectedTx.tax)}</span>
                 </div>
               )}
               <div className="flex justify-between border-t pt-2">
-                <span className="font-bold">Total TTC</span>
+                <span className="font-bold">{tr('Total TTC')}</span>
                 <span className="font-bold text-lg" style={{ color: 'var(--primary)' }}>{formatPrice(selectedTx.total)}</span>
               </div>
             </div>
@@ -1807,11 +1808,11 @@ export default function Reports() {
           <DialogFooter>
             {canRefund && selectedTx.receiptNumber && !['refund', 'pending', 'cancelled'].includes(selectedTx.status) && !(selectedTx.refunded_total >= selectedTx.total) && (
               <Button variant="outline" onClick={() => { setTxDetailOpen(false); openRefund(selectedTx.receiptNumber); }}>
-                <Undo2 className="mr-1.5 h-4 w-4" /> Rembourser
+                <Undo2 className="me-1.5 h-4 w-4" />{' '}{tr('Rembourser')}
               </Button>
             )}
             <Button variant="outline" onClick={() => setTxDetailOpen(false)}>
-              Fermer
+              {tr('Fermer')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1824,21 +1825,21 @@ export default function Reports() {
   return (
     <div className="space-y-4">
       {/* Header */}
-      <PageHeader title="Rapports" subtitle="Les ventes, les caisses et les clients de la période">
+      <PageHeader title={tr('Rapports')} subtitle={tr('Les ventes, les caisses et les clients de la période')}>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <Button variant="outline" className="h-11" onClick={exportCSV}>
-            <FileSpreadsheet className="mr-1.5 h-4 w-4" />
+            <FileSpreadsheet className="me-1.5 h-4 w-4" />
             CSV
           </Button>
           <Button variant="outline" className="h-11" onClick={printView}>
-            <Printer className="mr-1.5 h-4 w-4" />
-            Imprimer
+            <Printer className="me-1.5 h-4 w-4" />
+            {tr('Imprimer')}
           </Button>
           <Button variant="outline" className="h-11" onClick={() => setShowBiExport(true)}>
-            <Download className="mr-1.5 h-4 w-4" />
-            Export BI
+            <Download className="me-1.5 h-4 w-4" />
+            {tr('Export BI')}
           </Button>
-          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label="Rafraîchir" onClick={refreshCurrent} title="Rafraîchir">
+          <Button variant="ghost" size="icon" className="h-11 w-11" aria-label={tr('Rafraîchir')} onClick={refreshCurrent} title={tr('Rafraîchir')}>
             <RefreshCw className="h-4 w-4" />
           </Button>
         </div>
@@ -1856,11 +1857,11 @@ export default function Reports() {
             value={activeTab}
             onChange={setActiveTab}
             tabs={[
-              { id: 'dashboard', label: 'Vue d’ensemble', icon: BarChart3 },
-              { id: 'analytics', label: 'Analyses', icon: Activity },
-              { id: 'transactions', label: 'Transactions', icon: Receipt },
-              { id: 'cash_shifts', label: 'Caisses', icon: Banknote },
-              { id: 'xz_reports', label: 'Rapports X et Z', icon: FileSpreadsheet },
+              { id: 'dashboard', label: tr('Vue d’ensemble'), icon: BarChart3 },
+              { id: 'analytics', label: tr('Analyses'), icon: Activity },
+              { id: 'transactions', label: tr('Transactions'), icon: Receipt },
+              { id: 'cash_shifts', label: tr('Caisses'), icon: Banknote },
+              { id: 'xz_reports', label: tr('Rapports X et Z'), icon: FileSpreadsheet },
             ]}
           />
         </div>

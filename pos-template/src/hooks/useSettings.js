@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { tr } from '@/lib/i18n';
 
 const BOOLEAN_KEYS = new Set([
   'taxEnabled', 'printReceipts', 'printKitchen', 'soundEnabled',
@@ -108,7 +109,7 @@ export function useSettings() {
             if (result && result.success) {
               succeeded[key] = value;
             } else {
-              failed.push({ key, error: result?.error || 'Unknown error' });
+              failed.push({ key, error: result?.error || tr('Unknown error') });
             }
           } catch (e) {
             failed.push({ key, error: e.message });

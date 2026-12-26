@@ -15,7 +15,7 @@ const sessions = require(path.join(ELECTRON, 'security', 'session.cjs'));
 
 /** The only channels callable without a session: login, setup, licence, boot. */
 const EXPECTED_PUBLIC = [
-  'get-app-config', 'settings:getAll', 'log-error',
+  'get-app-config', 'settings:getAll', 'log-error', 'app:language',
   'license:enabled-modules', 'validate-license', 'activate-license', 'license:activate-with-key', 'detect-usb-drives',
   'backup:look-at', 'backup:restore',
   'needs-first-time-setup', 'needs-admin-password-reset', 'create-admin-user', 'update-admin-password',
@@ -73,7 +73,7 @@ describe('the app registers every channel through the guard', () => {
   it('every registered channel has a rule and every rule a registered channel', () => {
     const registered = Object.keys(main.handlers).sort();
     expect(registered).toEqual(Object.keys(rules.ACCESS).sort());
-    expect(registered.length).toBe(279); // + services and appointments (3), promotions (4), the scale (6), batches (5), production (7), + the two for what goes to the kitchen, license:activate-with-key (generic installer), pos:product-images, the three pos:refund channels, five for menus and supplements, two for takeaway, seven for the ticket's customer and loyalty, two for printing
+    expect(registered.length).toBe(280); // + the till's language, + services and appointments (3), promotions (4), the scale (6), batches (5), production (7), + the two for what goes to the kitchen, license:activate-with-key (generic installer), pos:product-images, the three pos:refund channels, five for menus and supplements, two for takeaway, seven for the ticket's customer and loyalty, two for printing
   });
 
   it('the public channels are exactly the login, setup, licence and boot ones', () => {
@@ -82,7 +82,7 @@ describe('the app registers every channel through the guard', () => {
 
   it('every other channel is refused without a session, before its handler runs', async () => {
     const protectedChannels = Object.keys(rules.ACCESS).filter((channel) => rules.ACCESS[channel].type !== 'public');
-    expect(protectedChannels.length).toBe(279 - EXPECTED_PUBLIC.length);
+    expect(protectedChannels.length).toBe(280 - EXPECTED_PUBLIC.length);
     for (const channel of protectedChannels) {
       const outcome = await main.invoke(channel, 99, {}).then(() => 'resolved', (error) => error.message);
       expect([channel, outcome]).toEqual([channel, expect.stringContaining('Non authentifié')]);

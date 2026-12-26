@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { categoryLabel } from './categoryLabel';
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { useSales } from './salesData';
 import { useSampleShop } from './tradeSamples';
@@ -99,6 +100,7 @@ function DemoPill({
   readonly active: boolean;
   readonly onSelect: () => void;
 }) {
+  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   return (
     <button
       type="button"
@@ -120,7 +122,7 @@ function DemoPill({
       }}
     >
       <span className="truncate" style={truncateStyle}>
-        {category}
+        {categoryLabel(category, t)}
       </span>
     </button>
   );

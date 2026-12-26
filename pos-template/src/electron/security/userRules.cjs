@@ -18,6 +18,7 @@
  * reads the actor from the main-process session and the target from the database.
  */
 
+const { tr } = require('../i18n/index.cjs');
 const { can, isAdminRole } = require('./permissions.cjs');
 
 /** action → the user-management right a granted non-admin needs. */
@@ -32,38 +33,38 @@ const changesActive = (target, changes) => changes?.is_active !== undefined && B
  * @returns {string|null} the refusal reason, or null when allowed
  */
 function checkUserAction({ actor, target, action, changes = {} }) {
-  if (!actor) return 'non authentifié';
+  if (!actor) return tr('non authentifié');
   const self = target && Number(target.id) === Number(actor.userId);
 
   if (self) {
-    if (action === 'delete') return 'vous ne pouvez pas désactiver ni supprimer votre propre compte';
-    if (action === 'permissions') return 'vous ne pouvez pas modifier vos propres permissions';
+    if (action === 'delete') return tr('vous ne pouvez pas désactiver ni supprimer votre propre compte');
+    if (action === 'permissions') return tr('vous ne pouvez pas modifier vos propres permissions');
     if (action === 'update' && (changesRole(target, changes) || changesActive(target, changes))) {
-      return 'vous ne pouvez pas modifier votre propre rôle ni votre propre statut';
+      return tr('vous ne pouvez pas modifier votre propre rôle ni votre propre statut');
     }
     return null; // own profile, password, PIN, avatar
   }
 
   if (target?.role === 'superadmin') {
-    return 'le super administrateur ne peut être ni modifié, ni rétrogradé, ni désactivé, ni supprimé';
+    return tr('le super administrateur ne peut être ni modifié, ni rétrogradé, ni désactivé, ni supprimé');
   }
   if ((action === 'create' || action === 'update') && changes?.role === 'superadmin') {
-    return 'le rôle super administrateur ne peut pas être attribué';
+    return tr('le rôle super administrateur ne peut pas être attribué');
   }
 
   if (actor.role === 'superadmin') return null;
 
   const touchesAdmin = isAdminRole(target?.role) || isAdminRole(changes?.role);
   if (actor.role === 'admin') {
-    return touchesAdmin ? 'seul le super administrateur gère les comptes administrateur' : null;
+    return touchesAdmin ? tr('seul le super administrateur gère les comptes administrateur') : null;
   }
 
   // Managers and cashiers: nobody, unless granted "gestion des utilisateurs".
-  if (action === 'permissions') return 'seuls les administrateurs modifient les permissions';
+  if (action === 'permissions') return tr('seuls les administrateurs modifient les permissions');
   if (!can(actor, 'user-management', GRANT_FOR[action] || 'update')) {
-    return 'permission « gestion des utilisateurs » requise';
+    return tr('permission « gestion des utilisateurs » requise');
   }
-  return touchesAdmin ? 'seul le super administrateur gère les comptes administrateur' : null;
+  return touchesAdmin ? tr('seul le super administrateur gère les comptes administrateur') : null;
 }
 
 module.exports = { checkUserAction };

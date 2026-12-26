@@ -135,7 +135,8 @@ export function RevenuePanel({ title, subtitle, defaultPeriod, showGrid, interac
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col">
+      {/* Time runs left to right on a chart, in Arabic too. */}
+      <div dir="ltr" className="flex min-h-0 flex-1 flex-col">
         <div
           role="img"
           aria-label={summary}

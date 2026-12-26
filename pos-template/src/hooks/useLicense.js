@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { tr } from '@/lib/i18n';
 
 export function useLicense() {
   const [license, setLicense] = useState(null);
@@ -37,7 +38,7 @@ export function useLicense() {
           setError(null);
         } else {
           setError(
-            result.reason || result.status || 'License is not valid'
+            result.reason || result.status || tr('License is not valid')
           );
           setIsValid(false);
           setLicense(result.license || null);
@@ -61,12 +62,12 @@ export function useLicense() {
         } else {
           setLicense(null);
           setIsValid(false);
-          setError('No license configured');
+          setError(tr('No license configured'));
         }
       }
     } catch (err) {
       console.error('validateLicense: Error validating license:', err);
-      setError(err.message || 'License validation failed');
+      setError(err.message || tr('License validation failed'));
       setIsValid(false);
     } finally {
       setLoading(false);
