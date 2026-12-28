@@ -3,15 +3,21 @@
  * (backend/config/moduleCatalog.json, status `real`): no invented figures, customers or promises.
  */
 import type { LucideIcon } from "lucide-react";
-import { Boxes, CalendarDays, ChefHat, Croissant, Coffee, Pill, Scissors, Sandwich, ShoppingBag, UtensilsCrossed, Users, Wallet } from "lucide-react";
+import { Archive, Boxes, CalendarDays, ChefHat, Croissant, Coffee, Pill, Scissors, Sandwich, ShoppingBag, UtensilsCrossed, Users, Wallet,
+  DatabaseBackup, FileSpreadsheet, MonitorSmartphone, Palette, Printer, Scale, ScanBarcode, UserCog, WifiOff } from "lucide-react";
 
 type Titled = { title: string; text: string };
 type Group = { id: string; title: string; items: Titled[] };
 type Site = {
-  hero: { title: string; text: string; start: string; see: string; notes: string[]; alt: string };
+  hero: { title: string; text: string; start: string; see: string; notes: string[] };
+  film: { alt: string; message: string; play: string; pause: string; replay: string };
   shops: { title: string; text: string; list: Titled[] };
   steps: { title: string; list: Titled[] };
   show: (Titled & { points: string[] })[];
+  modules: Titled & { cta: string };
+  daily: Titled & { list: Titled[] };
+  hardware: Titled & { list: Titled[] };
+  languages: Titled;
   price: Titled & { points: string[]; cta: string };
   faq: { title: string; list: Titled[] };
   end: Titled & { cta: string };
@@ -21,6 +27,8 @@ type Site = {
 };
 
 export const SHOP_ICONS: LucideIcon[] = [UtensilsCrossed, Sandwich, Coffee, Croissant, ShoppingBag, Pill, Scissors];
+export const DAILY_ICONS: LucideIcon[] = [WifiOff, DatabaseBackup, UserCog, Wallet, FileSpreadsheet, Palette];
+export const HARDWARE_ICONS: LucideIcon[] = [MonitorSmartphone, Printer, Archive, ScanBarcode, Scale];
 export const GROUP_ICONS: Record<string, LucideIcon> = { till: Wallet, stock: Boxes, food: ChefHat, customers: Users, beauty: CalendarDays };
 
 const fr: Site = {
@@ -30,7 +38,11 @@ const fr: Site = {
     start: "Créer ma caisse",
     see: "Voir les fonctionnalités",
     notes: ["Vend même sans internet", "Vous payez une seule fois", "Vos données restent sur votre PC"],
-    alt: "L'écran de vente d'une caisse CarthaPOS",
+  },
+  film: {
+    alt: "Un clic sur « Générer » : le logiciel de caisse se construit, puis on le voit à la caisse d'un supermarché",
+    message: "Votre propre logiciel de caisse, à un clic.",
+    play: "Lire le film", pause: "Mettre en pause", replay: "Revoir le film",
   },
   shops: {
     title: "Votre activité, déjà préparée",
@@ -58,6 +70,31 @@ const fr: Site = {
     { title: "Un stock qui se tient à jour", text: "Chaque vente, réception ou perte met le stock à jour. Vous savez quoi racheter.", points: ["Alertes de stock faible", "Recettes et prix de revient", "Lots et dates de péremption"] },
     { title: "Des analyses pour décider", text: "Envoyez les données de votre caisse et recevez un tableau de bord dans votre espace, lisible aussi sur téléphone.", points: ["Heures de pointe", "Produits et catégories qui rapportent", "Rien que vos propres chiffres"] },
   ],
+  modules: { title: "Des modules pour chaque métier", text: "Prenez ceux qui vous servent. Les autres n'encombrent pas votre écran.", cta: "Voir le détail" },
+  daily: {
+    title: "Pensée pour vos journées",
+    text: "Ce que vous retrouvez dans chaque caisse, quelle que soit votre activité.",
+    list: [
+      { title: "Vend sans internet", text: "Une coupure de connexion n'arrête pas la vente. Internet sert à installer et à activer la caisse." },
+      { title: "Des copies automatiques", text: "La caisse sauvegarde vos données toute seule. Vous pouvez garder une copie sur une clé USB." },
+      { title: "Chacun ses droits", text: "Chaque employé a son compte. Vous décidez des pages qu'il peut ouvrir." },
+      { title: "Une caisse qui tombe juste", text: "À la clôture, la caisse calcule le montant attendu dans le tiroir et montre l'écart." },
+      { title: "Vos produits en une fois", text: "Importez votre liste depuis Excel ou un fichier CSV, et vérifiez-la avant de valider." },
+      { title: "À vos couleurs", text: "Choisissez un modèle, un thème et votre logo, puis placez les blocs comme vous voulez." },
+    ],
+  },
+  hardware: {
+    title: "Branchez votre matériel",
+    text: "La caisse s'installe sur un PC avec Windows. Ajoutez seulement les appareils dont vous avez besoin.",
+    list: [
+      { title: "Écran tactile ou souris", text: "Les deux conviennent, avec un clavier à l'écran" },
+      { title: "Imprimante à tickets", text: "Pour les clients, et une autre en cuisine si vous voulez" },
+      { title: "Tiroir-caisse", text: "Relié à l'imprimante à tickets" },
+      { title: "Lecteur de codes-barres", text: "Scannez un article, il s'ajoute au ticket" },
+      { title: "Balance", text: "Vente au poids et étiquettes, avec le module Balance" },
+    ],
+  },
+  languages: { title: "En français, en anglais et en arabe", text: "Les écrans, les messages et les tickets changent de langue ensemble. En arabe, tout se lit de droite à gauche." },
   price: {
     title: "Vous achetez votre caisse une fois",
     text: "Pas d'abonnement pour vendre. Le prix dépend de votre commerce : dites-nous ce qu'il vous faut.",
@@ -144,7 +181,11 @@ const en: Site = {
     text: "Pick your activity, your modules and your design. You get till software ready to install on your PC.",
     start: "Create my till", see: "See the features",
     notes: ["Sells even without internet", "You pay once", "Your data stays on your PC"],
-    alt: "The sale screen of a CarthaPOS till",
+  },
+  film: {
+    alt: "One click on “Generate”: the POS software builds itself, then we see it at a supermarket checkout",
+    message: "Make your own POS software, one click away.",
+    play: "Play the film", pause: "Pause", replay: "Watch the film again",
   },
   shops: {
     title: "Your activity, already set up",
@@ -172,6 +213,31 @@ const en: Site = {
     { title: "Stock that keeps itself up to date", text: "Every sale, delivery or loss updates the stock. You know what to buy.", points: ["Low-stock alerts", "Recipes and cost prices", "Batches and expiry dates"] },
     { title: "Analysis to decide with", text: "Send your till's data and get a dashboard in your space, readable on a phone too.", points: ["Peak hours", "Products and categories that earn", "Your own figures only"] },
   ],
+  modules: { title: "Modules for every trade", text: "Take the ones you need. The others don't clutter your screen.", cta: "See the details" },
+  daily: {
+    title: "Made for your working day",
+    text: "What you find in every till, whatever your activity.",
+    list: [
+      { title: "Sells without internet", text: "A lost connection doesn't stop sales. Internet is for installing and activating the till." },
+      { title: "Automatic copies", text: "The till backs up your data by itself. You can keep a copy on a USB stick." },
+      { title: "Rights for each person", text: "Each employee has an account. You decide which pages they can open." },
+      { title: "A drawer that adds up", text: "At closing, the till works out the cash expected in the drawer and shows the difference." },
+      { title: "Your products in one go", text: "Import your list from Excel or a CSV file, and check it before you confirm." },
+      { title: "In your colours", text: "Choose a template, a theme and your logo, then place the blocks as you like." },
+    ],
+  },
+  hardware: {
+    title: "Plug in your hardware",
+    text: "The till installs on a Windows PC. Add only the devices you need.",
+    list: [
+      { title: "Touch screen or mouse", text: "Both work, with an on-screen keyboard" },
+      { title: "Receipt printer", text: "For customers, and another in the kitchen if you like" },
+      { title: "Cash drawer", text: "Connected to the receipt printer" },
+      { title: "Barcode scanner", text: "Scan an item and it goes on the ticket" },
+      { title: "Scale", text: "Sales by weight and labels, with the Scale module" },
+    ],
+  },
+  languages: { title: "In French, English and Arabic", text: "Screens, messages and tickets change language together. In Arabic, everything reads from right to left." },
   price: {
     title: "You buy your till once",
     text: "No subscription to sell. The price depends on your shop: tell us what you need.",

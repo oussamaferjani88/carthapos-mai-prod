@@ -4,18 +4,27 @@ import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/portal/button";
 import { Section, Shot } from "@/components/site/Section";
-import { SHOP_ICONS, siteText } from "@/content/site";
-import saleShot from "@/assets/site/till-sale.webp";
+import Film from "@/components/site/Film";
+import Waves from "@/components/site/Waves";
+import { DAILY_ICONS, GROUP_ICONS, HARDWARE_ICONS, SHOP_ICONS, siteText } from "@/content/site";
 import dashboardShot from "@/assets/site/till-dashboard.webp";
 import productionShot from "@/assets/site/till-production.webp";
 import biShot from "@/assets/site/bi-dashboard.webp";
 
 const SHOTS = [dashboardShot, productionShot, biShot];
 
+/** The same ticket in the till's three languages: an example, shown whatever the site's language. */
+const TICKETS = [
+  { lang: "fr", name: "Français", lines: [["Sous-total", "24,000"], ["Remise", "-4,000"], ["Total", "20,000"]] },
+  { lang: "en", name: "English", lines: [["Subtotal", "24.000"], ["Discount", "-4.000"], ["Total", "20.000"]] },
+  { lang: "ar", name: "العربية", lines: [["المجموع الفرعي", "24.000"], ["التخفيض", "-4.000"], ["المجموع", "20.000"]] },
+];
+
 /** The home page. Its text is in src/content/site.ts; its pictures are the real product. */
 export default function Index() {
   const { i18n } = useTranslation();
-  const text = siteText(i18n.resolvedLanguage ?? "fr");
+  const language = i18n.resolvedLanguage === "en" ? "en" : "fr";
+  const text = siteText(language);
   const { hash } = useLocation();
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
@@ -23,22 +32,22 @@ export default function Index() {
 
   return (
     <main>
-      <section className="px-5 pb-14 pt-28 sm:px-6 sm:pb-20 sm:pt-36">
-        <div className="mx-auto max-w-6xl">
-          <div className="max-w-3xl">
-            <h1 className="text-balance text-4xl font-bold leading-[1.1] sm:text-5xl lg:text-6xl">{text.hero.title}</h1>
-            <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">{text.hero.text}</p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+      <section className="relative flex min-h-svh items-center justify-center overflow-hidden px-5 pb-16 pt-28 text-center sm:px-6">
+        <Waves />
+        <div className="relative mx-auto max-w-4xl">
+            <h1 className="text-balance text-5xl font-bold leading-[1.08] md:text-7xl">{text.hero.title}</h1>
+            <p className="mx-auto mt-7 max-w-2xl text-balance text-lg leading-relaxed md:text-xl">{text.hero.text}</p>
+            <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">
               <Button asChild size="lg"><Link to="/register">{text.hero.start}<ArrowRight /></Link></Button>
               <Button asChild size="lg" variant="outline"><Link to="/features">{text.hero.see}</Link></Button>
             </div>
-            <ul className="mt-7 flex flex-col gap-2 text-sm font-medium sm:flex-row sm:flex-wrap sm:gap-x-6">
+            <ul className="mt-8 flex flex-col items-center gap-2 text-sm font-medium sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6">
               {text.hero.notes.map((note) => <li key={note} className="flex items-center gap-2"><Check className="size-4 shrink-0 text-primary" />{note}</li>)}
             </ul>
-          </div>
-          <Shot src={saleShot} alt={text.hero.alt} className="mt-12" />
         </div>
       </section>
+
+      <Film key={language} language={language} text={{ ...text.film, start: text.hero.start }} />
 
       <Section title={text.shops.title} text={text.shops.text} className="border-y bg-card">
         <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -86,6 +95,81 @@ export default function Index() {
         </div>
       </Section>
 
+      <Section title={text.modules.title} text={text.modules.text}>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {text.features.groups.map((group) => {
+            const Icon = GROUP_ICONS[group.id];
+            return (
+              <li key={group.id} className="rounded-xl border bg-card p-6">
+                <h3 className="flex items-center gap-3 text-lg"><Icon className="size-5 shrink-0" />{group.title}</h3>
+                <ul className="mt-4 space-y-2 text-muted-foreground">
+                  {group.items.map((item) => <li key={item.title} className="flex items-start gap-2.5"><Check className="mt-1 size-4 shrink-0 text-foreground" />{item.title}</li>)}
+                </ul>
+              </li>
+            );
+          })}
+          <li className="flex flex-col items-start justify-between gap-6 rounded-xl border border-dashed border-input p-6">
+            <p className="leading-relaxed text-muted-foreground">{text.features.note}</p>
+            <Button asChild variant="outline"><Link to="/features">{text.modules.cta}<ArrowRight /></Link></Button>
+          </li>
+        </ul>
+      </Section>
+
+      <Section title={text.daily.title} text={text.daily.text} className="border-y bg-card">
+        <ul className="grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+          {text.daily.list.map((item, i) => {
+            const Icon = DAILY_ICONS[i];
+            return (
+              <li key={item.title}>
+                <Icon className="size-6" />
+                <h3 className="mt-3 text-lg">{item.title}</h3>
+                <p className="mt-1.5 leading-relaxed text-muted-foreground">{item.text}</p>
+              </li>
+            );
+          })}
+        </ul>
+      </Section>
+
+      <Section>
+        <div className="grid gap-8 lg:grid-cols-[2fr_3fr] lg:gap-14">
+          <div>
+            <h2 className="text-balance text-2xl font-bold sm:text-3xl">{text.hardware.title}</h2>
+            <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">{text.hardware.text}</p>
+          </div>
+          <ul className="divide-y border-y">
+            {text.hardware.list.map((item, i) => {
+              const Icon = HARDWARE_ICONS[i];
+              return (
+                <li key={item.title} className="flex items-start gap-4 py-4">
+                  <Icon className="mt-0.5 size-5 shrink-0" />
+                  <div>
+                    <h3 className="text-[15px]">{item.title}</h3>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{item.text}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </Section>
+
+      <Section title={text.languages.title} text={text.languages.text} className="border-y bg-card">
+        <ul className="grid gap-4 md:grid-cols-3">
+          {TICKETS.map((ticket) => (
+            <li key={ticket.lang} lang={ticket.lang} dir={ticket.lang === "ar" ? "rtl" : "ltr"} className="rounded-xl border bg-background p-6">
+              <h3 className="text-lg">{ticket.name}</h3>
+              <dl className="mt-4 space-y-2.5">
+                {ticket.lines.map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4 border-b border-dashed border-input pb-2.5 last:border-0 last:pb-0 last:font-semibold">
+                    <dt>{label}</dt><dd className="tabular-nums"><bdi dir="ltr">{value}</bdi></dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       <Section id="prix">
         <div className="grid gap-8 rounded-2xl border bg-card p-6 sm:p-10 lg:grid-cols-[3fr_2fr] lg:items-center">
           <div>
@@ -112,13 +196,13 @@ export default function Index() {
         </div>
       </Section>
 
-      <section className="bg-[#0B4F4A] px-5 py-16 text-white sm:px-6 sm:py-20">
+      <section className="bg-neutral-950 px-5 py-16 text-white sm:px-6 sm:py-20">
         <div className="mx-auto flex max-w-6xl flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-balance text-2xl font-bold sm:text-3xl">{text.end.title}</h2>
             <p className="mt-2 text-white/80">{text.end.text}</p>
           </div>
-          <Button asChild size="lg" className="shrink-0 self-start bg-white text-[#0B4F4A] hover:bg-white/90"><Link to="/register">{text.end.cta}<ArrowRight /></Link></Button>
+          <Button asChild size="lg" className="shrink-0 self-start bg-white text-neutral-950 hover:bg-white/90"><Link to="/register">{text.end.cta}<ArrowRight /></Link></Button>
         </div>
       </section>
     </main>

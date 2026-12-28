@@ -4,32 +4,32 @@
  */
 .pos-gen-admin-theme {
   --background: 45 22% 96%;
-  --foreground: 180 9% 11%;
+  --foreground: 220 13% 13%;
 
   --card: 0 0% 100%;
-  --card-foreground: 180 9% 11%;
+  --card-foreground: 220 13% 13%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 180 9% 11%;
+  --popover-foreground: 220 13% 13%;
 
-  --primary: 175 77% 26%;
+  --primary: 220 13% 13%;
   --primary-foreground: 0 0% 100%;
 
   --secondary: 45 14% 93%;
-  --secondary-foreground: 180 9% 11%;
+  --secondary-foreground: 220 13% 13%;
 
   --muted: 45 14% 93%;
-  --muted-foreground: 190 5% 38%;
+  --muted-foreground: 220 7% 40%;
 
-  --accent: 174 32% 93%;
-  --accent-foreground: 175 77% 18%;
+  --accent: 45 14% 92%;
+  --accent-foreground: 220 13% 13%;
 
   --destructive: 9 89% 45%;
   --destructive-foreground: 0 0% 100%;
 
   --border: 45 12% 87%;
   --input: 45 9% 80%;
-  --ring: 175 77% 26%;
+  --ring: 220 13% 13%;
 
   --radius: 0.625rem;
 }

@@ -9,39 +9,39 @@ All colors MUST be HSL.
 @layer base {
   :root {
     --background: 45 22% 96%;
-    --foreground: 180 9% 11%;
+    --foreground: 220 13% 13%;
 
     --card: 0 0% 100%;
-    --card-foreground: 180 9% 11%;
+    --card-foreground: 220 13% 13%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 180 9% 11%;
+    --popover-foreground: 220 13% 13%;
 
-    --primary: 175 77% 26%;
+    --primary: 220 13% 13%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 45 14% 93%;
-    --secondary-foreground: 180 9% 11%;
+    --secondary-foreground: 220 13% 13%;
 
     --muted: 45 14% 93%;
-    --muted-foreground: 190 5% 38%;
+    --muted-foreground: 220 7% 40%;
 
-    --accent: 174 32% 93%;
-    --accent-foreground: 175 77% 18%;
+    --accent: 45 14% 92%;
+    --accent-foreground: 220 13% 13%;
 
     --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 98%;
 
     --border: 45 12% 87%;
     --input: 45 9% 80%;
-    --ring: 175 77% 26%;
+    --ring: 220 13% 13%;
 
     --radius: 0.625rem;
 
 
     /* Custom semantic colors */
-    --text-subtle: 190 5% 38%;
-    --text-muted: 190 5% 38%;
+    --text-subtle: 220 7% 40%;
+    --text-muted: 220 7% 40%;
     
     /* Ensure proper font sizing */
     font-size: 15px;
@@ -55,33 +55,33 @@ All colors MUST be HSL.
   }
 
   .dark {
-    --background: 190 10% 8%;
+    --background: 240 5% 8%;
     --foreground: 0 0% 98%;
 
-    --card: 190 9% 11%;
+    --card: 240 5% 11%;
     --card-foreground: 0 0% 98%;
 
-    --popover: 190 9% 12%;
+    --popover: 240 5% 12%;
     --popover-foreground: 0 0% 98%;
 
-    --primary: 172 55% 45%;
-    --primary-foreground: 180 40% 7%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 220 13% 13%;
 
-    --secondary: 190 8% 17%;
+    --secondary: 240 4% 17%;
     --secondary-foreground: 0 0% 98%;
 
-    --muted: 190 8% 16%;
-    --muted-foreground: 180 6% 68%;
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 4% 68%;
 
-    --accent: 176 24% 18%;
+    --accent: 240 4% 19%;
     --accent-foreground: 0 0% 98%;
 
     --destructive: 0 70% 60%;
     --destructive-foreground: 0 0% 8%;
 
-    --border: 190 8% 20%;
-    --input: 190 8% 28%;
-    --ring: 172 55% 45%;
+    --border: 240 4% 20%;
+    --input: 240 4% 28%;
+    --ring: 240 5% 80%;
   }
 }
 
@@ -135,6 +135,31 @@ All colors MUST be HSL.
 }
 
 @layer utilities {
+  /* The button of the home page film: the one that is clicked in it. */
+  .film-button {
+    color: #fff;
+    background: linear-gradient(100deg, #f0621d, #e0280b);
+    box-shadow: 0 0 40px rgb(255 84 30 / 0.45);
+  }
+  .film-button:hover {
+    background: linear-gradient(100deg, #db5615, #c92208);
+  }
+
+  .auth-glow {
+    animation: auth-glow 18s ease-in-out infinite alternate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-glow {
+      animation: none;
+    }
+  }
+
+  @keyframes auth-glow {
+    to {
+      transform: translate(12%, -14%) scale(1.2);
+    }
+  }
 
   .text-balance {
     text-wrap: balance;

@@ -33,7 +33,7 @@ export function PageTop({ title, text }: { title: string; text: string }) {
 /** A picture of the product in a plain window frame. */
 export function Shot({ src, alt, className }: { src: string; alt: string; className?: string }) {
   return (
-    <div className={cn("overflow-hidden rounded-xl border bg-card shadow-[0_20px_60px_-25px_rgba(15,60,56,0.35)]", className)}>
+    <div className={cn("overflow-hidden rounded-xl border bg-card shadow-[0_20px_60px_-25px_rgba(20,22,28,0.35)]", className)}>
       <img src={src} alt={alt} className="block w-full" />
     </div>
   );
