@@ -37,7 +37,8 @@
       "lock": "Lock",
       "switchUser": "Switch user",
       "logout": "Sign out"
-    }
+    },
+    "more": "More"
   },
   "demo": {
     "clientNone": "No customer selected",
@@ -556,10 +557,14 @@
         "splitInto": "Paid in {{times}} parts: {{parts}}",
         "number": "No.",
         "received": "Received",
-        "change": "Change",
+        "change": "Change to give",
         "tax": "incl. VAT",
         "discount": "Discount",
-        "cashier": "Cashier"
+        "cashier": "Cashier",
+        "paid": "Paid",
+        "print": "Print the receipt",
+        "correct": "Correct the sale",
+        "newSale": "New sale"
       }
     },
     "paymentPad": {
@@ -872,7 +877,18 @@
       "comptoirArticles_one": "{{count}} item",
       "comptoirArticles_other": "{{count}} items",
       "comptoirOther": "Other",
-      "stockLeft": "{{count}} left"
+      "stockLeft": "{{count}} left",
+      "ticketNumber": "Ticket {{number}}",
+      "allFamilies": "All families",
+      "toPay": "Total to pay",
+      "colItem": "Item",
+      "colPrice": "Price",
+      "colQuantity": "Quantity",
+      "colAmount": "Amount",
+      "cashReceived": "Cash received",
+      "cashChange": "Change to give",
+      "cashMissing": "Still missing",
+      "cashErase": "Erase"
     },
     "usersTable": {
       "name": "Users",
@@ -1389,7 +1405,8 @@
     "nav": {
       "rail": "Icon rail",
       "labeled": "Labels",
-      "top": "Top"
+      "top": "Top",
+      "bottom": "Bottom"
     },
     "side": "Sidebar side",
     "sides": {
@@ -1475,7 +1492,25 @@
     "oneLine": "On one line",
     "round": "In a circle",
     "rows": "One line per product",
-    "striped": "Striped lines"
+    "striped": "Striped lines",
+    "mosaic": "Mosaic",
+    "poster": "Posters",
+    "showcase": "Photo and caption",
+    "quick": "Quick keys",
+    "services": "Rows with a round button",
+    "letters": "Large initials",
+    "studio": "Large photos",
+    "results": "Results with stock",
+    "cards": "Giant cards",
+    "blocks": "Blocks of colour",
+    "counts": "List with counts",
+    "stack": "Column of icons",
+    "check": "Framed lines",
+    "bag": "With photos",
+    "register": "Large table",
+    "counter": "Quantity on every line",
+    "cash": "Received and change",
+    "smart": "Action tiles"
   },
   "designs": {
     "showAll": "See all the models ({{total}})",
@@ -1527,7 +1562,43 @@
       "name": "Night",
       "description": "For a dim room: a restful black page, lit cards, a copper total. Bar, lounge, terrace."
     },
-    "advised": "Advised"
+    "advised": "Advised",
+    "mosaique": {
+      "name": "Mosaic",
+      "description": "Coloured families and photo dishes on a single grid, menu along the bottom. Restaurant, fast food."
+    },
+    "vitrine": {
+      "name": "Shop window",
+      "description": "Large photos with name and price below, a ticket with photos, a black button. Clothes, boutique."
+    },
+    "rayon": {
+      "name": "Aisle",
+      "description": "The ticket as a large table, a total read from afar, change worked out on the pad. Mini-market, supermarket."
+    },
+    "nocturne": {
+      "name": "Nocturne",
+      "description": "Black background, blocks of colour, poster photos and an amber button. Café, lounge."
+    },
+    "rendezvous": {
+      "name": "Appointment",
+      "description": "Families with counts on the left, services as calm rows, a round button to choose. Hair, beauty."
+    },
+    "minute": {
+      "name": "Minute",
+      "description": "Giant photos, families as icons, minus and plus on every line: made for speed. Fast food, takeaway."
+    },
+    "initiales": {
+      "name": "Initials",
+      "description": "No photos: two large letters on the family’s colour. Grocery, kiosk, hardware."
+    },
+    "studio": {
+      "name": "Studio",
+      "description": "Dark, icon rail, large photos and action tiles. Concept store, cosmetics."
+    },
+    "officine": {
+      "name": "Dispensary",
+      "description": "Search first, results as rows with the stock, a green header. Pharmacy, spare parts."
+    }
   },
   "rbac": {
     "modules": {

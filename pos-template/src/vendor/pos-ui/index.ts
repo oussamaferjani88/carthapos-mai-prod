@@ -20,4 +20,6 @@ export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 export { ALL_ZONES, FloorPanel, FloorPlan } from './features/pos-builder/widgets/floor/FloorPlan';
 export { PosChromeShell } from './features/pos-builder/components/device/chrome/PosChromeShell';
 export { SIDEBAR_NAV_ITEMS } from './features/pos-builder/components/device/chrome/sidebarNav';
+export { pageRadius, pageStyleAttributes, pageStyleOf } from './features/pos-builder/designs/pageStyles';
+export { VIVID_PALETTE } from './features/pos-builder/widgets/variants/palette';
 export { default as i18n } from './shims/i18next';

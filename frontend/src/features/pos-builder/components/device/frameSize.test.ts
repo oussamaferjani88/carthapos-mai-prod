@@ -21,8 +21,8 @@ describe('gridAreaSize', () => {
     expect(gridAreaSize(1366, 768)).toEqual({ width: 1302, height: 684 });
   });
 
-  it('subtracts the same insets for the compact preset (960x492)', () => {
-    expect(gridAreaSize(1024, 576)).toEqual({ width: 960, height: 492 });
+  it('subtracts the same insets for the compact preset (1216x636)', () => {
+    expect(gridAreaSize(PRESET_SIZES.compact.width, PRESET_SIZES.compact.height)).toEqual({ width: 1216, height: 636 });
   });
 
   it('stays consistent with the preset table it is used beside', () => {

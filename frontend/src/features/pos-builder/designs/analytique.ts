@@ -75,6 +75,7 @@ export const ANALYTIQUE: Design = {
   },
   shell: { sidebar: 'rail', tone: 'light' },
   widgetVariants: {
+    'product-cards': 'rows',
     'product-grid': 'dense',
     'category-bar': 'underline',
     cart: 'dense',

@@ -10,8 +10,8 @@ import { resolveVariant } from '../../widgets/variants/catalog';
 
 const SIDES: readonly TicketSide[] = ['left', 'right'];
 const PAYMENTS = [['payCash', 'cash'], ['payCard', 'card'], ['payOther', 'other']] as const;
-/** The Comptoir ticket in all its dresses (`widgets/variants/CartSkins.tsx`). */
-const SETTABLE_TICKETS: ReadonlySet<string> = new Set(['comptoir', 'bill', 'ink', 'dense', 'line']);
+/** The Comptoir ticket in all its dresses (`widgets/variants/CartSkins.tsx`), and the bright models' (`CartCheck.tsx`). */
+const SETTABLE_TICKETS: ReadonlySet<string> = new Set(['comptoir', 'bill', 'ink', 'dense', 'line', 'check', 'bag', 'register', 'counter']);
 const BUTTONS = [['btnDiscount', 'discount'], ['btnHold', 'hold'], ['btnClear', 'clear']] as const;
 
 /**

@@ -27,8 +27,8 @@ test('applies the Tuiles design and sells an item in Preview', async ({ page }) 
 
   await card.click();
   const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('Your name, logo and modules are kept.');
-  await dialog.getByRole('button', { name: 'Apply the design' }).click();
+  await expect(dialog).toContainText(/(Your name, logo and modules are kept|Votre nom, votre logo et vos modules sont conservés)/);
+  await dialog.getByRole('button', { name: /^(Apply the design|Appliquer le design)$/ }).click();
   await expect(page.getByTestId('design-check-tuiles')).toBeVisible();
   await page.mouse.move(5, 500);
   await expect(page.locator('[data-testid="builder-canvas-viewport"] [data-testid="device-frame"]')).toHaveAttribute(
@@ -119,7 +119,7 @@ test('applies the Epure design on the top shell and sells from the list', async 
   await page.getByTestId('comptoir-inc-p9').click();
   await expect(page.getByTestId('ticket-total')).toHaveText(/3[.,]60/);
   await page.getByTestId('comptoir-pay-card').click();
-  await expect(page.getByTestId('receipt-dialog')).toContainText('Card');
+  await expect(page.getByTestId('receipt-dialog')).toContainText(/Card|Carte/);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('ticket-line-p9')).toHaveCount(0);
 

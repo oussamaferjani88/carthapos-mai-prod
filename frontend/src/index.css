@@ -145,6 +145,13 @@ All colors MUST be HSL.
     background: linear-gradient(100deg, #db5615, #c92208);
   }
 
+  /* The warm colour of the home page: hours and icons, the wide band, and small fills. */
+  .site-warm-text { color: #c8390c; }
+  .site-warm-band { background-color: #ffe9dd; }
+  .site-warm-fill { background-color: #f0501a; }
+  .dark .site-warm-text { color: #ff9468; }
+  .dark .site-warm-band { background-color: #351d13; }
+
   .auth-glow {
     animation: auth-glow 18s ease-in-out infinite alternate;
   }

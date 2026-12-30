@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { perUnit, quantityText } from '../lib/units';
 import { figures, tr } from '@/lib/i18n';
+import { familyTone, lettersOf, productsView } from '../theme/pageStyle';
 
 const FamilyIcon = ({ iconName, className = 'w-4 h-4' }) => {
   const IconComponent = getIconComponent(iconName);
@@ -124,7 +125,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFamily, setSelectedFamily] = useState('all');
   const [sortBy, setSortBy] = useState('name-asc');
-  const [viewMode, setViewMode] = useState('cards');
+  const [viewMode, setViewMode] = useState(productsView);
   const [families, setFamilies] = useState([]);
   const [vatRates, setVatRates] = useState([]);
   const [defaultVatRateId, setDefaultVatRateId] = useState(null);
@@ -620,7 +621,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[...Array(8)].map((_, i) => (
-            <div key={i} className="rounded-xl border p-4 animate-pulse">
+            <div data-pg="box" key={i} className="rounded-xl border p-4 animate-pulse">
               <div className="h-32 bg-muted rounded-lg mb-3" />
               <div className="h-4 bg-muted rounded w-3/4 mb-2" />
               <div className="h-3 bg-muted rounded w-1/2" />
@@ -751,7 +752,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
           )}
         </div>
       ) : viewMode === 'cards' ? (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(224px, 1fr))' }}>
+        <div data-pg="products" className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(var(--pg-product-width, 224px), 1fr))' }}>
           {sortedAndFiltered.map((product) => {
             const isNonManaged = product.manage_stock === 0 || product.manage_stock === false;
             const stock = product.stock || 0;
@@ -765,6 +766,8 @@ export default function Products({ enabledModules = NO_MODULES }) {
             return (
               <Card
                 key={product.id}
+                data-pg="product"
+                style={{ '--pg-tone': familyTone(product.family, families) }}
                 className={`group relative gap-0 overflow-hidden py-0 transition-colors hover:border-primary cursor-pointer ${isSelected ? 'ring-2 ring-primary' : ''}`}
                 onClick={() => { setQuickViewProduct(product); setQuickViewOpen(true); }}
               >
@@ -778,7 +781,8 @@ export default function Products({ enabledModules = NO_MODULES }) {
                 </div>
 
                 {/* Image */}
-                <div className={`relative bg-muted ${withPictures ? 'h-24' : 'h-11'}`}>
+                <div data-pg="media" data-picture={product.image ? 'true' : undefined} data-pictures={withPictures ? 'true' : undefined} className={`relative bg-muted ${withPictures ? 'h-24' : 'h-11'}`}>
+                  <span data-pg="letters" aria-hidden="true" className="hidden">{lettersOf(product.name)}</span>
                   {product.image ? (
                     <img src={product.image} alt={product.name} className="w-full h-full" style={getImageStyle(product.image_settings)} loading="lazy" />
                   ) : (
@@ -797,10 +801,10 @@ export default function Products({ enabledModules = NO_MODULES }) {
 
                 </div>
 
-                <CardContent className="flex flex-1 flex-col p-3">
+                <CardContent data-pg="product-body" className="flex flex-1 flex-col p-3">
                   {/* Name + Family */}
                   <div className="mb-2">
-                    <h3 className="mb-1 line-clamp-1 text-[15px] font-semibold leading-tight">{product.name}</h3>
+                    <h3 data-pg="product-name" className="mb-1 line-clamp-1 text-[15px] font-semibold leading-tight">{product.name}</h3>
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {product.family && (
                         <Badge variant="secondary" className="text-xs">{product.family}</Badge>
@@ -826,7 +830,7 @@ export default function Products({ enabledModules = NO_MODULES }) {
                   )}
 
                   {/* Prices */}
-                  <div className="mb-2 flex items-end justify-between">
+                  <div data-pg="product-price" className="mb-2 flex items-end justify-between">
                     <div>
                       <p className="text-lg font-bold tabular-nums">{figures(`${formatPrice(product.price)}${perUnit(product.unit)}`)}</p>
                       {product.cost_price > 0 && (

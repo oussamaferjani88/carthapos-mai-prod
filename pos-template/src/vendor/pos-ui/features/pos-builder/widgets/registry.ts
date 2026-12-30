@@ -174,7 +174,7 @@ const BASE_DEFINITIONS: readonly WidgetDefinition[] = [
     defaultSize: { w: 4, h: 20 },
     narrowDefaultSize: { w: 8, h: 18 },
     minSize: { w: 3, h: 10 },
-    maxSize: { w: 6, h: 28 },
+    maxSize: { w: 8, h: 28 },
     props: {
       showTotals: { labelKey: 'showTotals', control: { kind: 'toggle' }, defaultValue: true },
       showGlyphs: { labelKey: 'showGlyphs', control: { kind: 'toggle' }, defaultValue: true },
@@ -197,7 +197,7 @@ const BASE_DEFINITIONS: readonly WidgetDefinition[] = [
     // 8 rows: the Service design docks its action tiles under the order panel; the
     // classic pad hides its quick actions and shrinks its keys to fit (keyHeightFor).
     minSize: { w: 2, h: 8 },
-    maxSize: { w: 6, h: 28 },
+    maxSize: { w: 8, h: 28 },
     props: {
       columns: {
         labelKey: 'columns',

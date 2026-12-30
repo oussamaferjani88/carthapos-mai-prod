@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
@@ -9,6 +9,7 @@ import { useSampleShop } from './tradeSamples';
 import { EmptyState, StatusBadge } from './primitives';
 import { cardStyle, mutedTextStyle, truncateStyle } from './styles';
 import { StockActions } from './StockActions';
+import { categoryColor, vivid } from './variants/palette';
 import { useLiveStock, type StockView } from './stockData';
 
 /**
@@ -49,6 +50,11 @@ function statusOf(row: MockStockRow): StockStatus {
   return 'ok';
 }
 
+/** The shop's own families in their order, so that each keeps one colour. */
+function toneOf(row: { readonly category: string }, rows: readonly { readonly category: string }[]): string {
+  return vivid(categoryColor(row.category, ['', ...[...new Set(rows.map((entry) => entry.category))].sort((a, b) => a.localeCompare(b))]));
+}
+
 export function ProductCards({ title, maxCards, currency = 'EUR', currencyPosition = 'before', look = 'classic' }: ProductCardsProps) {
   const live = useLiveStock();
   if (live) return <LiveProductCards look={look} title={title} view={live} currency={currency} currencyPosition={currencyPosition} />;
@@ -83,15 +89,16 @@ function StaticProductCards({ title, maxCards, currency = 'EUR', currencyPositio
         <EmptyState label={t('widgets.productCards.empty')} />
       ) : (
         <div
+          data-pg={look === 'rows' ? 'list' : 'products'}
           className="grid min-h-0 flex-1 overflow-hidden"
           style={{
-            gridTemplateColumns: look === 'rows' ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(220px, 1fr))',
-            gap: 'var(--pb-gap)',
+            gridTemplateColumns: look === 'rows' ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(var(--pg-product-width, 220px), 1fr))',
+            gap: look === 'rows' ? 0 : 'var(--pb-gap)',
             alignContent: 'start', gridAutoRows: 'max-content',
           }}
         >
           {shown.map((row) => (
-            <ProductCardItem key={row.id} look={look} row={row} currency={currency} currencyPosition={currencyPosition} />
+            <ProductCardItem key={row.id} look={look} tone={toneOf(row, samples.stockRows)} row={row} currency={currency} currencyPosition={currencyPosition} />
           ))}
         </div>
       )}
@@ -105,8 +112,11 @@ function ProductCardItem({
   currencyPosition,
   controls,
   look,
+  tone,
 }: {
   readonly look: 'classic' | 'rows';
+  /** The colour of its family, for the models that show it. */
+  readonly tone?: string;
   readonly row: MockStockRow;
   readonly currency: string;
   readonly currencyPosition: 'before' | 'after';
@@ -128,8 +138,9 @@ function ProductCardItem({
       <article
         data-testid={`product-card-${row.id}`}
         data-pb-variant="rows"
+        data-pg="row"
         className="flex min-w-0 flex-wrap items-center"
-        style={{ gap: 12, minHeight: 56, padding: '6px 12px', borderBottom: '1px solid var(--pb-border)' }}
+        style={{ gap: 12, minHeight: 56, padding: '6px 12px' }}
       >
         <span className="flex min-w-0 flex-col" style={{ flex: '1 1 180px' }}>
           <strong className="truncate" style={{ fontSize: 15 }}>{row.name}</strong>
@@ -152,17 +163,14 @@ function ProductCardItem({
   return (
     <article
       data-testid={`product-card-${row.id}`}
+      data-pg="product"
+      data-stock="true"
       className="flex min-w-0 flex-col overflow-hidden"
-      style={{
-        gap: 4,
-        border: '1px solid var(--pb-border)',
-        borderRadius: 'var(--pb-radius)',
-        background: 'var(--pb-surface)',
-      }}
+      style={{ gap: 4, '--pg-tone': tone } as CSSProperties}
     >
       <div className="flex min-w-0 flex-1 flex-col" style={{ gap: 4, padding: 14 }}>
         <div className="flex items-start justify-between" style={{ gap: 8 }}>
-          <strong className="truncate" style={{ fontSize: 16 }}>
+          <strong data-pg="product-name" className="truncate" style={{ fontSize: 16 }}>
             {row.name}
           </strong>
           {status !== 'ok' ? (
@@ -345,14 +353,16 @@ function LiveProductCards({
         <EmptyState label={t('widgets.productCards.empty')} />
       ) : (
         <div
+          data-pg={look === 'rows' ? 'list' : 'products'}
           className="grid min-h-0 flex-1 overflow-y-auto"
           data-testid="product-cards-grid"
-          style={{ gridTemplateColumns: look === 'rows' ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(232px, 1fr))', gap: 'var(--pb-gap)', alignContent: 'start', gridAutoRows: 'max-content' }}
+          style={{ gridTemplateColumns: look === 'rows' ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(var(--pg-product-width, 232px), 1fr))', gap: look === 'rows' ? 0 : 'var(--pb-gap)', alignContent: 'start', gridAutoRows: 'max-content' }}
         >
           {rows.map((row) => (
             <ProductCardItem
               key={row.id}
               look={look}
+              tone={toneOf(row, view.rows)}
               row={row}
               currency={currency}
               currencyPosition={currencyPosition}

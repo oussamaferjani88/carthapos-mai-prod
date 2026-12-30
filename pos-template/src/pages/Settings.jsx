@@ -311,18 +311,18 @@ export default function Settings() {
   // ── Dashboard Landing ──
   if (!activeModule) {
     return (
-      <ScrollArea className="h-full">
-        <div className="space-y-5 p-4">
+      <ScrollArea data-pg="bleed" className="h-full">
+        <div data-pg="bleed-in" className="space-y-5 pb-4">
           <PageHeader title={tr('Paramètres')} subtitle={tr('L\'établissement, les tickets, les sauvegardes et l\'apparence')} />
-          <div className="relative max-w-md">
+          <div data-pg="search" className="relative max-w-md">
             <Search className="absolute start-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input placeholder={tr('Rechercher un paramètre...')} className="h-11 bg-card ps-10" value={globalSearch} onChange={(e) => setGlobalSearch(e.target.value)} />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div data-pg="tiles" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {MODULES.filter(m => !(m.id === 'kitchen' && !isKitchenEnabled)).filter(m => !globalSearch || m.title.toLowerCase().includes(globalSearch.toLowerCase()) || m.description.toLowerCase().includes(globalSearch.toLowerCase())).map(m => (
               <button key={m.id} onClick={() => setActiveModule(m.id)}
-                className="flex items-start gap-4 rounded-xl border bg-card p-5 text-start transition-colors hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft">
+                data-pg="tile" className="flex items-start gap-4 rounded-xl border bg-card p-5 text-start transition-colors hover:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20">
+                <div data-pg="tile-icon" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft">
                   <m.icon className="h-6 w-6 text-primary-text" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -380,7 +380,7 @@ export default function Settings() {
                 <div className="space-y-3">
                   {s.businessLogo ? (
                     <div className="relative group">
-                      <div className="flex items-center gap-4 p-4 rounded-xl border bg-muted/30">
+                      <div data-pg="box" className="flex items-center gap-4 p-4 rounded-xl border bg-muted/30">
                         <div className="w-20 h-20 rounded-lg bg-card border flex items-center justify-center overflow-hidden shrink-0">
                           <img src={s.businessLogo} alt={tr('Logo')} className="max-w-full max-h-full object-contain" />
                         </div>
@@ -498,7 +498,7 @@ export default function Settings() {
                 {vatRates.length === 0 ? (
                   <div className="text-center py-8"><Percent className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2" /><p className="text-sm text-muted-foreground">{tr('Aucun taux de TVA configuré')}</p></div>
                 ) : vatRates.map((vr) => (
-                  <div key={vr.id} className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors">
+                  <div data-pg="box" key={vr.id} className="flex items-center gap-3 p-3 rounded-lg border hover:bg-muted/30 transition-colors">
                     {editingVatRate?.id === vr.id ? (
                       <>
                         <Input className="flex-1 h-8 text-sm" value={editingVatRate.name} onChange={(e) => setEditingVatRate({ ...editingVatRate, name: e.target.value })} placeholder={tr('Nom')} />

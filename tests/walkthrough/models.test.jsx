@@ -21,7 +21,7 @@ const MODELS = fs.readdirSync(FIXTURES).filter((f) => /^model-.*\.json$/.test(f)
 const ONLY = process.env.WALK_MODEL;
 
 /** The button that pays the ticket, per ticket style. */
-const PAY = ['cart-pay', 'ticket-charge', 'order-pay', 'minimal-pay'];
+const PAY = ['cash-pad-pay', 'cart-pay', 'ticket-charge', 'order-pay', 'minimal-pay'];
 
 /** Pay the ticket on screen with `method`; false when the model offers no way to. */
 async function pay(method) {

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { fromDb } from '../lib/dbTime'
 import { Search, Lock, Clock, Shield, User, ChefHat, Banknote, X } from 'lucide-react'
+import AuthScene from './AuthScene';
 import LanguageSwitch from './LanguageSwitch';
 import { tr } from '@/lib/i18n';
 
@@ -166,16 +167,12 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6">
+    <AuthScene config={config}>
       <LanguageSwitch />
-      {/* Logo */}
-      {(config?.logo || config?.theme?.logo) ? (
-        <img src={config?.logo || config?.theme?.logo} alt="" className="h-12 mb-2 object-contain" />
-      ) : null}
-      <h1 className="text-2xl font-bold text-foreground mb-1">
+      <h1 className="text-3xl font-bold tracking-tight text-foreground mb-1 lg:hidden">
         {config?.theme?.businessName || config?.businessName || 'CarthaPOS'}
       </h1>
-      <p className="text-muted-foreground text-sm mb-8">{tr('Sélectionnez votre profil')}</p>
+      <p className="text-muted-foreground text-sm mb-8 lg:text-3xl lg:font-bold lg:tracking-tight lg:text-foreground">{tr('Sélectionnez votre profil')}</p>
 
       {/* Search */}
       {showSearch && (
@@ -250,6 +247,6 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
           </div>
         </div>
       )}
-    </div>
+    </AuthScene>
   )
 }

@@ -88,7 +88,7 @@ export function RewardDialog({ reward, products, currency, onSave, onClose }) {
           {type === 'product' ? (
             <Field label={product ? tr('Produit offert : {name}', { name: product.name }) : tr('Produit offert')}>
               <SearchField value={query} onChange={setQuery} placeholder={tr('Chercher un produit…')} className="max-w-none" />
-              <ul className="max-h-44 overflow-y-auto rounded-lg border" data-testid="reward-products">
+              <ul data-pg="box" className="max-h-44 overflow-y-auto rounded-lg border" data-testid="reward-products">
                 {shown.map((candidate) => (
                   <li key={candidate.id}>
                     <button type="button" aria-pressed={candidate.id === productId} onClick={() => setProductId(candidate.id)} className={`flex min-h-11 w-full items-center px-3 text-start text-sm ${candidate.id === productId ? 'bg-primary-soft font-semibold text-primary-text' : 'hover:bg-muted'}`}>{candidate.name}</button>
@@ -142,7 +142,7 @@ export function PointsDialog({ customer, canAdjust, onSave, onClose }) {
           <DialogTitle>{customer.name}</DialogTitle>
           <DialogDescription>{tr('Solde : {v} points', { v: customer.loyalty_points || 0 })}</DialogDescription>
         </DialogHeader>
-        <ul className="min-h-0 flex-1 divide-y overflow-y-auto rounded-lg border">
+        <ul data-pg="box" className="min-h-0 flex-1 divide-y overflow-y-auto rounded-lg border">
           {(movements || []).map((move_) => (
             <li key={move_.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
               <span className="min-w-0 flex-1">
@@ -191,7 +191,7 @@ export function LoyaltySettings({ program, currency, readOnly, onSave }) {
     save({ points: gain, perCents: per, levels: cleaned });
   };
   return (
-    <form className="max-w-2xl space-y-6 rounded-xl border bg-card p-5" onSubmit={submit}>
+    <form data-pg="box" className="max-w-2xl space-y-6 rounded-xl border bg-card p-5" onSubmit={submit}>
       <fieldset disabled={readOnly || busy} className="space-y-3">
         <legend className="mb-2 text-base font-semibold">{tr('Ce que le client gagne')}</legend>
         <div className="flex flex-wrap items-center gap-2 text-base">

@@ -44,7 +44,7 @@ export function Badge({ children }: { readonly children: ReactNode }) {
         padding: '0 6px',
         borderRadius: 'var(--pb-radius)',
         background: 'var(--pb-primary)',
-        color: '#ffffff',
+        color: 'var(--pb-on-primary, #FFFFFF)',
         fontSize: 'calc(var(--pb-font-size) * 0.75)',
         fontWeight: 600,
         lineHeight: 1,

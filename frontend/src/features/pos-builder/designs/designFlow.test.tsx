@@ -39,6 +39,10 @@ const CHECKOUT_TEST_ID: Readonly<Record<string, string>> = {
   ink: 'comptoir-pay-card',
   dense: 'comptoir-pay-card',
   line: 'comptoir-pay-card',
+  check: 'comptoir-pay-card',
+  bag: 'comptoir-pay-card',
+  register: 'comptoir-pay-card',
+  counter: 'comptoir-pay-card',
 };
 
 function Probe() {

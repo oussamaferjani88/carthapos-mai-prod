@@ -43,6 +43,12 @@ import { TicketArea } from './TicketArea';
 import { CartTicket } from './variants/CartTicket';
 import { CartComptoir } from './variants/CartComptoir';
 import { CartBill, CartDense, CartInk, CartLine } from './variants/CartSkins';
+import { CartBag, CartBoxed, CartCounter, CartRegister } from './variants/CartCheck';
+import { CategoryBarBlocks, CategoryBarCounts, CategoryBarStack } from './variants/CategoryBarBlocks';
+import { PaymentPadCash } from './variants/PaymentPadCash';
+import { PaymentPadSmart } from './variants/PaymentPadSmart';
+import { ProductGridCards, ProductGridLetters, ProductGridQuick, ProductGridResults, ProductGridServices, ProductGridShowcase } from './variants/ProductGridCards';
+import { ProductGridMosaic, ProductGridPoster, ProductGridStudio } from './variants/ProductGridMosaic';
 import { ProductGridComptoir } from './variants/ProductGridComptoir';
 import { ProductGridDense } from './variants/ProductGridDense';
 import { ProductGridGlow } from './variants/ProductGridGlow';
@@ -128,8 +134,8 @@ export interface WidgetRendererProps {
 
 const BUSINESS = MOCK_BUSINESS_NAME;
 const APP_TITLE = MOCK_APP_TITLE;
-/** The `cart` variants that show their table themselves (CartOrder, CartComptoir and its skins). */
-const TICKETS_WITH_TABLE: ReadonlySet<string> = new Set(['order', 'comptoir', 'bill', 'ink', 'dense', 'line']);
+/** The `cart` variants that show their table themselves (CartOrder, CartComptoir and its skins, CartCheck). */
+const TICKETS_WITH_TABLE: ReadonlySet<string> = new Set(['order', 'comptoir', 'bill', 'ink', 'dense', 'line', 'check', 'bag', 'register', 'counter']);
 
 export function WidgetRenderer({
   instance,
@@ -188,16 +194,27 @@ function renderBody(
       dense: ProductGridDense,
       glow: ProductGridGlow,
       keys: ProductGridKeys,
+      mosaic: ProductGridMosaic,
+      poster: ProductGridPoster,
+      studio: ProductGridStudio,
+      showcase: ProductGridShowcase,
+      cards: ProductGridCards,
+      letters: ProductGridLetters,
+      quick: ProductGridQuick,
+      services: ProductGridServices,
+      results: ProductGridResults,
     }[variant] ?? ProductGrid;
   const CategoryBarView =
-    { 'chips-icons': CategoryBarChips, tabs: CategoryBarTabs, underline: CategoryBarUnderline, comptoir: CategoryBarComptoir, column: CategoryBarColumn, carte: CategoryBarCarte }[variant] ?? CategoryBar;
+    { 'chips-icons': CategoryBarChips, tabs: CategoryBarTabs, underline: CategoryBarUnderline, comptoir: CategoryBarComptoir, column: CategoryBarColumn, carte: CategoryBarCarte, blocks: CategoryBarBlocks, counts: CategoryBarCounts, stack: CategoryBarStack }[variant] ?? CategoryBar;
   const SearchBarcodeView = { pill: SearchPill, minimal: SearchMinimal }[variant] ?? SearchBarcode;
-  const CartView = { ticket: CartTicket, order: CartOrder, minimal: CartMinimal, comptoir: CartComptoir, bill: CartBill, ink: CartInk, dense: CartDense, line: CartLine }[variant] ?? Cart;
+  const CartView = { ticket: CartTicket, order: CartOrder, minimal: CartMinimal, comptoir: CartComptoir, bill: CartBill, ink: CartInk, dense: CartDense, line: CartLine, check: CartBoxed, bag: CartBag, register: CartRegister, counter: CartCounter }[variant] ?? Cart;
   const PaymentPadView =
     {
       'compact-tiles': PaymentPadCompactTiles,
       'service-actions': PaymentPadServiceActions,
       minimal: PaymentPadMinimal,
+      cash: PaymentPadCash,
+      smart: PaymentPadSmart,
     }[variant] ?? PaymentPad;
   const RankedListView = { bars: RankedListBars, clean: RankedListClean, podium: RankedListPodium }[variant] ?? RankedList;
   const KpiTileView = { bold: KpiTileBold, minimal: KpiTileMinimal, sparkline: KpiTileSparkline, solid: KpiTileSolid, accent: KpiTileAccent }[variant] ?? KpiTile;

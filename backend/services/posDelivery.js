@@ -9,7 +9,9 @@
  *
  * The generic installer comes from GENERIC_INSTALLER_URL when set (production: built once
  * on Windows and published), else from the local build cache (LOCAL_BUILD=true), built in
- * the background the first time it is needed.
+ * the background the first time it is needed. Either way it is downloaded as
+ * `carthapos-<business>.exe` (routes/pos.js), and the installer takes the shop's name, its
+ * folder and its shortcut from that file name.
  */
 
 const { createLogger } = require('../utils/common/logger');

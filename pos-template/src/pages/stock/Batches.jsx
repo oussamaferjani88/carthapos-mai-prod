@@ -79,7 +79,7 @@ function BatchDialog({ batch, batches, onDone, onClose }) {
         </DialogHeader>
         <form className="space-y-4" onSubmit={submit}>
           {batch ? null : product ? (
-            <div className="flex items-center gap-3 rounded-lg border px-3 py-2">
+            <div data-pg="box" className="flex items-center gap-3 rounded-lg border px-3 py-2">
               <div className="min-w-0 flex-1"><p className="truncate font-semibold">{product.name}</p><p className="text-sm text-muted-foreground">{tr('{v} en stock, {free} sans lot', { v: quantityText(product.stock, product.unit), free: quantityText(free, product.unit) })}</p></div>
               <Button type="button" variant="outline" className="h-10" onClick={() => setProduct(null)}>{tr('Changer')}</Button>
             </div>
@@ -87,7 +87,7 @@ function BatchDialog({ batch, batches, onDone, onClose }) {
             <div>
               <Input autoFocus aria-label={tr('Produit')} className="h-12 text-base" placeholder={tr('Scanner ou chercher un produit')} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (found[0]) pick(found[0]); } }} />
               {needle ? (
-                <ul className="mt-1 max-h-52 overflow-y-auto rounded-lg border" data-testid="batch-products">
+                <ul data-pg="box" className="mt-1 max-h-52 overflow-y-auto rounded-lg border" data-testid="batch-products">
                   {found.map((one) => <li key={one.id}><button type="button" onClick={() => pick(one)} className="flex min-h-11 w-full items-center px-3 text-start text-sm hover:bg-muted">{one.name}</button></li>)}
                   {found.length === 0 ? <li className="px-3 py-3 text-sm text-muted-foreground">{tr('Aucun produit suivi en stock à ce nom')}</li> : null}
                 </ul>
@@ -168,14 +168,14 @@ function TraceDialog({ onClose }) {
         </form>
         <Alert>{error}</Alert>
         {result?.batches.map((batch) => (
-          <div key={batch.id} className="space-y-3 rounded-xl border p-4" data-testid="trace-batch">
+          <div data-pg="box" key={batch.id} className="space-y-3 rounded-xl border p-4" data-testid="trace-batch">
             <div>
               <p className="font-semibold">{batch.name}{batch.expiresOn ? tr(', périme le {v}', { v: dayLabel(batch.expiresOn) }) : ''}</p>
               <p className="text-sm text-muted-foreground">{tr('{v} reçu{v2}, {v3} encore en stock', { v: quantityText(batch.received, batch.unit), v2: batch.received > 1 ? 's' : '', v3: quantityText(batch.left, batch.unit) })}</p>
               {batch.deliveries.map((delivery, index) => <p key={index} className="text-sm text-muted-foreground">{tr('Livré par {supplier} le {v}{v2} ({v3})', { supplier: delivery.supplier, v: dayLabel(delivery.date), v2: delivery.reference ? tr(', facture {reference}', { reference: delivery.reference }) : '', v3: quantityText(delivery.quantity, batch.unit) })}</p>)}
             </div>
             {batch.sales.length === 0 ? <p className="text-sm">{tr('Aucune vente de ce lot.')}</p> : (
-              <ul className="divide-y rounded-lg border text-sm">
+              <ul data-pg="box" className="divide-y rounded-lg border text-sm">
                 {batch.sales.map((sale, index) => (
                   <li key={index} className="flex flex-wrap items-center gap-x-3 px-3 py-2">
                     <span className="font-semibold tabular-nums">{sale.receipt}</span>

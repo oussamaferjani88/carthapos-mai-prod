@@ -54,7 +54,13 @@ const ENTRIES = [
   // The design's chrome in the POS (M6): the shell and the navigation destinations.
   [`${BUILDER}/components/device/chrome/PosChromeShell`, ['PosChromeShell']],
   [`${BUILDER}/components/device/chrome/sidebarNav`, ['SIDEBAR_NAV_ITEMS']],
+  // The other pages in the character of the model.
+  [`${BUILDER}/designs/pageStyles`, ['pageRadius', 'pageStyleAttributes', 'pageStyleOf']],
+  [`${BUILDER}/widgets/variants/palette`, ['VIVID_PALETTE']],
 ];
+
+/** Copied as it is: the pages' style sheet, imported by pos-template/src/theme/pageStyle.js. */
+const STYLES = [`${BUILDER}/page-styles.css`];
 
 /** Editor-only code that must never reach the POS. */
 const DENIED_DIRS = ['store', 'dnd', 'persistence', 'inspector', 'shell', 'rail', 'topbar', 'panels', 'integration', 'templates', 'hooks'];
@@ -141,6 +147,7 @@ async function vendoredTree() {
     const source = readText(path.join(SOURCE, file));
     tree.set(file, /\.(tsx?|jsx?)$/.test(file) ? HEADER + rewriteImports(file, source) : source);
   }
+  for (const file of STYLES) tree.set(file, readText(path.join(SOURCE, file)));
   for (const shim of Object.values(SHIMS)) {
     tree.set(shim, SHIM_HEADER + readText(path.join(SHIM_SOURCE, path.posix.basename(shim))));
   }

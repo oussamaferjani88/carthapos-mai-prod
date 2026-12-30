@@ -142,7 +142,7 @@ export default function DeliveryForm({ supplierId, batches = false, onDone, onCa
             ) : null}
           </div>
 
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div data-pg="list" className="overflow-hidden rounded-xl border bg-card">
             {form.lines.length === 0 ? <p className="px-6 py-14 text-center text-muted-foreground">{tr('Les produits livrés s\'affichent ici.')}</p> : (
               <>
                 <div className="flex items-center gap-3 border-b bg-muted/50 px-4 py-2 text-[13px] font-medium text-muted-foreground">
@@ -182,7 +182,7 @@ export default function DeliveryForm({ supplierId, batches = false, onDone, onCa
           </div>
         </div>
 
-        <aside className="space-y-4 rounded-xl border bg-card p-4">
+        <aside data-pg="box" className="space-y-4 rounded-xl border bg-card p-4">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label htmlFor="delivery-supplier">{tr('Fournisseur')}</Label>
@@ -216,7 +216,7 @@ export default function DeliveryForm({ supplierId, batches = false, onDone, onCa
           </div>
           <div className="space-y-2">
             <p className="text-sm font-medium">{tr('Payé au livreur')}</p>
-            <div className="grid grid-cols-3 gap-1 rounded-lg border p-1" role="radiogroup" aria-label={tr('Payé au livreur')}>
+            <div data-pg="tabs" className="grid grid-cols-3 gap-1 rounded-lg border p-1" role="radiogroup" aria-label={tr('Payé au livreur')}>
               {PAY_CHOICES.map(({ id, label }) => (
                 <button key={id} type="button" role="radio" aria-checked={form.pay === id} onClick={() => set({ pay: id })} className={cn('h-10 rounded-md text-sm font-medium', form.pay === id ? 'bg-primary text-primary-foreground' : 'hover:bg-muted')}>{label}</button>
               ))}

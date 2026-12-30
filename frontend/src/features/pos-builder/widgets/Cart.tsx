@@ -1,4 +1,4 @@
-import { Minus, Plus, Printer, ShoppingCart, Trash2 } from 'lucide-react';
+import { Check, Minus, Plus, Printer, ShoppingCart, Trash2, Undo2 } from 'lucide-react';
 import type { TicketOptions } from './ticketOptions';
 import { useTranslation } from 'react-i18next';
 
@@ -150,7 +150,7 @@ function StaticCart({ showTotals, showGlyphs, showEmptyState, showAutoPrint, cur
           padding: 'calc(var(--pb-pad) / 2) var(--pb-pad)',
           borderRadius: 12,
           background: 'var(--pb-primary)',
-          color: '#ffffff',
+          color: 'var(--pb-on-primary, #FFFFFF)',
         }}
       >
         <span style={{ fontWeight: 600, fontSize: 'calc(var(--pb-font-size) * 0.85)' }}>
@@ -388,7 +388,7 @@ function DemoCart({
           padding: 'calc(var(--pb-pad) / 2) var(--pb-pad)',
           borderRadius: 12,
           background: 'var(--pb-primary)',
-          color: '#ffffff',
+          color: 'var(--pb-on-primary, #FFFFFF)',
         }}
       >
         <span style={{ fontWeight: 600, fontSize: 'calc(var(--pb-font-size) * 0.85)' }}>
@@ -511,6 +511,10 @@ const stepperButtonStyle: React.CSSProperties = {
   padding: 0,
 };
 
+/**
+ * After a payment: what to give back, large enough to be read from the drawer, then the
+ * ticket and what can be done with it. « Nouvelle vente » is ready to be pressed (Enter).
+ */
 export function ReceiptDialog({
   open,
   receipt,
@@ -525,82 +529,126 @@ export function ReceiptDialog({
   readonly currencyPosition: 'before' | 'after';
 }) {
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
+  const sales = useSales();
   if (!receipt) return null;
   // What the cashier took off, apart from the promotions named one by one.
   const plainDiscount = (receipt.discountCents ?? 0) - (receipt.offers ?? []).reduce((sum, offer) => sum + offer.cents, 0);
   const money = (cents: number) => formatCents(cents, currency, currencyPosition);
+  const received = receipt.receivedCents ?? null;
+  const change = received === null ? 0 : (receipt.changeCents ?? 0);
+  const refund = sales?.onRefund;
+  const row = 'flex w-full min-h-12 items-center gap-3 rounded-xl border px-4 text-start text-[15px] font-semibold hover:bg-muted';
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-      <DialogContent data-testid="receipt-dialog">
-        <DialogHeader>
-          <DialogTitle>
-            {t('widgets.cart.receipt.title')} {receipt.receiptNumber ?? receipt.id}
-          </DialogTitle>
-          <DialogDescription>
-            {t('widgets.cart.receipt.time')} {receipt.time} ·{' '}
-            {t(RECEIPT_METHOD_KEYS[receipt.method])}
-            {receipt.cashier ? ` · ${t('widgets.cart.receipt.cashier')} ${receipt.cashier}` : null}
-          </DialogDescription>
-        </DialogHeader>
-        {receipt.parts ? (
-          <p className="text-sm font-medium" data-testid="receipt-parts">
-            {t('widgets.cart.receipt.splitInto', {
-              times: receipt.parts.length,
-              parts: receipt.parts.map((part) => money(part)).join(' + '),
-            })}
-          </p>
-        ) : null}
-        <ul className="space-y-1 text-sm">
-          {receipt.lines.map((line, index) => (
-            <li key={line.productId} className="flex justify-between">
-              <span>
-                {line.unit ? quantityText(line.quantity, line.unit) : `${line.quantity} ×`} {line.name}
-                <LineDetail detail={line.detail} />
-              </span>
-              <span className="tabular-nums">{money(receipt.lineTotalsCents?.[index] ?? lineCents(line))}</span>
-            </li>
-          ))}
-        </ul>
-        {receipt.offers?.map((offer) => (
-          <div key={offer.name} className="flex justify-between text-sm" data-testid="receipt-offer">
-            <span>{offer.name}</span>
-            <span className="tabular-nums">{figures(`−${money(offer.cents)}`)}</span>
+      <DialogContent
+        data-testid="receipt-dialog"
+        className="max-h-[calc(100vh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[860px] sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]"
+      >
+        <div className="flex min-w-0 flex-col justify-between gap-8 bg-emerald-700 p-8 text-white">
+          <div>
+            <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-white text-emerald-700">
+              <Check aria-hidden style={{ width: 38, height: 38, strokeWidth: 3 }} />
+            </span>
+            <p className="text-4xl font-bold leading-tight tracking-tight">{t('widgets.cart.receipt.paid')}</p>
+            <p className="mt-1 text-lg">
+              <span className="tabular-nums">{money(receipt.totalCents)}</span>, {t(RECEIPT_METHOD_KEYS[receipt.method])}
+            </p>
+            {receipt.parts ? (
+              <p className="mt-2 text-base font-medium" data-testid="receipt-parts">
+                {t('widgets.cart.receipt.splitInto', {
+                  times: receipt.parts.length,
+                  parts: receipt.parts.map((part) => money(part)).join(' + '),
+                })}
+              </p>
+            ) : null}
           </div>
-        ))}
-        {plainDiscount > 0 ? (
-          <div className="flex justify-between text-sm" data-testid="receipt-discount">
-            <span>{t('widgets.cart.receipt.discount')}</span>
-            <span className="tabular-nums">{figures(`−${money(plainDiscount)}`)}</span>
-          </div>
-        ) : null}
-        <div className="flex justify-between border-t pt-2 text-sm font-semibold">
-          <span>{t('widgets.cart.receipt.total')}</span>
-          <span className="tabular-nums" data-testid="receipt-total">{money(receipt.totalCents)}</span>
+          {received !== null ? (
+            <div>
+              <p className="flex justify-between gap-3 text-base" data-testid="receipt-received">
+                <span>{t('widgets.cart.receipt.received')}</span>
+                <span className="tabular-nums">{money(received)}</span>
+              </p>
+              <div className="mt-3 border-t border-current pt-3" data-testid="receipt-change">
+                <p className="text-lg">{t('widgets.cart.receipt.change')}</p>
+                <p className="whitespace-nowrap text-6xl font-bold leading-none tracking-tight tabular-nums">{money(change)}</p>
+              </div>
+            </div>
+          ) : null}
         </div>
-        {receipt.taxCents !== undefined ? (
-          <div className="flex justify-between text-xs" data-testid="receipt-tax">
-            <span>{t('widgets.cart.receipt.tax')}</span>
-            <span className="tabular-nums">{money(receipt.taxCents)}</span>
-          </div>
-        ) : null}
-        {receipt.points ? (
-          <p className="text-sm" data-testid="receipt-points">
-            {t('widgets.ticketCustomer.receipt', { name: receipt.points.name, gained: receipt.points.gained, balance: receipt.points.balance })}
-          </p>
-        ) : null}
-        {receipt.receivedCents !== undefined && receipt.receivedCents !== null ? (
-          <div className="space-y-1 text-sm">
-            <div className="flex justify-between" data-testid="receipt-received">
-              <span>{t('widgets.cart.receipt.received')}</span>
-              <span className="tabular-nums">{money(receipt.receivedCents)}</span>
+
+        <div className="flex min-h-0 min-w-0 flex-col gap-4 p-6">
+          <DialogHeader className="pe-8">
+            <DialogTitle className="text-xl">
+              {t('widgets.cart.receipt.title')} {receipt.receiptNumber ?? receipt.id}
+            </DialogTitle>
+            <DialogDescription>
+              {t('widgets.cart.receipt.time')} {receipt.time}
+              {receipt.cashier ? `, ${t('widgets.cart.receipt.cashier')} ${receipt.cashier}` : null}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-[96px] flex-1 space-y-2 overflow-y-auto sm:max-h-[34vh]">
+            <ul className="space-y-1.5 text-sm">
+              {receipt.lines.map((line, index) => (
+                <li key={line.productId} className="flex justify-between gap-3">
+                  <span className="min-w-0">
+                    {line.unit ? quantityText(line.quantity, line.unit) : `${line.quantity} ×`} {line.name}
+                    <LineDetail detail={line.detail} />
+                  </span>
+                  <span className="whitespace-nowrap tabular-nums">{money(receipt.lineTotalsCents?.[index] ?? lineCents(line))}</span>
+                </li>
+              ))}
+            </ul>
+            {receipt.offers?.map((offer) => (
+              <div key={offer.name} className="flex justify-between text-sm" data-testid="receipt-offer">
+                <span>{offer.name}</span>
+                <span className="tabular-nums">{figures(`−${money(offer.cents)}`)}</span>
+              </div>
+            ))}
+            {plainDiscount > 0 ? (
+              <div className="flex justify-between text-sm" data-testid="receipt-discount">
+                <span>{t('widgets.cart.receipt.discount')}</span>
+                <span className="tabular-nums">{figures(`−${money(plainDiscount)}`)}</span>
+              </div>
+            ) : null}
+            <div className="flex justify-between border-t pt-2 text-base font-semibold">
+              <span>{t('widgets.cart.receipt.total')}</span>
+              <span className="tabular-nums" data-testid="receipt-total">{money(receipt.totalCents)}</span>
             </div>
-            <div className="flex justify-between font-semibold" data-testid="receipt-change">
-              <span>{t('widgets.cart.receipt.change')}</span>
-              <span className="tabular-nums">{money(receipt.changeCents ?? 0)}</span>
-            </div>
+            {receipt.taxCents !== undefined ? (
+              <div className="flex justify-between text-sm text-muted-foreground" data-testid="receipt-tax">
+                <span>{t('widgets.cart.receipt.tax')}</span>
+                <span className="tabular-nums">{money(receipt.taxCents)}</span>
+              </div>
+            ) : null}
+            {receipt.points ? (
+              <p className="text-sm" data-testid="receipt-points">
+                {t('widgets.ticketCustomer.receipt', { name: receipt.points.name, gained: receipt.points.gained, balance: receipt.points.balance })}
+              </p>
+            ) : null}
           </div>
-        ) : null}
+          <div className="shrink-0 space-y-2">
+            {sales?.onPrintReceipt ? (
+              <button type="button" className={row} data-testid="receipt-print" onClick={sales.onPrintReceipt}>
+                <Printer aria-hidden style={{ width: 20, height: 20 }} /> {t('widgets.cart.receipt.print')}
+              </button>
+            ) : null}
+            {refund && receipt.receiptNumber ? (
+              <button type="button" className={row} data-testid="receipt-refund" onClick={() => { onClose(); refund(String(receipt.receiptNumber)); }}>
+                <Undo2 aria-hidden style={{ width: 20, height: 20 }} /> {t('widgets.cart.receipt.correct')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              autoFocus
+              data-testid="receipt-new-sale"
+              className="flex min-h-14 w-full items-center justify-center rounded-xl bg-foreground px-4 text-lg font-bold text-background"
+              onClick={onClose}
+            >
+              {t('widgets.cart.receipt.newSale')}
+            </button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );

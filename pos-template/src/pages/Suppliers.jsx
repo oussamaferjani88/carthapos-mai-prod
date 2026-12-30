@@ -98,7 +98,7 @@ export default function Suppliers() {
       {all.length > 0 ? <SearchField value={query} onChange={setQuery} placeholder={tr('Rechercher un fournisseur…')} /> : null}
 
       {suppliers && shown.length === 0 ? (
-        <div className="rounded-xl border bg-card px-6 py-14 text-center">
+        <div data-pg="box" className="rounded-xl border bg-card px-6 py-14 text-center">
           <Truck className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
           <p className="text-lg font-semibold">{all.length === 0 ? tr('Aucun fournisseur') : tr('Aucun fournisseur ne correspond')}</p>
           {all.length === 0 ? <p className="mt-1 text-muted-foreground">{tr('Ajoutez ceux qui vous livrent, puis enregistrez leurs réceptions.')}</p> : null}

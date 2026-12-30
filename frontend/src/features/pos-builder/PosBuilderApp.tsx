@@ -12,6 +12,7 @@ import { PersistenceProvider } from './persistence/PersistenceProvider';
 import { resolveInitialDocument, type HydrationResult } from './persistence/hydrate';
 import type { LegacyConfiguration } from './contract/legacyAdapter';
 import { attachDevDiag } from './utils/devDiag';
+import './page-styles.css';
 
 registerBuilderI18n();
 

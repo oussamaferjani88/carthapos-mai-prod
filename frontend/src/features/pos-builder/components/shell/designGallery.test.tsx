@@ -182,7 +182,7 @@ function AsPreview({ children }: { readonly children: ReactNode }) {
   return <>{children}</>;
 }
 
-describe.each<SidebarVariant>(['rail', 'labeled', 'top'])('shell sidebar "%s"', (sidebar) => {
+describe.each<SidebarVariant>(['rail', 'labeled', 'top', 'bottom'])('shell sidebar "%s"', (sidebar) => {
   function renderFrame(preview: boolean) {
     const document: LayoutDocument = { ...documentWithIdentity(), activePageId: 'dashboard', shell: { sidebar } };
     const frame = (
@@ -204,7 +204,7 @@ describe.each<SidebarVariant>(['rail', 'labeled', 'top'])('shell sidebar "%s"', 
     const header = screen.getByTestId('pos-header');
     const nav = screen.getByTestId('pos-sidebar');
     const sameColumn = header.parentElement === nav.parentElement;
-    expect(sameColumn).toBe(sidebar === 'top');
+    expect(sameColumn).toBe(sidebar === 'top' || sidebar === 'bottom');
   });
 
   it('navigates in preview', () => {
@@ -218,10 +218,10 @@ describe.each<SidebarVariant>(['rail', 'labeled', 'top'])('shell sidebar "%s"', 
 describe('the five designs in the gallery', () => {
   const tr = (key: string) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE });
 
-  it('lists all ten models, each with its name, its one-line description and a miniature of its own', () => {
+  it('lists all nineteen models, each with its name, its one-line description and a miniature of its own', () => {
     renderShell();
     const gallery = screen.getByTestId('design-gallery');
-    expect(DESIGNS.map((design) => design.id)).toEqual(['comptoir', 'bistrot', 'express', 'galerie', 'nuit', 'tuiles', 'service', 'epure', 'analytique', 'classique']);
+    expect(DESIGNS.map((design) => design.id)).toEqual(['mosaique', 'vitrine', 'rayon', 'nocturne', 'rendezvous', 'minute', 'initiales', 'studio', 'officine', 'comptoir', 'bistrot', 'express', 'galerie', 'nuit', 'tuiles', 'service', 'epure', 'analytique', 'classique']);
     const minis = DESIGNS.map((design) => {
       const card = within(gallery).getByTestId(`design-card-${design.id}`);
       expect(card.textContent).toContain(tr(design.nameKey));

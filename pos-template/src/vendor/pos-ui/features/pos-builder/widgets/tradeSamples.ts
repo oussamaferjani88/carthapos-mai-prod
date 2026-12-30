@@ -16,7 +16,8 @@ import {
 /**
  * Sample products that look like the shop's own: a bookshop designing its till should see
  * pens and books, not coffees. Only the words change (names, families, emoji): prices,
- * quantities and stock stay the fixed ones every sample total is computed from.
+ * quantities and stock stay the fixed ones every sample total is computed from, but for the
+ * few products whose own price is given here (a dress is not sold for the price of a coffee).
  *
  * Keyed by the editor template the business type opens. A café, and any unknown trade,
  * keeps the original samples. The till never uses them: it sells its real products.
@@ -24,27 +25,28 @@ import {
 interface SampleFamily {
   readonly category: string;
   readonly glyph: string;
-  readonly names: readonly string[];
+  /** A name, or a name with its own price in cents. */
+  readonly names: readonly (string | readonly [string, number])[];
 }
 
 /** Eight products in the first family, four in each other: `p1` to `p20`, in order. */
 const FAMILIES: Readonly<Record<string, readonly SampleFamily[]>> = {
   restaurant: [
-    { category: 'Boissons', glyph: '🥤', names: ['Eau minérale', 'Citronnade', 'Thé à la menthe', 'Café turc', 'Soda', 'Eau gazeuse', 'Jus de fraise', "Jus d'orange"] },
-    { category: 'Entrées', glyph: '🥗', names: ["Brik à l'œuf", 'Chorba', 'Salade tunisienne', 'Salade mechouia'] },
-    { category: 'Plats', glyph: '🍲', names: ['Couscous agneau', 'Spaghetti fruits de mer', 'Escalope grillée', 'Ojja merguez'] },
-    { category: 'Desserts', glyph: '🍰', names: ['Tiramisu', 'Crème brûlée', 'Assiette de fruits', 'Glace deux boules'] },
+    { category: 'Boissons', glyph: '🥤', names: ['Eau minérale', 'Citronnade', 'Café crème', 'Cappuccino', 'Thé glacé', 'Eau gazeuse', 'Citron menthe', "Jus d'orange"] },
+    { category: 'Entrées', glyph: '🥗', names: ["Brik à l'œuf", 'Soupe du jour', 'Salade composée', 'Frites'] },
+    { category: 'Plats', glyph: '🍲', names: ['Burger classique', ['Pizza du chef', 1450], ['Poulet grillé', 1690], ['Saumon grillé', 2800]] },
+    { category: 'Desserts', glyph: '🍰', names: [['Tiramisu', 750], ['Gâteau au chocolat', 800], ['Crème brûlée', 700], 'Glace deux boules'] },
   ],
   retail: [
-    { category: 'Papeterie', glyph: '✏️', names: ['Stylo bille bleu', 'Cahier 96 pages', 'Carnet de poche', 'Surligneurs', 'Règle 30 cm', 'Colle en bâton', 'Crayons de couleur', 'Bloc-notes'] },
-    { category: 'Livres', glyph: '📚', names: ['Conte pour enfants', 'Roman de poche', 'Bande dessinée', 'Cahier de vacances'] },
-    { category: 'Accessoires', glyph: '🎒', names: ['Trousse', 'Gourde', 'Sac en toile', 'Casquette'] },
-    { category: 'Vêtements', glyph: '👕', names: ['T-shirt coton', 'Chaussettes', 'Écharpe', 'Bonnet'] },
+    { category: 'Vêtements', glyph: '👕', names: ['Chaussettes', ["Robe d'été", 8900], ['T-shirt coton', 2900], ['Veste en cuir', 18900], ['Jean', 6900], ['Bonnet', 1500], ['Casquette', 2500], ['Chaussures en cuir', 12000]] },
+    { category: 'Accessoires', glyph: '🎒', names: [['Sac à main', 9500], ['Lunettes de soleil', 4500], ['Montre', 15900], 'Porte-clés'] },
+    { category: 'Papeterie', glyph: '✏️', names: ['Cahier 96 pages', 'Stylos de couleur', 'Trousse', 'Carnet de poche'] },
+    { category: 'Livres', glyph: '📚', names: ['Roman de poche', 'Bande dessinée', 'Conte pour enfants', 'Cahier de vacances'] },
   ],
   grocery: [
     { category: 'Boulangerie', glyph: '🥖', names: ['Baguette', 'Pain complet', 'Pain de campagne', 'Pain aux olives', 'Tabouna', 'Pain de mie', 'Focaccia', 'Pain burger'] },
-    { category: 'Viennoiseries', glyph: '🥐', names: ['Croissant', 'Pain au chocolat', 'Chausson aux pommes', 'Brioche'] },
-    { category: 'Gâteaux', glyph: '🎂', names: ['Millefeuille', 'Forêt-noire', 'Cheesecake', 'Tarte au citron'] },
+    { category: 'Viennoiseries', glyph: '🥐', names: ['Croissant', 'Pain au chocolat', 'Chausson aux pommes', 'Donuts'] },
+    { category: 'Gâteaux', glyph: '🎂', names: ['Millefeuille', 'Gâteau au chocolat', 'Tiramisu', 'Tarte au citron'] },
     { category: 'Boissons', glyph: '🥤', names: ['Café', 'Jus de fruits', 'Thé', 'Eau minérale'] },
   ],
   pharmacy: [
@@ -65,6 +67,7 @@ interface SampleWord {
   readonly name: string;
   readonly category: string;
   readonly glyph: string;
+  readonly priceCents?: number;
 }
 
 const WORDS: Readonly<Record<string, ReadonlyMap<string, SampleWord>>> = Object.fromEntries(
@@ -72,7 +75,10 @@ const WORDS: Readonly<Record<string, ReadonlyMap<string, SampleWord>>> = Object.
     trade,
     new Map(
       families
-        .flatMap((family) => family.names.map((name) => ({ name, category: family.category, glyph: family.glyph })))
+        .flatMap((family) => family.names.map((entry): SampleWord => {
+          const words = { category: family.category, glyph: family.glyph };
+          return typeof entry === 'string' ? { name: entry, ...words } : { name: entry[0], priceCents: entry[1], ...words };
+        }))
         .map((word, index) => [`p${index + 1}`, word] as const),
     ),
   ]),
@@ -104,7 +110,10 @@ const SHOPS: Readonly<Record<string, SampleShop>> = Object.fromEntries(
     return [
       trade,
       {
-        products: MOCK_PRODUCTS.map((product) => ({ ...product, ...words.get(product.id) })),
+        products: MOCK_PRODUCTS.map((product) => {
+          const { priceCents, ...word } = words.get(product.id)!;
+          return { ...product, ...word, price: priceCents === undefined ? product.price : (priceCents / 100).toFixed(2) };
+        }),
         stockRows: MOCK_STOCK_ROWS.map((row) => {
           const word = words.get(row.id)!;
           return { ...row, name: word.name, category: word.category };

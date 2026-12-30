@@ -111,7 +111,7 @@ function PlugDialog({ api, onSaved, onClose }) {
         ) : ports === null ? null : ports.length === 0 ? (
           <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{tr('Aucune prise trouvée. Branchez le câble (et installez son pilote s\'il en a un), puis cherchez encore.')}</p>
         ) : (
-          <ul className="divide-y rounded-lg border">
+          <ul data-pg="box" className="divide-y rounded-lg border">
             {ports.map((one) => (
               <li key={one.port}><button type="button" data-testid={`plug-${one.port}`} onClick={() => connect(one)} className="flex min-h-14 w-full items-center gap-3 px-4 text-start hover:bg-muted"><span className="font-semibold">{one.port}</span><span className="truncate text-sm text-muted-foreground">{one.label === one.port ? '' : one.label}</span></button></li>
             ))}
@@ -145,7 +145,7 @@ export default function ScaleSettings({ api = window.electronAPI }) {
   const { device, labels } = setup;
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-testid="scale-settings">
-      <div className="space-y-3 rounded-xl border bg-card p-5">
+      <div data-pg="box" className="space-y-3 rounded-xl border bg-card p-5">
         <h3 className="flex items-center gap-2 font-semibold"><Scale className="h-5 w-5 text-primary" />{' '}{tr('Balance reliée à la caisse')}</h3>
         {device ? (
           <>
@@ -163,11 +163,11 @@ export default function ScaleSettings({ api = window.electronAPI }) {
           </>
         )}
       </div>
-      <div className="space-y-3 rounded-xl border bg-card p-5">
+      <div data-pg="box" className="space-y-3 rounded-xl border bg-card p-5">
         <h3 className="flex items-center gap-2 font-semibold"><Tag className="h-5 w-5 text-primary" />{' '}{tr('Étiquettes de balance')}</h3>
         <p className="text-sm text-muted-foreground">{tr('Pour les produits pesés au rayon (boucherie, fromage, légumes) : la caisse scanne l\'étiquette et connaît le produit et son poids.')}</p>
         {labels.length > 0 ? (
-          <ul className="divide-y rounded-lg border">
+          <ul data-pg="box" className="divide-y rounded-lg border">
             {labels.map((layout) => (
               <li key={layout.prefix} data-testid="label-row" className="flex min-h-12 items-center gap-3 px-4 text-sm">
                 <span className="flex-1">{tr('Étiquettes qui commencent par')}{' '}<b className="tabular-nums">{layout.prefix}</b>{' '}{tr(': numéro et {v}', { v: contentText[layout.content] })}</span>

@@ -72,9 +72,9 @@ const titleOf = (name) => (/^table/i.test(name) ? name : tr('Table {name}', { na
 
 function Stat({ label, value, hint }) {
   return (
-    <div className="min-w-[150px] flex-1 rounded-xl border bg-card p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
+    <div data-pg="stat" className="min-w-[150px] flex-1 rounded-xl border bg-card p-4">
+      <p data-pg="stat-label" className="text-sm text-muted-foreground">{label}</p>
+      <p data-pg="stat-value" className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
@@ -782,7 +782,7 @@ export default function Tables({ config: appConfig } = {}) {
 
   const viewBar = (
     <div className="flex shrink-0 flex-wrap items-center gap-2">
-      <div className="flex rounded-xl border bg-card p-1" role="tablist" aria-label={tr('Affichage')}>
+      <div data-pg="tabs" className="flex rounded-xl border bg-card p-1" role="tablist" aria-label={tr('Affichage')}>
         {VIEWS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -850,7 +850,7 @@ export default function Tables({ config: appConfig } = {}) {
           />
         ) : (
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="me-auto text-2xl font-bold">{activeTab === 'list' ? tr('Toutes les tables') : activeTab === 'reservations' ? tr('Réservations') : tr('Statistiques des tables')}</h1>
+            <h1 data-pg="title" className="me-auto text-2xl font-bold">{activeTab === 'list' ? tr('Toutes les tables') : activeTab === 'reservations' ? tr('Réservations') : tr('Statistiques des tables')}</h1>
             {activeTab === 'reservations' ? <Button className="h-11 rounded-xl" onClick={() => openReservationDialog(null)}><Plus className="me-1.5 h-4 w-4" />{' '}{tr('Nouvelle réservation')}</Button> : null}
             {viewBar}
           </div>
@@ -878,7 +878,7 @@ export default function Tables({ config: appConfig } = {}) {
                 </SelectContent>
               </Select>
             </div>
-            <div className="overflow-x-auto rounded-xl border bg-card">
+            <div data-pg="list" className="overflow-x-auto rounded-xl border bg-card">
               <table className="w-full">
                 <thead><tr><th className={th}>{tr('Table')}</th><th className={th}>{tr('Places')}</th><th className={th}>{tr('Statut')}</th><th className={th}>{tr('Commande')}</th><th className={th}>{tr('Zone')}</th><th className={th}>{tr('Serveur')}</th><th className={th}>{tr('Notes')}</th><th /></tr></thead>
                 <tbody>
@@ -909,7 +909,7 @@ export default function Tables({ config: appConfig } = {}) {
         ) : null}
 
         {activeTab === 'reservations' ? (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <div data-pg="list" className="overflow-x-auto rounded-xl border bg-card">
             <table className="w-full">
               <thead><tr><th className={th}>{tr('Date')}</th><th className={th}>{tr('Heure')}</th><th className={th}>{tr('Client')}</th><th className={th}>{tr('Personnes')}</th><th className={th}>{tr('Table')}</th><th className={th}>{tr('Statut')}</th><th /></tr></thead>
               <tbody>
@@ -946,7 +946,7 @@ export default function Tables({ config: appConfig } = {}) {
               <Stat label={tr('Réservations du jour')} value={todayReservations.length} hint={tr('{v} personnes', { v: todayReservations.reduce((sum, r) => sum + (Number(r.guests) || 0), 0) })} />
             </div>
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-xl border bg-card p-5">
+              <div data-pg="box" className="rounded-xl border bg-card p-5">
                 <h2 className="mb-4 font-semibold">{tr('Par zone')}</h2>
                 {zones.length === 0 ? <p className="text-sm text-muted-foreground">{tr('Aucune zone définie')}</p> : zones.map(z => {
                   const count = tables.filter(t => t.zone === z.name).length;
@@ -959,11 +959,11 @@ export default function Tables({ config: appConfig } = {}) {
                   );
                 })}
               </div>
-              <div className="rounded-xl border bg-card p-5">
+              <div data-pg="box" className="rounded-xl border bg-card p-5">
                 <h2 className="mb-4 font-semibold">{tr('Par nombre de places')}</h2>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(tables.reduce((acc, t) => { acc[t.capacity] = (acc[t.capacity] || 0) + 1; return acc; }, {})).sort(([a], [b]) => a - b).map(([cap, count]) => (
-                    <div key={cap} className="flex items-center gap-2 rounded-lg border px-3 py-2"><Users className="h-4 w-4 text-muted-foreground" /><span className="font-medium">{tr('{cap} pers.', { cap })}</span><Badge variant="secondary">{count}</Badge></div>
+                    <div data-pg="box" key={cap} className="flex items-center gap-2 rounded-lg border px-3 py-2"><Users className="h-4 w-4 text-muted-foreground" /><span className="font-medium">{tr('{cap} pers.', { cap })}</span><Badge variant="secondary">{count}</Badge></div>
                   ))}
                 </div>
               </div>
@@ -1137,7 +1137,7 @@ export default function Tables({ config: appConfig } = {}) {
                 <Label>{tr('Notes')}</Label>
                 <Textarea value={bulkFormData.notes} onChange={(e) => setBulkFormData({ ...bulkFormData, notes: e.target.value })} placeholder={tr('Notes communes à toutes les tables...')} rows={2} />
               </div>
-              <div className="p-3 bg-muted/50 rounded-lg border">
+              <div data-pg="box" className="p-3 bg-muted/50 rounded-lg border">
                 <p className="text-xs font-medium text-muted-foreground mb-2">
                   {tr('Aperçu — {v} table(s)', { v: bulkFormData.end - bulkFormData.start + 1 })}
                 </p>

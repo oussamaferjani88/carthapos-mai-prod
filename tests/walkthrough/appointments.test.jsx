@@ -90,6 +90,12 @@ it('Rendez-vous: shown with its service, moved forward, paid once in Ventes', as
   const { id } = await api().addAppointment({ customerId: customer.id, serviceId: service.id, appointmentDate: `${day}T10:00` });
   await go('#/services');
   await go('#/appointments');
+  // The day opens on its hours; a touch on the block shows what can be done. The list is one touch away.
+  expect(q(`agenda-${id}`).textContent).toMatch(/Salma Béji.*10:00.*Coupe femme/);
+  await clickId(`agenda-${id}`);
+  expect(q('appointment-opened').textContent).toMatch(/Salma Béji.*10:00, Coupe femme, 45 min.*Confirmer.*Encaisser/);
+  expect(await clickText(/^(Fermer|Close)$/)).toBe(true);
+  await clickId('appointments-list');
   const line = () => q(`appointment-${id}`).textContent;
   expect(line()).toMatch(/10:00.*Salma Béji.*Coupe femme.*45 min.*40.*Programmé/);
   for (const step of [/^Confirmer$/, /^Commencer$/, /^Terminer$/]) expect(await clickText(step)).toBe(true);

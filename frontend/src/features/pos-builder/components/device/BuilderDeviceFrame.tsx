@@ -13,6 +13,7 @@ import { useActivePage, useEffectiveTokens, usePreviewMode, useZoom } from '../.
 import { tokenVariables } from '../../widgets/tokens';
 
 import type { DevicePreset } from '../topbar/BuilderTopbar';
+import { pageRadius, pageStyleAttributes, pageStyleOf } from '../../designs/pageStyles';
 import { PosChromeShell, type ChromeData } from './chrome/PosChromeShell';
 import { SIDEBAR_NAV_ITEMS } from './chrome/sidebarNav';
 import { useLiveClock } from './chrome/useLiveClock';
@@ -65,7 +66,10 @@ export function BuilderDeviceFrame({ preset, children }: BuilderDeviceFrameProps
   const mode = useBuilderState().ui.mode;
   const activePageId = useActivePage().pageId;
   // The shell (sidebar style) belongs to the document; absent means the rail.
-  const shell = shellOf(currentDocument(useBuilderState()));
+  const document = currentDocument(useBuilderState());
+  const shell = shellOf(document);
+  // The pages that are not made of blocks follow the model, as in the till.
+  const corners = pageRadius(document);
   const sidebar = shell.sidebar;
   const tone = shell.tone ?? 'brand';
   const side = sideOf(shell);
@@ -89,8 +93,10 @@ export function BuilderDeviceFrame({ preset, children }: BuilderDeviceFrameProps
           data-preset={preset}
           data-pb-sidebar={sidebar}
           data-pb-mode={palette}
+          {...pageStyleAttributes(pageStyleOf(document))}
           style={{
             ...variables,
+            ...(corners === null ? null : { '--pg-radius': `${corners}px` }),
             background: 'var(--pb-bg)',
             color: 'var(--pb-text)',
             width: size.width,

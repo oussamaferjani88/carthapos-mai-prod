@@ -4,6 +4,8 @@ const { safeRemove } = require('../utils/safeRemove');
 const path = require('path');
 const { exec } = require('child_process');
 const { promisify } = require('util');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 const { PrismaClient } = require('@prisma/client');
 const { generatePOSApplication } = require('../utils/pos-generator');
 const BuildSystemManager = require('../utils/generators/BuildSystemManager');
@@ -13,6 +15,7 @@ const { resolveInside, posBaseDir, realBase } = require('../utils/safePath');
 const { licenceForRequest, LICENCE_SELECT } = require('../utils/access');
 const { signLink, verifyLink } = require('../services/signedLinks');
 const posDelivery = require('../services/posDelivery');
+const { installerFileName, licenceFileName } = require('../utils/businessFileName');
 const router = express.Router();
 const prisma = new PrismaClient();
 const githubService = new GitHubActionsService();
@@ -106,8 +109,7 @@ router.post('/generate', async (req, res) => {
     
     if (fs.existsSync(packageJsonPath)) {
       const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-      const businessName = license.configuration?.businessName || license.client.name;
-      packageJson.build.productName = businessName;
+      packageJson.build.productName = licenceFileName(license);
 
       // IMPORTANT: s'assurer que l'app Electron démarre avec electron-modular.cjs (version refactorisée)
       // La version modulaire contient tous les handlers IPC organisés en composants séparés
@@ -484,12 +486,9 @@ router.get('/download', async (req, res) => {
 router.get('/download-url', async (req, res) => {
   const access = await licenceForRequest(req, { licenceId: req.query.licenseId, permission: 'pos.view', allowOwner: true });
   if (access.status) return res.status(access.status).json({ error: access.error });
-  // The generic installer, when published, is a public file: the link goes straight there.
-  const published = posDelivery.isGenericDelivery(access.licence) && posDelivery.externalInstallerUrl();
-  if (published) return res.json({ success: true, data: { url: published, expiresAt: null } });
   // Local generic installer not built yet: say so here, where the portal shows the message
   // (a navigation to the signed link would only show the browser a JSON error).
-  if (posDelivery.isGenericDelivery(access.licence) && !posDelivery.localInstaller()) {
+  if (posDelivery.isGenericDelivery(access.licence) && !posDelivery.externalInstallerUrl() && !posDelivery.localInstaller()) {
     posDelivery.prepareLocalInstaller();
     return res.status(503).json({
       error: "L'installateur est en cours de préparation. Réessayez dans quelques minutes.",
@@ -511,14 +510,43 @@ router.get('/download/signed', async (req, res) => {
   return serveProjectDownload(req, res, licence);
 });
 
+/** The name a licence's installer is downloaded under: carthapos-<business>.exe. */
+async function installerNameOf(licenceId) {
+  const licence = await prisma.license.findUnique({
+    where: { id: licenceId },
+    select: { client: { select: { name: true } }, configuration: { select: { businessName: true } } }
+  });
+  return installerFileName(licenceFileName(licence));
+}
+
 /**
- * The generic installer (the same file for every client; never deleted after a download).
- * Published: a redirect. Local: streamed from the build cache; not built yet: 503 while it
- * is built in the background.
+ * The generic installer: the same file for every client, given under the client's own name.
+ * That name is not decoration: the installer reads it to choose its folder and to keep two
+ * shops apart on one PC (pos-template/nsis-installer.nsh). So a published installer is
+ * streamed through here; a redirect would hand it out under the published name.
+ * Local: from the build cache; not built yet: 503 while it is built in the background.
  */
-function serveGenericInstaller(res) {
+async function serveGenericInstaller(req, res, licenceId) {
+  const fileName = await installerNameOf(licenceId);
+  res.setHeader('Cache-Control', 'no-store');
   const published = posDelivery.externalInstallerUrl();
-  if (published) return res.redirect(302, published);
+  if (published) {
+    try {
+      const upstream = await fetch(published, { method: req.method === 'HEAD' ? 'HEAD' : 'GET' });
+      if (!upstream.ok) throw new Error(`HTTP ${upstream.status}`);
+      res.attachment(fileName);
+      res.setHeader('Content-Type', 'application/octet-stream');
+      const size = upstream.headers.get('content-length');
+      if (size && !upstream.headers.get('content-encoding')) res.setHeader('Content-Length', size);
+      if (req.method === 'HEAD' || !upstream.body) return res.end();
+      return await pipeline(Readable.fromWeb(upstream.body), res);
+    } catch (error) {
+      logger.error(`published installer not served: ${error.message}`);
+      if (res.headersSent) return res.destroy();
+      res.removeHeader('Content-Disposition');
+      return res.status(502).json({ error: "L'installateur n'est pas disponible pour le moment. Réessayez dans quelques minutes.", code: 'INSTALLER_UNAVAILABLE' });
+    }
+  }
   const installer = posDelivery.localInstaller();
   if (!installer) {
     posDelivery.prepareLocalInstaller();
@@ -527,8 +555,7 @@ function serveGenericInstaller(res) {
       code: 'INSTALLER_PREPARING'
     });
   }
-  res.setHeader('Cache-Control', 'no-store');
-  return res.download(installer.path, installer.file);
+  return res.download(installer.path, fileName);
 }
 
 /**
@@ -537,7 +564,7 @@ function serveGenericInstaller(res) {
  * folder is gone.
  */
 async function serveProjectDownload(req, res, authorizedLicence) {
-  if (posDelivery.isGenericDelivery(authorizedLicence)) return serveGenericInstaller(res);
+  if (posDelivery.isGenericDelivery(authorizedLicence)) return serveGenericInstaller(req, res, authorizedLicence.id);
   const requestedPath = authorizedLicence.buildProjectPath
     ? resolveInside(posBaseDir(), authorizedLicence.buildProjectPath, { mustExist: false })
     : null;

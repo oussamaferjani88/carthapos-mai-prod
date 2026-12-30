@@ -3107,5 +3107,10 @@
  "Valeur du stock": "Stock value",
  "produit": "product",
  "servies": "served",
- "Tables ouvertes": "Open tables"
+ "Tables ouvertes": "Open tables",
+  "À préparer": "To prepare",
+  "Mur": "Wall",
+  "Étapes": "Stages",
+  "Agenda": "Agenda",
+  "Nouveau rendez-vous à {time}": "New appointment at {time}"
 }

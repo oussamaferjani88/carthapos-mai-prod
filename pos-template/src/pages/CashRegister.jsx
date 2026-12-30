@@ -173,7 +173,7 @@ export default function CashRegister() {
 
       {activeTab === 'current' ? (activeShift ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-          <div className="rounded-xl border bg-card p-6">
+          <div data-pg="box" data-hero className="rounded-xl border bg-card p-6">
             <p className="flex items-center gap-2 text-sm font-medium text-success"><span className="h-2.5 w-2.5 rounded-full bg-success" />{' '}{tr('Caisse ouverte depuis {v}', { v: getDuration(activeShift.opened_at, null) })}</p>
             <p className="mt-5 text-sm text-muted-foreground">{tr('Dans le tiroir')}</p>
             <p className="text-4xl font-bold tabular-nums" data-testid="drawer-total">{formatCurrency((activeShift.opening_float || 0) + (activeShift.cash_sales || 0) - (activeShift.paid_out || 0))}</p>
@@ -183,7 +183,7 @@ export default function CashRegister() {
               {activeShift.paid_out > 0 ? <div className="flex justify-between py-3"><dt className="flex items-center gap-2 text-muted-foreground"><Truck className="h-4 w-4" />{' '}{tr('Payé aux fournisseurs')}</dt><dd className="font-semibold tabular-nums">{figures(`− ${formatCurrency(activeShift.paid_out)}`)}</dd></div> : null}
             </dl>
           </div>
-          <div className="rounded-xl border bg-card p-6">
+          <div data-pg="box" className="rounded-xl border bg-card p-6">
             <p className="text-sm text-muted-foreground">{tr('Ventes depuis l\'ouverture{v}', { v: activeShift.refund_count > 0 ? tr(', retours déduits') : '' })}</p>
             <p className="text-4xl font-bold tabular-nums">{formatCurrency((activeShift.cash_sales || 0) + (activeShift.card_sales || 0) + (activeShift.other_sales || 0))}</p>
             <dl className="mt-5 divide-y border-t text-[15px]">
@@ -203,7 +203,7 @@ export default function CashRegister() {
           </div>
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center">
+        <div data-pg="box" className="flex flex-col items-center gap-3 rounded-xl border bg-card px-6 py-16 text-center">
           <AlertCircle className="h-9 w-9 text-muted-foreground" />
           <p className="text-lg font-semibold">{tr('La caisse est fermée')}</p>
           <p className="max-w-sm text-muted-foreground">{tr('Comptez l\'argent du tiroir, puis ouvrez la caisse pour commencer à vendre.')}</p>
@@ -211,7 +211,7 @@ export default function CashRegister() {
       )) : null}
 
       {activeTab === 'history' && (
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div data-pg="list" className="overflow-hidden rounded-xl border bg-card">
             {shifts.length === 0 ? (
               <p className="text-muted-foreground text-center py-12">{tr('Aucune journée terminée pour le moment')}</p>
             ) : (

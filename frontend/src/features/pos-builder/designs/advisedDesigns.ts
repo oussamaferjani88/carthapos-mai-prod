@@ -5,12 +5,12 @@ import type { Design } from './designTypes';
  * business type opens (`tokens.locale.sector`). An unknown trade keeps the usual order.
  */
 const ADVISED: Readonly<Record<string, readonly string[]>> = {
-  restaurant: ['bistrot', 'service', 'express'],
-  cafe: ['comptoir', 'tuiles', 'galerie'],
-  grocery: ['galerie', 'comptoir', 'tuiles'],
-  retail: ['epure', 'analytique', 'classique'],
-  pharmacy: ['analytique', 'epure', 'classique'],
-  services: ['epure', 'galerie', 'tuiles'],
+  restaurant: ['mosaique', 'minute', 'service'],
+  cafe: ['nocturne', 'mosaique', 'comptoir'],
+  grocery: ['rayon', 'initiales', 'galerie'],
+  retail: ['vitrine', 'studio', 'initiales'],
+  pharmacy: ['officine', 'rayon', 'analytique'],
+  services: ['rendezvous', 'studio', 'galerie'],
 };
 
 export function isAdvised(design: Design, sector: string): boolean {

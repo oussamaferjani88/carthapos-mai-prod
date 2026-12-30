@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChefHat, Minus, Pencil, Plus, Split, StickyNote } from 'lucide-react';
 
@@ -37,6 +37,9 @@ const MOCK_COURSES: Readonly<Record<string, Course>> = { p1: 'drinks', p13: 'mai
 
 /** A control the POS cannot honour (split bill, send before payment): shown, never faked. */
 
+/** Under this height (px) the ticket has no room for its two rows of buttons and its dishes. */
+const SHORT_TICKET = 340;
+
 /**
  * `cart` / `order`: a restaurant order.
  *
@@ -55,6 +58,15 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
   const features = useShopFeatures(sales);
   const canSend = features.sendToKitchen;
   const canSplit = features.splitBill;
+  // On a small till the height goes to the dishes: every button on one row, the total alone.
+  const [box, setBox] = useState<HTMLDivElement | null>(null);
+  const [short, setShort] = useState(false);
+  useEffect(() => {
+    if (!box || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => setShort(box.clientHeight > 0 && box.clientHeight < SHORT_TICKET));
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [box]);
   const [tableOpen, setTableOpen] = useState(false);
   const [noteFor, setNoteFor] = useState<OrderLine | null>(null);
   const money = (cents: number) => formatCents(cents, currency, currencyPosition);
@@ -130,6 +142,8 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
 
   return (
     <div
+      ref={setBox}
+      data-short={short || undefined}
       aria-label={t('widgets.cart.name')}
       data-pb-variant="order"
       style={{ ...cardStyle({ padding: 12 }), display: 'flex', flexDirection: 'column', gap: 8, height: '100%', minWidth: 0, overflow: 'hidden' }}
@@ -172,6 +186,7 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
           COURSES.filter((course) => lines.some((line) => line.course === course)).map((course) => (
             <section key={course} aria-label={t(COURSE_KEYS[course])} data-testid={`order-course-${course}`}>
               <h3
+                className={short ? 'sr-only' : undefined}
                 style={{
                   margin: '2px 0 4px',
                   fontSize: 11,
@@ -250,9 +265,9 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
       </div>
 
       <div className="shrink-0" style={{ borderTop: '1px solid var(--pb-border)', paddingTop: 8, display: 'grid', gap: 2 }}>
-        <div className="flex justify-between tabular-nums" style={mutedTextStyle({ fontSize: 13 })}>
-          <span>{t('widgets.cart.subtotal')}</span>
-          <span>{totals.subtotal}</span>
+        <div className={short ? 'hidden' : 'flex flex-wrap justify-between tabular-nums'} style={{ ...mutedTextStyle({ fontSize: 13 }), columnGap: 12 }}>
+          <span>{t('widgets.cart.subtotal')} {totals.subtotal}</span>
+          <span>{t('widgets.cart.tax')} {totals.tax}</span>
         </div>
         {totals.discount ? (
           <div className="flex justify-between tabular-nums" style={mutedTextStyle({ fontSize: 13 })}>
@@ -260,28 +275,25 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
             <span>−{totals.discount}</span>
           </div>
         ) : null}
-        <div className="flex justify-between tabular-nums" style={mutedTextStyle({ fontSize: 13 })}>
-          <span>{t('widgets.cart.tax')}</span>
-          <span>{totals.tax}</span>
-        </div>
         <div className="flex items-baseline justify-between tabular-nums" style={{ fontSize: 22, fontWeight: 800 }}>
           <span style={{ fontSize: 15 }}>{t('widgets.cart.total')}</span>
           <span data-testid="order-total">{totals.total}</span>
         </div>
       </div>
 
+      <div className={short ? 'flex shrink-0' : 'flex shrink-0 flex-col'} style={{ gap: 8 }}>
       {canSend || canSplit ? (
-        <div className="flex shrink-0" style={{ gap: 8 }}>
+        <div className={short ? 'flex min-w-0 flex-1' : 'flex'} style={{ gap: 8 }}>
           {canSend ? (
             <button
               type="button"
               data-testid="order-send"
               disabled={disabled}
               onClick={act(() => sales!.dispatch({ type: 'order/sendToKitchen' }))}
-              style={{ ...bigButton(SERVICE_COLORS.kitchen), flex: 1, minWidth: 0, height: 48, fontSize: 14 }}
+              style={{ ...bigButton(SERVICE_COLORS.kitchen), flex: 1, minWidth: 0, height: short ? 46 : 48, fontSize: short ? 13 : 14 }}
             >
-              <ChefHat aria-hidden style={{ width: 18, height: 18, flexShrink: 0 }} />
-              <span style={truncateStyle}>{t('widgets.variants.sendToKitchen')}</span>
+              {short ? null : <ChefHat aria-hidden style={{ width: 18, height: 18, flexShrink: 0 }} />}
+              <span style={short ? { lineHeight: 1.15 } : truncateStyle}>{t('widgets.variants.sendToKitchen')}</span>
             </button>
           ) : null}
           {canSplit ? (
@@ -290,7 +302,7 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
               data-testid="order-split"
               disabled={disabled}
               onClick={act(() => sales!.dispatch({ type: 'pay/split', time: clockTime(), parts: 2 }))}
-              style={{ ...bigButton(SERVICE_COLORS.split), flex: 1, minWidth: 0, height: 48, fontSize: 14 }}
+              style={{ ...bigButton(SERVICE_COLORS.split), flex: 1, minWidth: 0, height: short ? 46 : 48, fontSize: 14 }}
             >
               <Split aria-hidden style={{ width: 18, height: 18, flexShrink: 0 }} />
               <span style={truncateStyle}>{t('widgets.variants.split')}</span>
@@ -298,7 +310,7 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
           ) : null}
         </div>
       ) : null}
-      <div className="grid shrink-0 grid-cols-2" style={{ gap: 8 }} role="group" aria-label={t('widgets.variants.payTotal', { total: totals.total })}>
+      <div className={short ? 'grid min-w-0 flex-[1.5] grid-cols-2' : 'grid grid-cols-2'} style={{ gap: 8 }} role="group" aria-label={t('widgets.variants.payTotal', { total: totals.total })}>
         {(['cash', 'card'] as const).map((method) => (
           <button
             key={method}
@@ -306,11 +318,12 @@ export function CartOrder({ options = TICKET_DEFAULTS, currency, currencyPositio
             data-testid={method === 'cash' ? 'order-pay' : 'order-pay-card'}
             disabled={disabled}
             onClick={act(() => sales!.dispatch({ type: 'pay/checkout', time: clockTime(), method }))}
-            style={{ ...bigButton(SERVICE_COLORS.pay), height: 56, fontSize: 18 }}
+            style={{ ...bigButton(SERVICE_COLORS.pay), height: short ? 46 : 56, fontSize: short ? 15 : 18 }}
           >
             <span style={truncateStyle}>{t(method === 'cash' ? 'widgets.variants.comptoirCash' : 'widgets.variants.comptoirCard')}</span>
           </button>
         ))}
+      </div>
       </div>
 
       {sales ? (

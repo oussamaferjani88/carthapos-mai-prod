@@ -263,7 +263,7 @@ export type DemoAction =
   | { readonly type: 'product/setThreshold'; readonly productId: string; readonly threshold: number }
   | { readonly type: 'keypad/press'; readonly key: DemoKeypadKey }
   | { readonly type: 'pay/setMethod'; readonly method: DemoPaymentMethod }
-  | { readonly type: 'pay/checkout'; readonly time: string; readonly method?: DemoPaymentMethod }
+  | { readonly type: 'pay/checkout'; readonly time: string; readonly method?: DemoPaymentMethod; /** What the customer gave, when the design's own pad already asked. */ readonly receivedCents?: number }
   | { readonly type: 'pay/split'; readonly time: string; readonly parts: number }
   /**
    * Runs the preview as another user and opens their landing page (computed by
@@ -298,7 +298,7 @@ export function createInitialDemoState(
     trade,
     products: DEMO_PRODUCTS.map((product) => {
       const word = tradeWord(trade, product.id);
-      return word ? { ...product, name: word.name, category: word.category, emoji: word.glyph } : { ...product };
+      return word ? { ...product, name: word.name, category: word.category, emoji: word.glyph, priceCents: word.priceCents ?? product.priceCents } : { ...product };
     }),
     sales: DEMO_SEED_SALES.map((sale) => ({ ...sale })),
     register: { ...DEMO_REGISTER },

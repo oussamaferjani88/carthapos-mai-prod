@@ -215,8 +215,10 @@ describe('posBuilder i18n bundles', () => {
     // One panel per card: the tabs, rules and technical settings went, nine styles, photo
     // sizes and button shapes came.
     // The summary cards' own titles and rows are translated (+13).
-    expect(frPaths.length).toBe(1325);
-    expect(enPaths.length).toBe(1325);
+    // The nine bright models, their styles, their ticket and the menu along the bottom (+49).
+    // The window after a payment (+4).
+    expect(frPaths.length).toBe(1378);
+    expect(enPaths.length).toBe(1378);
 
     const groups: Record<string, number> = {};
     for (const path of frPaths) {
@@ -225,14 +227,14 @@ describe('posBuilder i18n bundles', () => {
     }
     expect(groups).toEqual({
       a11y: 4,
-      appearance: 39,
+      appearance: 40,
       brand: 35,
       canvas: 4,
-      chrome: 34,
+      chrome: 35,
       command: 10,
       common: 3,
       demo: 15,
-      designs: 30,
+      designs: 48,
       editorLanguage: 5,
       frame: 30,
       inspector: 142,
@@ -263,9 +265,9 @@ describe('posBuilder i18n bundles', () => {
       tokens: 9,
       topbar: 24,
       visibility: 1,
-      variants: 42,
+      variants: 60,
       welcome: 5,
-      widgets: 383,
+      widgets: 398,
     });
   });
 

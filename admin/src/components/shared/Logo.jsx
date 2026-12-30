@@ -1,10 +1,17 @@
-import mark from '@/assets/logo.svg';
 import { cn } from '@/lib/utils';
 
+/** The CarthaPOS mark and its name. Black on a light page, white on a dark one; `light` is for a dark background
+ *  whatever the theme. The browser tab has its own copy: assets/logo.svg. */
 export default function Logo({ className, light = false }) {
   return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <img src={mark} alt="" className={cn('size-8 rounded-lg', light && 'ring-1 ring-white/25')} />
+    <span className={cn('inline-flex items-center gap-2.5', light ? 'text-white' : 'text-foreground', className)}>
+      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
+        <rect width="32" height="32" rx="8" fill="currentColor" />
+        <g className={light ? 'text-black' : 'text-background'}>
+          <path d="M21.6 11.2a7.2 7.2 0 1 0 0 9.6" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+          <circle cx="22.4" cy="16" r="1.9" fill="currentColor" />
+        </g>
+      </svg>
       <span className="text-[17px] font-semibold tracking-tight">CarthaPOS</span>
     </span>
   );

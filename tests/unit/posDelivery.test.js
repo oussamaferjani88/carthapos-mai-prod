@@ -138,10 +138,23 @@ describe('downloading the generic installer', () => {
     await call('POST', '/api/pos/generate', { licenseId: 'lic-1' });
   });
 
-  it('published: the link is the public https URL', async () => {
+  it('published: streamed through here, under the name of the business', async () => {
     process.env.GENERIC_INSTALLER_URL = 'https://downloads.example.test/CarthaPOS-Setup-1.0.0.exe';
-    const res = await call('GET', '/api/pos/download-url?licenseId=lic-1');
-    expect((await res.json()).data.url).toBe('https://downloads.example.test/CarthaPOS-Setup-1.0.0.exe');
+    const link = await (await call('GET', '/api/pos/download-url?licenseId=lic-1')).json();
+    expect(link.data.url).toMatch(/^\/api\/pos\/download\/signed\?dl=/);
+    const realFetch = global.fetch;
+    const answer = { status: 200 };
+    const spy = jest.spyOn(global, 'fetch').mockImplementation((url, options) => (
+      String(url).startsWith('https://downloads.') ? Promise.resolve(new Response('MZ-published', { ...answer, headers: { 'content-length': '12' } })) : realFetch(url, options)));
+    try {
+      const file = await fetch(`${base}${link.data.url}`);
+      expect(file.headers.get('content-disposition')).toBe('attachment; filename="carthapos-Boulangerie-Soleil.exe"');
+      expect(await file.text()).toBe('MZ-published');
+      answer.status = 404;
+      const missing = await fetch(`${base}${link.data.url}`);
+      expect(missing.status).toBe(502);
+      expect(missing.headers.get('content-disposition')).toBeNull();
+    } finally { spy.mockRestore(); }
   });
 
   it('local, not built yet: 503 "being prepared" (the portal shows it)', async () => {
@@ -156,6 +169,7 @@ describe('downloading the generic installer', () => {
     expect(link.data.url).toMatch(/^\/api\/pos\/download\/signed\?dl=/);
     const file = await fetch(`${base}${link.data.url}`);
     expect(file.status).toBe(200);
+    expect(file.headers.get('content-disposition')).toBe('attachment; filename="carthapos-Boulangerie-Soleil.exe"');
     expect(await file.text()).toBe('MZ-fake-installer');
     expect(findGenericInstaller()).not.toBeNull(); // still there for the next client
   });

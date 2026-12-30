@@ -6,6 +6,7 @@ import './styles/pos-animations.css';
 
 // Configuration
 import { applyPosTheme } from './theme/posTheme';
+import { applyPageStyle } from './theme/pageStyle';
 
 // Components
 import LicenseCheck from './components/LicenseCheck';
@@ -13,6 +14,7 @@ import POSWithAuth from './components/POSWithAuth';
 import SetupWizard from './components/SetupWizard';
 import UserSelectScreen from './components/UserSelectScreen';
 import AuthKeyboard from './components/AuthKeyboard';
+import AuthScene from './components/AuthScene';
 import LockScreen from './components/LockScreen';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -289,7 +291,9 @@ function AppContent() {
   // ONE colour system for the whole POS (src/theme/posTheme.js): every page, dialog and
   // component reads the variables set here, and dark mode is the `dark` class on <html>.
   useEffect(() => {
-    if (config) applyPosTheme(config);
+    if (!config) return;
+    applyPosTheme(config);
+    applyPageStyle(config);
   }, [config]);
 
   useEffect(() => {
@@ -399,19 +403,15 @@ function AppContent() {
         isPreviewMode() ? (
           <POSWithAuth config={config} />
         ) : selectedUser ? (
-          <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
-            <div className="w-full max-w-sm">
-              <div className="bg-card border border-border/50 rounded-3xl p-6 shadow-xl shadow-black/5">
-                <AuthKeyboard
-                  onSubmit={handleAuthSubmit}
-                  onBack={handleAuthBack}
-                  error={authError}
-                  loading={authLoading2}
-                  userName={authUserName}
-                />
-              </div>
-            </div>
-          </div>
+          <AuthScene config={config}>
+            <AuthKeyboard
+              onSubmit={handleAuthSubmit}
+              onBack={handleAuthBack}
+              error={authError}
+              loading={authLoading2}
+              userName={authUserName}
+            />
+          </AuthScene>
         ) : (
           <UserSelectScreen
             config={config}

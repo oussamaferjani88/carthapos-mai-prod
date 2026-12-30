@@ -542,7 +542,8 @@
             "type": "product-cards",
             "props": {
               "title": "",
-              "maxCards": 5
+              "maxCards": 5,
+              "variant": "rows"
             }
           }
         ],

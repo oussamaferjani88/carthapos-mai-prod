@@ -602,9 +602,9 @@ export default function Reports() {
   function KpiCard({ kpi }) {
     const isPositive = kpi.change >= 0;
     return (
-      <div className="rounded-xl border bg-card p-4">
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><kpi.icon className="h-4 w-4" /> {kpi.title}</p>
-        <p className="mt-1.5 text-2xl font-bold tabular-nums">{kpi.value}</p>
+      <div data-pg="stat" className="rounded-xl border bg-card p-4">
+        <p data-pg="stat-label" className="flex items-center gap-2 text-sm text-muted-foreground"><kpi.icon className="h-4 w-4" /> {kpi.title}</p>
+        <p data-pg="stat-value" className="mt-1.5 text-2xl font-bold tabular-nums">{kpi.value}</p>
         <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
           {kpi.change !== null && (
             <span className={`flex items-center font-semibold ${isPositive ? 'text-success' : 'text-destructive'}`}>
@@ -746,7 +746,7 @@ export default function Reports() {
   function PeriodSelector() {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border bg-card p-1">
+        <div data-pg="tabs" className="flex flex-wrap items-center gap-1 rounded-xl border bg-card p-1">
           {PERIOD_PRESETS.map(p => (
             <Button
               key={p.value}
@@ -786,7 +786,7 @@ export default function Reports() {
     return (
       <div className="space-y-6">
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div data-pg="stats" data-boxed className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {dashboardLoading
             ? Array.from({ length: 4 }).map((_, i) => <KpiSkeleton key={i} />)
             : kpis?.map(k => <KpiCard key={k.key} kpi={k} />)

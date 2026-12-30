@@ -6,6 +6,8 @@
 const { BrowserWindow } = require('electron');
 const path = require('path');
 
+const { fitWindow } = require('./screenFit.cjs');
+
 class ElectronWindowManager {
   constructor() {
     this.mainWindow = null;
@@ -98,6 +100,8 @@ class ElectronWindowManager {
    * Setup window event handlers
    */
   setupWindowEvents() {
+    fitWindow(this.mainWindow);
+
     // Show window when ready
     this.mainWindow.once('ready-to-show', () => {
       console.log('✅ Window ready to show');

@@ -49,7 +49,7 @@ export function NavBar({ position, showLabels, maxItems }: NavBarProps) {
             padding: '0 var(--pb-pad)',
             borderRadius: 'var(--pb-radius)',
             background: 'var(--pb-primary)',
-            color: '#ffffff',
+            color: 'var(--pb-on-primary, #FFFFFF)',
           }}
         >
           <span aria-hidden>{item.glyph}</span>

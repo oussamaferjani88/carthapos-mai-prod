@@ -127,6 +127,19 @@ export interface ContrastPair {
 }
 
 /**
+ * Text on a primary fill: white, unless the brand colour is too pale for a button label
+ * (3:1, WCAG's bar for large bold text and controls), then near black. Same rule as the
+ * POS's `--primary-foreground`.
+ */
+export function onPrimary(primary: string): string {
+  try {
+    return contrastRatio('#FFFFFF', primary) >= 3 ? '#FFFFFF' : '#111416';
+  } catch {
+    return '#FFFFFF';
+  }
+}
+
+/**
  * The Theme panel's four pairs over the palette currently being previewed.
  *
  * Pass the tokens AFTER dark-palette overrides have been applied, so the
@@ -135,15 +148,10 @@ export interface ContrastPair {
  */
 export function themeContrastChecks(tokens: DesignTokens): readonly ContrastPair[] {
   const { color } = tokens;
-  // The POS paints white text on primary surfaces (LogoImage chip, HeaderBar
-  // identity chip, KPI accents) — there is no `onPrimary` token, so the
-  // checker uses the literal the widgets render.
-  const onPrimary = '#FFFFFF';
-
   const pairs: Array<[ContrastPair['id'], string, string]> = [
     ['textOnBackground', color.text, color.background],
     ['mutedOnBackground', color.muted, color.background],
-    ['onPrimary', onPrimary, color.primary],
+    ['onPrimary', onPrimary(color.primary), color.primary],
     ['textOnSurface', color.text, color.cardBackground],
   ];
 

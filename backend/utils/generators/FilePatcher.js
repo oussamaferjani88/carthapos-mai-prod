@@ -3,9 +3,11 @@
  * Extracted from the monolithic pos-generator.js for better debugging
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { createLogger } = require('../common/logger');
+const { businessFileName, installerFileName } = require('../businessFileName');
 
 const logger = createLogger('FilePatcher');
 
@@ -284,17 +286,18 @@ export default defineConfig({
         .replace(/[^a-z0-9\s-]/g, '')  // Remove special chars
         .replace(/\s+/g, '-')           // Replace spaces with hyphens
         .replace(/-+/g, '-')            // Collapse multiple hyphens
-        .substring(0, 30);              // Limit length
+        .substring(0, 30)               // Limit length
+        // A name without Latin letters (Arabic): two shops must not share one app identity.
+        || crypto.createHash('sha256').update(businessName).digest('hex').slice(0, 12);
 
       // CRITICAL: Update BOTH "name" and "productName" for Electron app identity
       // "name" = used for userData folder in AppData (e.g., CarthaPos-ca-y-ca)
       // "productName" = used for window title and display name
       const newPackageName = `carthapos-${sanitizedName}`;
-      const newProductName = `CarthaPos ${businessName}`;
-      const newShortcutName = `CarthaPos-${sanitizedName}`; // For desktop shortcut
+      const newProductName = businessFileName(businessName); // also the installation folder
+      const newShortcutName = newProductName; // For desktop shortcut
       
-      // Update artifactName to be carthapos-{businessname}-Setup-${version}.exe
-      const newArtifactName = `carthapos-${sanitizedName}-Setup-\${version}.\${ext}`;
+      const newArtifactName = installerFileName(businessName); // carthapos-<business>.exe
 
       // Update package name (CRITICAL for AppData folder)
       packageObj.name = newPackageName;
@@ -325,8 +328,6 @@ export default defineConfig({
       logger.info(`   Product Name: ${newProductName}`);
       logger.info(`   Shortcut Name: ${newShortcutName}`);
       logger.info(`   Artifact Name: ${newArtifactName}`);
-      logger.info(`   Data Folder: C:\\ProgramData\\CarthaPos\\${sanitizedName}`);
-      logger.info(`   Final EXE will be: carthapos-${sanitizedName}-Setup-[version].exe`);
       logger.info(`   Final Shortcut will be: ${newShortcutName}.lnk`);
     } catch (error) {
       logger.error('❌ Failed to patch package.json:', error);

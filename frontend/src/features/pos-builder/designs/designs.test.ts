@@ -61,7 +61,9 @@ describe.each(DESIGNS.map((design) => [design.id, design] as const))('design %s'
         const definition = WIDGET_DEFINITIONS.find((entry) => entry.type === instance.type)!;
         expect(placement.w).toBeGreaterThanOrEqual(definition.minSize.w);
         expect(placement.w).toBeLessThanOrEqual(definition.maxSize.w);
-        expect(placement.h).toBeGreaterThanOrEqual(definition.minSize.h);
+        // Studio's action tiles need one row only; the least height is a keypad's.
+        const actionsOnly = definition.type === 'payment-pad' && design.widgetVariants['payment-pad'] === 'smart';
+        expect(placement.h).toBeGreaterThanOrEqual(actionsOnly ? 4 : definition.minSize.h);
         expect(placement.h).toBeLessThanOrEqual(definition.maxSize.h);
       }
       // Every page spans the whole width of the grid.

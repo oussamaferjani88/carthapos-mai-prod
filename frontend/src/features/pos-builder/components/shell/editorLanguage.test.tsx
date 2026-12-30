@@ -34,6 +34,7 @@ vi.setConfig({ testTimeout: 60_000 });
  * en is an untranslated string and fails the test.
  */
 const SAME_IN_BOTH = new Set([
+  'Studio', 'Nocturne', 'Minute',
   'Logo', 'Email', 'TND', 'EUR', 'USD', 'GBP', 'CHF', 'Français', 'English', 'Español', 'Deutsch',
   'Accent', 'Surface', 'Style', 'Compact', 'Navigation', 'Inter', 'Segoe UI', 'Helvetica', 'Georgia',
   'Courier New', 'Animations', 'Tables', 'Menu', 'Production', 'Structure', 'Pages', '5 pages', 'Stock',

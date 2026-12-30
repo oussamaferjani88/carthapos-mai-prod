@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -33,6 +34,8 @@ export function MenuCards({ title, showSearch }: MenuCardsProps) {
     <div
       aria-label={heading}
       data-testid="menu-cards"
+      data-pg="page"
+      data-section="true"
       className="flex flex-col overflow-hidden"
       style={cardStyle({
         height: '100%',
@@ -43,9 +46,12 @@ export function MenuCards({ title, showSearch }: MenuCardsProps) {
         gap: 'var(--pb-gap)',
       })}
     >
-      <strong className="shrink-0 truncate" style={{ fontSize: 'calc(var(--pb-font-size) * var(--pb-type-scale) * 1.6)', lineHeight: 1.2 }}>
-        {heading}
-      </strong>
+      <div data-pg="head" className="flex shrink-0 items-center">
+        <span data-pg="initial" aria-hidden>{heading.charAt(0)}</span>
+        <div data-pg="titles" className="min-w-0 flex-1">
+          <strong data-pg="title" className="block truncate">{heading}</strong>
+        </div>
+      </div>
 
       {showSearch ? (
         <div className="relative shrink-0">
@@ -82,12 +88,9 @@ export function MenuCards({ title, showSearch }: MenuCardsProps) {
         <EmptyState label={t('widgets.menuCards.empty')} />
       ) : (
         <div
-          className="grid min-h-0 flex-1 overflow-hidden"
-          style={{
-            gridTemplateColumns: 'repeat(auto-fill, minmax(min(300px, 100%), 1fr))',
-            gap: 'var(--pb-gap)',
-            alignContent: 'start', gridAutoRows: 'max-content',
-          }}
+          data-pg="tiles"
+          className="grid min-h-0 flex-1 content-start overflow-hidden"
+          style={{ gridAutoRows: 'max-content' }}
         >
           {MOCK_SETTINGS_MENU.map((item) => (
             <MenuCardItemView key={item.id} id={item.id} title={item.title} description={item.description} icon={item.icon} tint={item.tint} />
@@ -117,21 +120,16 @@ function MenuCardItemView({
   return (
     <article
       data-testid={`menu-card-${id}`}
+      data-pg="tile"
       className="flex min-w-0 items-start overflow-hidden"
-      style={{
-        gap: 14,
-        padding: 18,
-        border: '1px solid var(--pb-border)',
-        borderRadius: 'var(--pb-radius)',
-        background: 'var(--pb-surface)',
-      }}
     >
       <div
         aria-hidden
+        data-pg="tile-icon"
         className="flex shrink-0 items-center justify-center"
-        style={{ width: 44, height: 44, borderRadius: 'var(--pb-radius)', background: `color-mix(in srgb, ${color} 15%, var(--pb-surface))` }}
+        style={{ '--pg-tint': color } as CSSProperties}
       >
-        {Icon ? <Icon size={22} style={{ color: `color-mix(in srgb, ${color} 80%, var(--pb-text))` }} /> : null}
+        {Icon ? <Icon size={22} /> : null}
       </div>
       <div className="min-w-0">
       <strong className="block truncate" style={{ fontSize: 16, lineHeight: 1.4 }}>

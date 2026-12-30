@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import type { DevicePreset } from './devicePreset';
-import type { SidebarVariant } from '../../contract/shell';
+import { isAcross, type SidebarVariant } from '../../contract/shell';
 
 /**
  * The LOGICAL size of the terminal frame the canvas is painted into, and the
@@ -55,6 +55,8 @@ export const CHROME_SIDEBAR_WIDTH = 64;
 export const CHROME_SIDEBAR_LABELED_WIDTH = 184;
 /** The `top` shell: a horizontal navigation bar under the header, no left sidebar. */
 export const CHROME_TOPNAV_HEIGHT = 44;
+/** The `bottom` shell: large keys along the bottom; it takes the footer's place. */
+export const CHROME_BOTTOMNAV_HEIGHT = 60;
 export const CHROME_HEADER_HEIGHT = 48;
 export const CHROME_FOOTER_HEIGHT = 36;
 
@@ -73,7 +75,7 @@ export interface GridAreaSize {
  */
 /** Width the left sidebar takes for a shell variant (0 for the top navigation). */
 export function sidebarWidthFor(sidebar: SidebarVariant = 'rail'): number {
-  if (sidebar === 'top') return 0;
+  if (isAcross(sidebar)) return 0;
   return sidebar === 'labeled' ? CHROME_SIDEBAR_LABELED_WIDTH : CHROME_SIDEBAR_WIDTH;
 }
 
@@ -93,7 +95,7 @@ export function gridAreaSize(
     height:
       frameHeight -
       CHROME_HEADER_HEIGHT -
-      CHROME_FOOTER_HEIGHT -
+      (sidebar === 'bottom' ? CHROME_BOTTOMNAV_HEIGHT : CHROME_FOOTER_HEIGHT) -
       (sidebar === 'top' ? CHROME_TOPNAV_HEIGHT : 0),
   };
 }

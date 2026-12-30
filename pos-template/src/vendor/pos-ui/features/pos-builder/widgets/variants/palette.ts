@@ -29,3 +29,12 @@ export function categoryColor(category: string, categories?: readonly string[]):
   if (index < 0) index = [...category].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
   return CATEGORY_PALETTE[index % CATEGORY_PALETTE.length]!;
 }
+
+/** The same families, brighter: whole tiles of colour (Mosaïque, Initiales…). White text at AA too. */
+export const VIVID_PALETTE = ['#0E7490', '#C8400C', '#15803D', '#A3278C', '#5B45C9', '#1459E8', '#92590A', '#B4203A'] as const;
+
+/** The bright shade of a family's colour. */
+export function vivid(color: string): string {
+  const index = CATEGORY_PALETTE.findIndex((entry) => entry === color);
+  return VIVID_PALETTE[index] ?? color;
+}

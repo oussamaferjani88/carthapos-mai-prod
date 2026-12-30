@@ -177,6 +177,8 @@ export interface SalesView {
   readonly onPickTable?: () => void;
   /** Gives a past ticket back, by its number (live only, when the cashier may). */
   readonly onRefund?: (receiptNumber: string) => void;
+  /** Prints the last receipt (live only). */
+  readonly onPrintReceipt?: () => void;
   readonly dispatch: Dispatch<DemoAction>;
 }
 

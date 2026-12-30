@@ -3107,5 +3107,10 @@
  "Valeur du stock": "قيمة المخزون",
  "produit": "منتج",
  "servies": "تم تقديمها",
- "Tables ouvertes": "الطاولات المفتوحة"
+ "Tables ouvertes": "الطاولات المفتوحة",
+  "À préparer": "للتحضير",
+  "Mur": "الكل معًا",
+  "Étapes": "المراحل",
+  "Agenda": "اليومية",
+  "Nouveau rendez-vous à {time}": "موعد جديد على {time}"
 }

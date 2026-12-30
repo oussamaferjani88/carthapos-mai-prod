@@ -40,7 +40,7 @@ const Loading = () => (
 );
 
 /** The template's own pages keep their usual spacing inside the design's page area. */
-const TemplatePage = ({ children, fill = false }) => <div className={fill ? 'h-full p-3' : 'px-4 pt-4 pb-6'} data-testid="template-page">{children}<Toaster position="top-center" richColors closeButton /></div>;
+const TemplatePage = ({ children, fill = false }) => <div data-pg="page" data-fill={fill ? 'true' : undefined} className={fill ? 'h-full p-3' : 'px-4 pt-4 pb-6'} data-testid="template-page">{children}<Toaster position="top-center" richColors closeButton /></div>;
 
 /** Pages that fit the screen instead of scrolling. */
 const FULL_HEIGHT = new Set(['/tables', '/kitchen']);

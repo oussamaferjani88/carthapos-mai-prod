@@ -19,6 +19,7 @@ const { COUNT_SCHEMA } = require('./stock/stockCounts.cjs');
 const { VARIANT_SCHEMA } = require('./stock/variants.cjs');
 const { createBackups } = require('./backup/backups.cjs');
 const { applyPending, isDamage } = require('./backup/backupFiles.cjs');
+const { settleDatabaseFile, dropWaitingDatabases } = require('./databaseFile.cjs');
 const fs = require('fs');
 const FileLockManager = require('./FileLockManager.cjs');
 const DatabaseQueryOptimizer = require('./DatabaseQueryOptimizer.cjs');
@@ -93,6 +94,7 @@ class ElectronDatabaseManager {
       if (!config || typeof config !== 'object') return null;
       const license = config.license || {};
       return (
+        config.activation?.licenseKey ||
         license.licenseKey ||
         license.key ||
         license.id ||
@@ -139,6 +141,8 @@ class ElectronDatabaseManager {
   async getOrCreateDbFilename(dbDir, baseDbName) {
     const tenantId = this.getTenantIdentifierFromConfig();
     const mapPath = path.join(dbDir, '.db-map.json');
+    // Not activated yet: always the same waiting file, dropped once the shop has its own.
+    if (!tenantId) return `${baseDbName}.db`;
 
     try {
       // Read with lock to prevent concurrent access
@@ -232,7 +236,9 @@ class ElectronDatabaseManager {
       let dbDirFinal = dbDir;
 
        const configuredDbFile = this.getConfiguredDatabaseFilename();
-       const selectedDbFile = configuredDbFile || await this.getOrCreateDbFilename(dbDirFinal, dbName);
+       const selectedDbFile = configuredDbFile
+         ? settleDatabaseFile(dbDirFinal, configuredDbFile, { licence: this.getTenantIdentifierFromConfig(), business: businessName })
+         : await this.getOrCreateDbFilename(dbDirFinal, dbName);
        this.dbPath = path.join(dbDirFinal, selectedDbFile);
       
       // Enhanced logging with database name and folder
@@ -255,7 +261,7 @@ class ElectronDatabaseManager {
       await new Promise((resolve, reject) => {
         this.db = new sqlite3.Database(this.dbPath, (err) => (err ? reject(err) : resolve()));
       });
-      console.log(`✅ Connected to SQLite database: ${dbName}.db`);
+      console.log(`✅ Connected to SQLite database: ${selectedDbFile}`);
 
        // ⚡ Configure SQLite for reliable writes
        console.log('⚙️ Configuring SQLite pragmas for data reliability...');
@@ -303,6 +309,7 @@ class ElectronDatabaseManager {
       // Create tables
       await this.createTables();
       this.isInitialized = true;
+      if (configuredDbFile) await dropWaitingDatabases(dbDirFinal, selectedDbFile);
       
       console.log('✅ Database initialized successfully');
       

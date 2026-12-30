@@ -68,7 +68,7 @@ export function CategoryBar({ showGlyphs, maxItems }: CategoryBarProps) {
                   // small card.
                   borderRadius: 9999,
                   background: active ? 'var(--pb-primary)' : 'var(--pb-surface)',
-                  color: active ? '#ffffff' : 'var(--pb-text)',
+                  color: active ? 'var(--pb-on-primary, #FFFFFF)' : 'var(--pb-text)',
                   border: `1px solid ${active ? 'var(--pb-primary)' : 'var(--pb-border)'}`,
                   fontSize: 'calc(var(--pb-font-size) * 0.8)',
                   fontWeight: active ? 600 : 500,
@@ -113,7 +113,7 @@ function DemoPill({
         padding: '0 var(--pb-pad)',
         borderRadius: 9999,
         background: active ? 'var(--pb-primary)' : 'var(--pb-surface)',
-        color: active ? '#ffffff' : 'var(--pb-text)',
+        color: active ? 'var(--pb-on-primary, #FFFFFF)' : 'var(--pb-text)',
         border: `1px solid ${active ? 'var(--pb-primary)' : 'var(--pb-border)'}`,
         fontSize: 'calc(var(--pb-font-size) * 0.8)',
         fontWeight: active ? 600 : 500,

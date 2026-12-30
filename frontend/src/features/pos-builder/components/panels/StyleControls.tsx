@@ -5,7 +5,7 @@ import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
 import { useBuilderDispatch, useBuilderState } from '../../store/builderContext';
 import { useDesignTokens } from '../../store/selectors';
 import { currentDocument } from '../../store/reducer';
-import { nextShell, shellOf, sideOf, SIDEBAR_SIDES, HEADER_TONES, SIDEBAR_TONES, SIDEBAR_VARIANTS } from '../../contract/shell';
+import { isAcross, nextShell, shellOf, sideOf, SIDEBAR_SIDES, HEADER_TONES, SIDEBAR_TONES, SIDEBAR_VARIANTS } from '../../contract/shell';
 
 type Radius = DesignTokens['shape']['borderRadius'];
 
@@ -107,7 +107,7 @@ export function StyleControls({ part = 'all' }: StyleControlsProps = {}) {
           },
         }))}
       />
-      {sidebar === 'top' ? null : (
+      {isAcross(sidebar) ? null : (
         <Segmented
           label={t('appearance.side')}
           testId="style-side"

@@ -123,7 +123,7 @@ export function UsersTable({ title, showSearch }: UsersTableProps) {
             borderRadius: 'var(--pb-radius)',
             border: 'none',
             background: 'var(--pb-primary)',
-            color: '#FFFFFF',
+            color: 'var(--pb-on-primary, #FFFFFF)',
             fontWeight: 600,
             fontFamily: 'inherit',
             cursor: manage ? 'pointer' : 'not-allowed',

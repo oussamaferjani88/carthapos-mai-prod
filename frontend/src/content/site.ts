@@ -3,19 +3,23 @@
  * (backend/config/moduleCatalog.json, status `real`): no invented figures, customers or promises.
  */
 import type { LucideIcon } from "lucide-react";
-import { Archive, Boxes, CalendarDays, ChefHat, Croissant, Coffee, Pill, Scissors, Sandwich, ShoppingBag, UtensilsCrossed, Users, Wallet,
+import { Archive, Boxes, CalendarDays, ChefHat, Users, Wallet,
   DatabaseBackup, FileSpreadsheet, MonitorSmartphone, Palette, Printer, Scale, ScanBarcode, UserCog, WifiOff } from "lucide-react";
 
 type Titled = { title: string; text: string };
+/** A small piece of a till shown over a photo: an example. */
+export type Piece = { title?: string; lines: string[][]; button?: string };
 type Group = { id: string; title: string; items: Titled[] };
 type Site = {
-  hero: { title: string; text: string; start: string; see: string; notes: string[] };
+  hero: { title: string; text: string; start: string; see: string; notes: string[]; ticket: string[][]; paid: string };
   film: { alt: string; message: string; play: string; pause: string; replay: string };
-  shops: { title: string; text: string; list: Titled[] };
-  steps: { title: string; list: Titled[] };
+  shops: { title: string; text: string; list: (Titled & { piece: Piece })[] };
+  steps: { title: string; list: Titled[]; modules: string; installing: string };
   show: (Titled & { points: string[] })[];
+  analysis: Titled & { points: string[] };
   modules: Titled & { cta: string };
   daily: Titled & { list: Titled[] };
+  lowStock: Piece;
   hardware: Titled & { list: Titled[] };
   languages: Titled;
   price: Titled & { points: string[]; cta: string };
@@ -26,7 +30,6 @@ type Site = {
   contact: { title: string; text: string; write: string; name: string; shop: string; subject: string; message: string; send: string; how: string; copy: string; copied: string };
 };
 
-export const SHOP_ICONS: LucideIcon[] = [UtensilsCrossed, Sandwich, Coffee, Croissant, ShoppingBag, Pill, Scissors];
 export const DAILY_ICONS: LucideIcon[] = [WifiOff, DatabaseBackup, UserCog, Wallet, FileSpreadsheet, Palette];
 export const HARDWARE_ICONS: LucideIcon[] = [MonitorSmartphone, Printer, Archive, ScanBarcode, Scale];
 export const GROUP_ICONS: Record<string, LucideIcon> = { till: Wallet, stock: Boxes, food: ChefHat, customers: Users, beauty: CalendarDays };
@@ -38,6 +41,7 @@ const fr: Site = {
     start: "Créer ma caisse",
     see: "Voir les fonctionnalités",
     notes: ["Vend même sans internet", "Vous payez une seule fois", "Vos données restent sur votre PC"],
+    ticket: [["Café crème", "3.500"], ["Croissant × 2", "4.400"], ["Total", "7.900 DT"]], paid: "Payé",
   },
   film: {
     alt: "Un clic sur « Générer » : le logiciel de caisse se construit, puis on le voit à la caisse d'un supermarché",
@@ -45,16 +49,23 @@ const fr: Site = {
     play: "Lire le film", pause: "Mettre en pause", replay: "Revoir le film",
   },
   shops: {
-    title: "Votre activité, déjà préparée",
-    text: "Chaque activité arrive avec les bons modules. Vous ajoutez ou retirez ce que vous voulez.",
+    title: "Quel est votre commerce ?",
+    text: "Choisissez-le : votre caisse arrive avec les bons modules. Vous ajoutez ou retirez ce que vous voulez.",
     list: [
-      { title: "Restaurant", text: "Tables, cuisine, menus" },
-      { title: "Fast-food", text: "Comptoir, menus, à emporter" },
-      { title: "Café et bar", text: "Vente rapide, terrasse, fidélité" },
-      { title: "Boulangerie", text: "Recettes, fournées, pertes" },
-      { title: "Boutique", text: "Tailles, couleurs, codes-barres" },
-      { title: "Pharmacie", text: "Stock, lots, dates de péremption" },
-      { title: "Salon de beauté", text: "Rendez-vous et prestations" },
+      { title: "Restaurant", text: "Tables, cuisine, menus",
+        piece: { title: "Table 4", lines: [["Couscous × 2", "36.000"], ["Thé à la menthe", "2.500"]], button: "Envoyer en cuisine" } },
+      { title: "Fast-food", text: "Comptoir, menus, à emporter",
+        piece: { title: "À emporter", lines: [["Menu burger", "18.500"], ["Frites", "4.000"]], button: "Encaisser 22.500" } },
+      { title: "Café et bar", text: "Vente rapide, terrasse, fidélité",
+        piece: { title: "Carte de fidélité", lines: [["Points", "120"], ["Récompense", "Café offert"]], button: "Utiliser les points" } },
+      { title: "Boulangerie", text: "Recettes, fournées, pertes",
+        piece: { title: "Fournée du matin", lines: [["Baguettes", "+ 60"], ["Farine", "− 15 kg"]], button: "Produire" } },
+      { title: "Boutique", text: "Tailles, couleurs, codes-barres",
+        piece: { title: "Robe été", lines: [["Taille M", "4 en stock"], ["Taille L", "2 en stock"]], button: "Ajouter au ticket" } },
+      { title: "Pharmacie", text: "Stock, lots, dates de péremption",
+        piece: { title: "Vitamine C", lines: [["Lot A12", "11/2027"], ["En stock", "12"]], button: "Racheter" } },
+      { title: "Salon de beauté", text: "Rendez-vous et prestations",
+        piece: { title: "10 h, Amira", lines: [["Coupe", "30.000"], ["Brushing", "15.000"]], button: "Encaisser 45.000" } },
     ],
   },
   steps: {
@@ -64,12 +75,15 @@ const fr: Site = {
       { title: "Personnalisez", text: "Prenez un modèle, changez les couleurs, mettez votre logo et déplacez les blocs." },
       { title: "Installez", text: "Téléchargez l'installateur sur votre PC, activez la caisse et vendez." },
     ],
+    modules: "Mes modules", installing: "Installation",
   },
   show: [
-    { title: "Chaque journée en un coup d'œil", text: "Le tableau de bord de la caisse montre ce que vous avez vendu et ce qui marche.", points: ["Recettes du jour, de la semaine, du mois", "Meilleures ventes", "Clôture de caisse et rapports X et Z"] },
+    { title: "La cuisine suit toute seule", text: "La commande prise en salle arrive à l'écran ou à l'imprimante de la cuisine.", points: ["Poste par poste", "Suppléments et cuissons notés", "Sur place, à emporter, en livraison"] },
     { title: "Un stock qui se tient à jour", text: "Chaque vente, réception ou perte met le stock à jour. Vous savez quoi racheter.", points: ["Alertes de stock faible", "Recettes et prix de revient", "Lots et dates de péremption"] },
-    { title: "Des analyses pour décider", text: "Envoyez les données de votre caisse et recevez un tableau de bord dans votre espace, lisible aussi sur téléphone.", points: ["Heures de pointe", "Produits et catégories qui rapportent", "Rien que vos propres chiffres"] },
+    { title: "Le soir, vous savez", text: "Ce que vous avez vendu, ce qui marche, ce qu'il faut racheter. Sans refaire les comptes à la main.", points: ["Recettes du jour, de la semaine, du mois", "Meilleures ventes et alertes de stock", "Clôture de caisse, avec l'écart calculé"] },
   ],
+  analysis: { title: "Vos analyses, aussi sur votre téléphone", text: "Envoyez les données de votre caisse et recevez un tableau de bord dans votre espace.", points: ["Heures de pointe", "Produits et catégories qui rapportent", "Rien que vos propres chiffres"] },
+  lowStock: { title: "Stock faible", lines: [["Lait", "6"], ["Café en grains", "1,2 kg"]] },
   modules: { title: "Des modules pour chaque métier", text: "Prenez ceux qui vous servent. Les autres n'encombrent pas votre écran.", cta: "Voir le détail" },
   daily: {
     title: "Pensée pour vos journées",
@@ -112,7 +126,7 @@ const fr: Site = {
       { title: "Puis-je déjà avoir mes produits dans un fichier ?", text: "Oui. La caisse importe une liste de produits depuis Excel ou un fichier CSV." },
     ],
   },
-  end: { title: "Composez votre caisse maintenant", text: "Créez un compte et voyez votre caisse à l'écran avant de l'installer.", cta: "Créer ma caisse" },
+  end: { title: "Votre commerce mérite sa caisse", text: "Créez un compte et voyez votre caisse à l'écran avant de l'installer.", cta: "Créer ma caisse" },
   features: {
     title: "Tout ce que votre caisse sait faire",
     text: "Choisissez seulement ce dont vous avez besoin. Ce que vous ne prenez pas n'apparaît pas à l'écran.",
@@ -181,6 +195,7 @@ const en: Site = {
     text: "Pick your activity, your modules and your design. You get till software ready to install on your PC.",
     start: "Create my till", see: "See the features",
     notes: ["Sells even without internet", "You pay once", "Your data stays on your PC"],
+    ticket: [["Latte", "3.500"], ["Croissant × 2", "4.400"], ["Total", "7.900 DT"]], paid: "Paid",
   },
   film: {
     alt: "One click on “Generate”: the POS software builds itself, then we see it at a supermarket checkout",
@@ -188,16 +203,23 @@ const en: Site = {
     play: "Play the film", pause: "Pause", replay: "Watch the film again",
   },
   shops: {
-    title: "Your activity, already set up",
-    text: "Each activity comes with the right modules. Add or remove what you like.",
+    title: "What is your business?",
+    text: "Choose it: your till comes with the right modules. Add or remove what you like.",
     list: [
-      { title: "Restaurant", text: "Tables, kitchen, set menus" },
-      { title: "Fast food", text: "Counter, set menus, takeaway" },
-      { title: "Café and bar", text: "Quick sales, terrace, loyalty" },
-      { title: "Bakery", text: "Recipes, batches, losses" },
-      { title: "Shop", text: "Sizes, colours, barcodes" },
-      { title: "Pharmacy", text: "Stock, batches, expiry dates" },
-      { title: "Beauty salon", text: "Appointments and services" },
+      { title: "Restaurant", text: "Tables, kitchen, set menus",
+        piece: { title: "Table 4", lines: [["Couscous × 2", "36.000"], ["Mint tea", "2.500"]], button: "Send to kitchen" } },
+      { title: "Fast food", text: "Counter, set menus, takeaway",
+        piece: { title: "Takeaway", lines: [["Burger menu", "18.500"], ["Fries", "4.000"]], button: "Pay 22.500" } },
+      { title: "Café and bar", text: "Quick sales, terrace, loyalty",
+        piece: { title: "Loyalty card", lines: [["Points", "120"], ["Reward", "Free coffee"]], button: "Use the points" } },
+      { title: "Bakery", text: "Recipes, batches, losses",
+        piece: { title: "Morning batch", lines: [["Baguettes", "+ 60"], ["Flour", "− 15 kg"]], button: "Produce" } },
+      { title: "Shop", text: "Sizes, colours, barcodes",
+        piece: { title: "Summer dress", lines: [["Size M", "4 in stock"], ["Size L", "2 in stock"]], button: "Add to ticket" } },
+      { title: "Pharmacy", text: "Stock, batches, expiry dates",
+        piece: { title: "Vitamin C", lines: [["Batch A12", "11/2027"], ["In stock", "12"]], button: "Buy more" } },
+      { title: "Beauty salon", text: "Appointments and services",
+        piece: { title: "10 am, Amira", lines: [["Haircut", "30.000"], ["Blow-dry", "15.000"]], button: "Pay 45.000" } },
     ],
   },
   steps: {
@@ -207,12 +229,15 @@ const en: Site = {
       { title: "Personalise", text: "Take a template, change the colours, add your logo and move the blocks." },
       { title: "Install", text: "Download the installer on your PC, activate the till and sell." },
     ],
+    modules: "My modules", installing: "Installing",
   },
   show: [
-    { title: "Each day at a glance", text: "The till's dashboard shows what you sold and what works.", points: ["Takings of the day, week and month", "Best sellers", "Till closing, X and Z reports"] },
+    { title: "The kitchen keeps up by itself", text: "The order taken in the room reaches the kitchen's screen or printer.", points: ["Station by station", "Extras and cooking noted", "Eat in, takeaway, delivery"] },
     { title: "Stock that keeps itself up to date", text: "Every sale, delivery or loss updates the stock. You know what to buy.", points: ["Low-stock alerts", "Recipes and cost prices", "Batches and expiry dates"] },
-    { title: "Analysis to decide with", text: "Send your till's data and get a dashboard in your space, readable on a phone too.", points: ["Peak hours", "Products and categories that earn", "Your own figures only"] },
+    { title: "In the evening, you know", text: "What you sold, what works, what to buy. Without doing the sums again by hand.", points: ["Takings of the day, week and month", "Best sellers and stock alerts", "Till closing, with the difference worked out"] },
   ],
+  analysis: { title: "Your analyses, on your phone too", text: "Send your till's data and get a dashboard in your space.", points: ["Peak hours", "Products and categories that earn", "Your own figures only"] },
+  lowStock: { title: "Low stock", lines: [["Milk", "6"], ["Coffee beans", "1.2 kg"]] },
   modules: { title: "Modules for every trade", text: "Take the ones you need. The others don't clutter your screen.", cta: "See the details" },
   daily: {
     title: "Made for your working day",
@@ -255,7 +280,7 @@ const en: Site = {
       { title: "My products are already in a file. Can I use it?", text: "Yes. The till imports a product list from Excel or a CSV file." },
     ],
   },
-  end: { title: "Compose your till now", text: "Create an account and see your till on screen before you install it.", cta: "Create my till" },
+  end: { title: "Your shop deserves its own till", text: "Create an account and see your till on screen before you install it.", cta: "Create my till" },
   features: {
     title: "Everything your till can do",
     text: "Choose only what you need. What you leave out never shows on screen.",

@@ -61,6 +61,7 @@ export const EPURE: Design = {
   },
   shell: { sidebar: 'top', tone: 'light' },
   widgetVariants: {
+    'product-cards': 'rows',
     'product-grid': 'list',
     'category-bar': 'underline',
     cart: 'line',

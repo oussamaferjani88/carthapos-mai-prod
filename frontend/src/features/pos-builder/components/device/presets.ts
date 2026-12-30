@@ -9,7 +9,8 @@ import type { DevicePreset } from './devicePreset';
  * and eslint's `react-refresh/only-export-components` rightly fails the build on it.
  */
 export const PRESET_SIZES: Record<DevicePreset, { width: number; height: number }> = {
-  compact: { width: 1024, height: 576 },
+  // A 1024-wide terminal: the till shows its pages smaller there (`electron/screenFit.cjs`).
+  compact: { width: 1280, height: 720 },
   standard: { width: 1366, height: 768 },
   wide: { width: 1920, height: 1080 },
 };

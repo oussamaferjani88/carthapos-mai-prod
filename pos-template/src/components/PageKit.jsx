@@ -12,12 +12,13 @@ import { tr } from '@/lib/i18n';
 
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      <div className="me-auto min-w-0">
-        <h1 className="text-2xl font-bold leading-tight tracking-tight">{title}</h1>
-        {subtitle ? <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p> : null}
+    <header data-pg="head" className="flex flex-wrap items-center gap-x-4 gap-y-3">
+      <span data-pg="initial" aria-hidden="true" className="hidden">{String(title ?? '').trim().charAt(0)}</span>
+      <div data-pg="titles" className="me-auto min-w-0">
+        <h1 data-pg="title" className="text-2xl font-bold leading-tight tracking-tight">{title}</h1>
+        {subtitle ? <p data-pg="subtitle" className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p> : null}
       </div>
-      {children ? <div className="flex flex-wrap items-center gap-2">{children}</div> : null}
+      {children ? <div data-pg="actions" className="flex flex-wrap items-center gap-2">{children}</div> : null}
     </header>
   );
 }
@@ -31,13 +32,14 @@ const TONES = { success: 'text-success', warning: 'text-warning', danger: 'text-
  */
 export function StatStrip({ items }) {
   return (
-    <div className="flex flex-wrap overflow-hidden rounded-xl border bg-card" data-testid="stat-strip">
+    <div data-pg="stats" className="flex flex-wrap overflow-hidden rounded-xl border bg-card" data-testid="stat-strip">
       {items.map(({ label, value, tone, onClick, active }) => {
         const Cell = onClick ? 'button' : 'div';
         const zero = value === 0 || value === '0';
         return (
           <Cell
             key={label}
+            data-pg="stat"
             {...(onClick ? { type: 'button', onClick, 'aria-pressed': Boolean(active) } : {})}
             className={cn(
               '-mb-px -me-px min-w-[130px] flex-1 border-b border-e px-4 py-3 text-start',
@@ -45,8 +47,8 @@ export function StatStrip({ items }) {
               active && 'bg-primary-soft',
             )}
           >
-            <span className="block truncate text-[13px] text-muted-foreground">{label}</span>
-            <span className={cn('mt-0.5 block truncate text-xl font-bold tabular-nums', !zero && TONES[tone])}>{value}</span>
+            <span data-pg="stat-label" className="block truncate text-[13px] text-muted-foreground">{label}</span>
+            <span data-pg="stat-value" className={cn('mt-0.5 block truncate text-xl font-bold tabular-nums', !zero && TONES[tone])}>{value}</span>
           </Cell>
         );
       })}
@@ -58,7 +60,7 @@ export function StatStrip({ items }) {
 export function PageTabs({ tabs, value, onChange, children }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <div className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" role="tablist">
+      <div data-pg="tabs" className="flex flex-wrap gap-1 rounded-xl border bg-card p-1" role="tablist">
         {tabs.map(({ id, label, icon: Icon, count }) => (
           <button
             key={id}
@@ -84,7 +86,7 @@ export function PageTabs({ tabs, value, onChange, children }) {
 
 export function SearchField({ value, onChange, placeholder, className }) {
   return (
-    <div className={cn('relative min-w-[220px] max-w-md flex-1', className)}>
+    <div data-pg="search" className={cn('relative min-w-[220px] max-w-md flex-1', className)}>
       <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="h-11 bg-card ps-9 pe-10" />
       {value ? (
@@ -98,5 +100,5 @@ export function SearchField({ value, onChange, placeholder, className }) {
 
 /** A list with its own frame: the table starts at the top, without a title repeating the page's. */
 export function ListFrame({ children, className }) {
-  return <div className={cn('overflow-hidden rounded-xl border bg-card', className)}>{children}</div>;
+  return <div data-pg="list" className={cn('overflow-hidden rounded-xl border bg-card', className)}>{children}</div>;
 }

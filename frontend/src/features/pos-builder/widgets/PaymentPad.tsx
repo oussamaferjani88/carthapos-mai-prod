@@ -213,7 +213,7 @@ export function PaymentPad({
                 style={{
                   ...keyBase,
                   background: 'var(--pb-primary)',
-                  color: '#ffffff',
+                  color: 'var(--pb-on-primary, #FFFFFF)',
                   borderColor: 'var(--pb-primary)',
                   fontSize: 'calc(var(--pb-font-size) * 1.2)',
                 }}

@@ -49,7 +49,7 @@ const ProductTableView = memo(function ProductTableView({
   };
 
   return (
-    <div className="rounded-lg border overflow-hidden">
+    <div data-pg="list" className="rounded-lg border overflow-hidden">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/30">

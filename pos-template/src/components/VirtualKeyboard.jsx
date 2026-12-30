@@ -386,8 +386,9 @@ export default function VirtualKeyboard({ onEnter, disabled = false, autoOpen = 
       <div
         className="fixed z-[60] select-none"
         style={{
-          insetInlineEnd: FAB_RIGHT,
-          bottom: FAB_BOTTOM,
+          // A menu along the bottom keeps a place for it (DesignShell.jsx).
+          insetInlineEnd: `var(--vk-fab-end, ${FAB_RIGHT}px)`,
+          bottom: `var(--vk-fab-bottom, ${FAB_BOTTOM}px)`,
           touchAction: 'none',
         }}
         onPointerDown={onFabPointerDown}

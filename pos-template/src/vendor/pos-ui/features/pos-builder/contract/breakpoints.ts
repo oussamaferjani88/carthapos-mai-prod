@@ -18,10 +18,14 @@ export const BREAKPOINT_COLUMNS: Record<Breakpoint, number> = {
   mobile: 4,
 };
 
-/** Minimum viewport width, in px, used by the builder device frame. */
+/**
+ * Minimum window width, in px. Any till's screen gets the layout drawn in the editor, its
+ * ticket beside the products: small terminals are 1024 wide, and a Windows display scale of
+ * 150 % makes a 1366 screen 911. The narrower layouts stack the blocks.
+ */
 export const BREAKPOINT_MIN_WIDTH: Record<Breakpoint, number> = {
-  desktop: 1280,
-  tablet: 768,
+  desktop: 768,
+  tablet: 600,
   mobile: 0,
 };
 

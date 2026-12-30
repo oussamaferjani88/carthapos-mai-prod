@@ -33,15 +33,17 @@ const VITE_DEV_SERVER_URL = 'http://localhost:5173';
 // (src/electron/config/appConfigSource.cjs).
 const { getAppConfigSource } = require('../src/electron/config/appConfigSource.cjs');
 
-// The generic installer is the product "CarthaPOS": its data (licence, client config,
-// database) lives in %APPDATA%\CarthaPOS. Without this it took the template's package name,
+// The generic installer is the product "CarthaPOS": its licence and client config live in
+// %APPDATA%\CarthaPOS - <shop> (config/tillProfile.cjs), %APPDATA%\CarthaPOS for a till
+// installed before each shop had its own. Without this it took the template's package name,
 // %APPDATA%\pos-template, the folder dev runs and older test builds also use, and found
 // their licence there. Set before anything reads userData.
 if (app.isPackaged) {
   try {
     if (getAppConfigSource().isGenericBuild()) {
+      const { tillProfile } = require('../src/electron/config/tillProfile.cjs');
       app.setName('CarthaPOS');
-      app.setPath('userData', path.join(app.getPath('appData'), 'CarthaPOS'));
+      app.setPath('userData', path.join(app.getPath('appData'), tillProfile(path.dirname(app.getPath('exe')))));
     }
   } catch (error) {
     console.warn('⚠️ Could not set the CarthaPOS data folder:', error.message);

@@ -1,6 +1,6 @@
 import type { ReactElement, RefObject } from 'react';
 
-import { cardStyle, mutedTextStyle, truncateStyle } from '../styles';
+import { mutedTextStyle, truncateStyle } from '../styles';
 import { useMeasuredBox } from '../useMeasuredBox';
 
 /** Under this height a 28px figure below its label is cut in half. */
@@ -23,11 +23,12 @@ export function useLowTile(label: string, value: string): { readonly ref: RefObj
       <article
         aria-label={`${label}: ${value}`}
         data-pb-variant="low"
+        data-pg="low-stat"
         className="flex min-w-0 items-center justify-between"
-        style={{ ...cardStyle({ padding: '0 16px' }), gap: 10, height: '100%' }}
+        style={{ gap: 10, height: '100%' }}
       >
         <span style={mutedTextStyle({ ...truncateStyle, fontSize: 14, fontWeight: 500 })}>{label}</span>
-        <strong className="shrink-0 tabular-nums" style={{ fontSize: 20, lineHeight: 1.1, fontWeight: 700 }}>{value}</strong>
+        <strong data-pg="low-value" className="shrink-0 tabular-nums" style={{ lineHeight: 1.1 }}>{value}</strong>
       </article>
     ),
   };

@@ -86,7 +86,7 @@ export default function Deliveries({ supplierId = null, startNew = false, batche
       {all.length > 0 ? <SearchField value={query} onChange={setQuery} placeholder={tr('Fournisseur, facture, produit…')} /> : null}
 
       {deliveries && shown.length === 0 ? (
-        <div className="rounded-xl border bg-card px-6 py-14 text-center">
+        <div data-pg="box" className="rounded-xl border bg-card px-6 py-14 text-center">
           <PackageCheck className="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
           <p className="text-lg font-semibold">{all.length === 0 ? tr('Aucune réception pour le moment') : tr('Aucune réception ne correspond')}</p>
           {all.length === 0 ? <p className="mx-auto mt-1 max-w-md text-muted-foreground">{tr('Enregistrez ce que votre fournisseur vient de livrer : le stock monte et le prix d\'achat se met à jour tout seul.')}</p> : null}
@@ -132,7 +132,7 @@ export default function Deliveries({ supplierId = null, startNew = false, batche
                   {tr('Reçu le {v}{v2}{v3}', { v: dayLabel(open.date), v2: open.reference ? tr(', facture {reference}', { reference: open.reference }) : '', v3: open.by ? tr(', saisi par {by}', { by: open.by }) : '' })}
                 </DialogDescription>
               </DialogHeader>
-              <div className="max-h-[45vh] overflow-y-auto rounded-lg border">
+              <div data-pg="box" className="max-h-[45vh] overflow-y-auto rounded-lg border">
                 {open.lines.map((line, index) => (
                   <div key={index} className="flex items-center gap-3 border-b px-3 py-2.5 last:border-b-0">
                     <span className="min-w-0 flex-1 truncate font-medium">{line.name}{line.batch ? <span className="block text-[13px] font-normal text-muted-foreground">{[line.batch.number && tr('Lot {number}', { number: line.batch.number }), line.batch.expiresOn && tr('périme le {v}', { v: dayLabel(line.batch.expiresOn) })].filter(Boolean).join(', ')}</span> : null}</span>

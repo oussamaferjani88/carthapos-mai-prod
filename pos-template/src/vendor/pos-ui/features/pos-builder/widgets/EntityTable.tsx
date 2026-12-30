@@ -65,8 +65,9 @@ export function EntityTable({
   ) : (
     <div className="flex min-h-0 flex-col overflow-hidden">
       <div
+        data-pg="thead"
         className="grid shrink-0 items-center"
-        style={{ ...mutedTextStyle({ fontSize: 13, fontWeight: 500 }), gridTemplateColumns, columnGap: 16, height: 40, padding: '0 14px', borderBottom: '1px solid var(--pb-border)' }}
+        style={{ gridTemplateColumns, columnGap: 16, height: 40, padding: '0 14px' }}
       >
         {columns.map((column) => (
           <span key={column.key} className="truncate" style={{ textAlign: column.align === 'right' ? 'end' : column.align ?? 'start' }}>
@@ -75,9 +76,10 @@ export function EntityTable({
         ))}
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
-        {shown.map((row, rowIndex) => (
+        {shown.map((row) => (
           <div
             key={row.id}
+            data-pg="row"
             className="grid items-center"
             data-testid="entity-row"
             style={{
@@ -86,7 +88,6 @@ export function EntityTable({
               minHeight: showHeader ? 52 : 40,
               padding: '0 14px',
               fontSize: 14,
-              borderBottom: rowIndex < shown.length - 1 ? '1px solid var(--pb-border)' : undefined,
             }}
           >
             {columns.map((column, index) => (
@@ -106,6 +107,8 @@ export function EntityTable({
         data-testid="entity-table"
         data-entity-dataset={dataset}
         className="flex flex-col overflow-hidden"
+        data-pg="page"
+        data-section="true"
         style={{ height: '100%', gap: 12, padding: 4, color: 'var(--pb-text)', fontFamily: 'var(--pb-font)' }}
       >
         <SectionHeader title={title || screen.title} subtitle={screen.subtitle} action={screen.action} stats={screen.stats} />
@@ -118,7 +121,7 @@ export function EntityTable({
             <span className="truncate">{screen.search}</span>
           </div>
         ) : null}
-        <div className="flex min-h-0 flex-col overflow-hidden" style={cardStyle({ padding: 0 })}>{list}</div>
+        <div data-pg="list" className="flex min-h-0 flex-col overflow-hidden">{list}</div>
       </div>
     );
   }
@@ -129,7 +132,8 @@ export function EntityTable({
       data-testid="entity-table"
       data-entity-dataset={dataset}
       className="flex flex-col overflow-hidden"
-      style={cardStyle({ height: '100%', padding: 0 })}
+      data-pg="list"
+      style={{ height: '100%' }}
     >
       {title ? (
         <strong className="shrink-0 truncate" style={{ fontSize: 'calc(var(--pb-font-size) * var(--pb-type-scale) * 1.1)', padding: '12px 14px 4px' }}>
@@ -155,26 +159,28 @@ export function SectionHeader({
 }) {
   return (
     <>
-      <div className="flex shrink-0 items-center justify-between" style={{ gap: 16 }}>
-        <div className="min-w-0">
-          <strong className="block truncate" style={{ fontSize: 'calc(var(--pb-font-size) * var(--pb-type-scale) * 1.6)', lineHeight: 1.2 }}>{title}</strong>
-          {subtitle ? <span className="block truncate" style={mutedTextStyle({ fontSize: 14 })}>{subtitle}</span> : null}
+      <div data-pg="head" className="flex shrink-0 flex-wrap items-center" style={{ gap: 16 }}>
+        <span data-pg="initial" aria-hidden>{title.charAt(0)}</span>
+        <div data-pg="titles" className="me-auto min-w-0">
+          <strong data-pg="title" className="block truncate">{title}</strong>
+          {subtitle ? <span data-pg="subtitle" className="block truncate" style={mutedTextStyle({ fontSize: 14 })}>{subtitle}</span> : null}
         </div>
         {action ? (
           <span
+            data-pg="action"
             className="inline-flex shrink-0 items-center font-semibold"
-            style={{ gap: 6, height: 44, padding: '0 16px', fontSize: 14, borderRadius: 'var(--pb-radius)', background: 'var(--pb-primary)', color: 'var(--pb-on-primary, #ffffff)' }}
+            style={{ gap: 6, height: 44, padding: '0 16px', fontSize: 14, background: 'var(--pb-primary)', color: 'var(--pb-on-primary, #ffffff)' }}
           >
             <Plus aria-hidden size={16} /> {action}
           </span>
         ) : null}
       </div>
       {stats.length > 0 ? (
-        <div className="grid shrink-0 overflow-hidden" style={{ ...cardStyle({ padding: 0 }), gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
-          {stats.map((stat, index) => (
-            <div key={stat.label} className="min-w-0" style={{ padding: '10px 16px', borderInlineStart: index > 0 ? '1px solid var(--pb-border)' : undefined }}>
-              <span className="block truncate" style={mutedTextStyle({ fontSize: 13 })}>{stat.label}</span>
-              <strong className="block truncate tabular-nums" style={{ fontSize: 20, lineHeight: 1.3 }}>{stat.value}</strong>
+        <div data-pg="stats" className="flex shrink-0 overflow-hidden">
+          {stats.map((stat) => (
+            <div key={stat.label} data-pg="stat" className="min-w-0 flex-1">
+              <span data-pg="stat-label" className="block truncate">{stat.label}</span>
+              <strong data-pg="stat-value" className="block truncate tabular-nums">{stat.value}</strong>
             </div>
           ))}
         </div>

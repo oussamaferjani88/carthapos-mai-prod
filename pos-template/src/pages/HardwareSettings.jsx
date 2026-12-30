@@ -26,7 +26,7 @@ function SkeletonHardware() {
       <SkeletonBlock className="h-4 w-64" />
       <div className="grid grid-cols-3 md:grid-cols-6 gap-3">
         {[1,2,3,4,5,6].map(i => (
-          <div key={i} className="p-4 rounded-xl border space-y-3">
+          <div data-pg="box" key={i} className="p-4 rounded-xl border space-y-3">
             <SkeletonBlock className="h-10 w-10 rounded-lg" />
             <SkeletonBlock className="h-4 w-20" />
             <SkeletonBlock className="h-5 w-16" />
@@ -243,7 +243,7 @@ export default function HardwareSettings() {
                 </Button>
               </div>
             </div>
-            <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border p-3">
+            <div data-pg="box" className="mt-5 flex items-center justify-between gap-4 rounded-xl border p-3">
               <div>
                 <Label className="text-sm font-medium">{tr('Ouvrir à chaque vente en espèces')}</Label>
                 <p className="text-xs text-muted-foreground">{tr('Imprimante USB : cochez aussi l\'ouverture du tiroir dans son pilote Windows.')}</p>

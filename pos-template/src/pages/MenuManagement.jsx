@@ -104,7 +104,7 @@ export default function MenuManagement() {
       ) : groups.length === 0 ? (
         <p className="rounded-xl border border-dashed px-6 py-12 text-center text-muted-foreground">{tr('Aucun choix pour l\'instant. Exemple : « Suppléments » pour les sandwichs, avec fromage, œuf ou sans oignon.')}</p>
       ) : (
-        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <ul data-pg="list" className="divide-y overflow-hidden rounded-xl border bg-card">
           {groups.map((group) => (
             <li key={group.id} data-testid="group-row" className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0 flex-1 basis-64">

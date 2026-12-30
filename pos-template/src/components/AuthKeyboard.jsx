@@ -73,7 +73,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
   const currentLayout = shift ? LAYOUTS.upper : LAYOUTS[layout]
 
   return (
-    <div className="flex flex-col items-center w-full max-w-sm mx-auto">
+    <div className="flex flex-col items-center w-full max-w-md mx-auto">
       {userName && (
         <p className="text-sm text-muted-foreground mb-3 text-center">
           {tr('Connexion en tant que')}{' '}<span className="font-semibold text-foreground">{userName}</span>
@@ -90,7 +90,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
             onChange={(e) => { if (!loading) setPassword(e.target.value) }}
             placeholder={tr('Tapez votre mot de passe...')}
             dir="ltr"
-            className="w-full h-12 px-4 pr-20 rounded-xl bg-background border border-border/50 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all tracking-wider"
+            className="w-full h-14 px-4 pr-20 rounded-xl bg-background border border-border/50 text-base text-center focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all tracking-wider"
             autoFocus
           />
           <button
@@ -115,7 +115,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
             <button
               key={tab.id}
               onClick={() => { setLayout(tab.id); setShift(false) }}
-              className={`flex-1 h-8 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex-1 h-10 rounded-lg text-sm font-semibold transition-all ${
                 layout === tab.id
                   ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'bg-muted/50 text-muted-foreground hover:bg-muted'
@@ -145,7 +145,7 @@ export default function AuthKeyboard({ onSubmit, onBack, error, loading, userNam
                 key={key}
                 onClick={() => handleKey(key)}
                 disabled={loading}
-                className="h-11 min-w-[32px] flex-1 rounded-xl bg-card border border-border/30 text-sm font-medium hover:bg-muted/40 active:scale-95 transition-all shadow-sm disabled:opacity-30"
+                className="h-12 min-w-[32px] flex-1 rounded-xl bg-card border border-border/30 text-base font-medium hover:bg-muted/40 active:scale-95 transition-all shadow-sm disabled:opacity-30"
               >
                 {shift ? key.toUpperCase() : (layout === 'lower' ? key.toLowerCase() : key)}
               </button>

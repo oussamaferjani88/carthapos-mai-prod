@@ -176,7 +176,7 @@ describe('activation by key (generic installer)', () => {
     const config = fresh.configSource.load();
     expect(config.modules.map((m) => m.name)).toEqual(['pos-core', 'inventory']);
     expect(config.license).toMatchObject({ id: 'lic-1', key: KEY });
-    expect(config.database.filename).toBe('boulangerie-soleil.db');
+    expect(config.database.filename).toBe('Boulangerie-Soleil.db');
     expect(config.activation).toMatchObject({ source: 'activation', licenseId: 'lic-1' });
     // The installed app keeps talking to the server it was built for.
     expect(config.security.licenseServerUrl).toBe('https://api.example.test');
@@ -320,7 +320,7 @@ describe('activation by key (generic installer)', () => {
     licence.configuration = { ...licence.configuration, businessName: 'Soleil & Fils' };
     expect(await verifier.refreshClientConfig()).toBe('updated');
     configSource.invalidate();
-    expect(configSource.load().database.filename).toBe('soleil-fils.db');
+    expect(configSource.load().database.filename).toBe('Soleil-&-Fils.db');
   });
 
   it('the config refresh answers only the bound machine', async () => {

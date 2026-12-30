@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-import type { HeaderTone, SidebarSide, SidebarTone, SidebarVariant } from '../../../contract/shell';
+import { isAcross, type HeaderTone, type SidebarSide, type SidebarTone, type SidebarVariant } from '../../../contract/shell';
+import { PosBottomBar } from './PosBottomBar';
 import { PosFooter } from './PosFooter';
 import { PosHeader, type PosHeaderMenuItem } from './PosHeader';
 import { PosSidebar } from './PosSidebar';
@@ -60,7 +61,8 @@ export interface PosChromeShellProps {
 
 /**
  * The POS chrome around a page: the sidebar (`rail` / `labeled`) beside a column of
- * header, the `top` style's navigation bar, the scrolling page area and the footer.
+ * header, the `top` style's navigation bar, the scrolling page area and the footer
+ * (or the `bottom` style's menu, in the footer's place).
  * Store-free: everything comes from `data` and `navigation`. Renders a fragment
  * whose two children (sidebar, column) sit in the caller's flex row.
  */
@@ -75,7 +77,7 @@ export function PosChromeShell({
   onMenuClosedChange,
   children,
 }: PosChromeShellProps) {
-  const besidePage = sidebar !== 'top';
+  const besidePage = !isAcross(sidebar);
   const onRight = besidePage && side === 'right';
   const nav = (
     <PosSidebar
@@ -111,7 +113,11 @@ export function PosChromeShell({
         <div data-testid="device-frame-canvas-area" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           {children}
         </div>
-        <PosFooter footerText={data.footerText} now={data.now} version={data.version} online={data.online} />
+        {sidebar === 'bottom' ? (
+          <PosBottomBar {...navigation} tone={tone} footerText={data.footerText} version={data.version} />
+        ) : (
+          <PosFooter footerText={data.footerText} now={data.now} version={data.version} online={data.online} />
+        )}
       </div>
       {onRight ? nav : null}
     </>

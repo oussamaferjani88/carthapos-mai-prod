@@ -37,13 +37,17 @@ export interface FloorZone {
 export const ALL_ZONES = '';
 
 const STATUS: Record<FloorStatus, { readonly background: string; readonly color: string; readonly border: string; readonly icon?: LucideIcon }> = {
-  free: { background: 'var(--pb-surface)', color: 'var(--pb-text)', border: 'color-mix(in srgb, var(--pb-text) 28%, var(--pb-surface))' },
+  free: { background: 'var(--pb-surface)', color: 'var(--pb-text)', border: 'var(--pg-table-line, var(--pb-surface))' },
   busy: { background: 'var(--pb-primary)', color: 'var(--pb-on-primary)', border: 'var(--pb-primary)' },
   bill: { background: 'var(--pb-warning)', color: 'var(--pb-on-danger)', border: 'var(--pb-warning)', icon: Receipt },
-  reserved: { background: 'var(--pb-info)', color: 'var(--pb-on-danger)', border: 'var(--pb-info)', icon: Clock3 },
+  // Pale with an outline: never taken for a busy table, whose colour is the shop's own (often blue).
+  reserved: { background: 'color-mix(in srgb, var(--pb-info) 14%, var(--pb-surface))', color: 'var(--pb-text)', border: 'var(--pb-info)', icon: Clock3 },
   cleaning: { background: 'color-mix(in srgb, var(--pb-text) 7%, var(--pb-surface))', color: 'var(--pb-text)', border: 'var(--pb-muted)', icon: Sparkles },
   out: { background: 'color-mix(in srgb, var(--pb-text) 14%, var(--pb-surface))', color: 'var(--pb-muted)', border: 'transparent', icon: Wrench },
 };
+
+/** The bill is asked for: a line inside the table, seen even where the shop's own colour is amber. */
+const BILL_LINE = 'inset 0 0 0 3px var(--pb-warning), inset 0 0 0 5px var(--pb-on-danger)';
 
 export const FLOOR_STATUSES = Object.keys(STATUS) as FloorStatus[];
 
@@ -180,14 +184,14 @@ export function FloorPlan({
       <div className="flex min-h-0 flex-1" style={{ gap: 14 }}>
         <div
           className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-          style={{ background: 'var(--pb-surface)', border: '1px solid var(--pb-border)', borderRadius: 'max(var(--pb-radius), 14px)', boxShadow: 'var(--pb-shadow)' }}
+          style={{ background: 'var(--pg-room, color-mix(in srgb, var(--pb-text) 7%, var(--pb-surface)))', borderRadius: 'var(--pg-room-r, max(var(--pb-radius), 14px))' }}
         >
           <div
             ref={setRoom}
             data-testid="floor-room"
             data-editing={editing || undefined}
             className="relative min-h-0 flex-1 overflow-auto"
-            style={editing ? { backgroundImage: 'radial-gradient(circle, var(--pb-border) 1.2px, transparent 1.2px)', backgroundSize: '22px 22px' } : undefined}
+            style={editing ? { backgroundImage: 'radial-gradient(circle, color-mix(in srgb, var(--pb-text) 26%, transparent) 1.2px, transparent 1.2px)', backgroundSize: '22px 22px' } : undefined}
           >
             {shown.length === 0 ? (
               <div className="flex h-full min-h-[200px] items-center justify-center p-6 text-center" style={{ color: 'var(--pb-muted)', fontSize: 15 }}>
@@ -238,11 +242,11 @@ export function FloorPlan({
                         height: at.h * scale,
                         gap: 2,
                         padding: 4,
-                        borderRadius: round ? '50%' : table.shape === 'lounge' ? 30 : 'max(var(--pb-radius), 12px)',
+                        borderRadius: round ? '50%' : table.shape === 'lounge' ? 30 : 'var(--pg-room-r, max(var(--pb-radius), 12px))',
                         border: `2px ${table.status === 'cleaning' ? 'dashed' : 'solid'} ${look.border}`,
                         background: look.background,
                         color: look.color,
-                        boxShadow: selected || isPicked ? '0 0 0 4px var(--pb-surface), 0 0 0 7px var(--pb-text)' : undefined,
+                        boxShadow: selected || isPicked ? '0 0 0 4px var(--pb-surface), 0 0 0 7px var(--pb-text)' : table.status === 'bill' ? BILL_LINE : undefined,
                         opacity: dimmed ? 0.35 : 1,
                         cursor: editing ? 'grab' : dimmed ? 'not-allowed' : 'pointer',
                         touchAction: editing ? 'none' : undefined,
@@ -263,10 +267,10 @@ export function FloorPlan({
               </div>
             )}
           </div>
-          <ul className="m-0 flex shrink-0 list-none flex-wrap items-center" style={{ gap: 18, margin: 0, padding: '10px 18px', borderTop: '1px solid var(--pb-border)' }}>
+          <ul className="m-0 flex shrink-0 list-none flex-wrap items-center" style={{ gap: 18, margin: 0, padding: '10px 18px 14px' }}>
             {legend.map((status) => (
               <li key={status} className="flex items-center" style={{ gap: 7, fontSize: 13, color: 'var(--pb-muted)' }}>
-                <span aria-hidden style={{ width: 13, height: 13, borderRadius: 4, background: STATUS[status].background, border: `2px solid ${STATUS[status].border}` }} />
+                <span aria-hidden style={{ width: 13, height: 13, borderRadius: 4, boxShadow: status === 'bill' ? 'inset 0 0 0 2px var(--pb-warning), inset 0 0 0 3.5px var(--pb-on-danger)' : undefined, background: STATUS[status].background, border: `1px solid ${status === 'free' ? 'var(--pb-muted)' : STATUS[status].border}` }} />
                 {label(status)} · {shown.filter((table) => table.status === status).length}
               </li>
             ))}

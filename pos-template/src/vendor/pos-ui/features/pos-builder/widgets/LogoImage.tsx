@@ -97,7 +97,7 @@ export function LogoImage({ altText, fit, initials = 'CP', logo = '', look = 'cl
             width: '100%',
             height: '100%',
             background: 'var(--pb-primary)',
-            color: '#ffffff',
+            color: 'var(--pb-on-primary, #FFFFFF)',
             fontSize: 'calc(var(--pb-font-size) * var(--pb-type-scale) * 2)',
             fontWeight: 700,
             letterSpacing: 1,
@@ -114,7 +114,7 @@ export function LogoImage({ altText, fit, initials = 'CP', logo = '', look = 'cl
             height: 'var(--pb-target)',
             borderRadius: 'var(--pb-radius)',
             background: 'var(--pb-primary)',
-            color: '#ffffff',
+            color: 'var(--pb-on-primary, #FFFFFF)',
             fontSize: 'calc(var(--pb-font-size) * var(--pb-type-scale) * 1.25)',
             fontWeight: 700,
           }}

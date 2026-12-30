@@ -24,6 +24,7 @@
  * `api` is window.electronAPI (injectable for tests); `canWrite` is the session's sales
  * Écriture as the renderer knows it (the main process decides anyway).
  */
+import { Delete } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 
@@ -100,7 +101,7 @@ const REFUSAL_KEYS = {
 const t = (key, options) => i18n.t(key, { ns: POS_BUILDER_NAMESPACE, ...options });
 
 /** The after-sale messages (not in the editor's dictionaries: the POS's own). */
-const AFTER_SALE_TEXT = { print: tr('Imprimer le reçu'), paid: tr('Vente enregistrée'), drawerFailed: tr('Le tiroir-caisse ne s\'est pas ouvert'), printFailed: tr('Le ticket n\'est pas sorti'), again: tr('Réessayer') };
+const AFTER_SALE_TEXT = { drawerFailed: tr('Le tiroir-caisse ne s\'est pas ouvert'), printFailed: tr('Le ticket n\'est pas sorti'), again: tr('Réessayer') };
 /** Opening the till from the sale screen (the POS's own words too). */
 const REGISTER_TEXT = { title: tr('La caisse est fermée'), hint: tr('Comptez l\'argent du tiroir et ouvrez la caisse : le paiement continue ensuite.'), float: tr('Argent dans le tiroir (fond de caisse)'), open: tr('Ouvrir la caisse'), later: tr('Plus tard'), invalid: tr('Montant incorrect'), failed: tr('La caisse n\'a pas pu être ouverte') };
 const registerText = (key) => REGISTER_TEXT[key];
@@ -220,6 +221,9 @@ function noticeForError(error) {
 
 const noticeForOpening = (error) => String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 
+const CASH_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'];
+
+/** The cash received, typed on large keys or in one touch, and the change to give back. */
 function CashDialog({ open, totalCents, currency, currencyPosition, busy, onConfirm, onCancel }) {
   const [text, setText] = useState('');
   useEffect(() => { if (open) setText(''); }, [open]);
@@ -227,51 +231,68 @@ function CashDialog({ open, totalCents, currency, currencyPosition, busy, onConf
   const short = received < totalCents;
   const money = (cents) => formatCents(cents, currency, currencyPosition);
   const quick = [...new Set([totalCents, ...[500, 1000, 2000, 5000].map((step) => Math.ceil(totalCents / step) * step)])].filter((v) => v >= totalCents).slice(0, 4);
+  const press = (key) => setText((now) => {
+    if (key === 'back') return now.slice(0, -1);
+    if (key === '.') return /[.,]/.test(now) ? now : `${now || '0'}.`;
+    return /[.,]\d\d$/.test(now) || now.length >= 9 ? now : now + key;
+  });
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onCancel(); }}>
-      <DialogContent data-testid="cash-dialog">
-        <DialogHeader>
-          <DialogTitle>{t('widgets.sales.cash.title')}</DialogTitle>
-          <DialogDescription>
-            {t('widgets.sales.cash.due')} <strong data-testid="cash-due">{money(totalCents)}</strong>
-          </DialogDescription>
-        </DialogHeader>
-        <label className="block text-sm">
-          {t('widgets.sales.cash.received')}
-          <input
-            data-testid="cash-received"
-            inputMode="decimal"
-            autoFocus
-            value={text}
-            placeholder={(totalCents / 100).toFixed(2)}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter' && !short && !busy) onConfirm(received); }}
-            className="mt-1 w-full rounded-md border px-3 py-2 text-base"
-          />
-        </label>
-        <div className="flex flex-wrap gap-2">
-          {quick.map((value, index) => (
-            <button key={value} type="button" data-testid={`cash-quick-${index}`} className="rounded-md border px-3 py-1 text-sm" onClick={() => setText((value / 100).toFixed(2))}>
-              {index === 0 ? t('widgets.sales.cash.exact') : money(value)}
-            </button>
-          ))}
+      <DialogContent data-testid="cash-dialog" className="max-h-[calc(100vh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-[820px] sm:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4 p-7">
+          <DialogHeader>
+            <DialogTitle className="text-xl">{t('widgets.sales.cash.title')}</DialogTitle>
+            <DialogDescription className="text-base">
+              {t('widgets.sales.cash.due')}
+              <strong data-testid="cash-due" className="block text-4xl font-bold leading-tight tracking-tight text-foreground tabular-nums">{money(totalCents)}</strong>
+            </DialogDescription>
+          </DialogHeader>
+          <label className="block text-sm font-medium">
+            {t('widgets.sales.cash.received')}
+            <input
+              data-testid="cash-received"
+              inputMode="decimal"
+              autoFocus
+              value={text}
+              placeholder={(totalCents / 100).toFixed(2)}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => { if (event.key === 'Enter' && !short && !busy) onConfirm(received); }}
+              className="mt-1 h-14 w-full rounded-xl border bg-background px-4 text-2xl font-bold tabular-nums"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {quick.map((value, index) => (
+              <button key={value} type="button" data-testid={`cash-quick-${index}`} className="min-h-12 rounded-xl border px-3 text-base font-semibold tabular-nums hover:bg-muted" onClick={() => setText((value / 100).toFixed(2))}>
+                {index === 0 ? t('widgets.sales.cash.exact') : money(value)}
+              </button>
+            ))}
+          </div>
+          <p className={`mt-auto rounded-xl px-4 py-3 text-xl font-bold tabular-nums ${short ? 'bg-warning-soft text-warning' : 'bg-success-soft text-success'}`} data-testid="cash-change">
+            {short ? t('widgets.sales.cash.short') : `${t('widgets.sales.cash.change')} ${money(received - totalCents)}`}
+          </p>
         </div>
-        <p className="text-sm" data-testid="cash-change">
-          {short ? t('widgets.sales.cash.short') : `${t('widgets.sales.cash.change')} ${money(received - totalCents)}`}
-        </p>
-        <DialogFooter>
-          <button type="button" className="rounded-md border px-3 py-2 text-sm" onClick={onCancel}>{t('widgets.sales.cash.cancel')}</button>
-          <button
-            type="button"
-            data-testid="cash-confirm"
-            disabled={short || busy}
-            className="rounded-md px-3 py-2 text-sm font-semibold"
-            style={{ background: 'var(--pb-primary)', color: 'var(--pb-on-primary, #fff)', opacity: short || busy ? 0.5 : 1 }}
-            onClick={() => onConfirm(received)}
-          >
-            {t('widgets.sales.cash.confirm')}
-          </button>
-        </DialogFooter>
+        <div className="flex min-w-0 flex-col gap-2 bg-muted/60 p-7 pt-14">
+          <div dir="ltr" className="grid flex-1 grid-cols-3 gap-2">
+            {CASH_KEYS.map((key) => (
+              <button key={key} type="button" data-testid={`cash-key-${key}`} aria-label={key === 'back' ? tr('Effacer') : undefined} className="flex min-h-[60px] items-center justify-center rounded-xl border bg-card text-2xl font-semibold hover:bg-muted" onClick={() => press(key)}>
+                {key === 'back' ? <Delete className="h-6 w-6" /> : key}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2 pt-1">
+            <button type="button" className="min-h-[60px] rounded-xl border bg-card px-5 text-base font-semibold hover:bg-muted" onClick={onCancel}>{t('widgets.sales.cash.cancel')}</button>
+            <button
+              type="button"
+              data-testid="cash-confirm"
+              disabled={short || busy}
+              className="min-h-[60px] rounded-xl px-3 text-xl font-bold"
+              style={{ background: 'var(--pb-primary)', color: 'var(--pb-on-primary, #fff)', opacity: short || busy ? 0.5 : 1 }}
+              onClick={() => onConfirm(received)}
+            >
+              {t('widgets.sales.cash.confirm')}
+            </button>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -412,6 +433,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
   }, [api]);
 
   /** Receipt and drawer once a sale is recorded; never blocks or undoes the sale. */
+  const printLastRef = useRef(null);
   const afterSale = useCallback(async (receipt, tableNumber) => {
     const options = { currency, currencyPosition, tableNumber };
     const printIt = () => Promise.resolve(print(api, receipt, options)).catch((error) => {
@@ -428,15 +450,9 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         toast.error(afterSaleText('drawerFailed'), { id: 'pos-sales-drawer', description: error?.message });
       }
     }
-    if (hardwareRef.current.printReceipts) {
-      await printIt();
-    } else {
-      toast.success(afterSaleText('paid'), {
-        id: 'pos-sales-receipt',
-        duration: 8000,
-        action: { label: afterSaleText('print'), onClick: () => { printIt(); } },
-      });
-    }
+    // Otherwise « Imprimer le reçu » is on the window shown after the payment.
+    printLastRef.current = printIt;
+    if (hardwareRef.current.printReceipts) await printIt();
   }, [api, currency, currencyPosition, print]);
 
   const refreshCatalog = useCallback(async () => {
@@ -947,8 +963,11 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
         // have re-rendered yet when both arrive together).
         const method = action.method ?? stateRef.current.paymentMethod;
         if (action.method) base({ type: 'pay/setMethod', method });
-        if (closedRef.current) setWaitingPayment({ method });
-        else if (method === 'cash') setCashOpen(true);
+        // The amount given, when the design's own pad took it: no window asks for it again.
+        const received = method === 'cash' ? action.receivedCents : undefined;
+        if (closedRef.current) setWaitingPayment({ method, receivedCents: received });
+        else if (method === 'cash' && received === undefined) setCashOpen(true);
+        else if (method === 'cash') checkout('cash', received);
         else checkout(method, null);
         return;
       }
@@ -1072,6 +1091,7 @@ export function useLiveSales({ api, canWrite = true, canRefund = false, currency
       onOrderContact: takeaway && canWrite ? () => setContactOpen(true) : undefined,
       onPickTable: tables && canWrite && api?.getTables ? () => setTablesOpen(true) : undefined,
       onRefund: canRefund ? openRefund : undefined,
+      onPrintReceipt: () => { printLastRef.current?.(); },
       dispatch,
     };
   }, [api, state, photos, catalog.categories, search, totals, held, nextTicketNumber, busy, dispatch, table, tables, canRefund, canWrite, orderType, takeaway, kitchen, customers, loyalty, promotions, products, coupon, money, customer, choices, reward, currency, currencyPosition, refreshRewards, setCoupon, setCustomer, setReward]);

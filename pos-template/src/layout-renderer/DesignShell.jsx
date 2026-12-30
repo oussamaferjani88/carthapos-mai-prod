@@ -19,7 +19,7 @@ import { widgetVars } from '../theme/posTheme';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { POS_BUILDER_NAMESPACE, PosChromeShell, SIDEBAR_NAV_ITEMS, i18n, registerBuilderI18n, tokenVariables } from '../vendor/pos-ui';
+import { POS_BUILDER_NAMESPACE, PosChromeShell, SIDEBAR_NAV_ITEMS, i18n, pageStyleOf, registerBuilderI18n, tokenVariables } from '../vendor/pos-ui';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../contexts/PermissionsContext';
 import { openRefund } from '../lib/refund';
@@ -104,7 +104,14 @@ export default function DesignShell({ config, document: layoutDocument, routeEna
   const now = useClock();
   const [menuClosed, setMenuClosed] = useMenuClosed();
   const theme = config?.theme || {};
-  useThemeApplier(mapThemeForApplier(theme));
+  // With a known model the corners and the letters come from the design, like its colours
+  // (theme/pageStyle.js): the flat theme would give every model the same ones.
+  const applied = mapThemeForApplier(theme);
+  if (pageStyleOf(layoutDocument)) {
+    delete applied.effects.borderRadius;
+    applied.typography.fontFamily = layoutDocument.tokens.typography?.fontFamily ?? applied.typography.fontFamily;
+  }
+  useThemeApplier(applied);
 
   const navigation = useMemo(() => navigationFor({ items: SIDEBAR_NAV_ITEMS, access, routeEnabled }), [access, routeEnabled]);
   const tokens = layoutDocument.tokens;
@@ -128,12 +135,23 @@ export default function DesignShell({ config, document: layoutDocument, routeEna
     ],
   };
 
+  // The keyboard's button floats over the page: at the end of a menu along the bottom,
+  // which leaves it that room, instead of over one of its keys.
+  const bottomMenu = shell.sidebar === 'bottom';
+  useEffect(() => {
+    if (!bottomMenu) return undefined;
+    const root = document.documentElement.style;
+    const place = { '--vk-fab-end': '12px', '--vk-fab-bottom': '13px', '--vk-fab-room': '66px' };
+    Object.entries(place).forEach(([name, value]) => root.setProperty(name, value));
+    return () => Object.keys(place).forEach((name) => root.removeProperty(name));
+  }, [bottomMenu]);
+
   return (
     <div
       data-pos-ui=""
       data-testid="design-shell"
       data-pb-sidebar={shell.sidebar || 'rail'}
-      data-pb-side={shell.sidebar !== 'top' && shell.side === 'right' ? 'right' : 'left'}
+      data-pb-side={!['top', 'bottom'].includes(shell.sidebar) && shell.side === 'right' ? 'right' : 'left'}
       className="flex h-screen w-full overflow-hidden"
       style={{ ...variables, background: variables['--pb-bg'] }}
     >

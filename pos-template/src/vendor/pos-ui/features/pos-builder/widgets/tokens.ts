@@ -2,7 +2,7 @@
 import type { CSSProperties } from 'react';
 
 import { DEFAULT_TOKENS, type DesignTokens } from '../contract/designTokens';
-import { contrastRatio } from '../utils/contrast';
+import { contrastRatio, onPrimary } from '../utils/contrast';
 
 /**
  * Token plumbing for widget previews.
@@ -200,19 +200,6 @@ function px(value: number): string {
  * Returned as a plain object rather than assigned anywhere, so the caller
  * decides the scope. `WidgetFrame` attaches it to the frame element.
  */
-/**
- * Text on a primary fill: white, unless the brand colour is too pale for a button label
- * (3:1, WCAG's bar for large bold text and controls), then near black. Same rule as the
- * POS's `--primary-foreground`.
- */
-function onPrimary(primary: string): string {
-  try {
-    return contrastRatio('#FFFFFF', primary) >= 3 ? '#FFFFFF' : '#111416';
-  } catch {
-    return '#FFFFFF';
-  }
-}
-
 export function tokenVariables(
   tokens: DesignTokens,
   options: TokenVariableOptions,

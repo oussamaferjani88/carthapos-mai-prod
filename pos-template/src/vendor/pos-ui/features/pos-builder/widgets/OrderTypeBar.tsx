@@ -6,6 +6,10 @@ import { useTranslation } from '../../../shims/react-i18next.js';
 import { POS_BUILDER_NAMESPACE } from '../i18n/register';
 import { useSales, type OrderType } from './salesData';
 import { truncateStyle } from './styles';
+import { useMeasuredWidth } from './useMeasuredWidth';
+
+/** Under this width the words need the pictures' room. */
+const ICONS_FROM = 345;
 
 const TYPES = [
   { id: 'dine_in', icon: Utensils, label: 'widgets.orderType.dineIn' },
@@ -22,13 +26,15 @@ export function OrderTypeBar() {
   const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const sales = useSales();
   const [sample, setSample] = useState<OrderType>('dine_in');
+  const { ref: barRef, width } = useMeasuredWidth<HTMLDivElement>();
+  const icons = !width || width >= ICONS_FROM;
   const order = sales?.order;
   const current = order?.type ?? sample;
   const choose = (type: OrderType) => (order ? sales.dispatch({ type: 'order/setType', orderType: type }) : setSample(type));
   const contact = order ? [order.name, order.phone].filter(Boolean).join(', ') : '';
 
   return (
-    <div className="flex shrink-0 flex-col" style={{ gap: 6 }} data-testid="order-type-bar">
+    <div ref={barRef} className="flex shrink-0 flex-col" style={{ gap: 6 }} data-testid="order-type-bar">
       <div
         role="radiogroup"
         aria-label={t('widgets.orderType.label')}
@@ -49,18 +55,18 @@ export function OrderTypeBar() {
               style={{
                 gap: 6,
                 height: 40,
-                padding: '0 6px',
+                padding: icons ? '0 6px' : '0 2px',
                 border: 'none',
                 borderRadius: 'var(--pb-radius)',
                 background: on ? 'var(--pb-primary)' : 'transparent',
                 color: on ? 'var(--pb-on-primary, #FFFFFF)' : 'var(--pb-text)',
                 fontFamily: 'inherit',
-                fontSize: 14,
+                fontSize: icons ? 14 : 13,
                 fontWeight: 600,
                 cursor: sales ? 'pointer' : 'default',
               }}
             >
-              <Icon aria-hidden style={{ width: 16, height: 16, flexShrink: 0 }} />
+              {icons ? <Icon aria-hidden style={{ width: 16, height: 16, flexShrink: 0 }} /> : null}
               <span style={truncateStyle}>{t(label)}</span>
             </button>
           );

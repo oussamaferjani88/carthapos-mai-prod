@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createLogger } = require('../common/logger');
+const { databaseFileName } = require('../businessFileName');
 const { getPublicKey } = require('../../src/services/license/keys');
 const { validateLayoutDocument } = require('../config/layout-document-validator');
 
@@ -117,12 +118,8 @@ class ThemeCustomizer {
 
     // ⚡ Generate database filename from business name
     const businessName = config.businessName || this.license.client?.name || 'Mon Commerce';
-    const sanitizedBusinessName = businessName
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, '-')  // Replace non-alphanumeric with hyphen
-      .replace(/-+/g, '-')           // Remove multiple consecutive hyphens
-      .replace(/^-|-$/g, '');        // Remove leading/trailing hyphens
-    const databaseFilename = `${sanitizedBusinessName}.db`;
+    // (a till that already has one under its former name renames it: databaseFile.cjs)
+    const databaseFilename = databaseFileName(businessName);
     
     // Enhanced app configuration matching useAppConfig expectations
     const normalizeModules = (moduleItems, fallbackModules) => {
@@ -302,7 +299,7 @@ class ThemeCustomizer {
       },
       database: {
         type: 'sqlite',
-        filename: databaseFilename  // ⚡ Dynamic: uses business name (e.g., "naruto.db", "restaurant-le-gourmet.db")
+        filename: databaseFilename  // ⚡ Dynamic: the business name (e.g. "Restaurant Le Gourmet.db")
       },
       security: {
         requireUSBLicense: ['USB', 'HYBRID'].includes((this.license.bindingType || '').toUpperCase()),

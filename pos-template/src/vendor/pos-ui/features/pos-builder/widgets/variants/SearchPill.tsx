@@ -59,7 +59,7 @@ export function SearchPill({ placeholder, showScanButton }: SearchBarcodeProps) 
             height: 40,
             borderRadius: 999,
             background: 'var(--pb-primary)',
-            color: '#ffffff',
+            color: 'var(--pb-on-primary, #FFFFFF)',
           }}
         >
           <ScanBarcode aria-hidden style={{ width: 18, height: 18 }} />

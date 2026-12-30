@@ -535,7 +535,7 @@ export default function Customers({ enabledModules = NO_MODULES }) {
         </p>
 
         {/* CUSTOMER TABLE */}
-        <Card>
+        <Card data-pg="list" className="gap-0 py-0">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <Table>

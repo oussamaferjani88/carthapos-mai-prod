@@ -9,6 +9,7 @@ import { z } from 'zod';
  *   rail     64px icon rail on the left (the reference POS, the default)
  *   labeled  a wider left sidebar, icon + label on every item
  *   top      no left sidebar: a horizontal navigation bar under the header
+ *   bottom   no left sidebar: large touch keys along the bottom, in place of the footer
  *
  * and its optional TONE (absent = brand, today's look):
  *
@@ -20,9 +21,9 @@ import { z } from 'zod';
  * and its optional SIDE for the rail / labeled sidebar (absent = left, today's look):
  *
  *   left     the sidebar before the page
- *   right    the sidebar after the page (the top navigation ignores it)
+ *   right    the sidebar after the page (the top and bottom menus ignore it)
  */
-export const SIDEBAR_VARIANTS = ['rail', 'labeled', 'top'] as const;
+export const SIDEBAR_VARIANTS = ['rail', 'labeled', 'top', 'bottom'] as const;
 export type SidebarVariant = (typeof SIDEBAR_VARIANTS)[number];
 
 export const SIDEBAR_TONES = ['brand', 'light', 'ink'] as const;
@@ -47,7 +48,8 @@ export const DEFAULT_SHELL: Shell = { sidebar: 'rail' };
 
 /**
  * Which design the document was last built from (`designs/`), so the gallery can
- * say "applied" or "customised". Informational only: nothing renders from it.
+ * say "applied" or "customised". The pages that are not made of blocks are also drawn
+ * after it (`designs/pageStyles.ts`), so it must stay when a design is customised.
  */
 export const appliedDesignSchema = z.object({
   id: z.string().min(1).max(64),
@@ -75,9 +77,14 @@ export function nextShell(current: Shell, patch: Partial<Shell>): Shell {
   };
 }
 
-/** The side the sidebar sits on; always left for the top navigation. */
+/** The menu runs across the page (top or bottom) instead of standing beside it. */
+export function isAcross(sidebar: SidebarVariant | undefined): boolean {
+  return sidebar === 'top' || sidebar === 'bottom';
+}
+
+/** The side the sidebar sits on; always left for a menu across the page. */
 export function sideOf(shell: Shell | undefined): SidebarSide {
-  return shell && shell.sidebar !== 'top' && shell.side === 'right' ? 'right' : 'left';
+  return shell && !isAcross(shell.sidebar) && shell.side === 'right' ? 'right' : 'left';
 }
 
 /** Two shells draw the same chrome (an absent tone is `brand`, an absent side `left`). */

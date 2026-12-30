@@ -32,9 +32,11 @@ describe('breakpoints', () => {
   it.each([
     [1600, 'desktop'],
     [1280, 'desktop'],
-    [1279, 'tablet'],
-    [768, 'tablet'],
-    [767, 'mobile'],
+    [1024, 'desktop'],
+    [768, 'desktop'],
+    [767, 'tablet'],
+    [600, 'tablet'],
+    [599, 'mobile'],
     [0, 'mobile'],
   ] as const)('maps width %i to %s', (width, expected) => {
     expect(breakpointForWidth(width)).toBe(expected);

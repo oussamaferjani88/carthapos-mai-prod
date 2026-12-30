@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { Calendar, CheckCircle, Clock, Edit2, MoreHorizontal, Phone, Plus, RotateCcw, UserRound, UserX, Wallet, XCircle } from 'lucide-react';
 
 import CustomerPickerDialog from '../components/CustomerPickerDialog';
+import DayAgenda from '../components/DayAgenda';
 import { ListFrame, PageHeader, StatStrip } from '../components/PageKit';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -44,6 +45,8 @@ const DEMO = {
   ],
 };
 
+const VIEW_KEY = 'appointments_view';
+
 export default function Appointments() {
   const { canCreate, canUpdate } = usePermissions('appointments');
   const { canCreate: canSell } = usePermissions('sales');
@@ -58,6 +61,9 @@ export default function Appointments() {
   const [form, setForm] = useState(null); // { id?, customer, serviceId, date, duration, notes }
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || 'agenda');
+  const chooseView = (next) => { setView(next); localStorage.setItem(VIEW_KEY, next); };
+  const [openedId, setOpenedId] = useState(null); // the appointment touched on the agenda
 
   const load = useCallback(async () => {
     try {
@@ -73,7 +79,7 @@ export default function Appointments() {
     api.getServices().then(setServices, () => setServices([]));
   }, [api]);
 
-  const openNew = () => setForm({ customer: null, serviceId: '', date: `${day}T09:00`, duration: '', notes: '' });
+  const openNew = (time = '09:00') => setForm({ customer: null, serviceId: '', date: `${day}T${time}`, duration: '', notes: '' });
   const openEdit = (row) => setForm({
     id: row.id,
     customer: { id: row.customer_id, name: row.customer_name, phone: row.customer_phone },
@@ -127,6 +133,43 @@ export default function Appointments() {
       </div>
     );
   }
+  const opened = appointments.find((row) => row.id === openedId) ?? null;
+
+  /** What can be done with an appointment: the same in the list and on the agenda. */
+  const actionsOf = (row) => {
+    const status = STATUSES[row.status] ?? STATUSES.scheduled;
+    const NextIcon = status.next?.icon;
+    const payable = !row.paid && !isOff(row);
+    return (
+      <div className="flex items-center justify-end gap-1.5">
+        {payable && canUpdate && status.next ? (
+          <Button variant="outline" className="h-10" onClick={() => setStatus(row, status.next.status)}><NextIcon className="me-1 h-4 w-4" />{status.next.label}</Button>
+        ) : null}
+        {payable && canSell && !row.service_gone ? (
+          <Button variant={row.status === 'completed' ? 'default' : 'outline'} className="h-10" onClick={() => pay(row)}><Wallet className="me-1 h-4 w-4" />{tr('Encaisser')}</Button>
+        ) : null}
+        {canUpdate && !row.paid ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-10 w-10 p-0" aria-label={tr('Actions pour {customer_name}', { customer_name: row.customer_name })}><MoreHorizontal className="h-4 w-4" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => openEdit(row)}><Edit2 className="me-2 h-4 w-4" />{tr('Modifier')}</DropdownMenuItem>
+              {isOff(row) ? (
+                <DropdownMenuItem onClick={() => setStatus(row, 'scheduled')}><RotateCcw className="me-2 h-4 w-4" />{tr('Remettre au programme')}</DropdownMenuItem>
+              ) : (
+                <>
+                  <DropdownMenuItem onClick={() => setStatus(row, 'no_show')}><UserX className="me-2 h-4 w-4" />{tr('Client absent')}</DropdownMenuItem>
+                  <DropdownMenuItem className="text-destructive" onClick={() => setStatus(row, 'cancelled')}><XCircle className="me-2 h-4 w-4" />{tr('Annuler le rendez-vous')}</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    );
+  };
+
   const countOf = (status) => appointments.filter((row) => row.status === status).length;
 
   return (
@@ -135,7 +178,7 @@ export default function Appointments() {
         title={tr('Rendez-vous')}
         subtitle={new Date(`${day}T12:00`).toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       >
-        <div className="flex items-center gap-1 rounded-xl border bg-card p-1">
+        <div data-pg="tabs" className="flex items-center gap-1 rounded-xl border bg-card p-1">
           {[[tr('Aujourd\'hui'), 0], [tr('Demain'), 1]].map(([label, days]) => {
             const value = dayFromToday(days);
             return (
@@ -144,7 +187,12 @@ export default function Appointments() {
           })}
           <Input type="date" aria-label={tr('Date')} value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} className="h-9 w-auto border-0 shadow-none" />
         </div>
-        {canCreate ? <Button className="h-11" onClick={openNew}><Plus className="me-1.5 h-4 w-4" />{' '}{tr('Nouveau rendez-vous')}</Button> : null}
+        <div data-pg="tabs" role="group" aria-label={tr('Affichage')} className="flex rounded-xl border bg-card p-1">
+          {[['agenda', tr('Agenda')], ['list', tr('Liste')]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={view === id} data-testid={`appointments-${id}`} onClick={() => chooseView(id)} className={`h-9 rounded-lg px-3 text-sm font-medium ${view === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{label}</button>
+          ))}
+        </div>
+        {canCreate ? <Button className="h-11" onClick={() => openNew()}><Plus className="me-1.5 h-4 w-4" />{' '}{tr('Nouveau rendez-vous')}</Button> : null}
       </PageHeader>
 
       <StatStrip
@@ -157,6 +205,9 @@ export default function Appointments() {
         ]}
       />
 
+      {view === 'agenda' ? (
+        <DayAgenda rows={appointments} isToday={day === dayFromToday(0)} onOpen={(row) => setOpenedId(row.id)} onSlot={canCreate ? openNew : undefined} />
+      ) : (
       <ListFrame>
         {appointments.length > 0 ? (
           <Table>
@@ -175,8 +226,6 @@ export default function Appointments() {
               {appointments.map((row) => {
                 const status = STATUSES[row.status] ?? STATUSES.scheduled;
                 const StatusIcon = status.icon;
-                const NextIcon = status.next?.icon;
-                const payable = !row.paid && !isOff(row);
                 return (
                   <TableRow key={row.id} data-testid={`appointment-${row.id}`}>
                     <TableCell className="font-medium tabular-nums">{String(row.appointment_date).slice(11, 16)}</TableCell>
@@ -195,32 +244,7 @@ export default function Appointments() {
                       {row.paid ? <div className="mt-1 text-xs font-medium text-success">{tr('Payé{v}', { v: row.receipt_number ? tr(', ticket {receipt_number}', { receipt_number: row.receipt_number }) : '' })}</div> : null}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-end gap-1.5">
-                        {payable && canUpdate && status.next ? (
-                          <Button variant="outline" className="h-10" onClick={() => setStatus(row, status.next.status)}><NextIcon className="me-1 h-4 w-4" />{status.next.label}</Button>
-                        ) : null}
-                        {payable && canSell && !row.service_gone ? (
-                          <Button variant={row.status === 'completed' ? 'default' : 'outline'} className="h-10" onClick={() => pay(row)}><Wallet className="me-1 h-4 w-4" />{tr('Encaisser')}</Button>
-                        ) : null}
-                        {canUpdate && !row.paid ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-10 w-10 p-0" aria-label={tr('Actions pour {customer_name}', { customer_name: row.customer_name })}><MoreHorizontal className="h-4 w-4" /></Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => openEdit(row)}><Edit2 className="me-2 h-4 w-4" />{tr('Modifier')}</DropdownMenuItem>
-                              {isOff(row) ? (
-                                <DropdownMenuItem onClick={() => setStatus(row, 'scheduled')}><RotateCcw className="me-2 h-4 w-4" />{tr('Remettre au programme')}</DropdownMenuItem>
-                              ) : (
-                                <>
-                                  <DropdownMenuItem onClick={() => setStatus(row, 'no_show')}><UserX className="me-2 h-4 w-4" />{tr('Client absent')}</DropdownMenuItem>
-                                  <DropdownMenuItem className="text-destructive" onClick={() => setStatus(row, 'cancelled')}><XCircle className="me-2 h-4 w-4" />{tr('Annuler le rendez-vous')}</DropdownMenuItem>
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                      </div>
+                      {actionsOf(row)}
                     </TableCell>
                   </TableRow>
                 );
@@ -232,10 +256,34 @@ export default function Appointments() {
             <Calendar className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
             <h3 className="mb-2 text-lg font-medium">{tr('Aucun rendez-vous')}</h3>
             <p className="mb-4 text-muted-foreground">{tr('Rien de prévu ce jour-là')}</p>
-            {canCreate ? <Button className="h-11" onClick={openNew}><Plus className="me-2 h-4 w-4" />{tr('Créer un rendez-vous')}</Button> : null}
+            {canCreate ? <Button className="h-11" onClick={() => openNew()}><Plus className="me-2 h-4 w-4" />{tr('Créer un rendez-vous')}</Button> : null}
           </div>
         )}
       </ListFrame>
+      )}
+
+      <Dialog open={opened !== null && form === null} onOpenChange={(open) => { if (!open) setOpenedId(null); }}>
+        <DialogContent className="max-w-md" data-testid="appointment-opened">
+          {opened ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="text-xl">{opened.customer_name}</DialogTitle>
+                <DialogDescription className="text-base">
+                  {String(opened.appointment_date).slice(11, 16)}, {opened.service_name || tr('Aucun service')}{opened.duration ? `, ${tr('{duration} min', { duration: opened.duration })}` : ''}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className={(STATUSES[opened.status] ?? STATUSES.scheduled).className}>{(STATUSES[opened.status] ?? STATUSES.scheduled).label}</Badge>
+                {opened.paid ? <span className="text-sm font-medium text-success">{tr('Payé')}</span> : null}
+                {opened.customer_phone ? <span className="flex items-center text-sm text-muted-foreground"><Phone className="me-1 h-3.5 w-3.5" /><bdi dir="ltr">{opened.customer_phone}</bdi></span> : null}
+                {opened.price === null || opened.price === undefined ? null : <span className="ms-auto text-xl font-bold tabular-nums">{money(opened.price)}</span>}
+              </div>
+              {opened.notes ? <p className="rounded-lg bg-muted px-3 py-2 text-sm">{opened.notes}</p> : null}
+              {actionsOf(opened)}
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={form !== null && !picking} onOpenChange={(open) => { if (!open) setForm(null); }}>
         <DialogContent className="max-w-md">

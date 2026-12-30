@@ -125,7 +125,32 @@ function SkeletonKitchen() {
   );
 }
 
-const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onServe, onComplete, onView, onPrint, onCancel, overdueThreshold, selected, onSelect, onDragStart }) {
+/** How late an order is, on the whole top of its card: seen from the other side of the kitchen. */
+const HEADS = {
+  late: 'bg-[#C62828] text-white',
+  soon: 'bg-[#F2A02E] text-[#14161A]',
+  ready: 'bg-[#0B7A4B] text-white',
+  fresh: 'bg-muted text-foreground',
+};
+const SOON_AFTER = 10; // minutes
+
+/** The dishes already done on an order still being made: this screen's own ticks. */
+const TICKS = 'kitchen_dishes_done';
+const readTicks = () => { try { return JSON.parse(localStorage.getItem(TICKS)) || {}; } catch { return {}; } };
+function useTicks(orderId, count) {
+  const [done, setDone] = useState(() => readTicks()[orderId] || []);
+  const toggle = (index) => setDone((now) => {
+    const next = now.includes(index) ? now.filter((at) => at !== index) : [...now, index];
+    const all = { ...readTicks(), [orderId]: next };
+    // Old orders go: only the last hundred numbers are kept.
+    const kept = Object.fromEntries(Object.entries(all).sort((a, b) => Number(b[0]) - Number(a[0])).slice(0, 100));
+    try { localStorage.setItem(TICKS, JSON.stringify(kept)); } catch { /* the tick stays on screen */ }
+    return next;
+  });
+  return [done.filter((index) => index < count), toggle];
+}
+
+const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onServe, onComplete, onView, onPrint, onCancel, overdueThreshold, selected, onSelect, onDragStart, showStatus }) {
   const [now, setNow] = useState(Date.now());
   const cfg = STATUS_CONFIG[order.status] || STATUS_CONFIG.pending;
   const pri = PRIORITY_MAP[order.priority] || PRIORITY_MAP.normal;
@@ -138,81 +163,92 @@ const OrderCard = React.memo(function OrderCard({ order, onStart, onReady, onSer
 
   const elapsed = useMemo(() => formatElapsed(order.created_at, order.started_at), [order.created_at, order.started_at, now]);
   const remaining = useMemo(() => getRemainingTime(elapsed.minutes, order.estimated_minutes), [elapsed.minutes, order.estimated_minutes]);
-  const isOverdue = (order.status === 'pending' || order.status === 'preparing') && elapsed.minutes >= overdueThreshold;
+  const cooking = order.status === 'pending' || order.status === 'preparing';
+  const isOverdue = cooking && elapsed.minutes >= overdueThreshold;
+  const head = order.status === 'ready' ? 'ready' : isOverdue ? 'late' : cooking && elapsed.minutes >= SOON_AFTER ? 'soon' : 'fresh';
   const items = Array.isArray(order.items) ? order.items : [];
-  const showItems = items.slice(0, 6);
-  const remainingItems = items.length - 6;
+  const [ticked, toggleTick] = useTicks(order.id, items.length);
   const orderTime = order.created_at ? fromDb(order.created_at).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) : '—';
 
   return (
     <div
       draggable
       onDragStart={(e) => { e.dataTransfer.setData('application/kitchen-order', JSON.stringify({ id: order.id, status: order.status })); e.dataTransfer.effectAllowed = 'move'; onDragStart?.(order); }}
-      className={`cursor-grab touch-manipulation select-none rounded-xl border bg-card p-3.5 active:cursor-grabbing ${isOverdue ? 'border-destructive ring-1 ring-destructive' : ''} ${selected ? 'border-primary ring-2 ring-primary' : ''}`}
+      className={`cursor-grab touch-manipulation select-none overflow-hidden rounded-xl border bg-card active:cursor-grabbing ${selected ? 'border-primary ring-2 ring-primary' : ''}`}
       role="article"
+      data-pg="kitchen-order"
+      data-testid={`kitchen-order-${order.id}`}
+      data-head={head}
       aria-label={tr('Commande {number}, {place}, {state}, {priority}', { number: `#${order.sale_id || order.id}`, place: placeOf(order), state: cfg.label, priority: pri.label })}
       tabIndex={0}
       onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onView(order); }}}
     >
-      <div className="flex items-start gap-2.5">
-        <button type="button" onClick={(e) => { e.stopPropagation(); onSelect?.(order.id); }} className="-ms-1.5 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-muted" aria-pressed={Boolean(selected)} aria-label={selected ? tr('Désélectionner') : tr('Sélectionner')}>
-          {selected ? <CheckSquare className="h-5 w-5 text-primary-text" /> : <Square className="h-5 w-5 text-muted-foreground" />}
+      <div data-pg="kitchen-head" className={`flex items-start gap-2 px-3 py-2.5 ${HEADS[head]}`}>
+        <button type="button" onClick={(e) => { e.stopPropagation(); onSelect?.(order.id); }} className="-ms-1.5 -my-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-black/10" aria-pressed={Boolean(selected)} aria-label={selected ? tr('Désélectionner') : tr('Sélectionner')}>
+          {selected ? <CheckSquare className="h-5 w-5" /> : <Square className="h-5 w-5 opacity-70" />}
         </button>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xl font-bold leading-7">{placeOf(order)}</p>
-          <p className="truncate text-sm text-muted-foreground">
-            {tr('#{number} à {time}', { number: order.sale_id || order.id, time: orderTime })}{order.server_name ? `, ${order.server_name}` : ''}{order.customer_name ? tr(' pour {customer_name}', { customer_name: order.customer_name }) : ''}
+          <p className="truncate text-xl font-bold leading-6">{placeOf(order)}</p>
+          <p className="truncate text-sm">
+            {tr('#{number} à {time}', { number: order.sale_id || order.id, time: orderTime })}{order.customer_name ? tr(' pour {customer_name}', { customer_name: order.customer_name }) : ''}{order.server_name ? `, ${order.server_name}` : ''}
           </p>
         </div>
         <div className="shrink-0 text-end">
-          <p className={`text-xl font-bold leading-7 tabular-nums ${isOverdue ? 'text-destructive' : elapsed.level >= 1 ? 'text-warning' : 'text-success'}`}>{elapsed.text}</p>
-          {remaining ? <p className={`text-[13px] tabular-nums ${remaining.overdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>{remaining.overdue ? tr('{text} de retard', { text: remaining.text }) : tr('reste {text}', { text: remaining.text })}</p>
-            : isOverdue ? <p className="text-[13px] font-semibold text-destructive">{tr('En retard')}</p> : null}
+          <p className="text-xl font-bold leading-6 tabular-nums">{elapsed.text}</p>
+          {remaining ? <p className={`text-sm tabular-nums ${remaining.overdue ? 'font-semibold' : ''}`}>{remaining.overdue ? tr('{text} de retard', { text: remaining.text }) : tr('reste {text}', { text: remaining.text })}</p>
+            : isOverdue ? <p className="text-sm font-semibold">{tr('En retard')}</p> : null}
         </div>
       </div>
 
-      {order.department || order.priority === 'urgent' || order.priority === 'high' || order.priority === 'low' ? (
-        <div className="mt-2 flex flex-wrap gap-1.5 text-[13px] font-medium">
-          {order.priority && order.priority !== 'normal' ? <span className={`flex items-center gap-1 rounded-md px-2 py-1 ${pri.bg} ${pri.color}`}><PriIcon className="h-3.5 w-3.5" /> {pri.label}</span> : null}
-          {order.department ? <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">{order.department === 'kitchen' ? tr('Cuisine') : tr(order.department)}</span> : null}
+      <div className="p-3">
+        {showStatus || order.department || (order.priority && order.priority !== 'normal') ? (
+          <div className="mb-2 flex flex-wrap gap-1.5 text-[13px] font-medium">
+            {showStatus ? <span className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1"><span className={`h-2 w-2 rounded-full ${cfg.color}`} />{cfg.label}</span> : null}
+            {order.priority && order.priority !== 'normal' ? <span className={`flex items-center gap-1 rounded-md px-2 py-1 ${pri.bg} ${pri.color}`}><PriIcon className="h-3.5 w-3.5" /> {pri.label}</span> : null}
+            {order.department ? <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">{order.department === 'kitchen' ? tr('Cuisine') : tr(order.department)}</span> : null}
+          </div>
+        ) : null}
+
+        <ul>
+          {items.map((item, idx) => {
+            const isDone = ticked.includes(idx);
+            return (
+              <li key={idx}>
+                <button type="button" aria-pressed={isDone} data-testid={`kitchen-dish-${order.id}-${idx}`} onClick={() => toggleTick(idx)} className={`flex min-h-10 w-full items-baseline gap-2.5 rounded-lg px-1 py-1.5 text-start text-base hover:bg-muted ${isDone ? 'text-muted-foreground line-through' : ''}`}>
+                  <span className="min-w-6 shrink-0 text-end font-bold tabular-nums">{item.unit ? quantityText(item.quantity, item.unit) : item.quantity}</span>
+                  <span className="min-w-0 flex-1 font-medium leading-snug">
+                    {item.name || item.product_name}
+                    {item.special_instructions ? <span className={`block text-sm font-semibold ${isDone ? '' : 'text-destructive'}`}>{item.special_instructions}</span> : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {order.notes ? <p className="mt-2 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">{order.notes}</p> : null}
+
+        <div className="mt-3 flex gap-1.5">
+          {cfg.next ? (
+            <Button
+              onClick={() => {
+                if (cfg.next === 'ready') onReady(order.id);
+                else if (cfg.next === 'served') onServe(order.id);
+                else if (cfg.next === 'completed') onComplete(order.id);
+                else onStart(order.id);
+              }}
+              className={`h-11 min-w-0 flex-1 px-2 text-[15px] font-semibold ${cfg.next === 'preparing' || cfg.next === 'ready' ? '' : 'bg-success text-success-foreground hover:bg-success/90'}`}
+              aria-label={cfg.nextLabel}
+            >
+              <cfg.nextIcon className="me-1 h-4 w-4" /> {cfg.nextLabel}
+            </Button>
+          ) : null}
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onView(order)} aria-label={tr('Détails')}><Eye className="h-4 w-4" /></Button>
+          <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onPrint(order)} aria-label={tr('Imprimer')}><Printer className="h-4 w-4" /></Button>
+          {order.status !== 'completed' && order.status !== 'cancelled' ? (
+            <Button variant="outline" size="icon" className="h-11 w-11 text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => onCancel(order)} aria-label={tr('Annuler')}><Ban className="h-4 w-4" /></Button>
+          ) : null}
         </div>
-      ) : null}
-
-      <ul className="mt-3 space-y-1.5 border-t pt-3">
-        {showItems.map((item, idx) => (
-          <li key={idx} className="flex items-baseline gap-2.5 text-base">
-            <span className="min-w-7 shrink-0 text-end font-bold tabular-nums">{item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity}×`}</span>
-            <span className="min-w-0 flex-1 font-medium leading-snug">
-              {item.name || item.product_name}
-              {item.special_instructions ? <span className="block text-sm font-semibold text-warning">{item.special_instructions}</span> : null}
-            </span>
-          </li>
-        ))}
-        {remainingItems > 0 ? <li className="ps-[38px] text-sm text-muted-foreground">{tr('et {remainingItems} autre{v}', { remainingItems, v: remainingItems > 1 ? 's' : '' })}</li> : null}
-      </ul>
-
-      {order.notes ? <p className="mt-2.5 rounded-lg bg-warning-soft px-3 py-2 text-sm font-medium text-warning">{order.notes}</p> : null}
-
-      <div className="mt-3 flex gap-1.5">
-        {cfg.next ? (
-          <Button
-            onClick={() => {
-              if (cfg.next === 'ready') onReady(order.id);
-              else if (cfg.next === 'served') onServe(order.id);
-              else if (cfg.next === 'completed') onComplete(order.id);
-              else onStart(order.id);
-            }}
-            className={`h-11 flex-1 text-[15px] font-semibold ${cfg.next === 'preparing' || cfg.next === 'ready' ? '' : 'bg-success text-success-foreground hover:bg-success/90'}`}
-            aria-label={cfg.nextLabel}
-          >
-            <cfg.nextIcon className="me-1 h-4 w-4" /> {cfg.nextLabel}
-          </Button>
-        ) : null}
-        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onView(order)} aria-label={tr('Détails')}><Eye className="h-4 w-4" /></Button>
-        <Button variant="outline" size="icon" className="h-11 w-11" onClick={() => onPrint(order)} aria-label={tr('Imprimer')}><Printer className="h-4 w-4" /></Button>
-        {order.status !== 'completed' && order.status !== 'cancelled' ? (
-          <Button variant="outline" size="icon" className="h-11 w-11 text-destructive hover:bg-destructive-soft hover:text-destructive" onClick={() => onCancel(order)} aria-label={tr('Annuler')}><Ban className="h-4 w-4" /></Button>
-        ) : null}
       </div>
     </div>
   );
@@ -283,7 +319,7 @@ const DepartmentTabs = React.memo(function DepartmentTabs({ departments, orders,
 function FilterPanel({ show, departments, filterPriority, setFilterPriority, filterServer, setFilterServer, filterOverdueOnly, setFilterOverdueOnly, onReset }) {
   if (!show) return null;
   return (
-    <div className="shrink-0 rounded-xl border bg-card px-4 py-3">
+    <div data-pg="box" className="shrink-0 rounded-xl border bg-card px-4 py-3">
       <div className="flex items-center gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <Label className="text-sm text-muted-foreground">{tr('Priorité')}</Label>
@@ -322,7 +358,7 @@ const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart,
   const cfg = STATUS_CONFIG[colKey];
   const isDragOver = dragOverCol === colKey;
   return (
-    <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/50" aria-label={cfg.label}>
+    <section data-pg="box" className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-muted/50" aria-label={cfg.label}>
       <div className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-4">
         <span className={`h-3 w-3 rounded-full ${cfg.color}`} />
         <span className="text-base font-bold">{cfg.label}</span>
@@ -330,7 +366,7 @@ const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart,
         {onAll && orders.length > 1 ? <button type="button" onClick={onAll} className="ms-auto h-10 rounded-lg px-3 text-sm font-semibold text-primary-text hover:bg-primary-soft">{ALL_LABELS[colKey]}</button> : null}
       </div>
       <ScrollArea
-        className={`min-h-0 flex-1 transition-colors ${isDragOver ? 'bg-primary-soft' : ''}`}
+        className={`min-h-0 flex-1 transition-colors [&_[data-slot=scroll-area-viewport]>div]:!block ${isDragOver ? 'bg-primary-soft' : ''}`}
         onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setDragOverCol(colKey); }}
         onDragLeave={() => setDragOverCol(null)}
         onDrop={(e) => { e.preventDefault(); setDragOverCol(null); try { const data = JSON.parse(e.dataTransfer.getData('application/kitchen-order')); if (data?.id) onDrop(data.id, colKey); } catch {} }}
@@ -353,6 +389,44 @@ const KanbanColumn = React.memo(function KanbanColumn({ colKey, orders, onStart,
     </section>
   );
 });
+
+/**
+ * « Mur »: every order side by side, the longest waiting first, as on the paper rail.
+ * The board by stage (« Étapes ») stays one touch away, and each screen remembers its own.
+ */
+const WALL_TABS = [
+  { id: 'cooking', label: tr('À préparer'), of: (order) => order.status === 'pending' || order.status === 'preparing' },
+  { id: 'ready', label: tr('Prêtes'), of: (order) => order.status === 'ready' },
+  { id: 'all', label: tr('Toutes'), of: () => true },
+];
+const LAYOUT_KEY = 'kitchen_layout';
+
+function KitchenWall({ orders, tab, setTab, ...card }) {
+  const shown = orders.filter(WALL_TABS.find((item) => item.id === tab).of);
+  return (
+    <div className="flex h-full min-h-0 flex-col gap-3" data-testid="kitchen-wall">
+      <div role="tablist" className="flex shrink-0 gap-6 border-b">
+        {WALL_TABS.map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`-mb-px flex min-h-11 items-center gap-2 border-b-[3px] text-base font-semibold ${tab === item.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>
+            {item.label}
+            <span className="rounded-md bg-muted px-1.5 text-sm tabular-nums">{orders.filter(item.of).length}</span>
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto pb-2">
+        {shown.length === 0 ? <p className="py-16 text-center text-muted-foreground">{tr('Aucune commande')}</p> : (
+          <div className="columns-1 gap-3 sm:columns-2 lg:columns-3 xl:columns-4">
+            {shown.map((order) => (
+              <div key={order.id} className="mb-3 break-inside-avoid">
+                <OrderCard order={order} showStatus {...card} selected={card.selectedIds.has(order.id)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onPrint, config }) {
   if (!order) return null;
@@ -384,7 +458,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
             order.estimated_minutes && { label: tr('Prépar. estimée'), value: `~${order.estimated_minutes} min` },
             order.total > 0 && { label: tr('Total'), value: `${Number(order.total).toFixed(2)} ${getCurrencySymbol(config?.theme?.currency || 'TND')}` },
           ].filter(Boolean).map((item, i) => (
-            <div key={i} className="p-3 rounded-xl border bg-card/50">
+            <div data-pg="box" key={i} className="p-3 rounded-xl border bg-card/50">
               <p className="text-[11px] text-muted-foreground uppercase tracking-wide">{item.label}</p>
               <p className={`text-sm font-semibold mt-0.5 ${item.className || ''}`}>{item.value}</p>
             </div>
@@ -397,7 +471,7 @@ function OrderDetailsSheet({ order, open, onClose, onStatusChange, onCancel, onP
           <h4 className="font-medium mb-2 text-sm">{tr('Articles ({length})', { length: (order.items || []).length })}</h4>
           <div className="space-y-1.5">
             {(order.items || []).map((item, idx) => (
-              <div key={idx} className="flex items-start justify-between p-2.5 rounded-lg border bg-muted/30">
+              <div data-pg="box" key={idx} className="flex items-start justify-between p-2.5 rounded-lg border bg-muted/30">
                 <div>
                   <span className="font-medium text-sm">{item.unit ? quantityText(item.quantity, item.unit) : `${item.quantity}x`} {item.name || item.product_name}</span>
                   {item.special_instructions && <p className="text-xs text-warning italic mt-0.5">{item.special_instructions}</p>}
@@ -467,7 +541,7 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
             {(departmentStats || []).map(ds => {
               const loadColor = ds.busy_level === 'overloaded' ? 'bg-destructive' : ds.busy_level === 'very_busy' ? 'bg-warning/70' : ds.busy_level === 'busy' ? 'bg-warning/70' : 'bg-success/70';
               return (
-                <div key={ds.department} className="p-4 rounded-xl border bg-card">
+                <div data-pg="box" key={ds.department} className="p-4 rounded-xl border bg-card">
                   <div className="flex items-center gap-2 mb-3">
                     <span className="text-xl">{ds.dept_icon || '📋'}</span>
                     <div>
@@ -506,7 +580,7 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
         </TabsContent>
 
         <TabsContent value="employees">
-          <div className="rounded-xl border overflow-hidden">
+          <div data-pg="list" className="rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
                 <th className="text-start px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Serveur')}</th>
@@ -538,7 +612,7 @@ function AnalyticsPanel({ departmentStats, slaSummary, employeeStats, productAna
         </TabsContent>
 
         <TabsContent value="products">
-          <div className="rounded-xl border overflow-hidden">
+          <div data-pg="list" className="rounded-xl border overflow-hidden">
             <table className="w-full text-sm">
               <thead><tr className="bg-muted/50">
                 <th className="text-start px-4 py-3 font-medium text-sm text-muted-foreground">{tr('Produit')}</th>
@@ -711,6 +785,8 @@ export default function Kitchen() {
   const [slaSummary, setSlaSummary] = useState([]);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [showFilters, setShowFilters] = useState(false);
+  const [layoutChoice, setLayoutChoice] = useState(() => localStorage.getItem(LAYOUT_KEY));
+  const [wallTab, setWallTab] = useState('cooking');
   const [filterPriority, setFilterPriority] = useState('all');
   const [filterServer, setFilterServer] = useState('');
   const [filterOverdueOnly, setFilterOverdueOnly] = useState(false);
@@ -743,6 +819,10 @@ export default function Kitchen() {
   }, [electronConfig]);
 
   const overdueThreshold = 15;
+
+  // The models with a menu along the bottom open on the wall, the others on the board.
+  const layout = layoutChoice ?? (electronConfig?.layout?.document?.shell?.sidebar === 'bottom' ? 'wall' : 'board');
+  const chooseLayout = (next) => { setLayoutChoice(next); localStorage.setItem(LAYOUT_KEY, next); };
 
   const playSound = useCallback((type = 'new') => {
     if (!soundEnabled) return;
@@ -1014,11 +1094,19 @@ export default function Kitchen() {
 
   return (
     <div ref={mainRef} className="flex h-full min-h-[560px] flex-col gap-3 bg-background">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div className="me-auto">
-          <h1 className="text-2xl font-bold leading-tight tracking-tight">{tr('Cuisine')}</h1>
+      <div data-pg="head" className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+        <span data-pg="initial" aria-hidden="true" className="hidden">{tr('Cuisine').charAt(0)}</span>
+        <div data-pg="titles" className="me-auto">
+          <h1 data-pg="title" className="text-2xl font-bold leading-tight tracking-tight">{tr('Cuisine')}</h1>
           <StatsBar statsBar={statsBar} stats={stats} />
         </div>
+        {view === 'kanban' ? (
+          <div data-pg="tabs" role="group" aria-label={tr('Affichage')} className="flex rounded-lg border bg-card p-1">
+            {[['wall', tr('Mur')], ['board', tr('Étapes')]].map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={layout === id} data-testid={`kitchen-layout-${id}`} onClick={() => chooseLayout(id)} className={`h-9 rounded-md px-2.5 text-sm font-semibold ${layout === id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{label}</button>
+            ))}
+          </div>
+        ) : null}
         <PageTabs
           value={view}
           onChange={setView}
@@ -1042,9 +1130,9 @@ export default function Kitchen() {
       {view === 'kanban' ? (
         <div className="flex flex-wrap items-center gap-2">
           <DepartmentTabs departments={departments} orders={orders} departmentStats={departmentStats} slaSummary={slaSummary} activeDept={activeDept} onSelect={setActiveDept} onAddDept={() => setShowDeptDialog(true)} />
-          <SearchField value={search} onChange={setSearch} placeholder={tr('Table, serveur, article…')} className="ms-auto max-w-[230px]"  />
+          <SearchField value={search} onChange={setSearch} placeholder={tr('Table, serveur, article…')} className="ms-auto max-w-[190px]" />
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-11 w-32 bg-card"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-11 w-28 bg-card"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="active">{tr('Actives')}</SelectItem>
               <SelectItem value="all">{tr('Toutes')}</SelectItem>
@@ -1083,6 +1171,13 @@ export default function Kitchen() {
               <h3 className="mb-1 text-lg font-semibold">{tr('Aucune commande')}</h3>
               <p className="text-muted-foreground">{search ? tr('Aucun résultat pour cette recherche') : tr('Aucune commande active en cuisine')}</p>
             </div>
+          ) : layout === 'wall' ? (
+            <KitchenWall orders={filteredOrders} tab={wallTab} setTab={setWallTab}
+              onStart={(id) => updateStatus(id, 'preparing')} onReady={(id) => updateStatus(id, 'ready')}
+              onServe={(id) => updateStatus(id, 'served')} onComplete={(id) => updateStatus(id, 'completed')}
+              onView={(o) => { setSelectedOrder(o); setDrawerOpen(true); }}
+              onPrint={printOrder} onCancel={(o) => { setCancelTarget(o); setCancelReason(''); setCancelDialogOpen(true); }}
+              overdueThreshold={overdueThreshold} selectedIds={selectedIds} onSelect={toggleSelect} />
           ) : (
             <div className="grid h-full min-h-0 grid-cols-1 gap-3 md:grid-cols-3">
               {['pending', 'preparing', 'ready'].map(col => (

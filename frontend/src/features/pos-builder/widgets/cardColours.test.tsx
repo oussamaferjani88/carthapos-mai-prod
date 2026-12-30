@@ -72,7 +72,7 @@ describe('styles and shapes', () => {
       });
       expect(new Set(drawn).size, type).toBe(variants.length);
     }
-  });
+  }, 20_000); // every style of every block: over a hundred drawings
 
   it('gives the ticket’s buttons the shape asked, and leaves them alone otherwise', () => {
     show('cart', { buttonShape: 'pill' });

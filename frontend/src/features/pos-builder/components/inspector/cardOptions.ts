@@ -53,10 +53,10 @@ const PAD = ['columns', 'showTotal', 'title', 'quickActions', 'showOperators'];
 const TICKET = ['showTotals', 'showGlyphs', 'showEmptyState', 'showAutoPrint'];
 const WITHOUT_EFFECT: Readonly<Partial<Record<WidgetType, Readonly<Record<string, Names>>>>> = {
   'product-grid': Object.fromEntries(
-    ['buttons', 'comptoir', 'dense', 'glow', 'keys', 'list', 'menu', 'photo', 'tiles'].map((style) => [
+    ['buttons', 'cards', 'comptoir', 'dense', 'glow', 'keys', 'letters', 'list', 'menu', 'mosaic', 'photo', 'poster', 'quick', 'results', 'services', 'showcase', 'studio', 'tiles'].map((style) => [
       style,
-      // Three styles are made of words only.
-      ['showGlyphs', ...(['buttons', 'dense', 'menu'].includes(style) ? ['photoSize'] : []), ...(style === 'dense' ? ['showStock'] : [])],
+      // Five styles are made of words only; no style but the first can hide its icons.
+      ['showGlyphs', ...(['buttons', 'dense', 'letters', 'menu', 'quick'].includes(style) ? ['photoSize'] : []), ...(style === 'dense' ? ['showStock'] : [])],
     ]),
   ),
   'category-bar': {
@@ -64,14 +64,17 @@ const WITHOUT_EFFECT: Readonly<Partial<Record<WidgetType, Readonly<Record<string
     column: ['showGlyphs', 'maxItems'],
     comptoir: ['showGlyphs', 'maxItems'],
     'chips-icons': ['showGlyphs'],
+    blocks: ['maxItems'],
+    counts: ['showGlyphs', 'maxItems'],
+    stack: ['maxItems'],
     tabs: ['showGlyphs'],
     underline: ['showGlyphs'],
   },
   cart: {
-    ...Object.fromEntries(['bill', 'comptoir', 'dense', 'ink', 'line', 'minimal', 'order'].map((style) => [style, TICKET])),
+    ...Object.fromEntries(['bag', 'bill', 'check', 'comptoir', 'counter', 'dense', 'ink', 'line', 'minimal', 'order', 'register'].map((style) => [style, TICKET])),
     ticket: ['showTotals', 'showEmptyState', 'showAutoPrint'],
   },
-  'payment-pad': { 'compact-tiles': PAD, minimal: PAD, 'service-actions': PAD },
+  'payment-pad': { 'compact-tiles': PAD, minimal: PAD, cash: PAD, smart: PAD, 'service-actions': PAD },
   'kpi-tile': {
     bold: ['tone', 'align'],
     minimal: ['icon', 'tint', 'tone'],

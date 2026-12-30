@@ -37,7 +37,8 @@
       "lock": "قفل",
       "switchUser": "تغيير المستخدم",
       "logout": "تسجيل الخروج"
-    }
+    },
+    "more": "المزيد"
   },
   "demo": {
     "clientNone": "لم يُختر أي زبون",
@@ -199,10 +200,14 @@
         "splitInto": "دُفع على {{times}} مرات: {{parts}}",
         "number": "رقم",
         "received": "المستلم",
-        "change": "الباقي",
+        "change": "الباقي للزبون",
         "tax": "منها الأداء",
         "discount": "التخفيض",
-        "cashier": "أمين الصندوق"
+        "cashier": "أمين الصندوق",
+        "paid": "تم الدفع",
+        "print": "طباعة الوصل",
+        "correct": "تصحيح البيع",
+        "newSale": "بيع جديد"
       }
     },
     "paymentPad": {
@@ -521,7 +526,18 @@
       "comptoirArticles_few": "{{count}} سلع",
       "comptoirArticles_other": "{{count}} سلعة",
       "comptoirOther": "أخرى",
-      "stockLeft": "{{count}} في المخزون"
+      "stockLeft": "{{count}} في المخزون",
+      "ticketNumber": "تذكرة {{number}}",
+      "allFamilies": "كل العائلات",
+      "toPay": "المبلغ المطلوب",
+      "colItem": "المنتج",
+      "colPrice": "السعر",
+      "colQuantity": "الكمية",
+      "colAmount": "المبلغ",
+      "cashReceived": "المبلغ المستلم نقدًا",
+      "cashChange": "الباقي للزبون",
+      "cashMissing": "المبلغ الناقص",
+      "cashErase": "مسح"
     },
     "usersTable": {
       "name": "المستخدمون",

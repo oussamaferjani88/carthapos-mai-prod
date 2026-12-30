@@ -439,7 +439,7 @@ export default function Services() {
               </div>
             </div>
             
-            <div className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3">
+            <div data-pg="box" className="flex items-center justify-between gap-4 rounded-lg border px-3 py-3">
               <Label htmlFor="service-active" className="leading-snug">{tr('Proposé à la vente et aux rendez-vous')}</Label>
               <Switch id="service-active" checked={formData.is_active} onCheckedChange={(value) => setFormData({ ...formData, is_active: value })} />
             </div>

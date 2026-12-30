@@ -37,7 +37,8 @@
       "lock": "Verrouiller",
       "switchUser": "Changer d’utilisateur",
       "logout": "Se déconnecter"
-    }
+    },
+    "more": "Plus"
   },
   "demo": {
     "clientNone": "Aucun client sélectionné",
@@ -556,10 +557,14 @@
         "splitInto": "Payé en {{times}} fois : {{parts}}",
         "number": "N°",
         "received": "Reçu",
-        "change": "Rendu",
+        "change": "Monnaie à rendre",
         "tax": "dont TVA",
         "discount": "Remise",
-        "cashier": "Caissier"
+        "cashier": "Caissier",
+        "paid": "Payé",
+        "print": "Imprimer le reçu",
+        "correct": "Corriger la vente",
+        "newSale": "Nouvelle vente"
       }
     },
     "paymentPad": {
@@ -872,7 +877,18 @@
       "comptoirArticles_one": "{{count}} article",
       "comptoirArticles_other": "{{count}} articles",
       "comptoirOther": "Autre",
-      "stockLeft": "{{count}} en stock"
+      "stockLeft": "{{count}} en stock",
+      "ticketNumber": "Ticket {{number}}",
+      "allFamilies": "Toutes les familles",
+      "toPay": "Total à payer",
+      "colItem": "Article",
+      "colPrice": "Prix",
+      "colQuantity": "Quantité",
+      "colAmount": "Montant",
+      "cashReceived": "Reçu en espèces",
+      "cashChange": "Monnaie à rendre",
+      "cashMissing": "Il manque",
+      "cashErase": "Effacer"
     },
     "usersTable": {
       "name": "Utilisateurs",
@@ -1389,7 +1405,8 @@
     "nav": {
       "rail": "Barre d'icônes",
       "labeled": "Libellés",
-      "top": "Haut"
+      "top": "Haut",
+      "bottom": "Bas"
     },
     "side": "Côté de la barre",
     "sides": {
@@ -1475,7 +1492,25 @@
     "oneLine": "Sur une ligne",
     "round": "En cercle",
     "rows": "Une ligne par produit",
-    "striped": "Lignes alternées"
+    "striped": "Lignes alternées",
+    "mosaic": "Mosaïque",
+    "poster": "Affiches",
+    "showcase": "Photo et légende",
+    "quick": "Touches rapides",
+    "services": "Lignes avec bouton rond",
+    "letters": "Grandes initiales",
+    "studio": "Grandes photos",
+    "results": "Résultats avec stock",
+    "cards": "Cartes géantes",
+    "blocks": "Blocs de couleur",
+    "counts": "Liste avec nombres",
+    "stack": "Colonne d’icônes",
+    "check": "Lignes encadrées",
+    "bag": "Avec les photos",
+    "register": "Grand tableau",
+    "counter": "Quantités sur chaque ligne",
+    "cash": "Reçu et monnaie",
+    "smart": "Tuiles d’action"
   },
   "designs": {
     "showAll": "Voir tous les modèles ({{total}})",
@@ -1527,7 +1562,43 @@
       "name": "Nuit",
       "description": "Pour une salle tamisée : fond noir reposant, cartes éclairées, total cuivré. Bar, lounge, terrasse."
     },
-    "advised": "Conseillé"
+    "advised": "Conseillé",
+    "mosaique": {
+      "name": "Mosaïque",
+      "description": "Familles en couleurs et plats en photo sur une seule grille, menu en bas. Restaurant, fast-food."
+    },
+    "vitrine": {
+      "name": "Vitrine",
+      "description": "Grandes photos, nom et prix dessous, ticket avec les photos, bouton noir. Vêtements, boutique."
+    },
+    "rayon": {
+      "name": "Rayon",
+      "description": "Le ticket en grand tableau, un total lu de loin, la monnaie calculée sur le pavé. Supérette, supermarché."
+    },
+    "nocturne": {
+      "name": "Nocturne",
+      "description": "Fond noir, blocs de couleur, photos en affiches et bouton ambre. Café, lounge."
+    },
+    "rendezvous": {
+      "name": "Rendez-vous",
+      "description": "Familles comptées à gauche, prestations en lignes calmes, un bouton rond pour choisir. Coiffure, beauté."
+    },
+    "minute": {
+      "name": "Minute",
+      "description": "Photos géantes, familles en icônes, moins et plus sur chaque ligne : on sert vite. Fast-food, à emporter."
+    },
+    "initiales": {
+      "name": "Initiales",
+      "description": "Sans photo : deux grandes lettres sur la couleur de la famille. Épicerie, kiosque, quincaillerie."
+    },
+    "studio": {
+      "name": "Studio",
+      "description": "Sombre, barre d’icônes, grandes photos et tuiles d’action. Concept store, cosmétique."
+    },
+    "officine": {
+      "name": "Officine",
+      "description": "Recherche en premier, résultats en lignes avec le stock, bandeau vert. Pharmacie, pièces détachées."
+    }
   },
   "rbac": {
     "modules": {

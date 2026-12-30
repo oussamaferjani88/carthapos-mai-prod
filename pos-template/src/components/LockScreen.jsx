@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
-import { Lock, LogOut, Shield } from 'lucide-react'
+import { useState } from 'react'
+import { Lock } from 'lucide-react'
 import AuthKeyboard from './AuthKeyboard'
-import { tr, getLocale } from '@/lib/i18n';
+import AuthScene from './AuthScene'
+import { tr } from '@/lib/i18n';
 
 const INITIALS_COLORS = [
   'bg-primary/15 text-primary',
@@ -26,12 +27,6 @@ function getInitialsColor(name) {
 export default function LockScreen({ user, onUnlock, onLogout, config }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [time, setTime] = useState(new Date())
-
-  useEffect(() => {
-    const interval = setInterval(() => setTime(new Date()), 1000)
-    return () => clearInterval(interval)
-  }, [])
 
   const handlePasswordSubmit = async (password) => {
     setError('')
@@ -50,45 +45,20 @@ export default function LockScreen({ user, onUnlock, onLogout, config }) {
     }
   }
 
-  const timeStr = time.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })
-  const dateStr = time.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' })
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="w-full max-w-sm mx-4">
-        <div className="text-center mb-8">
-          <p className="text-5xl font-light text-foreground tracking-tight">{timeStr}</p>
-          <p className="text-sm text-muted-foreground mt-1 capitalize">{dateStr}</p>
-        </div>
-
-        <div className="bg-card/90 backdrop-blur-lg border border-border/50 rounded-3xl p-6 shadow-2xl shadow-black/5 text-center">
-          <div className="flex items-center justify-center gap-2 mb-4">
-            <Lock size={16} className="text-primary" />
-            <p className="text-sm font-medium text-muted-foreground">{tr('POS verrouillé')}</p>
+    <AuthScene config={config} className="fixed inset-0 z-50 animate-in fade-in duration-300">
+      <div className="w-full max-w-md text-center">
+        {user.avatar_url ? (
+          <img src={user.avatar_url} alt="" className="mx-auto mb-4 h-20 w-20 rounded-full object-cover" />
+        ) : (
+          <div className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full text-2xl font-bold ${getInitialsColor(user.full_name)}`}>
+            {getInitials(user.full_name)}
           </div>
-
-          {user.avatar_url ? (
-            <img src={user.avatar_url} alt="" className="w-16 h-16 rounded-full object-cover mx-auto mb-3 ring-4 ring-border" />
-          ) : (
-            <div className={`w-16 h-16 rounded-full flex items-center justify-center text-xl font-bold mx-auto mb-3 ring-4 ring-border ${getInitialsColor(user.full_name)}`}>
-              {getInitials(user.full_name)}
-            </div>
-          )}
-
-          <p className="font-semibold text-foreground text-sm">{user.full_name || user.username}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5 mb-4 capitalize flex items-center justify-center gap-1">
-            <Shield size={10} />
-            {user.role === 'superadmin' ? tr('Super admin') : user.role === 'admin' ? tr('Administrateur') : user.role}
-          </p>
-
-          <AuthKeyboard
-            onSubmit={handlePasswordSubmit}
-            onBack={onLogout}
-            error={error}
-            loading={loading}
-          />
-        </div>
+        )}
+        <p className="text-2xl font-bold tracking-tight text-foreground">{user.full_name || user.username}</p>
+        <p className="mb-6 mt-1 flex items-center justify-center gap-1.5 text-sm text-muted-foreground"><Lock size={14} />{tr('POS verrouillé')}</p>
+        <AuthKeyboard onSubmit={handlePasswordSubmit} onBack={onLogout} error={error} loading={loading} />
       </div>
-    </div>
+    </AuthScene>
   )
 }

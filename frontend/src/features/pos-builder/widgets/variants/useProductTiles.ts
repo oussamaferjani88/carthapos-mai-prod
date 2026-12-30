@@ -1,9 +1,12 @@
+import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
 
 import { formatCents, withCurrency } from '../../demo/money';
 import { tilePrice } from '../../demo/quantity';
 import type { ProductGridProps } from '../ProductGrid';
 import { useSales, type ProductImage, unitsInCart } from '../salesData';
+import { POS_BUILDER_NAMESPACE } from '../../i18n/register';
+import { useSampleImages } from '../sampleImages';
 import { useSampleShop } from '../tradeSamples';
 import { categoryColor } from './palette';
 
@@ -38,7 +41,9 @@ export const sampleStock = (index: number): number => 24 + ((index * 17) % 60);
  */
 export function useProductTiles({ showOutOfStock, currency = 'EUR', currencyPosition = 'before' }: ProductGridProps): readonly ProductTile[] {
   const sales = useSales();
+  const { t } = useTranslation(POS_BUILDER_NAMESPACE);
   const samples = useSampleShop();
+  const sampleImages = useSampleImages();
   const tiles: readonly ProductTile[] = sales
     ? sales.filteredProducts.map((product) => {
         const inStock = product.stock > 0;
@@ -52,7 +57,7 @@ export function useProductTiles({ showOutOfStock, currency = 'EUR', currencyPosi
           lowStock: inStock && product.stock <= product.lowStockThreshold,
           stock: stockLeft(product.stock),
           inCart: unitsInCart(sales.cart, product.id),
-          image: sales.images?.[product.id] ?? null,
+          image: sales.images?.[product.id] ?? sampleImages(product.name),
           onSelect: inStock ? () => sales.dispatch({ type: 'cart/add', productId: product.id }) : undefined,
         };
       })
@@ -60,13 +65,13 @@ export function useProductTiles({ showOutOfStock, currency = 'EUR', currencyPosi
         id: product.id,
         name: product.name,
         category: product.category,
-        color: categoryColor(product.category),
+        color: categoryColor(product.category, samples.categories.map((item) => item.label ?? t(item.key))),
         priceLabel: withCurrency(String(product.price), currency, currencyPosition),
         inStock: product.inStock,
         lowStock: false,
         stock: product.inStock ? sampleStock(index) : 0,
         inCart: samples.cart.find((line) => line.id === product.id)?.quantity ?? 0,
-        image: null,
+        image: sampleImages(product.name),
       }));
   return showOutOfStock ? tiles : tiles.filter((tile) => tile.inStock);
 }
