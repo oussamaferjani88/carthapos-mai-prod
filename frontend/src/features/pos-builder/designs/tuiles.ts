@@ -76,7 +76,7 @@ export const TUILES: Design = {
     shape: { borderRadius: 'xl' },
     motion: { shadows: true, shadowIntensity: 'light', animations: true, animationSpeed: 'fast' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Inter' },
+    typography: { fontFamily: 'Fredoka' },
     controls: { buttonSize: 'large' },
   },
   shell: { sidebar: 'labeled' },

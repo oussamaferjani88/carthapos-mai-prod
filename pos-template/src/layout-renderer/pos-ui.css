@@ -7,14 +7,14 @@
  * editor Preview and the template on the Dashboard widgets came from these
  * inherited values, none from a utility class behaving differently under
  * Tailwind 4, so no Tailwind 3 stylesheet is shipped.
- *   - font, size, line height, colour: `.pb-editor` in
+ *   - font: the design's (src/theme/pageStyle.js); size, line height, colour: `.pb-editor` in
  *     frontend/src/features/pos-builder/components/shell/editorStyles.ts:42-45
  *   - border colour: `--border: 0 0% 88%` (frontend/src/pages/pos/pos-generator-admin-theme.css)
  *     applied by the portal's `* { border-color: hsl(var(--border)) }`; the template's
  *     Tailwind 4 preflight uses currentColor and complete.css #e5e7eb instead.
  */
 [data-pos-ui] {
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-family, Inter), system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.4;
   /* The theme's text and border (src/theme/posTheme.js), so a dark design is dark here too. */

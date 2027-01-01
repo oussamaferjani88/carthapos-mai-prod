@@ -3,6 +3,7 @@
 ; and sets proper permissions for non-admin users to read/write
 
 !include LogicLib.nsh
+!include "${PROJECT_DIR}\installer\pictures.nsh"
 
 ; ---------------------------------------------------------------------------
 ; One till per shop
@@ -49,6 +50,9 @@ Var shopName
 !macroend
 
 !macro customCheckAppRunning
+  !ifmacrodef extractUsing7za
+    !include "${PROJECT_DIR}\installer\unpack.nsh"
+  !endif
   !insertmacro closeTillIn "$INSTDIR"
 !macroend
 
@@ -128,50 +132,10 @@ Var shopName
   !macroend
 
   Var keptData
-  Var otherFolder        ; the till this one takes the place of, "" when none
-  Var otherKey
-  Var otherUninstallKey
-  Var otherProfile
 
-  ; Another till is on this PC under another name: the same shop with a new name (or
-  ; installed before the folder had its name), or another shop? Only the owner knows. "Non"
-  ; leaves it untouched and installs this one beside it.
-  !macro askAboutTill name key uninstallKey profile
-    ${If} $otherFolder == ""
-      ReadRegStr $R9 ${CARTHA_ROOT} "${key}" InstallLocation
-      ${If} $R9 != ""
-      ${AndIf} ${FileExists} "$R9\*.*"
-        ClearErrors
-        ${GetParameters} $R6
-        ${GetOptions} $R6 "/remplace" $R7
-        ${IfNot} ${Errors}
-        ${OrIf} ${Cmd} `MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Une caisse est déjà installée sur ce PC : « ${name} »$\r$\n($R9)$\r$\n$\r$\nEst-ce le même commerce que « $shopName » ?$\r$\n$\r$\nOui : elle est remplacée, ses ventes, produits et réglages sont gardés.$\r$\nNon : les deux caisses restent sur ce PC, chacune avec ses données." /SD IDNO IDYES`
-          StrCpy $otherFolder $R9
-          StrCpy $otherKey "${key}"
-          StrCpy $otherUninstallKey "${uninstallKey}"
-          StrCpy $otherProfile "${profile}"
-        ${EndIf}
-      ${EndIf}
-    ${EndIf}
-  !macroend
-
-  !macro customInit
-    StrCpy $otherFolder ""
-    ReadRegStr $R9 ${CARTHA_ROOT} "${INSTALL_REGISTRY_KEY}" InstallLocation
-    ${If} $R9 == ""
-    ${AndIfNot} ${FileExists} "$INSTDIR\data\*.db"
-      !insertmacro askAboutTill "${PRODUCT_NAME}" "${FORMER_KEY}" "${FORMER_UNINSTALL_KEY}" "CarthaPOS"
-      StrCpy $R5 0
-      ${Do}
-        EnumRegKey $R4 ${CARTHA_ROOT} "${CARTHA_SHOPS}" $R5
-        ${If} $R4 == ""
-          ${Break}
-        ${EndIf}
-        !insertmacro askAboutTill "$R4" "${CARTHA_SHOPS}\$R4" "${CARTHA_UNINSTALL}\CarthaPOS - $R4" "CarthaPOS - $R4"
-        IntOp $R5 $R5 + 1
-      ${Loop}
-    ${EndIf}
-  !macroend
+  ; Another till on this PC is never touched, and never asked about: it is another shop, or
+  ; this one under a former name. The licence key typed at the first start tells which, and
+  ; the till then fetches its own data (electron/databaseFile.cjs).
 !endif
 
 ; ---------------------------------------------------------------------------
@@ -204,49 +168,23 @@ Var shopName
 
 !macro customHeader
   !ifndef BUILD_UNINSTALLER
+    !insertmacro artTexts
     Section "-keepShopData"
+      SetDetailsPrint none
       StrCpy $keptData ""
       !insertmacro closeTillIn "$INSTDIR"
       !insertmacro keepDataOf "$INSTDIR"
-      ${If} $otherFolder != ""
-      ${AndIf} $keptData != ""
-      ${AndIf} $otherFolder != $INSTDIR
-        ; The chosen folder already has a shop's data: the two are never mixed.
-        MessageBox MB_OK|MB_ICONINFORMATION "Le dossier choisi contient déjà les données d'une caisse : elles sont gardées. L'autre caisse reste où elle est, avec les siennes." /SD IDOK
-        StrCpy $otherFolder ""
-      ${EndIf}
-      ${If} $otherFolder != ""
-        ; Its data comes here, then its own uninstaller takes the program off.
-        ${If} $otherFolder != $INSTDIR
-          !insertmacro closeTillIn "$otherFolder"
-          !insertmacro keepDataOf "$otherFolder"
-        ${EndIf}
-        ReadRegStr $R9 ${CARTHA_ROOT} "$otherUninstallKey" UninstallString
-        ${If} $R9 != ""
-          Push $R9
-          Call GetInQuotes
-          Pop $R9
-          InitPluginsDir
-          CopyFiles /SILENT "$R9" "$PLUGINSDIR\autre-caisse.exe"
-          ExecWait '"$PLUGINSDIR\autre-caisse.exe" /S /KEEP_APP_DATA /allusers --updated _?=$otherFolder' $R8
-          DetailPrint "Ancienne caisse retirée ($R8) : $otherFolder"
-        ${EndIf}
-        DeleteRegKey ${CARTHA_ROOT} "$otherUninstallKey"
-        DeleteRegKey ${CARTHA_ROOT} "$otherKey"
-        ClearErrors
-      ${Else}
-        ReadRegStr $R9 ${CARTHA_ROOT} "${INSTALL_REGISTRY_KEY}" InstallLocation
-        ${If} $R9 != ""
-        ${AndIf} $R9 != $INSTDIR
-          ; This shop's till, in another folder until now. Its data follows, unless the chosen
-          ; folder has its own: then it stays next to the old folder, out of the old
-          ; uninstaller's way.
-          StrCpy $R8 $keptData
-          !insertmacro closeTillIn "$R9"
-          !insertmacro keepDataOf "$R9"
-          ${If} $R8 != ""
-            StrCpy $keptData $R8
-          ${EndIf}
+      ReadRegStr $R9 ${CARTHA_ROOT} "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ${If} $R9 != ""
+      ${AndIf} $R9 != $INSTDIR
+        ; This shop's till, in another folder until now. Its data follows, unless the chosen
+        ; folder has its own: then it stays next to the old folder, out of the old
+        ; uninstaller's way.
+        StrCpy $R8 $keptData
+        !insertmacro closeTillIn "$R9"
+        !insertmacro keepDataOf "$R9"
+        ${If} $R8 != ""
+          StrCpy $keptData $R8
         ${EndIf}
       ${EndIf}
     SectionEnd
@@ -269,23 +207,19 @@ Var shopName
   ${EndIf}
 
   ; What this till is called (for its uninstaller), and the folder of its licence (for the
-  ; till). An existing .profil came with the data and stays: the licence is there.
+  ; till): always its own, never the one of a till it took the place of.
   FileOpen $R0 "$INSTDIR\resources\boutique.txt" w
   FileWriteUTF16LE /BOM $R0 "$shopName"
   FileClose $R0
   CreateDirectory "$INSTDIR\data"
-  ${IfNot} ${FileExists} "$INSTDIR\data\.profil"
-    ${If} $otherFolder != ""
-      StrCpy $R1 $otherProfile
-    ${ElseIf} $shopName == "CarthaPOS"
-      StrCpy $R1 "CarthaPOS"
-    ${Else}
-      StrCpy $R1 "CarthaPOS - $shopName"
-    ${EndIf}
-    FileOpen $R0 "$INSTDIR\data\.profil" w
-    FileWriteUTF16LE /BOM $R0 "$R1"
-    FileClose $R0
+  ${If} $shopName == "CarthaPOS"
+    StrCpy $R1 "CarthaPOS"
+  ${Else}
+    StrCpy $R1 "CarthaPOS - $shopName"
   ${EndIf}
+  FileOpen $R0 "$INSTDIR\data\.profil" w
+  FileWriteUTF16LE /BOM $R0 "$R1"
+  FileClose $R0
   ClearErrors
 
   ; Create the 'data' folder in the installation directory
@@ -309,9 +243,10 @@ Var shopName
   DetailPrint "  INSTDIR: $INSTDIR"
   DetailPrint "  SYSDIR: $SYSDIR"
   
-  ; Try 1: BUILTIN\Users (exists on ALL Windows systems, all locales)
+  ; Try 1: the Users group, by its number: its name changes with the language of Windows
+  ; (« Utilisateurs »), and a refused name left the data in %APPDATA%.
   ClearErrors
-  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant:r "BUILTIN\Users:(OI)(CI)F" /T'
+  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant:r "*S-1-5-32-545:(OI)(CI)F" /T'
   Pop $0
   DetailPrint "icacls Users exit code: $0"
   ${If} $0 == 0
@@ -321,7 +256,7 @@ Var shopName
   
   ; Try 2: Everyone (if BUILTIN\Users fails)
   ClearErrors
-  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant:r "Everyone:(OI)(CI)F" /T'
+  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant:r "*S-1-1-0:(OI)(CI)F" /T'
   Pop $1
   DetailPrint "icacls Everyone exit code: $1"
   ${If} $1 == 0
@@ -331,7 +266,7 @@ Var shopName
   
   ; Try 3: Fallback without /grant:r (adds instead of replaces)
   ClearErrors
-  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant "Users:(OI)(CI)F" /T'
+  nsExec::Exec '"$SYSDIR\icacls.exe" "$INSTDIR\data" /grant "*S-1-5-32-545:(OI)(CI)F" /T'
   Pop $2
   DetailPrint "icacls Users (append) exit code: $2"
   ${If} $2 == 0

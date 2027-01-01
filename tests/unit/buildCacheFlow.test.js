@@ -105,12 +105,15 @@ afterEach(() => {
   require('../../backend/utils/safeRemove').safeRemove(dir, { retries: 10 });
 });
 
+// The programs of these tests are not real ones: only that each version is branded once is checked.
+const brand = jest.fn();
+
 describe('ensureBuild', () => {
   it('refuses an app that lacks a package the POS needs to start, and keeps nothing', async () => {
     packaged = ['sqlite3'];
-    await expect(buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run })).rejects.toThrow(/lacks bindings/);
+    await expect(buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand })).rejects.toThrow(/lacks bindings/);
     packaged = ['sqlite3', 'bindings'];
-    expect((await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run })).hit).toBe(false);
+    expect((await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand })).hit).toBe(false);
   });
 
   // node_modules is a junction during the build: only direct dependencies are traced for sure.
@@ -122,14 +125,16 @@ describe('ensureBuild', () => {
   });
 
   it('two requests build the version once; the second is a hit', async () => {
+    brand.mockClear();
     const [a, b] = await Promise.all([
-      buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run }),
-      buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run }),
+      buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand }),
+      buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand }),
     ]);
     expect(a.key).toBe(b.key);
     expect(commands.filter((c) => /--dir/.test(c.cmd))).toHaveLength(1);
     expect([a.hit, b.hit].sort()).toEqual([false, true]);
-    const again = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    expect(brand).toHaveBeenCalledTimes(1);
+    const again = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     expect(again.hit).toBe(true);
     expect(commands.filter((c) => /--dir/.test(c.cmd))).toHaveLength(1);
   });
@@ -137,7 +142,7 @@ describe('ensureBuild', () => {
   it('uses the template\'s own binaries and never DEBUG', async () => {
     process.env.DEBUG = 'electron-builder';
     try {
-      await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+      await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     } finally {
       delete process.env.DEBUG;
     }
@@ -148,7 +153,7 @@ describe('ensureBuild', () => {
   });
 
   it('the baked licence key is byte-identical to the one the full path writes', async () => {
-    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     const client = makeClient('Full', {});
     const baked = fs.readFileSync(path.join(version.appDir, 'resources', 'app.asar.unpacked', 'src', 'electron', 'license', 'embeddedPublicKey.cjs'));
     const full = fs.readFileSync(path.join(client, 'src', 'electron', 'license', 'embeddedPublicKey.cjs'));
@@ -156,24 +161,24 @@ describe('ensureBuild', () => {
   });
 
   it('the workspace\'s node_modules junction is removed as a link: the template\'s node_modules survives', async () => {
-    await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     expect(fs.readFileSync(path.join(template, 'node_modules', 'keep-me', 'index.js'), 'utf8')).toContain('own node_modules');
     expect(fs.readdirSync(path.join(dir, 'cache', '_work'))).toEqual([]);
   });
 
   it('a template change gives a new version; eviction keeps the newest ones and a leased one', async () => {
     process.env.GENERATE_CACHE_KEEP = '1';
-    const v1 = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const v1 = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     // A job is still copying from v1.
     fs.mkdirSync(path.join(path.dirname(v1.appDir), 'leases'), { recursive: true });
     fs.writeFileSync(path.join(path.dirname(v1.appDir), 'leases', 'job'), '');
     fs.writeFileSync(path.join(template, 'src', 'App.jsx'), 'export default 2;');
-    const v2 = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const v2 = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     expect(v2.key).not.toBe(v1.key);
     expect(fs.existsSync(v1.appDir)).toBe(true); // leased: kept
     fs.unlinkSync(path.join(path.dirname(v1.appDir), 'leases', 'job'));
     fs.writeFileSync(path.join(template, 'src', 'App.jsx'), 'export default 3;');
-    const v3 = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const v3 = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     expect(fs.existsSync(v3.appDir)).toBe(true);
     expect(fs.existsSync(path.dirname(v1.appDir))).toBe(false);
     expect(fs.existsSync(path.dirname(v2.appDir))).toBe(false);
@@ -183,7 +188,7 @@ describe('ensureBuild', () => {
 describe('packageClient', () => {
   it('swaps each client\'s files byte for byte, renames the exe, packages with level 3 and no DEBUG', async () => {
     process.env.GENERATE_KEEP_UNPACKED = '1'; // keep the unpacked app to compare it
-    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     for (const [name, config] of [['Café A', { theme: { primaryColor: '#111' }, modules: ['kitchen'], licenseFile: { sig: 'a' } }], ['Shop B', { theme: { primaryColor: '#222' }, modules: ['barcode'], licenseFile: { sig: 'b' } }]]) {
       const client = makeClient(name, config);
       const { releaseSrc, swapped } = await buildCache.packageClient({ projectPath: client, appDir: version.appDir, templateDir: template, run });
@@ -209,7 +214,7 @@ describe('packageClient', () => {
   });
 
   it('by default the unpacked app is removed once the installer exists (285 MB per client)', async () => {
-    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     const client = makeClient('Lean', { theme: {} });
     await buildCache.packageClient({ projectPath: client, appDir: version.appDir, templateDir: template, run });
     expect(fs.existsSync(path.join(client, 'release-src'))).toBe(false);
@@ -217,7 +222,7 @@ describe('packageClient', () => {
   });
 
   it('a missing required client file stops the fast path', async () => {
-    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run });
+    const version = await buildCache.ensureBuild({ templateDir: template, publicKeyPem: KEY, run, brand });
     const client = makeClient('No Config', {});
     fs.unlinkSync(path.join(client, 'public', 'app-config.json'));
     await expect(buildCache.packageClient({ projectPath: client, appDir: version.appDir, templateDir: template, run })).rejects.toThrow(/client file .*app-config\.json is missing/);

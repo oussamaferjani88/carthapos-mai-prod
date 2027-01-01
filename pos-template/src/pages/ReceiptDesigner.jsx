@@ -1,1033 +1,393 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
+/**
+ * Conception du ticket (Paramètres → Tickets).
+ *
+ * The paper on the right is drawn by the code that prints (lib/receiptPrint.js, lib/ticketPage.js):
+ * an option that does not change the paper does not exist here. Every change is saved by itself
+ * and can be taken back. Models change the look, never the shop's texts.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, Check, FileText, Heading, LayoutTemplate, ListChecks, Plus, Printer, RotateCcw, Trash2, Undo2, Upload } from 'lucide-react';
+
+import { PageHeader, PageTabs } from '../components/PageKit';
+import TicketPaper from '../components/receipt/TicketPaper';
+import { Choice, Group, TextField, Toggle } from '../components/receipt/TicketFields';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Switch } from '../components/ui/switch';
-import { Textarea } from '../components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { Separator } from '../components/ui/separator';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { ScrollArea } from '../components/ui/scroll-area';
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
-} from '../components/ui/dialog';
+import { usePermissions } from '../contexts/PermissionsContext';
+import { useAppConfig } from '../hooks/useAppConfig';
+import { useEnabledModules } from '../hooks/useEnabledModules';
+import { useMoney } from '../hooks/useMoney';
 import { useToast } from '../hooks/use-toast';
-import {
-  Printer, Save, Eye, Upload, AlignLeft, AlignCenter, AlignRight,
-  Type, Image as ImageIcon, Plus, Trash2, MoveUp, MoveDown,
-  Receipt, Copy, RotateCcw, FileDown, Layers, Palette, QrCode
-} from 'lucide-react';
-import { tr, getLocale } from '@/lib/i18n';
+import { cn } from '../lib/utils';
+import { TICKET_MODELS, normalizeReceiptConfig, qrContent } from '../lib/receiptConfig';
+import { loadReceiptConfig, printReceiptWith, receiptLines, ticketShop } from '../lib/receiptPrint';
+import { logoFromFile } from '../lib/ticketLogo';
+import { FONTS } from '../lib/ticketPage';
+import { tr } from '@/lib/i18n';
 
-const TEMPLATES = {
-  restaurant: {
-    name: 'Restaurant',
-    paperWidth: 80,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 180, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'xlarge',
-      showAddress: true, address: '', showPhone: true, phone: '',
-      showEmail: false, email: '', showWebsite: false, website: '',
-      showTaxId: true, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: true, showCustomer: false,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: true, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'normal', lineSpacing: 'normal'
-    },
-    footer: {
-      showSubtotal: true, showTax: true, showDiscount: true, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Merci pour votre visite !'), align: 'center' },
-        { enabled: true, text: tr('À bientôt !'), align: 'center' }
-      ],
-      showBarcode: false, barcodeType: 'qr',
-      showWebsite: false, showSocialMedia: false, facebook: '', instagram: '',
-      showReturnPolicy: false, returnPolicyText: ''
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: true, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 2, marginBottom: 2, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  coffeeshop: {
-    name: 'Coffee Shop',
-    paperWidth: 58,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 120, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'large',
-      showAddress: false, address: '', showPhone: true, phone: '',
-      showEmail: false, email: '', showWebsite: true, website: '',
-      showTaxId: false, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: false, showCustomer: false,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: false, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'small', lineSpacing: 'compact'
-    },
-    footer: {
-      showSubtotal: false, showTax: false, showDiscount: false, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: 'Coffee & more, enjoy!', align: 'center' }
-      ],
-      showBarcode: false, barcodeType: 'qr',
-      showWebsite: true, showSocialMedia: true, facebook: '', instagram: '',
-      showReturnPolicy: false, returnPolicyText: ''
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: false, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 1, marginBottom: 1, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  bakery: {
-    name: tr('Boulangerie'),
-    paperWidth: 80,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 150, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'large',
-      showAddress: true, address: '', showPhone: true, phone: '',
-      showEmail: false, email: '', showWebsite: false, website: '',
-      showTaxId: true, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: false, showCustomer: false,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: true, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'normal', lineSpacing: 'normal'
-    },
-    footer: {
-      showSubtotal: true, showTax: true, showDiscount: true, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Merci et à bientôt !'), align: 'center' },
-        { enabled: true, text: tr('Pain frais chaque matin !'), align: 'center' }
-      ],
-      showBarcode: false, barcodeType: 'qr',
-      showWebsite: false, showSocialMedia: false, facebook: '', instagram: '',
-      showReturnPolicy: false, returnPolicyText: ''
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: true, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 2, marginBottom: 2, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  retail: {
-    name: tr('Commerce général'),
-    paperWidth: 80,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 150, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'large',
-      showAddress: true, address: '', showPhone: true, phone: '',
-      showEmail: true, email: '', showWebsite: true, website: '',
-      showTaxId: true, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: false, showCustomer: false,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: true, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'normal', lineSpacing: 'normal'
-    },
-    footer: {
-      showSubtotal: true, showTax: true, showDiscount: true, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Merci pour votre achat !'), align: 'center' }
-      ],
-      showBarcode: true, barcodeType: 'barcode',
-      showWebsite: true, showSocialMedia: true, facebook: '', instagram: '',
-      showReturnPolicy: true, returnPolicyText: tr('Retour possible sous 30 jours avec ticket')
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: true, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 2, marginBottom: 2, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  pharmacy: {
-    name: tr('Pharmacie'),
-    paperWidth: 80,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 150, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'large',
-      showAddress: true, address: '', showPhone: true, phone: '',
-      showEmail: false, email: '', showWebsite: false, website: '',
-      showTaxId: true, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: false, showCustomer: true,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: true, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'normal', lineSpacing: 'normal'
-    },
-    footer: {
-      showSubtotal: true, showTax: true, showDiscount: false, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Conservez ce ticket avec la Notice'), align: 'center' },
-        { enabled: true, text: 'Pharmacie de garde : 71 000 000', align: 'center' }
-      ],
-      showBarcode: false, barcodeType: 'qr',
-      showWebsite: false, showSocialMedia: false, facebook: '', instagram: '',
-      showReturnPolicy: true, returnPolicyText: tr('Produits non retournables')
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: false, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 2, marginBottom: 2, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  fastfood: {
-    name: 'Fast Food',
-    paperWidth: 58,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 100, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'xlarge',
-      showAddress: false, address: '', showPhone: false, phone: '',
-      showEmail: false, email: '', showWebsite: false, website: '',
-      showTaxId: false, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'HH:mm',
-      showReceiptNumber: true, showCashier: false, showTable: true, showCustomer: false,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: false, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'normal', lineSpacing: 'compact'
-    },
-    footer: {
-      showSubtotal: false, showTax: false, showDiscount: false, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Commande prête rapidement !'), align: 'center' }
-      ],
-      showBarcode: false, barcodeType: 'qr',
-      showWebsite: false, showSocialMedia: false, facebook: '', instagram: '',
-      showReturnPolicy: false, returnPolicyText: ''
-    },
-    advanced: { printCopies: 1, autoPrint: true, cutPaper: true, openDrawer: true, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 1, marginBottom: 1, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  minimarket: {
-    name: 'Mini Market',
-    paperWidth: 80,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 150, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'large',
-      showAddress: true, address: '', showPhone: true, phone: '',
-      showEmail: false, email: '', showWebsite: false, website: '',
-      showTaxId: true, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: false, showCustomer: false,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: true, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'small', lineSpacing: 'compact'
-    },
-    footer: {
-      showSubtotal: true, showTax: true, showDiscount: true, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Merci et à bientôt !'), align: 'center' }
-      ],
-      showBarcode: true, barcodeType: 'barcode',
-      showWebsite: false, showSocialMedia: false, facebook: '', instagram: '',
-      showReturnPolicy: true, returnPolicyText: tr('Retour sous 14 jours avec ticket')
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: true, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 2, marginBottom: 2, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  },
-  clothing: {
-    name: tr('Vêtement'),
-    paperWidth: 80,
-    header: {
-      showLogo: true, logoUrl: '', logoWidth: 160, logoAlign: 'center',
-      showBusinessName: true, businessName: '', businessNameSize: 'xlarge',
-      showAddress: true, address: '', showPhone: true, phone: '',
-      showEmail: true, email: '', showWebsite: true, website: '',
-      showTaxId: true, taxId: ''
-    },
-    content: {
-      showDate: true, dateFormat: 'DD/MM/YYYY HH:mm',
-      showReceiptNumber: true, showCashier: true, showTable: false, showCustomer: true,
-      columns: { showQuantity: true, showProductName: true, showUnitPrice: true, showTotal: true },
-      fontFamily: 'monospace', fontSize: 'normal', lineSpacing: 'normal'
-    },
-    footer: {
-      showSubtotal: true, showTax: true, showDiscount: true, showTotal: true,
-      showPaymentMethod: true, showChange: true,
-      customMessages: [
-        { enabled: true, text: tr('Merci pour votre confiance !'), align: 'center' },
-        { enabled: true, text: tr('Conservez votre ticket pour échange'), align: 'center' }
-      ],
-      showBarcode: true, barcodeType: 'barcode',
-      showWebsite: true, showSocialMedia: true, facebook: '', instagram: '',
-      showReturnPolicy: true, returnPolicyText: tr('Échange sous 30 jours avec ticket et étiquette')
-    },
-    advanced: { printCopies: 1, autoPrint: false, cutPaper: true, openDrawer: true, printDensity: 'normal', charset: 'utf8' },
-    layout: { sections: ['header', 'transaction', 'items', 'totals', 'footer'], marginTop: 2, marginBottom: 2, marginLeft: 1, marginRight: 1, separatorStyle: 'dashed' }
-  }
+const TABS = [
+  { id: 'look', label: tr('Modèle'), icon: LayoutTemplate },
+  { id: 'header', label: tr('En-tête'), icon: Heading },
+  { id: 'content', label: tr('Contenu'), icon: ListChecks },
+  { id: 'footer', label: tr('Bas du ticket'), icon: FileText },
+  { id: 'print', label: tr('Ordre et impression'), icon: Printer },
+];
+const TAB_OF_PART = { header: 'header', transaction: 'content', items: 'content', totals: 'content', footer: 'footer' };
+const PART_NAMES = { header: tr('En-tête'), transaction: tr('Date et numéro'), items: tr('Articles'), totals: tr('Totaux'), footer: tr('Bas du ticket') };
+
+const LOOKS = [
+  ['font', tr('Police'), { printer: tr('Imprimante'), modern: tr('Moderne'), elegant: tr('Élégante'), typewriter: tr('Machine à écrire'), condensed: tr('Étroite'), strong: tr('Épaisse') }],
+  ['size', tr('Taille du texte'), { small: tr('Petite'), normal: tr('Normale'), large: tr('Grande') }],
+  ['spacing', tr('Espace entre les lignes'), { compact: tr('Serré'), normal: tr('Normal'), relaxed: tr('Aéré') }],
+  ['rule', tr('Traits de séparation'), { dashed: tr('Tirets'), dotted: tr('Points'), line: tr('Trait plein'), double: tr('Double trait'), stars: tr('Étoiles'), none: tr('Aucun') }],
+  ['title', tr('Nom de l\'établissement'), { plain: tr('Simple'), big: tr('Grand'), band: tr('Blanc sur noir'), frame: tr('Encadré') }],
+  ['align', tr('Position de l\'en-tête'), { left: tr('Au début'), center: tr('Au centre') }],
+  ['infos', tr('Date, numéro, caissier'), { centered: tr('Au centre'), rows: tr('Sur deux colonnes') }],
+  ['items', tr('Articles'), { lines: tr('Prix sous le nom'), short: tr('Prix sur la même ligne'), columns: tr('Tableau') }],
+  ['total', tr('Total'), { plain: tr('Simple'), big: tr('Grand'), band: tr('Blanc sur noir'), frame: tr('Encadré') }],
+];
+
+const SAMPLE_LINES = [
+  { name: tr('Café crème'), quantity: 2, unitPriceCents: 350, lineTotalCents: 700, vatRate: 7 },
+  { name: tr('Panini poulet'), quantity: 1, unitPriceCents: 950, lineTotalCents: 950, vatRate: 7, detail: tr('Fromage, sans oignon') },
+  { name: tr('Jus d\'orange'), quantity: 3, unitPriceCents: 500, lineTotalCents: 1500, vatRate: 19 },
+];
+const SALE = { receiptNumber: 'R000128', cashier: 'Amine', method: 'cash', lines: SAMPLE_LINES, itemCount: 6, grossCents: 3150, discountCents: 0, taxCents: 347, totalCents: 3150, receivedCents: 4000, changeCents: 850 };
+/** Tickets to look at: what a shop prints is not always the same. */
+const SAMPLES = {
+  sale: { label: tr('Vente'), receipt: SALE, table: true },
+  discount: { label: tr('Remise'), receipt: { ...SALE, customer: 'Salma Béji', method: 'card', receivedCents: null, changeCents: null, discountCents: 315, taxCents: 312, totalCents: 2835 } },
+  takeaway: { label: tr('Livraison'), module: 'takeaway', receipt: { ...SALE, order: { type: 'delivery', name: 'Salma Béji', phone: '20 123 456', address: '12 rue de Marseille' } } },
+  loyalty: { label: tr('Fidélité'), module: 'loyalty', receipt: { ...SALE, customer: 'Salma Béji', loyalty: { gained: 31, used: 0, balance: 154 } } },
+  refund: { label: tr('Retour'), receipt: { receiptNumber: 'A000129', refundOf: 'R000128', cashier: 'Amine', method: 'cash', lines: [{ name: tr('Jus d\'orange'), quantity: 1, lineTotalCents: 500, vatRate: 19 }], grossCents: 500, discountCents: 0, taxCents: 80, totalCents: 500 } },
 };
 
-function makeDefaultConfig() {
-  return JSON.parse(JSON.stringify(TEMPLATES.restaurant));
+const SAVE_AFTER_MS = 500;
+const HISTORY = 40;
+
+/** The configuration, saved by itself a moment after the last change, and its undo. */
+function useTicketConfig(api, onFailed) {
+  const [config, setConfig] = useState(null);
+  const [state, setState] = useState('saved');
+  const [past, setPast] = useState([]);
+  const waiting = useRef(null);
+  const timer = useRef(null);
+  const lastChange = useRef(0);
+
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const next = waiting.current;
+    waiting.current = null;
+    if (!next) return;
+    try {
+      const result = await api?.saveReceiptConfig?.(JSON.stringify(next));
+      if (result?.success === false) throw new Error(result.error);
+      setState(waiting.current ? 'waiting' : 'saved');
+    } catch (error) {
+      setState('failed');
+      onFailed(error);
+    }
+  }, [api, onFailed]);
+
+  useEffect(() => {
+    let gone = false;
+    loadReceiptConfig(api).then((saved) => { if (!gone) setConfig(normalizeReceiptConfig(saved)); });
+    return () => { gone = true; };
+  }, [api]);
+  // Leaving the page keeps the last change too.
+  useEffect(() => () => { flush(); }, [flush]);
+
+  const write = useCallback((next) => {
+    setConfig(next);
+    setState('waiting');
+    waiting.current = next;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, SAVE_AFTER_MS);
+  }, [flush]);
+
+  const change = useCallback((next) => {
+    const now = Date.now();
+    // A word typed is one step back, not one per letter.
+    if (now - lastChange.current > 900) setPast((list) => [...list.slice(1 - HISTORY), config]);
+    lastChange.current = now;
+    write(next);
+  }, [config, write]);
+
+  const undo = useCallback(() => {
+    if (past.length === 0) return;
+    lastChange.current = 0;
+    write(past.at(-1));
+    setPast(past.slice(0, -1));
+  }, [past, write]);
+
+  return { config, state, change, undo, canUndo: past.length > 0 };
 }
-
-const SAMPLE_DATA = {
-  receiptNumber: 'R-2025-001234',
-  date: new Date().toLocaleString(getLocale()),
-  cashier: tr('Admin'),
-  table: tr('Table 5'),
-  customer: tr('Client'),
-  items: [
-    { name: 'Café Espresso', quantity: 2, unitPrice: 2.50, total: 5.00 },
-    { name: 'Croissant', quantity: 3, unitPrice: 1.80, total: 5.40 },
-    { name: 'Sandwich Jambon', quantity: 1, unitPrice: 4.50, total: 4.50 },
-  ],
-  subtotal: 14.90,
-  tax: 2.98,
-  discount: 1.00,
-  total: 16.88,
-  paymentMethod: tr('Espèces'),
-  amountPaid: 20.00,
-  change: 3.12,
-  currency: 'DT'
-};
-
-const SECTION_LABELS = {
-  header: tr('En-tête'), transaction: tr('Transaction'), items: tr('Articles'),
-  totals: tr('Totaux'), footer: tr('Pied de page')
-};
 
 export default function ReceiptDesigner() {
+  const api = typeof window === 'undefined' ? undefined : window.electronAPI;
   const { toast } = useToast();
-  const [config, setConfig] = useState(makeDefaultConfig);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [showTemplateDialog, setShowTemplateDialog] = useState(false);
-  const [showResetDialog, setShowResetDialog] = useState(false);
-  const autoSaveTimer = useRef(null);
+  const { canUpdate } = usePermissions('settings');
+  const locked = !canUpdate;
+  const { config: appConfig } = useAppConfig();
+  const { modules } = useEnabledModules(appConfig);
+  const { currency, position } = useMoney();
+  const has = useCallback((name) => modules.includes(name), [modules]);
 
-  useEffect(() => { loadConfig(); }, []);
+  const onFailed = useCallback((error) => toast({ title: tr('Le ticket n\'est pas enregistré'), description: error.message, variant: 'destructive' }), [toast]);
+  const { config, state, change, undo, canUndo } = useTicketConfig(api, onFailed);
+  const [tab, setTab] = useState('look');
+  const [sample, setSample] = useState('sale');
+  const [extras, setExtras] = useState({ shop: {}, logo: null });
+  const [printer, setPrinter] = useState(null);
+  const [printing, setPrinting] = useState(false);
+  const file = useRef(null);
 
-  const loadConfig = async () => {
+  // The paper is the one in the shop's receipt printer, when there is one.
+  useEffect(() => {
+    Promise.resolve(api?.getPrinters?.()).then((list) => {
+      const receipts = (Array.isArray(list) ? list : []).filter((one) => one.printer_type === 'receipt' && Number(one.is_enabled) !== 0);
+      setPrinter(receipts.find((one) => Number(one.is_default) === 1) || receipts[0] || null);
+    }).catch(() => {});
+  }, [api]);
+
+  const { showLogo, logoUrl, logoSize, logoDrawing } = config?.header ?? {};
+  useEffect(() => {
+    if (showLogo === undefined) return undefined;
+    let gone = false;
+    ticketShop(api, { header: { showLogo, logoUrl, logoSize, logoDrawing } }).then((found) => { if (!gone) setExtras(found); });
+    return () => { gone = true; };
+  }, [api, showLogo, logoUrl, logoSize, logoDrawing]);
+
+  const paperWidth = Number(printer?.paper_width ?? config?.paperWidth) === 58 ? 58 : 80;
+  const shown = SAMPLES[sample];
+  const options = useMemo(() => ({ currency, currencyPosition: position, ...extras, ...(shown.table && has('tables') ? { tableNumber: 5 } : {}) }), [currency, position, extras, shown, has]);
+  const lines = useMemo(() => (config ? receiptLines(shown.receipt, config, options) : []), [config, shown, options]);
+  const thumbnails = useMemo(() => (config && tab === 'look' ? TICKET_MODELS.map((model) => ({
+    ...model, lines: receiptLines({ ...SALE, lines: SAMPLE_LINES.slice(0, 2).map((line) => ({ ...line, detail: '', vatRate: 0 })) }, { ...config, style: model.style, layout: undefined, footer: {}, header: { ...config.header, showLogo: false, showAddress: false, showPhone: false, showEmail: false, showWebsite: false, showTaxId: false } }, { currency, currencyPosition: position, ...extras }),
+  })) : []), [config, tab, currency, position, extras]);
+
+  const openPart = useCallback((part) => setTab(TAB_OF_PART[part]), []);
+
+  if (!config) return <div className="p-8 text-sm text-muted-foreground">{tr('Chargement...')}</div>;
+
+  const { style, header, footer, layout } = config;
+  const set = (section, field) => (value) => change({ ...config, [section]: { ...config[section], [field]: value } });
+  const toggle = (section, field, label, more = {}) => <Toggle key={field} label={label} checked={config[section][field]} onChange={set(section, field)} disabled={locked} {...more} />;
+  const field = (section, name, label, more = {}) => <TextField key={name} label={label} value={config[section][name]} onChange={set(section, name)} disabled={locked} {...more} />;
+
+  const choosePaper = async (width) => {
+    change({ ...config, paperWidth: width });
+    if (!printer) return;
     try {
-      setLoading(true);
-      if (window.electronAPI?.getReceiptConfig) {
-        const raw = await window.electronAPI.getReceiptConfig();
-        if (raw) {
-          const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-          if (parsed && parsed.header) setConfig(parsed);
-        }
-      }
-      if (window.electronAPI) {
-        const appConfig = await window.electronAPI.getAppConfig();
-        if (appConfig?.theme?.businessName) {
-          setConfig(prev => ({
-            ...prev,
-            header: { ...prev.header, businessName: prev.header.businessName || appConfig.theme.businessName }
-          }));
-        }
-      }
-    } catch (e) { console.error('Error loading receipt config:', e); }
-    finally { setLoading(false); }
+      await api.updatePrinter(printer.id, { paper_width: width });
+      setPrinter({ ...printer, paper_width: width });
+    } catch (error) {
+      toast({ title: tr('Le papier de l\'imprimante n\'a pas changé'), description: error.message, variant: 'destructive' });
+    }
   };
-
-  const persistConfig = useCallback(async (cfg) => {
-    setSaving(true);
+  const chooseLogo = async (event) => {
+    const [chosen] = event.target.files;
+    event.target.value = '';
+    if (!chosen) return;
     try {
-      if (window.electronAPI?.saveReceiptConfig) {
-        await window.electronAPI.saveReceiptConfig(JSON.stringify(cfg));
-      }
-    } catch (e) { console.error('Auto-save error:', e); }
-    finally { setSaving(false); }
-  }, []);
-
-  const updateConfig = useCallback((section, field, value) => {
-    setConfig(prev => {
-      const next = { ...prev, [section]: { ...prev[section], [field]: value } };
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-      autoSaveTimer.current = setTimeout(() => persistConfig(next), 800);
-      return next;
-    });
-  }, [persistConfig]);
-
-  const updateNested = useCallback((section, nestedKey, field, value) => {
-    setConfig(prev => {
-      const next = {
-        ...prev,
-        [section]: {
-          ...prev[section],
-          [nestedKey]: { ...prev[section][nestedKey], [field]: value }
-        }
-      };
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-      autoSaveTimer.current = setTimeout(() => persistConfig(next), 800);
-      return next;
-    });
-  }, [persistConfig]);
-
-  const updateLayout = useCallback((field, value) => {
-    setConfig(prev => {
-      const next = { ...prev, layout: { ...prev.layout, [field]: value } };
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-      autoSaveTimer.current = setTimeout(() => persistConfig(next), 800);
-      return next;
-    });
-  }, [persistConfig]);
-
-  const moveSection = useCallback((index, direction) => {
-    setConfig(prev => {
-      const sections = [...prev.layout.sections];
-      const newIndex = index + direction;
-      if (newIndex < 0 || newIndex >= sections.length) return prev;
-      [sections[index], sections[newIndex]] = [sections[newIndex], sections[index]];
-      const next = { ...prev, layout: { ...prev.layout, sections } };
-      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-      autoSaveTimer.current = setTimeout(() => persistConfig(next), 800);
-      return next;
-    });
-  }, [persistConfig]);
-
-  const addCustomMessage = () => {
-    updateConfig('footer', 'customMessages', [
-      ...config.footer.customMessages,
-      { enabled: true, text: '', align: 'center' }
-    ]);
+      change({ ...config, header: { ...header, showLogo: true, logoUrl: await logoFromFile(chosen) } });
+    } catch {
+      toast({ title: tr('Cette image ne peut pas être lue'), description: tr('Essayez un fichier PNG ou JPG.'), variant: 'destructive' });
+    }
   };
-
-  const removeCustomMessage = (index) => {
-    updateConfig('footer', 'customMessages', config.footer.customMessages.filter((_, i) => i !== index));
+  const move = (index, by) => {
+    const sections = [...layout.sections];
+    [sections[index], sections[index + by]] = [sections[index + by], sections[index]];
+    change({ ...config, layout: { sections } });
   };
-
-  const updateCustomMessage = (index, field, value) => {
-    updateConfig('footer', 'customMessages', config.footer.customMessages.map((msg, i) => i === index ? { ...msg, [field]: value } : msg));
-  };
-
-  const applyTemplate = (templateKey) => {
-    const t = JSON.parse(JSON.stringify(TEMPLATES[templateKey]));
-    if (config.header.businessName) t.header.businessName = config.header.businessName;
-    if (config.header.logoUrl) t.header.logoUrl = config.header.logoUrl;
-    setConfig(t);
-    persistConfig(t);
-    setShowTemplateDialog(false);
-    toast({ title: tr('Template appliqué'), description: tr('Modèle "{name}" chargé.', { name: TEMPLATES[templateKey].name }) });
-  };
-
-  const resetConfig = () => {
-    const def = makeDefaultConfig();
-    setConfig(def);
-    persistConfig(def);
-    setShowResetDialog(false);
-    toast({ title: tr('Configuration réinitialisée') });
-  };
-
-  const handleManualSave = async () => {
-    await persistConfig(config);
-    toast({ title: tr('Configuration sauvegardée') });
-  };
-
-  const testPrint = async () => {
+  const messages = footer.customMessages;
+  const setMessage = (index, patch) => set('footer', 'customMessages')(messages.map((message, at) => (at === index ? { ...message, ...patch } : message)));
+  const printTest = async () => {
+    setPrinting(true);
     try {
-      if (window.thermalPrinter) {
-        await window.thermalPrinter.initialize({});
-        const result = await window.thermalPrinter.testPrint();
-        toast({ title: result.success ? tr('Impression réussie') : tr('Échec'), description: result.message || '' });
-      } else {
-        toast({ title: tr('Mode simulation'), description: tr('Imprimante non disponible') });
-      }
-    } catch (e) {
-      toast({ title: tr('Erreur d\'impression'), description: e.message, variant: 'destructive' });
+      await printReceiptWith(api, shown.receipt, { ...config, print: { copies: 1 } }, options);
+      if (printer) toast({ title: tr('Ticket d\'essai imprimé'), description: printer.name });
+    } catch (error) {
+      toast({ title: tr('Le ticket n\'est pas sorti'), description: error.message, variant: 'destructive' });
+    } finally {
+      setPrinting(false);
     }
   };
 
-  const uploadLogo = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => updateConfig('header', 'logoUrl', ev.target.result);
-    reader.readAsDataURL(file);
+  const qrHints = {
+    website: tr('L\'adresse du site est dans « En-tête ».'), instagram: tr('Écrivez votre compte Instagram plus haut.'), facebook: tr('Écrivez votre page Facebook plus haut.'),
+    whatsapp: tr('Écrivez votre numéro WhatsApp plus haut, avec l\'indicatif du pays.'), wifi: tr('Écrivez le nom du Wi-Fi plus haut.'), review: tr('Collez le lien de votre page d\'avis.'), other: tr('Écrivez un lien ou un texte.'),
   };
-
-  const c = config;
+  const qrMissing = footer.showQr && !qrContent(config, { shop: extras.shop, receiptNumber: SALE.receiptNumber });
 
   return (
-    <div className="container mx-auto p-4 max-w-7xl">
-      <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Receipt className="h-8 w-8" />{' '}{tr('Conception du Ticket')}
-          </h1>
-          <p className="text-muted-foreground mt-1">{tr('Personnalisez le design de vos tickets de caisse')}</p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" size="sm" onClick={() => setShowTemplateDialog(true)}>
-            <Layers className="h-4 w-4 me-1" />{' '}{tr('Templates')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setShowResetDialog(true)}>
-            <RotateCcw className="h-4 w-4 me-1" />{' '}{tr('Réinitialiser')}
-          </Button>
-          <Button variant="outline" size="sm" onClick={testPrint}>
-            <Printer className="h-4 w-4 me-1" />{' '}{tr('Test')}
-          </Button>
-          <Button size="sm" onClick={handleManualSave} disabled={saving}>
-            <Save className="h-4 w-4 me-1" /> {saving ? tr('Enregistrement...') : tr('Enregistrer')}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-5" data-testid="ticket-designer">
+      <PageHeader title={tr('Conception du ticket')} subtitle={tr('Ce que vous voyez à droite est ce qui s\'imprime')}>
+        <span role="status" className={cn('flex items-center gap-1.5 text-[13px]', state === 'failed' ? 'text-destructive' : 'text-muted-foreground')}>
+          {state === 'saved' ? <Check className="h-4 w-4" aria-hidden="true" /> : null}
+          {state === 'saved' ? tr('Enregistré') : state === 'failed' ? tr('Pas enregistré') : tr('Enregistrement...')}
+        </span>
+        <Button variant="outline" onClick={undo} disabled={!canUndo || locked}><Undo2 className="h-4 w-4 me-2" />{tr('Annuler')}</Button>
+        <Button onClick={printTest} disabled={printing}><Printer className="h-4 w-4 me-2" />{tr('Imprimer un essai')}</Button>
+      </PageHeader>
+      {locked ? <p className="rounded-lg border bg-muted px-4 py-2.5 text-sm">{tr('Accès en lecture seule : vous pouvez consulter les paramètres mais pas les modifier.')}</p> : null}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>{tr('Configuration du Ticket')}</CardTitle>
-              <CardDescription>{tr('Configurez les éléments à afficher sur le ticket')}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Tabs defaultValue="header" className="w-full">
-                <TabsList className="grid w-full grid-cols-5">
-                  <TabsTrigger value="header">{tr('En-tête')}</TabsTrigger>
-                  <TabsTrigger value="content">{tr('Contenu')}</TabsTrigger>
-                  <TabsTrigger value="footer">{tr('Pied de page')}</TabsTrigger>
-                  <TabsTrigger value="layout">{tr('Mise en page')}</TabsTrigger>
-                  <TabsTrigger value="advanced">{tr('Avancé')}</TabsTrigger>
-                </TabsList>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_344px]">
+        <div className="min-w-0 space-y-4">
+          <PageTabs tabs={TABS} value={tab} onChange={setTab} />
 
-                <TabsContent value="header" className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>{tr('Largeur du papier')}</Label>
-                    <Select value={c.paperWidth.toString()} onValueChange={(v) => { setConfig(prev => ({ ...prev, paperWidth: parseInt(v) })); persistConfig({ ...c, paperWidth: parseInt(v) }); }}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="58">{tr('58mm (Petit)')}</SelectItem>
-                        <SelectItem value="80">{tr('80mm (Standard)')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5"><Label>{tr('Afficher le logo')}</Label></div>
-                    <Switch checked={c.header.showLogo} onCheckedChange={(v) => updateConfig('header', 'showLogo', v)} />
-                  </div>
-                  {c.header.showLogo && (
-                    <div className="space-y-2 ps-4">
-                      <div className="flex gap-2">
-                        <Input type="file" accept="image/*" onChange={uploadLogo} className="flex-1" />
-                        {c.header.logoUrl && <img src={c.header.logoUrl} alt={tr('Logo')} className="h-10 w-10 object-contain border rounded" />}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="space-y-1"><Label>{tr('Largeur (px)')}</Label><Input type="number" value={c.header.logoWidth} onChange={(e) => updateConfig('header', 'logoWidth', parseInt(e.target.value) || 100)} /></div>
-                        <div className="space-y-1">
-                          <Label>{tr('Alignement')}</Label>
-                          <Select value={c.header.logoAlign} onValueChange={(v) => updateConfig('header', 'logoAlign', v)}>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="left">{tr('Gauche')}</SelectItem>
-                              <SelectItem value="center">{tr('Centre')}</SelectItem>
-                              <SelectItem value="right">{tr('Droite')}</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <Label>{tr('Nom de l\'établissement')}</Label>
-                    <Switch checked={c.header.showBusinessName} onCheckedChange={(v) => updateConfig('header', 'showBusinessName', v)} />
-                  </div>
-                  {c.header.showBusinessName && (
-                    <div className="space-y-2 ps-4">
-                      <Input placeholder={tr('Nom')} value={c.header.businessName} onChange={(e) => updateConfig('header', 'businessName', e.target.value)} />
-                      <Select value={c.header.businessNameSize} onValueChange={(v) => updateConfig('header', 'businessNameSize', v)}>
-                        <SelectTrigger><SelectValue placeholder={tr('Taille')} /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="small">{tr('Petit')}</SelectItem>
-                          <SelectItem value="normal">{tr('Normal')}</SelectItem>
-                          <SelectItem value="large">{tr('Grand')}</SelectItem>
-                          <SelectItem value="xlarge">{tr('Très grand')}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  <Separator />
-                  {[
-                    { key: 'showAddress', label: tr('Adresse'), field: 'address', type: 'textarea', ph: tr('Adresse complète') },
-                    { key: 'showPhone', label: tr('Téléphone'), field: 'phone', type: 'input', ph: '+216 71 000 000' },
-                    { key: 'showEmail', label: tr('Email'), field: 'email', type: 'input', ph: 'contact@business.com', inputType: 'email' },
-                    { key: 'showWebsite', label: tr('Site web'), field: 'website', type: 'input', ph: 'https://example.com' },
-                    { key: 'showTaxId', label: tr('Matricule fiscal'), field: 'taxId', type: 'input', ph: 'FR 12 345 678 901' }
-                  ].map(item => (
-                    <div key={item.key}>
-                      <div className="flex items-center justify-between">
-                        <Label>{item.label}</Label>
-                        <Switch checked={c.header[item.key]} onCheckedChange={(v) => updateConfig('header', item.key, v)} />
-                      </div>
-                      {c.header[item.key] && (
-                        item.type === 'textarea'
-                          ? <Textarea placeholder={item.ph} value={c.header[item.field]} onChange={(e) => updateConfig('header', item.field, e.target.value)} className="ps-4 mt-1" rows={2} />
-                          : <Input type={item.inputType || 'text'} placeholder={item.ph} value={c.header[item.field]} onChange={(e) => updateConfig('header', item.field, e.target.value)} className="ps-4 mt-1" />
-                      )}
-                    </div>
-                  ))}
-                </TabsContent>
+          {tab === 'look' ? (
+            <>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" role="radiogroup" aria-label={tr('Modèle')}>
+                {thumbnails.map((model) => (
+                  <button
+                    key={model.id} type="button" role="radio" aria-checked={config.model === model.id} disabled={locked} title={model.hint}
+                    onClick={() => change({ ...config, model: model.id, style: model.style })}
+                    className={cn('flex flex-col overflow-hidden rounded-xl border bg-card text-start transition-shadow hover:shadow-md', config.model === model.id && 'border-primary ring-2 ring-primary')}
+                  >
+                    <span className="flex h-44 w-full shrink-0 justify-center overflow-hidden border-b bg-muted pt-3" aria-hidden="true">
+                      <TicketPaper lines={model.lines} style={model.style} paperWidth={58} zoom={0.46} className="h-fit shadow-sm" />
+                    </span>
+                    <span className="block px-3 py-2 text-sm font-medium">{model.name}</span>
+                  </button>
+                ))}
+              </div>
+              <Group title={tr('Ajuster le modèle')} hint={tr('La police « Imprimante » sort le plus vite ; les autres sont dessinées par la caisse.')}>
+                {LOOKS.map(([key, label, names]) => (
+                  <Choice key={key} label={label} value={style[key]} disabled={locked} onChange={set('style', key)} options={Object.entries(names).map(([value, name]) => ({ value, label: name, ...(key === 'font' ? { font: FONTS[value] } : {}) }))} />
+                ))}
+                {toggle('style', 'upper', tr('Nom de l\'établissement en majuscules'))}
+              </Group>
+            </>
+          ) : null}
 
-                <TabsContent value="content" className="space-y-4">
-                  <h3 className="font-semibold">{tr('Informations de transaction')}</h3>
-                  {[
-                    { key: 'showDate', label: tr('Date et heure') },
-                    { key: 'showReceiptNumber', label: tr('Numéro de ticket') },
-                    { key: 'showCashier', label: tr('Nom du caissier') },
-                    { key: 'showTable', label: tr('Numéro de table') },
-                    { key: 'showCustomer', label: tr('Nom du client') }
-                  ].map(item => (
-                    <div key={item.key} className="flex items-center justify-between">
-                      <Label>{item.label}</Label>
-                      <Switch checked={c.content[item.key]} onCheckedChange={(v) => updateConfig('content', item.key, v)} />
-                    </div>
-                  ))}
-                  <Separator />
-                  <h3 className="font-semibold">{tr('Colonnes des produits')}</h3>
-                  {[
-                    { key: 'showQuantity', label: tr('Quantité') },
-                    { key: 'showProductName', label: tr('Nom du produit') },
-                    { key: 'showUnitPrice', label: tr('Prix unitaire') },
-                    { key: 'showTotal', label: tr('Total ligne') }
-                  ].map(item => (
-                    <div key={item.key} className="flex items-center justify-between">
-                      <Label>{item.label}</Label>
-                      <Switch checked={c.content.columns[item.key]} onCheckedChange={(v) => updateNested('content', 'columns', item.key, v)} />
-                    </div>
-                  ))}
-                  <Separator />
-                  <h3 className="font-semibold">{tr('Mise en forme')}</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1"><Label>{tr('Taille de police')}</Label>
-                      <Select value={c.content.fontSize} onValueChange={(v) => updateConfig('content', 'fontSize', v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="small">{tr('Petit')}</SelectItem><SelectItem value="normal">{tr('Normal')}</SelectItem><SelectItem value="large">{tr('Grand')}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1"><Label>{tr('Espacement')}</Label>
-                      <Select value={c.content.lineSpacing} onValueChange={(v) => updateConfig('content', 'lineSpacing', v)}>
-                        <SelectTrigger><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="compact">{tr('Compact')}</SelectItem><SelectItem value="normal">{tr('Normal')}</SelectItem><SelectItem value="relaxed">{tr('Espacé')}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+          {tab === 'header' ? (
+            <>
+              <Group title={tr('Logo')}>
+                <Toggle label={tr('Afficher le logo')} checked={header.showLogo} onChange={set('header', 'showLogo')} disabled={locked}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input ref={file} type="file" accept="image/*" className="hidden" onChange={chooseLogo} aria-label={tr('Logo')} />
+                    <Button variant="outline" onClick={() => file.current.click()} disabled={locked}><Upload className="h-4 w-4 me-2" />{tr('Choisir une image')}</Button>
+                    {header.logoUrl ? <Button variant="ghost" onClick={() => set('header', 'logoUrl')('')} disabled={locked}>{extras.shop.logoUrl ? tr('Reprendre le logo de l\'entreprise') : tr('Retirer')}</Button> : null}
+                    {!header.logoUrl ? <span className="text-[13px] text-muted-foreground">{extras.shop.logoUrl ? tr('C\'est le logo de Paramètres, Général.') : tr('Aucun logo pour l\'instant.')}</span> : null}
                   </div>
-                </TabsContent>
+                  <Choice label={tr('Taille')} value={header.logoSize} onChange={set('header', 'logoSize')} disabled={locked} options={[{ value: 'small', label: tr('Petit') }, { value: 'medium', label: tr('Moyen') }, { value: 'large', label: tr('Grand') }]} />
+                  <Choice label={tr('Rendu en noir et blanc')} value={header.logoDrawing} onChange={set('header', 'logoDrawing')} disabled={locked} options={[{ value: 'photo', label: tr('Avec les nuances') }, { value: 'sharp', label: tr('Net') }, { value: 'inverted', label: tr('Inversé (logo clair)') }]} />
+                </Toggle>
+              </Group>
+              <Group title={tr('Coordonnées')} hint={tr('Un champ vide reprend celui de Paramètres, Général.')}>
+                {toggle('header', 'showBusinessName', tr('Nom de l\'établissement'), { children: <>{field('header', 'businessName', tr('Nom de l\'établissement'), { placeholder: extras.shop.businessName })}{field('header', 'slogan', tr('Une phrase sous le nom (facultatif)'))}</> })}
+                {toggle('header', 'showAddress', tr('Adresse'), { children: field('header', 'address', tr('Adresse'), { placeholder: extras.shop.address, lines: 2 }) })}
+                {toggle('header', 'showPhone', tr('Téléphone'), { children: field('header', 'phone', tr('Téléphone'), { placeholder: extras.shop.phone, ltr: true }) })}
+                {toggle('header', 'showEmail', tr('Email'), { children: field('header', 'email', tr('Email'), { placeholder: extras.shop.email, ltr: true }) })}
+                {toggle('header', 'showWebsite', tr('Site web'), { children: field('header', 'website', tr('Site web'), { placeholder: extras.shop.website, ltr: true }) })}
+                {toggle('header', 'showTaxId', tr('Matricule fiscal'), { children: field('header', 'taxId', tr('Matricule fiscal'), { placeholder: extras.shop.taxId, ltr: true }) })}
+              </Group>
+            </>
+          ) : null}
 
-                <TabsContent value="footer" className="space-y-4">
-                  <h3 className="font-semibold">{tr('Totaux et paiement')}</h3>
-                  {[
-                    { key: 'showSubtotal', label: tr('Sous-total') },
-                    { key: 'showTax', label: tr('TVA') },
-                    { key: 'showDiscount', label: tr('Réduction') },
-                    { key: 'showTotal', label: tr('Total') },
-                    { key: 'showPaymentMethod', label: tr('Méthode de paiement') },
-                    { key: 'showChange', label: tr('Monnaie rendue') }
-                  ].map(item => (
-                    <div key={item.key} className="flex items-center justify-between">
-                      <Label>{item.label}</Label>
-                      <Switch checked={c.footer[item.key]} onCheckedChange={(v) => updateConfig('footer', item.key, v)} />
-                    </div>
-                  ))}
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-semibold">{tr('Messages personnalisés')}</h3>
-                    <Button size="sm" variant="outline" onClick={addCustomMessage}><Plus className="h-4 w-4 me-1" />{' '}{tr('Ajouter')}</Button>
-                  </div>
-                  {c.footer.customMessages.map((msg, i) => (
-                    <Card key={i} className="p-3">
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Switch checked={msg.enabled} onCheckedChange={(v) => updateCustomMessage(i, 'enabled', v)} />
-                          <Button size="sm" variant="ghost" onClick={() => removeCustomMessage(i)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
-                        </div>
-                        <Input placeholder={tr('Texte du message')} value={msg.text} onChange={(e) => updateCustomMessage(i, 'text', e.target.value)} disabled={!msg.enabled} />
-                        <Select value={msg.align} onValueChange={(v) => updateCustomMessage(i, 'align', v)} disabled={!msg.enabled}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="left">{tr('Gauche')}</SelectItem><SelectItem value="center">{tr('Centre')}</SelectItem><SelectItem value="right">{tr('Droite')}</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </Card>
-                  ))}
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5"><Label>{tr('Code-barres / QR Code')}</Label><p className="text-sm text-muted-foreground">{tr('Pour suivre le ticket')}</p></div>
-                    <Switch checked={c.footer.showBarcode} onCheckedChange={(v) => updateConfig('footer', 'showBarcode', v)} />
-                  </div>
-                  {c.footer.showBarcode && (
-                    <Select value={c.footer.barcodeType} onValueChange={(v) => updateConfig('footer', 'barcodeType', v)} className="ps-4">
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="barcode">{tr('Code-barres')}</SelectItem><SelectItem value="qr">{tr('QR Code')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  )}
-                  <Separator />
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-0.5"><Label>{tr('Réseaux sociaux')}</Label><p className="text-sm text-muted-foreground">{tr('Afficher les liens sociaux')}</p></div>
-                    <Switch checked={c.footer.showSocialMedia} onCheckedChange={(v) => updateConfig('footer', 'showSocialMedia', v)} />
-                  </div>
-                  {c.footer.showSocialMedia && (
-                    <div className="grid grid-cols-2 gap-2 ps-4">
-                      <Input placeholder={tr('Facebook')} value={c.footer.facebook} onChange={(e) => updateConfig('footer', 'facebook', e.target.value)} />
-                      <Input placeholder={tr('Instagram')} value={c.footer.instagram} onChange={(e) => updateConfig('footer', 'instagram', e.target.value)} />
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between mt-2">
-                    <Label>{tr('Politique de retour')}</Label>
-                    <Switch checked={c.footer.showReturnPolicy} onCheckedChange={(v) => updateConfig('footer', 'showReturnPolicy', v)} />
-                  </div>
-                  {c.footer.showReturnPolicy && (
-                    <Textarea placeholder={tr('Politique de retour...')} value={c.footer.returnPolicyText} onChange={(e) => updateConfig('footer', 'returnPolicyText', e.target.value)} className="ps-4" rows={2} />
-                  )}
-                </TabsContent>
+          {tab === 'content' ? (
+            <>
+              <Group title={tr('Informations de la vente')}>
+                {toggle('content', 'showReceiptNumber', tr('Numéro du ticket'))}
+                {toggle('content', 'showDate', tr('Date'))}
+                {toggle('content', 'showTime', tr('Heure'))}
+                {toggle('content', 'showCashier', tr('Caissier'))}
+                {has('tables') ? toggle('content', 'showTable', tr('Table')) : null}
+                {has('customer-management') ? toggle('content', 'showCustomer', tr('Client')) : null}
+                {toggle('content', 'showCount', tr('Nombre d\'articles'))}
+              </Group>
+              <Group title={tr('Articles')}>
+                {toggle('content', 'showUnitPrice', tr('Prix à l\'unité'))}
+                {toggle('content', 'showVat', tr('Taux de TVA de chaque article'))}
+                {toggle('content', 'showDetail', tr('Choix et suppléments'))}
+              </Group>
+              <Group title={tr('Totaux')} hint={tr('Le total est toujours imprimé.')}>
+                {toggle('footer', 'showSubtotal', tr('Sous-total'))}
+                {toggle('footer', 'showDiscount', tr('Réduction'))}
+                {toggle('footer', 'showSavings', tr('« Vous avez économisé »'), { hint: tr('Quand la vente a une remise ou une promotion') })}
+                {toggle('footer', 'showTax', tr('Montant de la TVA'))}
+                {toggle('footer', 'showPaymentMethod', tr('Moyen de paiement'))}
+                {toggle('footer', 'showChange', tr('Montant reçu et monnaie rendue'))}
+              </Group>
+            </>
+          ) : null}
 
-                <TabsContent value="layout" className="space-y-4">
-                  <h3 className="font-semibold">{tr('Ordre des sections')}</h3>
-                  <p className="text-sm text-muted-foreground">{tr('Glissez pour réordonner les sections du ticket.')}</p>
-                  <div className="space-y-2">
-                    {c.layout.sections.map((section, i) => (
-                      <div key={section} className="flex items-center gap-2 p-2 border rounded">
-                        <span className="w-6 text-center text-sm text-muted-foreground">{i + 1}</span>
-                        <span className="flex-1 text-sm font-medium">{SECTION_LABELS[section] || section}</span>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => moveSection(i, -1)} disabled={i === 0}>
-                          <MoveUp className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => moveSection(i, 1)} disabled={i === c.layout.sections.length - 1}>
-                          <MoveDown className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ))}
+          {tab === 'footer' ? (
+            <>
+              <Group title={tr('Messages')}>
+                {messages.map((message, index) => (
+                  <div key={index} className="flex flex-wrap items-center gap-1.5">
+                    <div className="min-w-48 flex-1"><TextField label={tr('Message {number}', { number: index + 1 })} value={message.text} onChange={(text) => setMessage(index, { text })} disabled={locked} /></div>
+                    {[['left', AlignLeft, tr('Au début')], ['center', AlignCenter, tr('Au centre')], ['right', AlignRight, tr('À la fin')]].map((side) => {
+                      const [align, Icon, name] = side;
+                      return (
+                      <Button key={align} variant={message.align === align ? 'default' : 'outline'} size="icon" className="h-10 w-10" aria-label={name} aria-pressed={message.align === align} disabled={locked} onClick={() => setMessage(index, { align })}><Icon className="h-4 w-4 rtl:-scale-x-100" /></Button>
+                      );
+                    })}
+                    <Button variant={message.bold ? 'default' : 'outline'} size="icon" className="h-10 w-10" aria-label={tr('Gras')} aria-pressed={message.bold} disabled={locked} onClick={() => setMessage(index, { bold: !message.bold })}><Bold className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={tr('Supprimer')} disabled={locked} onClick={() => set('footer', 'customMessages')(messages.filter((_, at) => at !== index))}><Trash2 className="h-4 w-4" /></Button>
                   </div>
-                  <Separator />
-                  <h3 className="font-semibold">{tr('Espacement et marges')}</h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1"><Label>{tr('Marge haut')}</Label><Input type="number" min="0" max="10" value={c.layout.marginTop} onChange={(e) => updateLayout('marginTop', parseInt(e.target.value) || 0)} /></div>
-                    <div className="space-y-1"><Label>{tr('Marge bas')}</Label><Input type="number" min="0" max="10" value={c.layout.marginBottom} onChange={(e) => updateLayout('marginBottom', parseInt(e.target.value) || 0)} /></div>
-                    <div className="space-y-1"><Label>{tr('Marge gauche')}</Label><Input type="number" min="0" max="5" value={c.layout.marginLeft} onChange={(e) => updateLayout('marginLeft', parseInt(e.target.value) || 0)} /></div>
-                    <div className="space-y-1"><Label>{tr('Marge droite')}</Label><Input type="number" min="0" max="5" value={c.layout.marginRight} onChange={(e) => updateLayout('marginRight', parseInt(e.target.value) || 0)} /></div>
-                  </div>
-                  <div className="space-y-1"><Label>{tr('Style de séparateur')}</Label>
-                    <Select value={c.layout.separatorStyle} onValueChange={(v) => updateLayout('separatorStyle', v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="dashed">-----</SelectItem><SelectItem value="solid">______</SelectItem><SelectItem value="dots">......</SelectItem><SelectItem value="none">{tr('Aucun')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </TabsContent>
+                ))}
+                <Button variant="outline" disabled={locked || messages.length >= 8} onClick={() => set('footer', 'customMessages')([...messages, { enabled: true, text: '', align: 'center', bold: false }])}><Plus className="h-4 w-4 me-2" />{tr('Ajouter un message')}</Button>
+              </Group>
+              <Group title={tr('Pour garder le contact')}>
+                {toggle('footer', 'showSocialMedia', tr('Réseaux sociaux'), { children: <div className="grid gap-2 sm:grid-cols-2">{field('footer', 'instagram', 'Instagram', { ltr: true })}{field('footer', 'facebook', 'Facebook', { ltr: true })}{field('footer', 'tiktok', 'TikTok', { ltr: true })}{field('footer', 'whatsapp', 'WhatsApp', { ltr: true })}</div> })}
+                {toggle('footer', 'showWifi', tr('Wi-Fi des clients'), { children: <div className="grid gap-2 sm:grid-cols-2">{field('footer', 'wifiName', tr('Nom du Wi-Fi'))}{field('footer', 'wifiPassword', tr('Mot de passe du Wi-Fi'), { ltr: true })}</div> })}
+              </Group>
+              <Group title={tr('Codes')}>
+                {toggle('footer', 'showQr', tr('QR code'), {
+                  hint: tr('Le client le scanne avec son téléphone'),
+                  children: (
+                    <>
+                      <Choice label={tr('Il ouvre')} value={footer.qrKind} onChange={set('footer', 'qrKind')} disabled={locked} options={[['website', tr('Le site web')], ['review', tr('La page d\'avis')], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['whatsapp', 'WhatsApp'], ['wifi', tr('Le Wi-Fi')], ['ticket', tr('Le numéro du ticket')], ['other', tr('Autre chose')]].map(([value, label]) => ({ value, label }))} />
+                      {['review', 'other'].includes(footer.qrKind) ? field('footer', 'qrText', footer.qrKind === 'review' ? tr('Lien de la page d\'avis') : tr('Lien ou texte'), { ltr: true }) : null}
+                      {qrMissing ? <p className="text-[13px] text-warning">{qrHints[footer.qrKind]}</p> : null}
+                      {field('footer', 'qrLabel', tr('Texte sous le code, par exemple « Donnez-nous votre avis »'))}
+                      <Choice label={tr('Taille')} value={footer.qrSize} onChange={set('footer', 'qrSize')} disabled={locked} options={[{ value: 'small', label: tr('Petit') }, { value: 'medium', label: tr('Moyen') }, { value: 'large', label: tr('Grand') }]} />
+                    </>
+                  ),
+                })}
+                {toggle('footer', 'showBarcode', tr('Code-barres du ticket'), { hint: tr('Scannez-le dans « Retour » pour retrouver la vente') })}
+              </Group>
+              <Group title={tr('Conditions')}>
+                {toggle('footer', 'showReturnPolicy', tr('Échanges et retours'), { children: field('footer', 'returnPolicyText', tr('Par exemple : échange sous 7 jours avec le ticket'), { lines: 3 }) })}
+              </Group>
+            </>
+          ) : null}
 
-                <TabsContent value="advanced" className="space-y-4">
-                  <h3 className="font-semibold">{tr('Paramètres d\'impression')}</h3>
-                  <div className="space-y-2"><Label>{tr('Nombre de copies')}</Label><Input type="number" min="1" max="5" value={c.advanced.printCopies} onChange={(e) => updateConfig('advanced', 'printCopies', parseInt(e.target.value) || 1)} /></div>
-                  {[
-                    { key: 'autoPrint', label: tr('Impression automatique'), desc: tr('Imprimer après chaque vente') },
-                    { key: 'cutPaper', label: tr('Couper le papier'), desc: tr('Coupe automatique') },
-                    { key: 'openDrawer', label: tr('Ouvrir le tiroir-caisse'), desc: tr('Après impression') }
-                  ].map(item => (
-                    <div key={item.key} className="flex items-center justify-between">
-                      <div className="space-y-0.5"><Label>{item.label}</Label><p className="text-sm text-muted-foreground">{item.desc}</p></div>
-                      <Switch checked={c.advanced[item.key]} onCheckedChange={(v) => updateConfig('advanced', item.key, v)} />
-                    </div>
+          {tab === 'print' ? (
+            <>
+              <Group title={tr('Ordre des parties')}>
+                <ol className="space-y-1.5">
+                  {layout.sections.map((id, index) => (
+                    <li key={id} className="flex items-center gap-2 rounded-lg border bg-background py-1 pe-1 ps-3">
+                      <span className="flex-1 text-sm">{PART_NAMES[id]}</span>
+                      <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={tr('Monter {name}', { name: PART_NAMES[id] })} disabled={locked || index === 0} onClick={() => move(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={tr('Descendre {name}', { name: PART_NAMES[id] })} disabled={locked || index === layout.sections.length - 1} onClick={() => move(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
+                    </li>
                   ))}
-                  <div className="space-y-1"><Label>{tr('Densité d\'impression')}</Label>
-                    <Select value={c.advanced.printDensity} onValueChange={(v) => updateConfig('advanced', 'printDensity', v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="light">{tr('Léger')}</SelectItem><SelectItem value="normal">{tr('Normal')}</SelectItem><SelectItem value="dark">{tr('Foncé')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
+                </ol>
+              </Group>
+              <Group title={tr('Papier')} hint={printer ? tr('Le papier de l\'imprimante « {name} »', { name: printer.name }) : tr('Aucune imprimante de tickets : ajoutez-la dans « Imprimantes et matériel ».')}>
+                <Choice label={tr('Largeur du papier')} value={paperWidth} onChange={choosePaper} disabled={locked} options={[{ value: 80, label: '80 mm' }, { value: 58, label: '58 mm' }]} />
+                <Choice label={tr('Nombre de tickets par vente')} value={config.print.copies} onChange={set('print', 'copies')} disabled={locked} options={[1, 2, 3].map((value) => ({ value, label: String(value) }))} />
+              </Group>
+              <Button variant="outline" disabled={locked} onClick={() => { change(normalizeReceiptConfig({})); toast({ title: tr('Le ticket de départ est revenu'), description: tr('« Annuler » rend le vôtre.') }); }}><RotateCcw className="h-4 w-4 me-2" />{tr('Revenir au ticket de départ')}</Button>
+            </>
+          ) : null}
         </div>
 
-        <div className="lg:col-span-1">
-          <Card className="sticky top-4">
-            <CardHeader>
-              <CardTitle className="text-sm flex items-center justify-between">
-                {tr('Aperçu en temps réel')}
-                {saving && <span className="text-xs text-muted-foreground animate-pulse">{tr('Sauvegarde...')}</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ReceiptPreview config={c} data={SAMPLE_DATA} />
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-
-      <Dialog open={showTemplateDialog} onOpenChange={setShowTemplateDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{tr('Choisir un template')}</DialogTitle><DialogDescription>{tr('Les paramètres seront remplacés. Le nom et logo actuels seront conservés.')}</DialogDescription></DialogHeader>
-          <div className="grid grid-cols-2 gap-3 py-2">
-            {Object.entries(TEMPLATES).map(([key, tmpl]) => (
-              <Button key={key} variant="outline" className="h-16 text-start justify-start" onClick={() => applyTemplate(key)}>
-                <div><div className="font-medium">{tmpl.name}</div><div className="text-xs text-muted-foreground">{tr('{paperWidth}mm', { paperWidth: tmpl.paperWidth })}</div></div>
-              </Button>
+        <aside data-pg="box" className="rounded-xl border bg-muted lg:sticky lg:top-0" aria-label={tr('Aperçu du ticket')}>
+          <div className="flex flex-wrap gap-1 border-b p-2" role="tablist" aria-label={tr('Ticket montré')}>
+            {Object.entries(SAMPLES).filter(([, one]) => !one.module || has(one.module)).map(([id, one]) => (
+              <button key={id} type="button" role="tab" aria-selected={sample === id} onClick={() => setSample(id)} className={cn('min-h-9 rounded-md px-2 text-[13px]', sample === id ? 'bg-card font-medium shadow-sm' : 'text-muted-foreground hover:bg-card')}>{one.label}</button>
             ))}
           </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={showResetDialog} onOpenChange={setShowResetDialog}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>{tr('Réinitialiser la configuration')}</DialogTitle><DialogDescription>{tr('Retour aux paramètres par défaut du template Restaurant.')}</DialogDescription></DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowResetDialog(false)}>{tr('Annuler')}</Button>
-            <Button variant="destructive" onClick={resetConfig}>{tr('Réinitialiser')}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
-
-function getSeparatorChar(style) {
-  switch (style) {
-    case 'solid': return '_';
-    case 'dots': return '.';
-    case 'none': return '';
-    default: return '-';
-  }
-}
-
-function ReceiptPreview({ config, data }) {
-  const c = config;
-  const sep = getSeparatorChar(c.layout.separatorStyle || 'dashed');
-  const paperPx = c.paperWidth === 58 ? 220 : 302;
-  const charCount = c.paperWidth === 58 ? 32 : 48;
-  const sepLine = sep.repeat(charCount);
-
-  const alignStyle = (a) => ({ textAlign: a || 'center' });
-  const fontSizePx = (s) => {
-    switch (s) {
-      case 'small': return 10;
-      case 'large': return 14;
-      case 'xlarge': return 16;
-      default: return 11;
-    }
-  };
-  const baseFontSize = fontSizePx(c.content.fontSize || 'small');
-  const lineSpacing = c.content.lineSpacing === 'compact' ? '1.3' : c.content.lineSpacing === 'relaxed' ? '1.8' : '1.5';
-
-  const sections = (c.layout.sections || ['header', 'transaction', 'items', 'totals', 'footer']);
-  const marginTop = (c.layout.marginTop || 2) * 3;
-  const marginBottom = (c.layout.marginBottom || 2) * 3;
-  const marginLeft = (c.layout.marginLeft || 2) * 3;
-  const marginRight = (c.layout.marginRight || 2) * 3;
-
-  const receiptStyle = {
-    width: paperPx + 'px',
-    margin: '0 auto',
-    padding: `${marginTop}px ${marginRight}px ${marginBottom}px ${marginLeft}px`,
-    fontSize: baseFontSize + 'px',
-    lineHeight: lineSpacing,
-    fontFamily: "'Courier New', 'Consolas', 'Monaco', monospace",
-    color: '#000',
-    background: '#fff',
-    wordBreak: 'break-word',
-    overflowWrap: 'break-word',
-    whiteSpace: 'pre-wrap',
-  };
-
-  const SepLine = () => sep ? (
-    <div style={{ textAlign: 'center', margin: '6px 0', fontSize: baseFontSize + 'px', letterSpacing: '0.5px' }}>{sepLine}</div>
-  ) : null;
-
-  const SectionDivider = () => (
-    <div style={{ borderTop: '1px dashed #ccc', margin: '8px 0' }} />
-  );
-
-  return (
-    <div style={{ background: '#f3f4f6', padding: '16px', borderRadius: '8px', display: 'flex', justifyContent: 'center' }}>
-      <div style={{ ...receiptStyle, border: '1px solid #d1d5db', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', position: 'relative' }}>
-        {sections.map((section) => {
-          if (section === 'header') return (
-            <div key="header">
-              {c.header.showLogo && c.header.logoUrl && (
-                <div style={{ textAlign: c.header.logoAlign || 'center', marginBottom: '6px' }}>
-                  <img
-                    src={c.header.logoUrl}
-                    alt={tr('Logo')}
-                    style={{
-                      width: Math.min(c.header.logoWidth || 120, paperPx - marginLeft - marginRight - 10) + 'px',
-                      maxWidth: '100%',
-                      display: 'block',
-                      margin: c.header.logoAlign === 'center' ? '0 auto' : c.header.logoAlign === 'right' ? '0 0 0 auto' : '0',
-                    }}
-                  />
-                </div>
-              )}
-              {c.header.showBusinessName && (
-                <div style={{ textAlign: 'center', fontWeight: 'bold', fontSize: fontSizePx(c.header.businessNameSize || 'large') + 'px', marginBottom: '2px' }}>
-                  {c.header.businessName || tr('NOM DU MAGASIN')}
-                </div>
-              )}
-              {c.header.showAddress && c.header.address && <div style={{ textAlign: 'center', fontSize: '10px', color: '#333' }}>{c.header.address}</div>}
-              {c.header.showPhone && c.header.phone && <div style={{ textAlign: 'center', fontSize: '10px', color: '#333' }}>{tr('Tel: {phone}', { phone: c.header.phone })}</div>}
-              {c.header.showEmail && c.header.email && <div style={{ textAlign: 'center', fontSize: '10px', color: '#333' }}>{c.header.email}</div>}
-              {c.header.showWebsite && c.header.website && <div style={{ textAlign: 'center', fontSize: '10px', color: '#333' }}>{c.header.website}</div>}
-              {c.header.showTaxId && c.header.taxId && <div style={{ textAlign: 'center', fontSize: '10px', color: '#333' }}>{tr('MF: {taxId}', { taxId: c.header.taxId })}</div>}
-              <SepLine />
-            </div>
-          );
-
-          if (section === 'transaction') return (
-            <div key="transaction">
-              {c.content.showDate && <div>{data.date}</div>}
-              {c.content.showReceiptNumber && <div>N: {data.receiptNumber}</div>}
-              {c.content.showCashier && <div>{tr('Caissier: {cashier}', { cashier: data.cashier })}</div>}
-              {c.content.showTable && data.table && <div>{tr('Table: {table}', { table: data.table })}</div>}
-              {c.content.showCustomer && data.customer && <div>{tr('Client: {customer}', { customer: data.customer })}</div>}
-              <SepLine />
-            </div>
-          );
-
-          if (section === 'items') return (
-            <div key="items">
-              {data.items.map((item, i) => {
-                const showQty = c.content.columns.showQuantity;
-                const showName = c.content.columns.showProductName;
-                const showPrice = c.content.columns.showUnitPrice;
-                const showTotal = c.content.columns.showTotal;
-                const qtyWidth = '24px';
-                const priceWidth = c.paperWidth === 58 ? '52px' : '68px';
-                const nameWidth = `calc(100% - ${showQty ? qtyWidth : '0px'} - ${(showPrice ? priceWidth : '0px') + (showTotal ? priceWidth : '0px')})`;
-                return (
-                  <div key={i} style={{ marginBottom: '2px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '2px' }}>
-                      {showQty && <span style={{ width: qtyWidth, flexShrink: 0 }}>{item.quantity}x</span>}
-                      {showName && <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</span>}
-                      {showPrice && <span style={{ width: priceWidth, textAlign: 'right', flexShrink: 0 }}>{item.unitPrice.toFixed(2)}</span>}
-                      {showTotal && <span style={{ width: priceWidth, textAlign: 'right', flexShrink: 0, fontWeight: 'bold' }}>{item.total.toFixed(2)}</span>}
-                    </div>
-                  </div>
-                );
-              })}
-              <SepLine />
-            </div>
-          );
-
-          if (section === 'totals') return (
-            <div key="totals">
-              {c.footer.showSubtotal && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{tr('Sous-total:')}</span>
-                  <span>{data.subtotal.toFixed(2)}{data.currency}</span>
-                </div>
-              )}
-              {c.footer.showTax && data.tax > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{tr('TVA:')}</span>
-                  <span>{data.tax.toFixed(2)}{data.currency}</span>
-                </div>
-              )}
-              {c.footer.showDiscount && data.discount > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{tr('Remise:')}</span>
-                  <span>-{data.discount.toFixed(2)}{data.currency}</span>
-                </div>
-              )}
-              {c.footer.showTotal && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', fontSize: (baseFontSize + 2) + 'px', marginTop: '4px', paddingTop: '4px', borderTop: '1px solid #000' }}>
-                  <span>{tr('TOTAL:')}</span>
-                  <span>{data.total.toFixed(2)}{data.currency}</span>
-                </div>
-              )}
-              {c.footer.showPaymentMethod && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
-                  <span>{tr('Paiement:')}</span>
-                  <span>{data.paymentMethod}</span>
-                </div>
-              )}
-              {c.footer.showChange && data.change > 0 && (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{tr('Recu:')}</span>
-                    <span>{data.amountPaid.toFixed(2)}{data.currency}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold' }}>
-                    <span>{tr('Monnaie:')}</span>
-                    <span>{data.change.toFixed(2)}{data.currency}</span>
-                  </div>
-                </>
-              )}
-              <SepLine />
-            </div>
-          );
-
-          if (section === 'footer') return (
-            <div key="footer">
-              {c.footer.customMessages && c.footer.customMessages.filter(m => m.enabled && m.text).map((msg, i) => (
-                <div key={i} style={{ textAlign: msg.align || 'center', margin: '3px 0' }}>{msg.text}</div>
-              ))}
-              {c.footer.showSocialMedia && (c.footer.facebook || c.footer.instagram) && (
-                <div style={{ textAlign: 'center', marginTop: '4px' }}>
-                  {c.footer.facebook && <div style={{ fontSize: '10px' }}>{tr('FB: {facebook}', { facebook: c.footer.facebook })}</div>}
-                  {c.footer.instagram && <div style={{ fontSize: '10px' }}>{tr('IG: {instagram}', { instagram: c.footer.instagram })}</div>}
-                </div>
-              )}
-              {c.footer.showBarcode && (
-                <div style={{ textAlign: 'center', margin: '8px 0' }}>
-                  {c.footer.barcodeType === 'qr' ? (
-                    <div style={{ display: 'inline-block', background: '#fff', padding: '4px', border: '1px solid #ddd' }}>
-                      <svg width="80" height="80" viewBox="0 0 21 21">
-                        <rect width="21" height="21" fill="white" />
-                        <rect x="1" y="1" width="7" height="7" fill="black" />
-                        <rect x="2" y="2" width="5" height="5" fill="white" />
-                        <rect x="3" y="3" width="3" height="3" fill="black" />
-                        <rect x="13" y="1" width="7" height="7" fill="black" />
-                        <rect x="14" y="2" width="5" height="5" fill="white" />
-                        <rect x="15" y="3" width="3" height="3" fill="black" />
-                        <rect x="1" y="13" width="7" height="7" fill="black" />
-                        <rect x="2" y="14" width="5" height="5" fill="white" />
-                        <rect x="3" y="15" width="3" height="3" fill="black" />
-                        <rect x="9" y="1" width="1" height="1" fill="black" />
-                        <rect x="11" y="1" width="1" height="1" fill="black" />
-                        <rect x="9" y="3" width="2" height="1" fill="black" />
-                        <rect x="9" y="5" width="1" height="1" fill="black" />
-                        <rect x="11" y="5" width="1" height="1" fill="black" />
-                        <rect x="9" y="9" width="1" height="1" fill="black" />
-                        <rect x="11" y="9" width="1" height="1" fill="black" />
-                        <rect x="13" y="9" width="1" height="2" fill="black" />
-                        <rect x="15" y="9" width="1" height="1" fill="black" />
-                        <rect x="17" y="9" width="2" height="1" fill="black" />
-                        <rect x="19" y="9" width="1" height="2" fill="black" />
-                        <rect x="9" y="11" width="2" height="1" fill="black" />
-                        <rect x="13" y="11" width="3" height="1" fill="black" />
-                        <rect x="17" y="11" width="1" height="1" fill="black" />
-                        <rect x="9" y="13" width="1" height="2" fill="black" />
-                        <rect x="11" y="14" width="2" height="1" fill="black" />
-                        <rect x="9" y="17" width="3" height="1" fill="black" />
-                        <rect x="13" y="13" width="1" height="1" fill="black" />
-                        <rect x="15" y="15" width="1" height="1" fill="black" />
-                        <rect x="17" y="13" width="3" height="3" fill="black" />
-                        <rect x="18" y="14" width="1" height="1" fill="white" />
-                        <rect x="13" y="17" width="1" height="3" fill="black" />
-                        <rect x="15" y="17" width="3" height="1" fill="black" />
-                        <rect x="19" y="17" width="1" height="3" fill="black" />
-                      </svg>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'inline-block', background: '#fff', padding: '2px', border: '1px solid #ddd' }}>
-                      <div style={{ width: '120px', height: '32px', position: 'relative', overflow: 'hidden' }}>
-                        <div style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(90deg, #000 0px, #000 1.5px, transparent 1.5px, transparent 3px, #000 3px, #000 4px, transparent 4px, transparent 7px, #000 7px, #000 8.5px, transparent 8.5px, transparent 10px)' }} />
-                      </div>
-                    </div>
-                  )}
-                  <div style={{ fontSize: '9px', marginTop: '2px', fontFamily: 'monospace' }}>{data.receiptNumber}</div>
-                </div>
-              )}
-              {c.footer.showReturnPolicy && c.footer.returnPolicyText && (
-                <div style={{ textAlign: 'center', fontSize: '9px', marginTop: '6px', fontStyle: 'italic', color: '#555' }}>{c.footer.returnPolicyText}</div>
-              )}
-            </div>
-          );
-
-          return null;
-        })}
+          <div className="max-h-[calc(100vh-19.5rem)] min-h-72 overflow-auto px-3 py-5">
+            <TicketPaper lines={lines} style={style} paperWidth={paperWidth} zoom={1} onPart={openPart} className="mx-auto w-fit bg-white py-5 shadow-md" />
+          </div>
+          <p className="border-t px-3 py-2 text-[13px] text-muted-foreground">{tr('Touchez une partie du ticket pour la modifier.')}</p>
+        </aside>
       </div>
     </div>
   );

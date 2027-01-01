@@ -18,7 +18,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const CACHE_FORMAT = 2;
+const CACHE_FORMAT = 3;
 const EXCLUDE_DIRS = new Set(['node_modules', 'dist', 'release', 'release-src', '.shell-cache', '.build-cache', 'generated-pos', 'coverage']);
 const EXCLUDE_FILES = new Set(['app-config.json', 'favicon.ico', 'favicon.svg', 'embeddedPublicKey.cjs']);
 

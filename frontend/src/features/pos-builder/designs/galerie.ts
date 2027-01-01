@@ -25,7 +25,7 @@ export const GALERIE: Design = {
     shape: { borderRadius: 'large' },
     motion: { shadows: true, shadowIntensity: 'light' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Segoe UI', fontWeight: 'normal' },
+    typography: { fontFamily: 'Nunito', fontWeight: 'normal' },
     controls: { buttonSize: 'large' },
   },
   shell: { sidebar: 'rail', tone: 'light' },

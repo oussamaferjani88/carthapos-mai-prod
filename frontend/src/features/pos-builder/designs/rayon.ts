@@ -14,6 +14,7 @@ export const RAYON: Design = {
   descriptionKey: 'designs.rayon.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Archivo' },
     color: {
       primary: '#0B7A4B',
       secondary: '#111317',

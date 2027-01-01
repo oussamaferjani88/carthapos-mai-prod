@@ -51,7 +51,7 @@ export default function LockScreen({ user, onUnlock, onLogout, config }) {
         {user.avatar_url ? (
           <img src={user.avatar_url} alt="" className="mx-auto mb-4 h-20 w-20 rounded-full object-cover" />
         ) : (
-          <div className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full text-2xl font-bold ${getInitialsColor(user.full_name)}`}>
+          <div className={`auth-face mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full text-2xl font-bold ${getInitialsColor(user.full_name)}`}>
             {getInitials(user.full_name)}
           </div>
         )}

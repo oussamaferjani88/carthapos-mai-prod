@@ -25,18 +25,9 @@ export type PreviewMode = 'light' | 'dark';
 /* -------------------------------------------------------------------------- */
 
 /**
- * The fonts a widget may actually render with.
- *
- * CONSTRAINT: this portal loads exactly ONE web font — `index.html:11` requests
- * `Inter:wght@400;500;600;700` from Google Fonts. Any other family name would
- * silently fall back to the system UI font, which makes the preview lie about
- * what the client will get. So the allowlist is limited to families that are
- * either web-loaded here or guaranteed present on the operating system, and
- * every entry carries a real fallback stack.
- *
- * The legacy customizer offered Poppins / Montserrat / Open Sans
- * (`usePOSConfiguration.ts:130-148`). Those are NOT in this list, because the
- * portal never downloads them; see `BACKEND_DEPENDENCIES.md` § fonts.
+ * The fonts a design may use: those the app carries (`fonts/fonts.css`, one per model) and a
+ * few that are on every Windows. Never one from the internet: a till has none. An unknown name
+ * would silently become the system's font, and the preview would lie about what the client gets.
  */
 export interface FontOption {
   /** Value stored in `DesignTokens.typography.fontFamily`. */
@@ -52,6 +43,96 @@ export const FONT_OPTIONS: readonly FontOption[] = [
     value: 'Inter',
     labelKey: 'inter',
     stack: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  },
+  {
+    value: 'Archivo',
+    labelKey: 'archivo',
+    stack: "'Archivo', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Figtree',
+    labelKey: 'figtree',
+    stack: "'Figtree', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Fredoka',
+    labelKey: 'fredoka',
+    stack: "'Fredoka', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'IBM Plex Sans',
+    labelKey: 'ibmPlexSans',
+    stack: "'IBM Plex Sans', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Instrument Sans',
+    labelKey: 'instrumentSans',
+    stack: "'Instrument Sans', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Jost',
+    labelKey: 'jost',
+    stack: "'Jost', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Lexend',
+    labelKey: 'lexend',
+    stack: "'Lexend', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Lora',
+    labelKey: 'lora',
+    stack: "'Lora', Georgia, serif",
+  },
+  {
+    value: 'Manrope',
+    labelKey: 'manrope',
+    stack: "'Manrope', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Nunito',
+    labelKey: 'nunito',
+    stack: "'Nunito', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Outfit',
+    labelKey: 'outfit',
+    stack: "'Outfit', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Plus Jakarta Sans',
+    labelKey: 'plusJakartaSans',
+    stack: "'Plus Jakarta Sans', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Quicksand',
+    labelKey: 'quicksand',
+    stack: "'Quicksand', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Rubik',
+    labelKey: 'rubik',
+    stack: "'Rubik', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Source Sans 3',
+    labelKey: 'sourceSans3',
+    stack: "'Source Sans 3', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Space Grotesk',
+    labelKey: 'spaceGrotesk',
+    stack: "'Space Grotesk', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Urbanist',
+    labelKey: 'urbanist',
+    stack: "'Urbanist', system-ui, 'Segoe UI', sans-serif",
+  },
+  {
+    value: 'Work Sans',
+    labelKey: 'workSans',
+    stack: "'Work Sans', system-ui, 'Segoe UI', sans-serif",
   },
   {
     value: 'system-ui',

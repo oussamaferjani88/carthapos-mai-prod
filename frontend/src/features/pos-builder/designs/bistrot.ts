@@ -25,7 +25,7 @@ export const BISTROT: Design = {
     shape: { borderRadius: 'small' },
     motion: { shadows: false, shadowIntensity: 'none' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Georgia', fontWeight: 'normal' },
+    typography: { fontFamily: 'Lora', fontWeight: 'normal' },
     controls: { buttonSize: 'large' },
   },
   shell: { sidebar: 'top', header: 'brand' },

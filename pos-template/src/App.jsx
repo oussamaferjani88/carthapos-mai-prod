@@ -15,6 +15,7 @@ import SetupWizard from './components/SetupWizard';
 import UserSelectScreen from './components/UserSelectScreen';
 import AuthKeyboard from './components/AuthKeyboard';
 import AuthScene from './components/AuthScene';
+import CarthaLogo from './components/CarthaLogo';
 import LockScreen from './components/LockScreen';
 import Layout from './components/Layout';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -349,35 +350,10 @@ function AppContent() {
 
   if (!isInitialized) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-primary/5 via-background to-accent/5">
-        <div className="text-center p-10 bg-card/80 backdrop-blur-md rounded-2xl shadow-2xl max-w-md border border-border/50">
-          <div className="relative mb-6">
-            <div className="animate-spin rounded-full h-16 w-16 border-4 border-primary/20 border-t-primary mx-auto"></div>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary to-accent rounded-full animate-pulse"></div>
-            </div>
-          </div>
-          <h2 className="text-2xl font-bold mb-3 bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
-            {tr('Initialisation du POS')}
-          </h2>
-          <p className="text-muted-foreground mb-6 text-lg">
-            {tr('Chargement de la configuration...')}
-          </p>
-          <div className="space-y-2 text-sm text-muted-foreground bg-muted/30 rounded-lg p-4">
-            <div className="flex justify-between items-center">
-              <span>{tr('Configuration:')}</span>
-              <div className={`w-3 h-3 rounded-full ${configLoading ? 'bg-warning animate-pulse' : 'bg-success'}`}></div>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr('Licence:')}</span>
-              <div className={`w-3 h-3 rounded-full ${licenseLoading ? 'bg-warning animate-pulse' : 'bg-success'}`}></div>
-            </div>
-            <div className="flex justify-between items-center">
-              <span>{tr('Validation:')}</span>
-              <div className={`w-3 h-3 rounded-full ${licenseValid ? 'bg-success' : 'bg-destructive'}`}></div>
-            </div>
-          </div>
-        </div>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-[#0b0c0e] text-white" role="status">
+        <CarthaLogo className="size-24" hole="#0b0c0e" />
+        <span className="h-1 w-40 overflow-hidden rounded-full bg-white/20"><span className="block h-full w-1/2 animate-pulse rounded-full bg-white" /></span>
+        <p className="text-sm text-white/70">{tr('Votre caisse s\'ouvre…')}</p>
       </div>
     );
   }

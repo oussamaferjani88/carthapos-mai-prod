@@ -1,5 +1,7 @@
 # The film of the home page
 
+The home page now plays the owner's own film (`src/assets/site/film.mp4`). This one is no longer on the site; its videos are in the git history (commit bdb6857).
+
 `src/assets/site/film-*.mp4` is drawn by these files, not filmed. Run from `frontend/`, on a PC with Edge and ffmpeg:
 
 1. `node scripts/film/screens.mjs`: the screens of the POS seen in the film.

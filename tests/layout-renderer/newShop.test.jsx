@@ -100,7 +100,7 @@ describe('the sign-in page', () => {
 
   it('one owner: the shop\'s name and one card, without a stray zero', async () => {
     await open(1);
-    expect(document.querySelector('h1').textContent).toBe('Boutique Essai');
+    expect(document.body.textContent).toContain('Boutique Essai');
     expect(cards()).toEqual(['V1Vendeur 1Caissier']);
   });
 

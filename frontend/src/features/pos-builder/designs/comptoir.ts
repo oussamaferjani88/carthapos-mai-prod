@@ -26,7 +26,7 @@ export const COMPTOIR: Design = {
     shape: { borderRadius: 'large' },
     motion: { shadows: false, shadowIntensity: 'none' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Inter' },
+    typography: { fontFamily: 'Figtree' },
     controls: { buttonSize: 'large' },
   },
   shell: { sidebar: 'labeled', tone: 'light' },

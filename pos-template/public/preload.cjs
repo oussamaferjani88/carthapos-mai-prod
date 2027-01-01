@@ -402,7 +402,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   detectWindowsPrinters: () => createIpcHandler('hardware:detectWindowsPrinters'),
 
   // Tickets
-  printReceiptLines: (lines) => createIpcHandler('print:receipt', lines),
+  printReceiptLines: (lines, options) => createIpcHandler('print:receipt', lines, options),
   printKitchenOrder: (id) => createIpcHandler('print:kitchen-order', id),
   onPrintFailed: (callback) => {
     const listener = (_event, failure) => callback(failure);

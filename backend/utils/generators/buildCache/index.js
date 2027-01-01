@@ -34,6 +34,7 @@ const path = require('path');
 const { computeCacheKey } = require('./cacheKey');
 const { withLock } = require('./fileLock');
 const { createLimiter } = require('./limiter');
+const { brandExe } = require('./brandExe');
 const { safeRemove } = require('../../safeRemove');
 
 const TEMPLATE_PATH = path.join(__dirname, '..', '..', '..', '..', 'pos-template');
@@ -123,7 +124,23 @@ function missingModules(asarFile, names) {
   }
 }
 
-async function buildVersion({ templateDir, key, info, publicKeyPem, run, log }) {
+/**
+ * Moves a folder that was just written. Windows refuses while a virus scanner reads one of
+ * its files (the program, whose icon we have just changed): waits for it, a minute at most.
+ */
+async function moveFolder(from, to, { tries = 60, waitMs = 1000 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      fs.renameSync(from, to);
+      return attempt;
+    } catch (error) {
+      if (attempt >= tries || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
+
+async function buildVersion({ templateDir, key, info, publicKeyPem, run, log, brand }) {
   const root = cacheRoot();
   const workRoot = path.join(root, '_work');
   const work = path.join(workRoot, `${key}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`);
@@ -158,10 +175,11 @@ async function buildVersion({ templateDir, key, info, publicKeyPem, run, log }) 
     }
     const missing = missingModules(path.join(built, 'resources', 'app.asar'), packagedModules(templateDir));
     if (missing.length) throw new Error(`build cache: the packaged app lacks ${missing.join(', ')}; it would not start (list it in the dependencies of pos-template/package.json)`);
+    brand({ templateDir, appDir: built });
     const versionDir = path.join(root, key);
     fs.mkdirSync(versionDir, { recursive: true });
     if (fs.existsSync(path.join(versionDir, 'win-unpacked'))) safeRemove(path.join(versionDir, 'win-unpacked'), { root, retries: 10 });
-    fs.renameSync(built, path.join(versionDir, 'win-unpacked'));
+    await moveFolder(built, path.join(versionDir, 'win-unpacked'));
     const buildMs = Date.now() - t0;
     fs.writeFileSync(path.join(versionDir, 'ready.json'), JSON.stringify({ ...info, builtAt: new Date().toISOString(), buildMs, host: os.hostname() }, null, 1));
     return buildMs;
@@ -204,7 +222,7 @@ function evict(current, log = () => {}) {
  * The prebuilt app for the current template version, built once if missing.
  * @returns {Promise<{ key: string, appDir: string, hit: boolean, waitedMs: number, buildMs: number }>}
  */
-async function ensureBuild({ templateDir = TEMPLATE_PATH, publicKeyPem, run, log = () => {} }) {
+async function ensureBuild({ templateDir = TEMPLATE_PATH, publicKeyPem, run, log = () => {}, brand = brandExe }) {
   if (!publicKeyPem) throw new Error('build cache: no licence public key to bake into the shared build');
   const info = computeCacheKey(templateDir, { publicKeyPem });
   const root = cacheRoot();
@@ -215,7 +233,7 @@ async function ensureBuild({ templateDir = TEMPLATE_PATH, publicKeyPem, run, log
     // Another request may have built it while this one waited for the lock.
     if (readyInfo(versionDir)) return { key: info.key, appDir: path.join(versionDir, 'win-unpacked'), hit: true, waitedMs: lock.waitedMs, buildMs: 0, waited };
     log(`build cache: version ${info.key} not built yet (${info.files} template files, Electron ${info.electron}); building it once`);
-    const buildMs = await buildVersion({ templateDir, key: info.key, info, publicKeyPem, run, log });
+    const buildMs = await buildVersion({ templateDir, key: info.key, info, publicKeyPem, run, log, brand });
     evict(info.key, log);
     return { key: info.key, appDir: path.join(versionDir, 'win-unpacked'), hit: false, waitedMs: lock.waitedMs, buildMs };
   }, { onWait: () => { waited = true; log(`build cache: another request is building version ${info.key}; waiting for it`); } });
@@ -281,4 +299,4 @@ async function packageClient({ projectPath, appDir, templateDir = TEMPLATE_PATH,
   return { releaseSrc, swapped };
 }
 
-module.exports = { ensureBuild, missingModules, packagedModules, packageClient, copyPrebuiltApp, evict, cacheRoot, CLIENT_FILES, TEMPLATE_PATH, builderEnv, compressionLevel, packagingLimiter };
+module.exports = { ensureBuild, moveFolder, missingModules, packagedModules, packageClient, copyPrebuiltApp, evict, cacheRoot, CLIENT_FILES, TEMPLATE_PATH, builderEnv, compressionLevel, packagingLimiter };

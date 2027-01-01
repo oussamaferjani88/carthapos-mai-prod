@@ -73,7 +73,7 @@ export const SERVICE: Design = {
     shape: { borderRadius: 'medium' },
     motion: { shadows: false, animations: true, animationSpeed: 'fast' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Inter' },
+    typography: { fontFamily: 'Work Sans' },
     controls: { buttonSize: 'large' },
   },
   shell: { sidebar: 'rail', tone: 'ink', header: 'ink' },

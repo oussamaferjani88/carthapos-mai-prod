@@ -13,6 +13,7 @@ export const VITRINE: Design = {
   descriptionKey: 'designs.vitrine.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Jost' },
     color: {
       primary: '#111317',
       secondary: '#5F656E',

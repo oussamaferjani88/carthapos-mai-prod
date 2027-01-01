@@ -151,6 +151,7 @@ export function PreviewCanvas({ mode = 'light' }: PreviewCanvasProps) {
         className="flex flex-col overflow-hidden"
         style={{
           ...(variables as React.CSSProperties),
+          fontFamily: 'var(--pb-font)',
           ['--pb-bg' as string]: surfaceBg,
           background: surfaceBg,
           padding: FRAME_PADDING,

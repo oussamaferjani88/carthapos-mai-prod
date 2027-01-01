@@ -1,37 +1,48 @@
 /**
- * Signing in and the locked till, on one screen: the time and the shop's name on its own
- * colour, large enough to be read across the room, and beside them what is asked.
+ * Signing in, the locked till and the first account: one frame, drawn in the character of the
+ * shop's model (theme/authStyles.js). The shop's name and the time are on its own side, large
+ * enough to be read across the room; what is asked is beside them.
  */
 import { useEffect, useState } from 'react';
 
 import { getLocale } from '@/lib/i18n';
+import { authStyleOf } from '@/theme/authStyles';
+import AuthArt from './AuthArt';
+import './auth-scene.css';
 
-export default function AuthScene({ config, className = '', children }) {
+function Clock({ style, compact }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+  return (
+    <div className="auth-clock" data-time={style} data-compact={compact || undefined}>
+      <p className="auth-hour">{now.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</p>
+      <p className="auth-day">{now.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    </div>
+  );
+}
+
+export default function AuthScene({ config, className = '', children }) {
+  const style = authStyleOf(config);
   const name = config?.theme?.businessName || config?.businessName || 'CarthaPOS';
   const logo = config?.theme?.logo || config?.logo;
+  const { layout } = style;
+  const shop = (
+    <div className="auth-shop">
+      {logo ? <img src={logo} alt="" className="auth-logo" /> : null}
+      <p className="auth-name">{name}</p>
+    </div>
+  );
 
   return (
-    <div className={`grid min-h-screen grid-cols-1 bg-background lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] ${className}`} data-testid="auth-scene">
-      {/* The shade over the shop's colour keeps white words readable, however pale the colour. */}
-      <div className="relative hidden overflow-hidden bg-primary text-white lg:block">
-        <div className="absolute inset-0 bg-gradient-to-br from-black/60 to-black/80" />
-        <div className="relative flex h-full flex-col justify-between p-12">
-          <div className="flex items-center gap-4">
-            {logo ? <img src={logo} alt="" className="h-14 max-w-[180px] rounded-xl bg-white object-contain p-1.5" /> : null}
-            <p className="min-w-0 truncate text-2xl font-bold tracking-tight">{name}</p>
-          </div>
-          <div>
-            <p className="text-8xl font-bold leading-none tracking-tighter tabular-nums">{now.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</p>
-            <p className="mt-4 text-2xl first-letter:uppercase">{now.toLocaleDateString(getLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          </div>
-        </div>
+    <div className={`auth-scene ${className}`} data-testid="auth-scene" data-layout={layout} data-people={style.people} data-face={style.face}>
+      <div className="auth-side" data-tone={style.tone}>
+        <AuthArt art={style.art} name={name} />
+        <div className="auth-words">{shop}<Clock style={style.time} compact={!['start', 'end', 'bare'].includes(layout)} /></div>
       </div>
-      <div className="flex min-h-0 min-w-0 flex-col items-center justify-center overflow-y-auto p-8">{children}</div>
+      <div className="auth-ask"><div className="auth-card">{children}</div></div>
     </div>
   );
 }

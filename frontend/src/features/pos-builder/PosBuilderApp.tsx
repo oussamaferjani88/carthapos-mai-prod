@@ -13,6 +13,7 @@ import { resolveInitialDocument, type HydrationResult } from './persistence/hydr
 import type { LegacyConfiguration } from './contract/legacyAdapter';
 import { attachDevDiag } from './utils/devDiag';
 import './page-styles.css';
+import './fonts/fonts.css';
 
 registerBuilderI18n();
 

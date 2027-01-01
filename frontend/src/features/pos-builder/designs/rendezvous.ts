@@ -13,6 +13,7 @@ export const RENDEZVOUS: Design = {
   descriptionKey: 'designs.rendezvous.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Quicksand' },
     color: {
       primary: '#6A35C9',
       secondary: '#111317',

@@ -93,11 +93,11 @@ function createPrintJobs({ db, hasModule = async () => true, notify = () => {}, 
     return job;
   }
 
-  async function receipt(lines) {
+  async function receipt(lines, options) {
     const printer = await db.getRow(RECEIPT_PRINTER_SQL);
     if (!printer) return { printed: false, reason: 'no-printer' };
     try {
-      await print(printer, lines);
+      await print(printer, lines, options);
       return { printed: true, printer: printer.name };
     } catch (error) {
       return { printed: false, reason: 'failed', message: error.message };

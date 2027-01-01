@@ -99,6 +99,7 @@ export function BuilderDeviceFrame({ preset, children }: BuilderDeviceFrameProps
             ...(corners === null ? null : { '--pg-radius': `${corners}px` }),
             background: 'var(--pb-bg)',
             color: 'var(--pb-text)',
+            fontFamily: 'var(--pb-font)',
             width: size.width,
             height: size.height,
             transform: `scale(${scale})`,

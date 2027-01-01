@@ -19,7 +19,7 @@ const { COUNT_SCHEMA } = require('./stock/stockCounts.cjs');
 const { VARIANT_SCHEMA } = require('./stock/variants.cjs');
 const { createBackups } = require('./backup/backups.cjs');
 const { applyPending, isDamage } = require('./backup/backupFiles.cjs');
-const { settleDatabaseFile, dropWaitingDatabases } = require('./databaseFile.cjs');
+const { settleDatabaseFile, fetchOwnDatabase, dropWaitingDatabases } = require('./databaseFile.cjs');
 const fs = require('fs');
 const FileLockManager = require('./FileLockManager.cjs');
 const DatabaseQueryOptimizer = require('./DatabaseQueryOptimizer.cjs');
@@ -240,6 +240,15 @@ class ElectronDatabaseManager {
          ? settleDatabaseFile(dbDirFinal, configuredDbFile, { licence: this.getTenantIdentifierFromConfig(), business: businessName })
          : await this.getOrCreateDbFilename(dbDirFinal, dbName);
        this.dbPath = path.join(dbDirFinal, selectedDbFile);
+       if (configuredDbFile) {
+         const { app } = require('electron');
+         if (app?.isPackaged) {
+           await fetchOwnDatabase(dbDirFinal, selectedDbFile, {
+             licence: this.getTenantIdentifierFromConfig(), business: businessName,
+             installDir: path.dirname(app.getPath('exe')), appData: app.getPath('appData'),
+           });
+         }
+       }
       
       // Enhanced logging with database name and folder
       console.log('\n═══════════════════════════════════════════════════════════');

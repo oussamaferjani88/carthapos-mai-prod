@@ -78,22 +78,22 @@
 
 :root {
   --radius: 0.75rem;
-  /* Defaults until src/theme/posTheme.js applies the client's design (Comptoir). */
+  /* Defaults until src/theme/posTheme.js applies the client's design: CarthaPOS's black. */
   --background: #F6F5F2;
   --foreground: #1A1D1F;
   --card: #FFFFFF;
   --card-foreground: #1A1D1F;
   --popover: #FFFFFF;
   --popover-foreground: #1A1D1F;
-  --primary: #0F766E;
+  --primary: #111317;
   --primary-foreground: #FFFFFF;
-  --primary-text: #0F766E;
-  --primary-soft: #E3F1EF;
+  --primary-text: #111317;
+  --primary-soft: #ECECEC;
   --secondary: #F2F1EE;
   --secondary-foreground: #1A1D1F;
   --muted: #F2F1EE;
   --muted-foreground: #5A6267;
-  --accent: #EEF5F4;
+  --accent: #F3F3F3;
   --accent-foreground: #1A1D1F;
   --destructive: #B91C1C;
   --destructive-foreground: #FFFFFF;
@@ -109,20 +109,20 @@
   --info-soft: #E8EDFB;
   --border: #E3E1DC;
   --input: #E3E1DC;
-  --ring: #0F766E;
-  --chart-1: #0F766E;
+  --ring: #111317;
+  --chart-1: #111317;
   --chart-2: #B45309;
   --chart-3: #1D4ED8;
   --chart-4: #7E22CE;
   --chart-5: #4D7C0F;
   --sidebar: #FFFFFF;
   --sidebar-foreground: #1A1D1F;
-  --sidebar-primary: #0F766E;
+  --sidebar-primary: #111317;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E3F1EF;
-  --sidebar-accent-foreground: #0F766E;
+  --sidebar-accent: #ECECEC;
+  --sidebar-accent-foreground: #111317;
   --sidebar-border: #E3E1DC;
-  --sidebar-ring: #0F766E;
+  --sidebar-ring: #111317;
 }
 
 .dark {

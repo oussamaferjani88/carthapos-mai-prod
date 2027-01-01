@@ -985,7 +985,7 @@ export default function Kitchen() {
     try {
       const result = await window.electronAPI.printKitchenOrder(order.id);
       if (result.printed) toast({ title: tr('Commande imprimée sur {printer}', { printer: result.printer }) });
-      else if (result.reason === 'no-printer') printHtml(receiptHtml(result.lines.map((line) => (line.sep ? { text: '─'.repeat(32) } : { ...line, text: line.text ?? `${line.label}  ${line.value}` }))));
+      else if (result.reason === 'no-printer') printHtml(receiptHtml(result.lines));
       else throw new Error(result.message);
     } catch (e) { toast({ title: tr('La commande n\'est pas sortie'), description: e.message, variant: 'destructive' }); }
   }, [toast]);

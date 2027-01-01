@@ -25,7 +25,7 @@ export const EXPRESS: Design = {
     shape: { borderRadius: 'medium' },
     motion: { shadows: false, shadowIntensity: 'none' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Inter', fontWeight: '600' },
+    typography: { fontFamily: 'Rubik', fontWeight: '600' },
     controls: { buttonSize: 'xl' },
   },
   shell: { sidebar: 'rail', tone: 'ink', header: 'brand' },

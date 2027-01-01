@@ -56,7 +56,7 @@ export const EPURE: Design = {
     shape: { borderRadius: 'small' },
     motion: { shadows: false, shadowIntensity: 'none', animations: true, animationSpeed: 'normal' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Segoe UI', fontWeight: 'normal' },
+    typography: { fontFamily: 'Instrument Sans', fontWeight: 'normal' },
     controls: { buttonSize: 'medium' },
   },
   shell: { sidebar: 'top', tone: 'light' },

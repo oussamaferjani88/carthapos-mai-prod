@@ -24,6 +24,7 @@ describe('posBuilder i18n bundles', () => {
   });
 
   it('has identical key paths in fr and en', () => {
+    // One font per model: 18 names more, 1396.
     const frPaths = leafPaths(fr).sort();
     const enPaths = leafPaths(en).sort();
     // The order types, the kitchen before payment, the stock blocks' deliveries and count,
@@ -217,8 +218,8 @@ describe('posBuilder i18n bundles', () => {
     // The summary cards' own titles and rows are translated (+13).
     // The nine bright models, their styles, their ticket and the menu along the bottom (+49).
     // The window after a payment (+4).
-    expect(frPaths.length).toBe(1378);
-    expect(enPaths.length).toBe(1378);
+    expect(frPaths.length).toBe(1396);
+    expect(enPaths.length).toBe(1396);
 
     const groups: Record<string, number> = {};
     for (const path of frPaths) {
@@ -261,7 +262,7 @@ describe('posBuilder i18n bundles', () => {
       status: 7,
       styleTab: 35,
       templates: 19,
-      theme: 70,
+      theme: 88,
       tokens: 9,
       topbar: 24,
       visibility: 1,

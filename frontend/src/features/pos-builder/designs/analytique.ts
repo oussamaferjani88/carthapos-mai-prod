@@ -70,7 +70,7 @@ export const ANALYTIQUE: Design = {
     shape: { borderRadius: 'small' },
     motion: { shadows: true, shadowIntensity: 'light', animations: true, animationSpeed: 'normal' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Inter' },
+    typography: { fontFamily: 'IBM Plex Sans' },
     controls: { buttonSize: 'medium' },
   },
   shell: { sidebar: 'rail', tone: 'light' },

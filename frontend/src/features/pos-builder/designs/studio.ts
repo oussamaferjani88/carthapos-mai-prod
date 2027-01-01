@@ -13,6 +13,7 @@ export const STUDIO: Design = {
   descriptionKey: 'designs.studio.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Manrope' },
     color: {
       primary: '#2B66F5',
       secondary: '#A2A9B5',

@@ -42,6 +42,9 @@ const SAME_IN_BOTH = new Set([
   'Ctrl+Z', 'Ctrl+Shift+Z',
   // A block style's name and a screen size, the same word in both languages; a demo card's title.
   'Minimal', 'Standard', 'Profit', 'Normal',
+  // The fonts of the models.
+  'Archivo', 'Figtree', 'Fredoka', 'IBM Plex Sans', 'Instrument Sans', 'Jost', 'Lexend', 'Lora', 'Manrope', 'Nunito', 'Outfit',
+  'Plus Jakarta Sans', 'Quicksand', 'Rubik', 'Source Sans 3', 'Space Grotesk', 'Urbanist', 'Work Sans',
   // shadcn's Dialog renders a fixed sr-only "Close" (src/components/ui/dialog.tsx, outside the builder).
   'Close',
 ]);

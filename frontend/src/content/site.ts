@@ -44,7 +44,7 @@ const fr: Site = {
     ticket: [["Café crème", "3.500"], ["Croissant × 2", "4.400"], ["Total", "7.900 DT"]], paid: "Payé",
   },
   film: {
-    alt: "Un clic sur « Générer » : le logiciel de caisse se construit, puis on le voit à la caisse d'un supermarché",
+    alt: "Choisir son commerce, ses outils et ses couleurs, cliquer sur « Generate » : le logiciel de caisse est prêt (film en anglais)",
     message: "Votre propre logiciel de caisse, à un clic.",
     play: "Lire le film", pause: "Mettre en pause", replay: "Revoir le film",
   },
@@ -198,7 +198,7 @@ const en: Site = {
     ticket: [["Latte", "3.500"], ["Croissant × 2", "4.400"], ["Total", "7.900 DT"]], paid: "Paid",
   },
   film: {
-    alt: "One click on “Generate”: the POS software builds itself, then we see it at a supermarket checkout",
+    alt: "Pick your business, your tools and your colours, click “Generate”: the POS software is ready",
     message: "Make your own POS software, one click away.",
     play: "Play the film", pause: "Pause", replay: "Watch the film again",
   },

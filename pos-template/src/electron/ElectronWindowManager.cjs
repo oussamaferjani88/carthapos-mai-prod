@@ -3,7 +3,7 @@
  * Extracted from monolithic electron.js for better organization
  */
 
-const { BrowserWindow } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const path = require('path');
 
 const { fitWindow } = require('./screenFit.cjs');
@@ -61,6 +61,8 @@ class ElectronWindowManager {
       };
 
       this.mainWindow = new BrowserWindow(windowOptions);
+      // Electron's own « File, Edit, View » bar has no place on a shop's till.
+      if (app.isPackaged) this.mainWindow.removeMenu();
 
       this.loadApplication();
       this.setupWindowEvents();
@@ -146,13 +148,8 @@ class ElectronWindowManager {
    * Get application icon path
    */
   getAppIcon() {
-    try {
-      const iconPath = path.join(__dirname, '../../public/favicon.ico');
-      return iconPath;
-    } catch (error) {
-      console.warn('⚠️ Could not load app icon:', error.message);
-      return null;
-    }
+    // Once built, the window takes the icon of the program itself (CarthaPOS's).
+    return app.isPackaged ? undefined : path.join(__dirname, '../../installer/icon.ico');
   }
 
   /**

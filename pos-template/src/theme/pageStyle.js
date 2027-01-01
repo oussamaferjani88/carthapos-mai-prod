@@ -6,7 +6,9 @@
  */
 import { pageRadius, pageStyleAttributes, pageStyleOf } from '../vendor/pos-ui/features/pos-builder/designs/pageStyles';
 import { VIVID_PALETTE } from '../vendor/pos-ui/features/pos-builder/widgets/variants/palette';
+import { fontStackFor } from '../vendor/pos-ui/features/pos-builder/widgets/tokens';
 import '../vendor/pos-ui/features/pos-builder/page-styles.css';
+import '../vendor/pos-ui/features/pos-builder/fonts/fonts.css';
 
 let current = null;
 
@@ -17,6 +19,10 @@ export function applyPageStyle(config, root = document.documentElement) {
     if (value) root.setAttribute(name, value);
     else root.removeAttribute(name);
   }
+  // The model's letters from the first screen on: signing in comes before the design's frame.
+  const font = fontStackFor(design?.tokens?.typography?.fontFamily ?? 'Inter');
+  root.style.setProperty('--font-family', font);
+  if (root === document.documentElement) document.body.style.fontFamily = font;
   const radius = pageRadius(design);
   for (const name of ['--radius', '--pg-radius']) {
     if (radius === null) root.style.removeProperty(name);

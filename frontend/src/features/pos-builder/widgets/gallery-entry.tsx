@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { registerBuilderI18n } from '../i18n/register';
 import { WidgetGallery } from './WidgetGallery';
 import '../page-styles.css';
+import '../fonts/fonts.css';
 
 /**
  * DEV-ONLY entry point for the widget gallery: `pnpm gallery` serves this file

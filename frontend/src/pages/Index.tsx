@@ -97,7 +97,7 @@ export default function Index() {
         {text.hero.notes.map((note) => <li key={note} className="flex items-center gap-2"><Check className="size-4 shrink-0 text-primary" />{note}</li>)}
       </ul>
 
-      <Film key={language} language={language} text={{ ...text.film, start: text.hero.start }} />
+      <Film text={{ ...text.film, start: text.hero.start }} />
 
       <Section large title={text.shops.title} text={text.shops.text}>
         <ShopPicker shops={text.shops.list} />

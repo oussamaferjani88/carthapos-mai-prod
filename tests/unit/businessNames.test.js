@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { ELECTRON } = require('./helpers/templateMain');
 const { businessFileName, installerFileName, databaseFileName } = require('../../backend/utils/businessFileName');
-const { settleDatabaseFile } = require(path.join(ELECTRON, 'databaseFile.cjs'));
+const { settleDatabaseFile, fetchOwnDatabase } = require(path.join(ELECTRON, 'databaseFile.cjs'));
 const { tillProfile } = require(path.join(ELECTRON, 'config', 'tillProfile.cjs'));
 const Manager = require(path.join(ELECTRON, 'ElectronDatabaseManager.cjs'));
 
@@ -99,6 +99,72 @@ describe('the database takes the name of the business', () => {
     await used.close();
     await (await start('Café de la Gare.db', 'L1')).close();
     expect(files().filter((n) => n.endsWith('.db'))).toEqual(['Café de la Gare.db', 'CarthaposDB.db']);
+  });
+});
+
+describe('two tills on one PC', () => {
+  let dir;
+  const at = (...parts) => path.join(dir, ...parts);
+  const folder = (...parts) => { fs.mkdirSync(at(...parts), { recursive: true }); return at(...parts); };
+  const makeDatabase = async (place, file, product) => {
+    const till = new Manager();
+    till.getAppInstallPath = () => place;
+    till.getConfiguredDatabaseFilename = () => file;
+    till.getTenantIdentifierFromConfig = () => null;
+    till.getBusinessNameFromConfig = () => 'x';
+    await till.initializeDatabase();
+    await till.runQuery('INSERT INTO products (name, price, stock) VALUES (?, 5, 1)', [product]);
+    await till.close();
+  };
+  const products = async (place, file) => {
+    const till = new Manager();
+    till.getAppInstallPath = () => place;
+    till.getConfiguredDatabaseFilename = () => file;
+    till.getTenantIdentifierFromConfig = () => null;
+    till.getBusinessNameFromConfig = () => 'x';
+    await till.initializeDatabase();
+    const rows = await till.getData("SELECT name FROM products WHERE name LIKE 'sold%'");
+    await till.close();
+    return rows.map((row) => row.name);
+  };
+  const config = (profile, licenseKey, filename) => fs.writeFileSync(path.join(folder('appdata', profile), 'client-config.json'), JSON.stringify({ payload: { licenseKey, config: { database: { filename } } } }));
+  const fetchFor = (licence, wanted, name = 'New') => fetchOwnDatabase(folder('pf', name, 'data'), wanted, { licence, business: name, installDir: at('pf', name), appData: at('appdata') });
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pos-two-')); folder('appdata'); for (const m of ['log', 'warn', 'error']) jest.spyOn(console, m).mockImplementation(() => {}); });
+  afterEach(() => { jest.restoreAllMocks(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+  it("a new shop starts empty beside the old one, wherever the old one's data is", async () => {
+    config('CarthaPOS', 'OLD', 'old.db');
+    await makeDatabase(folder('appdata', 'CarthaPOS', 'data'), 'old.db', 'sold by old');
+    await makeDatabase(folder('pf', 'CarthaPOS', 'data'), 'old.db', 'sold by old');
+    expect(await fetchFor('NEW', 'New.db')).toBeNull();
+    expect(await fetchFor(null, 'New.db')).toBeNull();
+    // Even under the very same database name.
+    expect(await fetchFor('NEW', 'old.db')).toBeNull();
+  });
+  it("the same licence finds its data in AppData (Windows in French) and leaves the original", async () => {
+    config('CarthaPOS', 'L1', 'laaba-kbira.db');
+    await makeDatabase(folder('appdata', 'CarthaPOS', 'data'), 'laaba-kbira.db', 'sold here');
+    expect(await fetchFor('L1', 'Laaba-kbira.db')).toBe(at('appdata', 'CarthaPOS', 'data', 'laaba-kbira.db'));
+    expect(await products(at('pf', 'New', 'data'), 'Laaba-kbira.db')).toEqual(['sold here']);
+    expect(fs.existsSync(at('appdata', 'CarthaPOS', 'data', 'laaba-kbira.db'))).toBe(true);
+    expect(await fetchFor('L1', 'Laaba-kbira.db')).toBeNull(); // once only
+  });
+  it('a shop installed again under a new name fetches the most recent of its databases', async () => {
+    const before = folder('pf', 'Before', 'data');
+    fs.writeFileSync(path.join(before, '.profil'), '');
+    fs.writeFileSync(path.join(before, '.db-map.json'), JSON.stringify({ L1: 'Before.db', L2: 'other.db' }));
+    await makeDatabase(before, 'Before.db', 'sold lately');
+    config('CarthaPOS', 'L1', 'Before.db');
+    await makeDatabase(folder('appdata', 'CarthaPOS', 'data'), 'Before.db', 'sold long ago');
+    fs.utimesSync(at('appdata', 'CarthaPOS', 'data', 'Before.db'), new Date(2020, 1), new Date(2020, 1));
+    await fetchFor('L1', 'New.db');
+    expect(await products(at('pf', 'New', 'data'), 'New.db')).toEqual(['sold lately']);
+  });
+  it('data that cannot be copied stops the start instead of opening an empty till', async () => {
+    config('CarthaPOS', 'L1', 'x.db');
+    fs.writeFileSync(path.join(folder('appdata', 'CarthaPOS', 'data'), 'x.db'), 'not a database, long enough to be read as one'.repeat(40));
+    await expect(fetchFor('L1', 'New.db')).rejects.toThrow();
+    expect(fs.existsSync(at('pf', 'New', 'data', 'New.db'))).toBe(false);
   });
 });
 

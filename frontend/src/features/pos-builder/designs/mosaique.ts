@@ -13,6 +13,7 @@ export const MOSAIQUE: Design = {
   descriptionKey: 'designs.mosaique.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Plus Jakarta Sans' },
     color: {
       primary: '#1459E8',
       secondary: '#111317',

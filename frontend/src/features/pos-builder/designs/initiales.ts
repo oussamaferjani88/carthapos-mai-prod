@@ -12,6 +12,7 @@ export const INITIALES: Design = {
   descriptionKey: 'designs.initiales.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Space Grotesk' },
     color: {
       primary: '#3538CD',
       secondary: '#111317',

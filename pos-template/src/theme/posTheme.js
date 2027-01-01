@@ -14,14 +14,14 @@
  *   1. the design document's colours (config.layout.document.tokens.color), the editor's
  *      model + theme + the client's own colour changes;
  *   2. the legacy flat theme (config.theme: primaryColor, backgroundColor...);
- *   3. the Comptoir defaults below.
+ *   3. the defaults below: CarthaPOS's own black, what a till shows before its activation.
  * Appearance: the design's `appearance` (editor: Clair / Sombre / Auto), else
  * config.theme.appearance, 'light' | 'dark' | 'auto' (auto follows the computer); else
  * the palette decides (a dark background is the dark mode).
  */
 
 const DEFAULT_COLORS = Object.freeze({
-  primary: '#0F766E',
+  primary: '#111317',
   secondary: '#334155',
   accent: '#B45309',
   background: '#F6F5F2',

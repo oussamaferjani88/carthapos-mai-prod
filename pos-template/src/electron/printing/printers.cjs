@@ -7,7 +7,7 @@
 const { tr } = require('../i18n/index.cjs');
 const net = require('net');
 const os = require('os');
-const { DOTS, needsPicture, paperOf, pictureBytes, ticketBytes, ticketHtml } = require('./ticketText.cjs');
+const { DOTS, isDrawn, needsPicture, paperOf, pictureBytes, ticketBytes, ticketHtml } = require('./ticketText.cjs');
 
 const isNetwork = (printer) => printer.connection_type === 'ethernet' || printer.connection_type === 'network_ip';
 const portOf = (value) => { const port = Number.parseInt(value, 10); return port >= 1 && port <= 65535 ? port : 9100; };
@@ -68,8 +68,8 @@ const printOptions = (deviceName, paperWidth, heightPx, copies = 1) => ({
   pageSize: { width: paperOf(paperWidth) * 1000, height: Math.ceil((heightPx + 24) * MICRONS_PER_PX) },
 });
 
-function sendToWindows({ deviceName, lines, paperWidth, copies, timeoutMs = 30000 }) {
-  return withPage(ticketHtml(lines, { paperWidth }), { width: 400, height: 600 }, false, (page, height) => new Promise((resolve, reject) => {
+function sendToWindows({ deviceName, lines, paperWidth, copies, style, timeoutMs = 30000 }) {
+  return withPage(ticketHtml(lines, { paperWidth, style }), { width: 400, height: 600 }, false, (page, height) => new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(tr('Windows n\'a pas répondu pour « {deviceName} »', { deviceName }))), timeoutMs);
     page.webContents.print(printOptions(deviceName, paperWidth, height, copies), (ok, reason) => {
       clearTimeout(timer);
@@ -79,13 +79,31 @@ function sendToWindows({ deviceName, lines, paperWidth, copies, timeoutMs = 3000
   }));
 }
 
-/** The ticket drawn as dots, for what the printer has no letters for. */
-function drawTicket(lines, paperWidth) {
+/**
+ * Puts the logo and the codes back dot for dot where the page shows them: smoothed by the screen,
+ * the thin bars of a barcode would run into each other.
+ */
+function pastePictures(lines, places, { width, height, dots }) {
+  lines.filter((line) => line.picture).forEach(({ picture }, index) => {
+    if (!places[index]) return;
+    const [left, top] = places[index].map(Math.round);
+    const bytes = Buffer.from(picture.bits, 'base64');
+    const perRow = Math.ceil(picture.width / 8);
+    for (let y = 0; y < picture.height; y++) for (let x = -1; x <= picture.width; x++) {
+      if (left + x < 0 || left + x >= width || top + y >= height) continue;
+      dots[(top + y) * width + left + x] = x < 0 || x === picture.width ? 0 : (bytes[y * perRow + (x >> 3)] >> (7 - (x & 7))) & 1;
+    }
+  });
+}
+
+/** The ticket drawn as dots: a designed font, or letters the printer does not have. */
+function drawTicket(lines, paperWidth, style) {
   const width = DOTS[paperOf(paperWidth)];
-  return withPage(ticketHtml(lines, { paperWidth, dots: true }), { width, height: 400 }, true, async (page, asked) => {
+  return withPage(ticketHtml(lines, { paperWidth, dots: true, style }), { width, height: 400 }, true, async (page, asked) => {
     const height = Math.min(asked + 8, 8000);
     page.setContentSize(width, height);
     await new Promise((resolve) => setTimeout(resolve, 150));
+    const places = await page.webContents.executeJavaScript('[...document.images].map((image) => { const box = image.getBoundingClientRect(); return [box.left, box.top]; })');
     let image = await page.webContents.capturePage();
     if (image.getSize().width !== width) image = image.resize({ width, quality: 'best' });
     const size = image.getSize();
@@ -94,6 +112,7 @@ function drawTicket(lines, paperWidth) {
     for (let index = 0; index < dots.length; index++) {
       dots[index] = pixels[index * 4] * 0.11 + pixels[index * 4 + 1] * 0.59 + pixels[index * 4 + 2] * 0.3 < 150 ? 1 : 0;
     }
+    pastePictures(lines, places, { width: size.width, height: size.height, dots });
     return { width: size.width, height: size.height, dots };
   });
 }
@@ -142,16 +161,16 @@ async function checkPrinter(printer) {
 }
 
 /** Prints a ticket on a configured printer. */
-async function printTicket(printer, lines, { copies = 1 } = {}) {
+async function printTicket(printer, lines, { copies = 1, style } = {}) {
   const paperWidth = printer.paper_width;
-  if (!isNetwork(printer)) return sendToWindows({ deviceName: await deviceOf(printer), lines, paperWidth, copies });
+  if (!isNetwork(printer)) return sendToWindows({ deviceName: await deviceOf(printer), lines, paperWidth, copies, style });
   if (!printer.ip_address) throw new Error(tr('L\'adresse IP de l\'imprimante manque'));
   const cut = Number(printer.auto_cut) !== 0;
   const encoding = printer.character_encoding;
-  const drawn = needsPicture(lines, encoding) ? await drawTicket(lines, paperWidth) : null;
-  const one = drawn ? pictureBytes(drawn, { cut }) : ticketBytes(lines, { cut, paperWidth, encoding });
+  const drawn = isDrawn(style) || needsPicture(lines, encoding) ? await drawTicket(lines, paperWidth, style) : null;
+  const one = drawn ? pictureBytes(drawn, { cut }) : ticketBytes(lines, { cut, paperWidth, encoding, style });
   const bytes = Buffer.concat(Array(copies).fill(one));
   return sendToNetwork({ host: printer.ip_address, port: portOf(printer.port), bytes, timeoutMs: 10000 });
 }
 
-module.exports = { isNetwork, sendToNetwork, sendToWindows, printOptions, drawTicket, windowsPrinters, scanNetwork, checkPrinter, printTicket };
+module.exports = { isNetwork, pastePictures, sendToNetwork, sendToWindows, printOptions, drawTicket, windowsPrinters, scanNetwork, checkPrinter, printTicket };

@@ -189,11 +189,12 @@
       ],
       "language": "2057",
       "warningsAsErrors": false,
-      "installerHeaderIcon": null,
-      "installerIcon": null,
-      "uninstallerIcon": null,
-      "installerSidebar": null,
-      "uninstallerSidebar": null,
+      "installerHeader": "installer/header.bmp",
+      "installerHeaderIcon": "installer/icon.ico",
+      "installerIcon": "installer/icon.ico",
+      "uninstallerIcon": "installer/icon.ico",
+      "installerSidebar": "installer/sidebar.bmp",
+      "uninstallerSidebar": "installer/sidebar.bmp",
       "include": "nsis-installer.nsh"
     },
     "linux": {

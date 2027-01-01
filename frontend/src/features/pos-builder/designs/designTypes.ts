@@ -11,7 +11,7 @@ import { widgetTypeSchema, type WidgetType } from '../contract/widgetTypes';
  *
  * Three independent layers:
  *   1. Design  = shell + widget variants + page layouts (+ default visual tokens)
- *   2. Theme   = colours and font only (`templates/themePresets.ts`), applied on top
+ *   2. Theme   = colours only (the font comes with the model, and is chosen under « Police ») (`templates/themePresets.ts`), applied on top
  *                of any design without touching shell, variants or layouts
  *   3. Individual edits, made afterwards; everything stays editable.
  *

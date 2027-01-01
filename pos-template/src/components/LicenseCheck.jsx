@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Alert, AlertDescription } from './ui/alert';
-import { Shield, Usb, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Usb, RefreshCw, AlertTriangle } from 'lucide-react';
 import { useLicense } from '../hooks/useLicense';
 import ActivationKeyForm from './ActivationKeyForm';
+import ActivationScene from './ActivationScene';
+import CarthaLogo from './CarthaLogo';
 import LanguageSwitch from './LanguageSwitch';
 import { tr } from '@/lib/i18n';
 
@@ -56,25 +58,16 @@ export default function LicenseCheck() {
 
   if (needsActivationKey) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-6"><LanguageSwitch />
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <div className="mx-auto mb-4 p-3 bg-primary/10 rounded-full w-fit">
-              <Shield className="h-8 w-8 text-primary" />
-            </div>
-            <CardTitle className="text-xl">{tr('Activez votre caisse')}</CardTitle>
-            <CardDescription>
-              {tr('Saisissez votre clé d\'activation : votre caisse sera liée à ce poste et chargera votre design.')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <ActivationKeyForm />
-            <Button variant="ghost" className="w-full" onClick={handleQuit}>
-              {tr('Quitter')}
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+      <ActivationScene>
+        <h1 className="text-4xl font-bold tracking-tight">{tr('Activez votre caisse')}</h1>
+        <p className="mb-8 mt-3 text-base text-muted-foreground">
+          {tr('Saisissez votre clé d\'activation : votre caisse sera liée à ce poste et chargera votre design.')}
+        </p>
+        <ActivationKeyForm />
+        <Button variant="ghost" className="mt-3 h-12 w-full" onClick={handleQuit}>
+          {tr('Quitter')}
+        </Button>
+      </ActivationScene>
     );
   }
 
@@ -82,9 +75,7 @@ export default function LicenseCheck() {
     <div className="min-h-screen bg-background flex items-center justify-center p-6"><LanguageSwitch />
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 p-3 bg-destructive/10 rounded-full w-fit">
-            <Shield className="h-8 w-8 text-destructive" />
-          </div>
+          <CarthaLogo className="mx-auto mb-4 size-14 text-[#111317]" />
           <CardTitle className="text-xl">{tr('Vérification de licence')}</CardTitle>
           <CardDescription>
             {tr('Une licence valide est requise pour utiliser ce système POS')}

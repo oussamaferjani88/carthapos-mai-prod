@@ -12,6 +12,7 @@ export const NOCTURNE: Design = {
   descriptionKey: 'designs.nocturne.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Outfit' },
     color: {
       primary: '#F6B73C',
       secondary: '#A6ACB5',

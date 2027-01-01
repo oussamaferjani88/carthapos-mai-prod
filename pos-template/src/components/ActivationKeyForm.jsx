@@ -72,7 +72,7 @@ export default function ActivationKeyForm() {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="activation-key">{tr('Clé d\'activation')}</Label>
         <Input
@@ -83,10 +83,10 @@ export default function ActivationKeyForm() {
           autoComplete="off"
           spellCheck={false}
           autoFocus
-          className="font-mono tracking-wider text-center"
+          className="h-14 text-center font-mono text-[15px] tracking-wide"
           disabled={busy}
         />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {tr('Votre clé se trouve dans votre portail, rubrique « Mes Projets ». Une connexion Internet est nécessaire uniquement pour cette première activation.')}
         </p>
       </div>
@@ -98,7 +98,7 @@ export default function ActivationKeyForm() {
         </Alert>
       )}
 
-      <Button type="submit" className="w-full" disabled={!complete || busy}>
+      <Button type="submit" className="h-14 w-full text-base" disabled={!complete || busy}>
         <KeyRound className={`me-2 h-4 w-4 ${busy ? 'animate-pulse' : ''}`} />
         {busy ? tr('Activation…') : tr('Activer ma caisse')}
       </Button>

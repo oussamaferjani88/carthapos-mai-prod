@@ -120,7 +120,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
         onMouseEnter={() => setHoveredId(user.id + (isRecent ? '-recent' : ''))}
         onMouseLeave={() => setHoveredId(null)}
         disabled={locked || externalLoading}
-        className={`relative flex flex-col items-center p-5 rounded-2xl border transition-all duration-200 cursor-pointer group
+        className={`auth-person relative flex flex-col items-center p-5 rounded-2xl border transition-all duration-200 cursor-pointer group
           ${locked
             ? 'bg-muted/30 border-border/30 opacity-50 cursor-not-allowed'
             : 'bg-card/80 border-border/50 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-1 active:scale-[0.97]'
@@ -135,23 +135,23 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
         )}
 
         {Boolean(user.use_pin) && !locked && (
-          <div className="absolute top-3 end-3 w-2 h-2 rounded-full bg-primary animate-pulse" />
+          <div className="auth-dot absolute top-3 end-3 w-2 h-2 rounded-full bg-primary animate-pulse" />
         )}
 
         {/* Avatar */}
         {user.avatar_url ? (
-          <img src={user.avatar_url} alt="" className="w-16 h-16 rounded-full object-cover mb-3 ring-2 ring-border" />
+          <img src={user.avatar_url} alt="" className="auth-face w-16 h-16 rounded-full object-cover mb-3 ring-2 ring-border" />
         ) : (
-          <div className={`w-16 h-16 rounded-full flex items-center justify-center text-xl font-bold mb-3 ${getInitialsColor(user.full_name)}`}>
+          <div className={`auth-face w-16 h-16 rounded-full flex items-center justify-center text-xl font-bold mb-3 ${getInitialsColor(user.full_name)}`}>
             {getInitials(user.full_name)}
           </div>
         )}
 
-        <p className="font-semibold text-sm text-foreground text-center truncate w-full">
+        <p className="auth-who font-semibold text-sm text-foreground text-center truncate w-full">
           {user.full_name || user.username}
         </p>
 
-        <div className={`mt-2 px-2.5 py-0.5 rounded-full text-xs font-medium border flex items-center gap-1 ${ROLE_COLORS[user.role] || 'bg-muted text-muted-foreground border-border'}`}>
+        <div className={`auth-role mt-2 px-2.5 py-0.5 rounded-full text-xs font-medium border flex items-center gap-1 ${ROLE_COLORS[user.role] || 'bg-muted text-muted-foreground border-border'}`}>
           <RoleIcon size={10} />
           {ROLE_LABELS[user.role] || user.role}
         </div>
@@ -169,10 +169,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
   return (
     <AuthScene config={config}>
       <LanguageSwitch />
-      <h1 className="text-3xl font-bold tracking-tight text-foreground mb-1 lg:hidden">
-        {config?.theme?.businessName || config?.businessName || 'CarthaPOS'}
-      </h1>
-      <p className="text-muted-foreground text-sm mb-8 lg:text-3xl lg:font-bold lg:tracking-tight lg:text-foreground">{tr('Sélectionnez votre profil')}</p>
+      <h1 className="mb-8 text-center text-3xl font-bold tracking-tight text-foreground">{tr('Sélectionnez votre profil')}</h1>
 
       {/* Search */}
       {showSearch && (
@@ -220,7 +217,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
                 <Clock size={12} />
                 {tr('Connexions récentes')}
               </h2>
-              <div className="flex flex-wrap justify-center gap-4 [&>*]:w-44">
+              <div className="auth-people flex flex-wrap justify-center gap-4 [&>*]:w-44">
                 {recentFiltered.map((u) => renderUserCard(u, true))}
               </div>
             </div>
@@ -228,10 +225,12 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
 
           {/* All users */}
           <div>
-            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
-              <User size={12} />
-              {search ? tr('Résultats') : tr('Tous les utilisateurs')}
-            </h2>
+            {showSearch && (
+              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3 flex items-center gap-2">
+                <User size={12} />
+                {search ? tr('Résultats') : tr('Tous les utilisateurs')}
+              </h2>
+            )}
             {filtered.length === 0 ? (
               <div className="text-center py-12 text-muted-foreground">
                 <User size={40} className="mx-auto mb-3 opacity-30" />
@@ -240,7 +239,7 @@ export default function UserSelectScreen({ config, onUserSelect, loading: extern
                 </p>
               </div>
             ) : (
-              <div className="flex flex-wrap justify-center gap-4 [&>*]:w-44">
+              <div className="auth-people flex flex-wrap justify-center gap-4 [&>*]:w-44">
                 {filtered.map((u) => renderUserCard(u))}
               </div>
             )}

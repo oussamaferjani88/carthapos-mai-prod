@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const sqlite3 = require('sqlite3');
+const { writeBackup } = require('./backup/backupFiles.cjs');
 
 const MAP = '.db-map.json';
 
@@ -73,6 +74,56 @@ function settleDatabaseFile(folder, wanted, { licence = null, business = '' } = 
   return wanted;
 }
 
+const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const subfolders = (folder, keep = () => true) => {
+  try { return fs.readdirSync(folder, { withFileTypes: true }).filter((e) => e.isDirectory() && keep(e.name)).map((e) => path.join(folder, e.name)); } catch { return []; }
+};
+const lastWrite = (file) => Math.max(...['', '-wal'].map((part) => { try { return fs.statSync(`${file}${part}`).mtimeMs; } catch { return 0; } }));
+
+/**
+ * This licence's database elsewhere on the PC, the most recent one, or null:
+ *   - in %APPDATA%\<profile>\data: until December 2026 the installer could not open the
+ *     data folder to everyone on a Windows that is not in English, and the till wrote there;
+ *   - in the folder of another till: the same shop, installed before under another name.
+ * Only the licence counts. Another shop's data is never taken, whatever its name.
+ */
+function findOwnDatabase({ folder, licence, installDir, appData }) {
+  if (!licence) return null;
+  const profiles = subfolders(appData, (name) => name.startsWith('CarthaPOS'));
+  const names = new Set(profiles
+    .map((profile) => readJson(path.join(profile, 'client-config.json'))?.payload)
+    .filter((payload) => payload?.licenseKey === licence)
+    .map((payload) => payload.config?.database?.filename));
+  const places = [...profiles, ...subfolders(path.dirname(installDir), (name) => fs.existsSync(path.join(path.dirname(installDir), name, 'data', '.profil')) || name === 'CarthaPOS')]
+    .map((place) => path.join(place, 'data'))
+    .filter((place) => path.resolve(place) !== path.resolve(folder));
+  const found = [];
+  for (const place of places) {
+    const map = readMap(place);
+    const mine = map[licence] ? [map[licence]] : [...names].filter((name) => !Object.values(map).includes(name));
+    for (const name of mine) {
+      if (typeof name !== 'string' || !name || name !== path.basename(name)) continue;
+      const file = path.join(place, name);
+      if (fs.existsSync(file)) found.push(file);
+    }
+  }
+  return found.sort((a, b) => lastWrite(b) - lastWrite(a))[0] ?? null;
+}
+
+/**
+ * Brings this licence's data into `folder` when it has none there. A whole, checked copy;
+ * the original stays where it is. A failure stops the start: opening an empty till instead
+ * would make the shop believe its sales are lost.
+ */
+async function fetchOwnDatabase(folder, wanted, { licence, business, installDir, appData }) {
+  if (present(path.join(folder, wanted))) return null;
+  const from = findOwnDatabase({ folder, licence, installDir, appData });
+  if (!from) return null;
+  await writeBackup(from, path.join(folder, wanted), { shop: business });
+  console.log(`✅ The shop's data was fetched from ${from}`);
+  return from;
+}
+
 /** Whether a database has neither an account nor a sale. When in doubt: no. */
 function neverUsed(file) {
   return new Promise((resolve) => {
@@ -102,4 +153,4 @@ async function dropWaitingDatabases(folder, current) {
   }
 }
 
-module.exports = { settleDatabaseFile, dropWaitingDatabases, formerName };
+module.exports = { settleDatabaseFile, fetchOwnDatabase, dropWaitingDatabases, formerName };

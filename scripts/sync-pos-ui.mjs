@@ -30,7 +30,7 @@ const SHIMS = { 'react-i18next': 'shims/react-i18next.js', i18next: 'shims/i18ne
 /** The public surface the template's LayoutPage uses, re-exported by the generated index.ts. */
 const ENTRIES = [
   [`${BUILDER}/widgets/WidgetRenderer`, ['WidgetRenderer']],
-  [`${BUILDER}/widgets/tokens`, ['tokenVariables']],
+  [`${BUILDER}/widgets/tokens`, ['fontStackFor', 'tokenVariables']],
   [`${BUILDER}/widgets/registry`, ['widgetDefinition']],
   [`${BUILDER}/widgets/visibility`, ['isVisible']],
   [`${BUILDER}/components/canvas/gridMetrics`, ['ROW_HEIGHT', 'FRAME_PADDING', 'fittedRowHeight', 'rowCountFor', 'canvasHeightFor', 'gapFor']],
@@ -60,7 +60,9 @@ const ENTRIES = [
 ];
 
 /** Copied as it is: the pages' style sheet, imported by pos-template/src/theme/pageStyle.js. */
-const STYLES = [`${BUILDER}/page-styles.css`];
+const STYLES = [`${BUILDER}/page-styles.css`, `${BUILDER}/fonts/fonts.css`, `${BUILDER}/fonts/LICENCES.txt`];
+/** Binary files, copied byte for byte: the letters of the models. */
+const FONTS = `${BUILDER}/fonts`;
 
 /** Editor-only code that must never reach the POS. */
 const DENIED_DIRS = ['store', 'dnd', 'persistence', 'inspector', 'shell', 'rail', 'topbar', 'panels', 'integration', 'templates', 'hooks'];
@@ -148,6 +150,9 @@ async function vendoredTree() {
     tree.set(file, /\.(tsx?|jsx?)$/.test(file) ? HEADER + rewriteImports(file, source) : source);
   }
   for (const file of STYLES) tree.set(file, readText(path.join(SOURCE, file)));
+  for (const name of fs.readdirSync(path.join(SOURCE, FONTS)).filter((entry) => entry.endsWith('.woff2'))) {
+    tree.set(`${FONTS}/${name}`, fs.readFileSync(path.join(SOURCE, FONTS, name)));
+  }
   for (const shim of Object.values(SHIMS)) {
     tree.set(shim, SHIM_HEADER + readText(path.join(SHIM_SOURCE, path.posix.basename(shim))));
   }
@@ -168,13 +173,16 @@ function filesUnder(dir, base = dir) {
   });
 }
 
+/** Whether the vendored `file` holds `content` (text whatever its line ends, or bytes). */
+const holds = (file, content) => (Buffer.isBuffer(content) ? fs.readFileSync(file).equals(content) : readText(file) === content);
+
 /** Lines saying how the vendored copy differs from the source (none: it is current). */
 function differences(tree) {
   const present = new Set(filesUnder(TARGET));
   const problems = [];
   for (const [file, content] of tree) {
     if (!present.has(file)) problems.push(`missing  ${file}`);
-    else if (readText(path.join(TARGET, file)) !== content) problems.push(`changed  ${file}`);
+    else if (!holds(path.join(TARGET, file), content)) problems.push(`changed  ${file}`);
   }
   for (const file of present) if (!tree.has(file)) problems.push(`stale    ${file}`);
   return problems;
@@ -193,7 +201,7 @@ if (process.argv.includes('--check')) {
   for (const [file, content] of tree) {
     const target = path.join(TARGET, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    if (!fs.existsSync(target) || readText(target) !== content) fs.writeFileSync(target, content);
+    if (!fs.existsSync(target) || !holds(target, content)) fs.writeFileSync(target, content);
   }
   console.log(`wrote ${tree.size} files to ${toPosix(path.relative(ROOT, TARGET))}; packages: ${packages.join(', ')}`);
 }

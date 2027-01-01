@@ -25,7 +25,7 @@ export const NUIT: Design = {
     shape: { borderRadius: 'large' },
     motion: { shadows: false, shadowIntensity: 'none' },
     shell: { compactMode: false },
-    typography: { fontFamily: 'Segoe UI', fontWeight: 'normal' },
+    typography: { fontFamily: 'Urbanist', fontWeight: 'normal' },
     controls: { buttonSize: 'large' },
   },
   shell: { sidebar: 'rail', tone: 'ink', header: 'ink' },

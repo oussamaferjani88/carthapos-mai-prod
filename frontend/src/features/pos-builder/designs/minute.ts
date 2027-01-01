@@ -13,6 +13,7 @@ export const MINUTE: Design = {
   descriptionKey: 'designs.minute.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Lexend' },
     color: {
       primary: '#C8400C',
       secondary: '#111317',

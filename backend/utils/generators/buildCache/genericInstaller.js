@@ -92,12 +92,15 @@ function genericPackageJson(templateDir) {
   return { ...pkg, name: 'carthapos', productName: PRODUCT_NAME, build };
 }
 
-/** The project-relative files the template's NSIS settings reference. */
+/** The project-relative files of the template's installer: its script, and the folder of its icon and pictures. */
 function installerResources(pkg) {
   const nsis = (pkg.build && pkg.build.nsis) || {};
-  return ['include', 'script', 'license', 'installerIcon', 'uninstallerIcon', 'installerHeaderIcon', 'installerSidebar', 'uninstallerSidebar']
+  return ['include', 'script', 'license', 'installerIcon', 'uninstallerIcon', 'installerHeader', 'installerHeaderIcon', 'installerSidebar', 'uninstallerSidebar']
     .map((field) => nsis[field])
-    .filter((value) => typeof value === 'string' && value && !path.isAbsolute(value));
+    .filter((value) => typeof value === 'string' && value && !path.isAbsolute(value))
+    // The script takes more files of that folder than the settings name.
+    .map((value) => value.split(/[\\/]/)[0])
+    .filter((value, i, all) => all.indexOf(value) === i);
 }
 
 /**
@@ -125,7 +128,7 @@ async function ensureGenericInstaller({ publicKeyPem, serverUrl = licenseServerU
       // Files the NSIS config names, relative to the project (e.g. nsis.include).
       for (const resource of installerResources(pkg)) {
         const from = path.join(templateDir, resource);
-        if (fs.existsSync(from)) fs.copyFileSync(from, path.join(work, path.basename(resource)));
+        if (fs.existsSync(from)) fs.cpSync(from, path.join(work, resource), { recursive: true });
       }
 
       await buildCache.copyPrebuiltApp({ run, appDir: version.appDir, dest: releaseSrc });

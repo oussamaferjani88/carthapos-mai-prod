@@ -2,7 +2,7 @@ import { shelfRows, soldRows } from '../lib/productVariants';
 import { fromDb } from '../lib/dbTime';
 import { useLocation } from 'react-router-dom';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { printLines } from '../lib/receiptPrint';
+import { printSaleReceipt } from '../lib/receiptPrint';
 import { 
   ShoppingCart, 
   Search, 
@@ -592,80 +592,14 @@ const Sales = () => {
 
   const printReceipt = async (saleId, method) => {
     try {
-      let configStr = null;
-      if (window.electronAPI?.getReceiptConfig) {
-        configStr = await window.electronAPI.getReceiptConfig();
-      }
-      if (!configStr) {
-        configStr = localStorage.getItem('receiptConfig');
-      }
-      const receiptConfig = JSON.parse(configStr || '{}');
-      const cfg = receiptConfig.header || {};
-      const contentCfg = receiptConfig.content || {};
-
-      const lines = [];
-      const p = (text, align = 'center') => lines.push({ text, align });
-      const sep = () => lines.push({ text: '─'.repeat(32), align: 'center', sep: true });
-      const priceCol = (label, val) => {
-        const v = typeof val === 'number' ? formatPrice(val) : val;
-        const pad = Math.max(1, 32 - label.length - v.length);
-        lines.push({ text: label + ' '.repeat(pad) + v, align: 'right', label, value: v });
-      };
-
-      if (cfg.showBusinessName && cfg.businessName) p(cfg.businessName.toUpperCase());
-      if (cfg.showAddress && cfg.address) p(cfg.address);
-      if (cfg.showPhone && cfg.phone) p(tr('Tél: {phone}', { phone: cfg.phone }));
-      if (cfg.showTaxId && cfg.taxId) p(`N°: ${cfg.taxId}`);
-      sep();
-
-      if (contentCfg.showDate !== false) {
-        p(new Date().toLocaleString(getLocale()));
-      }
-      if (contentCfg.showReceiptNumber !== false) p(tr('Reçu #{saleId}', { saleId }));
-      if (contentCfg.showCashier !== false && user) p(tr('Caissier: {v}', { v: user.fullName || user.username }));
-      if (contentCfg.showTable !== false && selectedTableForOrder) {
-        p(tr('Table: {table_number}', { table_number: selectedTableForOrder.table_number }));
-      }
-      sep();
-
-      p(tr('Qté  Article'), 'left');
-      p('', 'left');
-      cart.forEach(item => {
-        const { vatRate, vatAmount, priceType } = getVatForItem(item);
-        const itemTotal = item.price * item.quantity;
-        p(`${item.quantity}x  ${item.name}`, 'left');
-        if (taxEnabled && vatRate > 0) {
-          const pt = priceType || 'ttc';
-          if (pt === 'ht') {
-            priceCol(`  HT (${vatRate}%)`, itemTotal);
-            priceCol(`  ${tr('TVA')}`, vatAmount);
-          } else {
-            priceCol(`  TTC (${vatRate}%)`, itemTotal);
-            priceCol(`  ${tr('dont TVA')}`, vatAmount);
-          }
-        } else {
-          priceCol('', itemTotal);
-        }
-      });
-      sep();
-
-      const footerCfg = receiptConfig.footer || {};
-      if (footerCfg.showSubtotal !== false) priceCol(tr('Sous-total'), subtotal);
-      if (calculatedDiscount > 0 && footerCfg.showDiscount !== false) priceCol(tr('Réduction'), -calculatedDiscount);
-      if (footerCfg.showTax !== false && tax > 0) priceCol(tr('TVA'), tax);
-      sep();
-      if (footerCfg.showTotal !== false) {
-        p(tr('TOTAL'), 'left');
-        p(formatPrice(finalTotal), 'right');
-        p('');
-      }
-      if (footerCfg.showPaymentMethod !== false) p(tr('Paiement: {method}', { method }));
-
-      (receiptConfig.footer?.customMessages || []).filter(m => m.enabled).forEach(m => {
-        if (m.text) p(m.text, m.align || 'center');
-      });
-
-      await printLines(window.electronAPI, lines, receiptConfig.paperWidth || 80);
+      const cents = (value) => Math.round((Number(value) || 0) * 100);
+      const vats = cart.map((item) => getVatForItem(item));
+      await printSaleReceipt(window.electronAPI, {
+        receiptNumber: saleId, cashier: user ? user.fullName || user.username : '', method,
+        lines: cart.map((item, index) => ({ name: item.name, quantity: item.quantity, unitPriceCents: cents(item.price), lineTotalCents: cents(item.price * item.quantity), vatRate: vats[index].vatRate })),
+        grossCents: cents(subtotal), discountCents: cents(calculatedDiscount), taxCents: cents(tax), totalCents: cents(finalTotal),
+        taxAdded: vats.some(({ vatRate, priceType }) => vatRate > 0 && priceType === 'ht'),
+      }, { currency: config.currency, currencyPosition: config.currencyPosition, tableNumber: selectedTableForOrder?.table_number });
     } catch (e) {
       setLocalNotification(tr('Le ticket n\'est pas sorti : {message}', { message: e.message }));
       setTimeout(() => setLocalNotification(null), 6000);

@@ -12,6 +12,7 @@ export const OFFICINE: Design = {
   descriptionKey: 'designs.officine.description',
   tokens: {
     ...BRIGHT_STYLE,
+    typography: { fontFamily: 'Source Sans 3' },
     color: {
       primary: '#0B6E63',
       secondary: '#111317',

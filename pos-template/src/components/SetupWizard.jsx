@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Shield, Lock, CheckCircle, AlertCircle, Eye, EyeOff, Globe, Banknote, MapPin, RotateCcw } from 'lucide-react';
+import { Lock, CheckCircle, AlertCircle, Eye, EyeOff, Globe, Banknote, MapPin, RotateCcw } from 'lucide-react';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { callBackup } from '../lib/backups';
 import RestoreDialog from './backup/RestoreDialog';
+import AuthScene from './AuthScene';
 import LanguageSwitch from './LanguageSwitch';
 import { getLanguage, LANGUAGES, tr } from '@/lib/i18n';
 
@@ -37,7 +38,6 @@ export default function SetupWizard({ onComplete }) {
   const [passwordChecks, setPasswordChecks] = useState({});
 
   const theme = config?.theme || {};
-  const businessName = theme.businessName || tr('Mon Commerce');
   const currency = theme.currency || 'TND';
   const language = LANGUAGES.find((one) => one.id === getLanguage()).name;
   const timezone = theme.timezone || 'Africa/Tunis';
@@ -108,25 +108,11 @@ export default function SetupWizard({ onComplete }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary/5 via-background to-accent/5 p-4">
+    <AuthScene config={config}>
       <LanguageSwitch />
       <div className="w-full max-w-lg">
-        {/* Logo & Title */}
-        <div className="text-center mb-4">
-          <div className="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md shadow-primary/10">
-            <Shield size={28} className="text-primary" />
-          </div>
-          <h1 className="text-xl font-bold text-foreground">{tr('CarthaPos Bienvenue')}</h1>
-          <p className="mt-1 text-lg font-semibold text-primary">{businessName}</p>
-          <p className="text-muted-foreground text-xs mt-1">{tr('Configurez votre compte Super admin — accès complet, unique au premier compte.')}</p>
-        </div>
-
-        {/* Business Info strip */}
-        <div className="bg-card border border-border/50 rounded-xl px-4 py-2.5 mb-3 shadow-sm flex items-center justify-center gap-5 flex-wrap">
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><MapPin size={12} />{country}</span>
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Banknote size={12} />{currency}</span>
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Globe size={12} />{language}</span>
-        </div>
+        <h1 className="text-center text-3xl font-bold tracking-tight text-foreground">{tr('Bienvenue dans votre caisse')}</h1>
+        <p className="mb-4 mt-2 text-center text-sm text-muted-foreground">{tr('Créez votre compte : il ouvre tout, et c\'est vous qui ajoutez les autres ensuite.')}</p>
 
         {/* Admin Account Card */}
         <form onSubmit={handleSubmit}>
@@ -144,7 +130,7 @@ export default function SetupWizard({ onComplete }) {
                   value={admin.fullName}
                   onChange={(e) => updateAdmin('fullName', e.target.value)}
                   placeholder={tr('Ex: Ahmed Ben Ali')}
-                  className="w-full h-9 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
+                  className="w-full h-11 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/50 transition-all"
                 />
               </div>
 
@@ -153,7 +139,7 @@ export default function SetupWizard({ onComplete }) {
                 <input
                   value={admin.username}
                   onChange={(e) => updateAdmin('username', e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  className="w-full h-11 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
               </div>
             </div>
@@ -165,7 +151,7 @@ export default function SetupWizard({ onComplete }) {
                 value={admin.email}
                 onChange={(e) => updateAdmin('email', e.target.value)}
                 placeholder="admin@example.com"
-                className="w-full h-9 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                className="w-full h-11 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
               />
             </div>
 
@@ -178,7 +164,7 @@ export default function SetupWizard({ onComplete }) {
                     value={admin.password}
                     onChange={(e) => updateAdmin('password', e.target.value)}
                     placeholder="••••••••"
-                    className="w-full h-9 px-3 pe-9 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                    className="w-full h-11 px-3 pe-9 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                   />
                   <button
                     type="button"
@@ -197,7 +183,7 @@ export default function SetupWizard({ onComplete }) {
                   value={admin.confirmPassword}
                   onChange={(e) => updateAdmin('confirmPassword', e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-9 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                  className="w-full h-11 px-3 rounded-lg bg-background border border-border/50 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                 />
               </div>
             </div>
@@ -259,10 +245,12 @@ export default function SetupWizard({ onComplete }) {
         </button>
         <RestoreDialog found={found} empty onClose={() => setFound(null)} />
 
-        <p className="text-center text-[11px] text-muted-foreground mt-3">
-          {tr('Configuration sécurisée — vos données restent locales')}
+        <p className="mt-3 flex flex-wrap items-center justify-center gap-5 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><MapPin size={12} />{country}</span>
+          <span className="flex items-center gap-1.5"><Banknote size={12} />{currency}</span>
+          <span className="flex items-center gap-1.5"><Globe size={12} />{language}</span>
         </p>
       </div>
-    </div>
+    </AuthScene>
   );
 }

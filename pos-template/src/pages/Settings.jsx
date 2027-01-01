@@ -761,7 +761,7 @@ export default function Settings() {
 function SettingsLayout({ children, active, onBack, onNavigate, isKitchenEnabled }) {
   return (
     <div className="flex h-[calc(100vh-4rem)]">
-      <aside className="w-56 shrink-0 border-e bg-muted/20 hidden md:block">
+      <aside className={`w-56 shrink-0 border-e bg-muted/20 hidden ${active === 'receipt' ? 'xl:block' : 'md:block'}`}>
         <div className="p-4">
           <button onClick={onBack} className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors mb-4">
             <ChevronRight className="h-4 w-4 rotate-180" />{' '}{tr('Tous les paramètres')}
@@ -779,7 +779,15 @@ function SettingsLayout({ children, active, onBack, onNavigate, isKitchenEnabled
       </aside>
       <main className="flex-1 overflow-auto">
         <ScrollArea className="h-full">
-          <div className="max-w-4xl p-8">{children}</div>
+          <div className={active === 'receipt' ? 'max-w-7xl p-6' : 'max-w-4xl p-8'}>
+            {active === 'receipt' ? (
+              // The ticket and its options need the width of the menu on a small screen.
+              <button type="button" onClick={onBack} className="mb-3 flex min-h-9 items-center gap-2 text-sm text-muted-foreground hover:text-foreground xl:hidden">
+                <ChevronRight className="h-4 w-4 rotate-180 rtl:rotate-0" />{tr('Tous les paramètres')}
+              </button>
+            ) : null}
+            {children}
+          </div>
         </ScrollArea>
       </main>
     </div>
