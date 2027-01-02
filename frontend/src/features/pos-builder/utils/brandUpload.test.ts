@@ -5,6 +5,7 @@ import {
   brandLogoFromBytes,
   businessInitials,
   isImageDataUri,
+  lighterLogo,
   logoMimeLabel,
   MAX_BRAND_LOGO_BYTES,
 } from './brandUpload';
@@ -204,5 +205,13 @@ describe('ALLOWED_LOGO_MIME / max size pins', () => {
 
   it('cap is 600 KB', () => {
     expect(MAX_BRAND_LOGO_BYTES).toBe(600_000);
+  });
+});
+describe('lighterLogo', () => {
+  it('leaves drawings, light files and what the browser cannot draw as they are', async () => {
+    const file = (type: string, size: number) => new File([new Uint8Array(size)], 'logo', { type });
+    for (const logo of [file('image/svg+xml', 300_000), file('image/png', 1000), file('text/html', 300_000), file('image/png', 300_000)]) {
+      expect(await lighterLogo(logo)).toBe(logo);
+    }
   });
 });

@@ -1,4 +1,22 @@
 const Joi = require('joi');
+const { validateLayoutDocument } = require('../../utils/config/layout-document-validator');
+
+/**
+ * A design the tills could not be given is refused when it is saved. Accepted, it would be
+ * left out at delivery and the shop would get the built-in screens instead of its own.
+ */
+const checkDesign = (document, helpers) => {
+  const result = validateLayoutDocument(document);
+  return result.ok ? document : helpers.message({ custom: `Ce design ne peut pas être enregistré : ${result.error}` });
+};
+const checkConfiguration = (configuration, helpers) => {
+  for (const document of [configuration.layoutDocument, configuration.rawConfig?.layoutDocument]) {
+    if (document === undefined || document === null) continue;
+    const checked = checkDesign(document, helpers);
+    if (checked !== document) return checked;
+  }
+  return configuration;
+};
 
 // Canonical ids (backend/config/moduleCatalog.json `sectors`) plus older values that are
 // still accepted and mapped on creation (`legacySectorIds`), and 'other'.
@@ -18,7 +36,7 @@ const createLicenseSchema = Joi.object({
   machineId: Joi.string().optional().allow('', null),
   moduleIds: Joi.array().items(Joi.string()).optional(),
   modules: Joi.array().items(Joi.string()).optional(),
-  configuration: Joi.object().optional(),
+  configuration: Joi.object().optional().custom(checkConfiguration),
   createdBy: Joi.string().optional().allow('', null)
 });
 
@@ -47,10 +65,8 @@ const updateConfigurationSchema = Joi.object({
   timezone: Joi.string().optional(),
   navbarPosition: Joi.string().optional().allow('', null),
   // The pos-builder layout document, kept as-is (validate() now strips unlisted keys).
-  // Its structure is checked at generation by utils/config/layout-document-validator.js,
-  // where a bad document is left out of app-config.json instead of blocking the edit.
   // null clears the stored document (edits merge, see licenseRepository.mergeConfiguration).
-  layoutDocument: Joi.object().optional().allow(null)
+  layoutDocument: Joi.object().optional().allow(null).custom(checkDesign)
 }).min(1);
 
 const generateLicenseFileSchema = Joi.object({
@@ -110,7 +126,7 @@ const replaceLicenseSchema = Joi.object({
   expirationDate: Joi.date().optional().allow(null, ''),
   moduleIds: Joi.array().items(Joi.string()).optional(),
   modules: Joi.array().items(Joi.string()).optional(),
-  configuration: Joi.object().optional(),
+  configuration: Joi.object().optional().custom(checkConfiguration),
   performedBy: Joi.string().optional().allow('', null)
 });
 

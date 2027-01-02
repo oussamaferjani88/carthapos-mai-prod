@@ -102,6 +102,39 @@ describe('validateLayoutDocument', () => {
   });
 });
 
+describe('a design with the shop\'s logo', () => {
+  const { updateConfigurationSchema, createLicenseSchema } = require('../../backend/src/validators/licenseValidator');
+  const withLogo = (logo) => { const doc = realDocument(); doc.tokens.business.logo = logo; return doc; };
+  const picture = (bytes) => `data:image/png;base64,${Buffer.alloc(bytes, 7).toString('base64')}`;
+
+  it('is delivered whole, up to the heaviest logo the editor takes', () => {
+    for (const bytes of [10, 9000, 50000, 600000]) expect(validateLayoutDocument(withLogo(picture(bytes))).ok).toBe(true);
+    const document = withLogo(picture(600000));
+    const { appConfig } = new ThemeCustomizer(null, { id: 'l', licenseKey: 'K', client: { id: 'c', name: 'C' }, bindingType: 'MACHINE', configuration: { businessName: 'C', rawConfig: { ...PUBLISHED, layoutDocument: document } } }).buildAppConfig();
+    expect(appConfig.layout.document).toEqual(document);
+  });
+
+  it('only a picture may be that long, and only there', () => {
+    for (const logo of ['x'.repeat(20000), `data:text/html;base64,${'A'.repeat(20000)}`, picture(800000)]) expect(validateLayoutDocument(withLogo(logo)).error).toBe('string too long at document.tokens.business.logo');
+    const elsewhere = realDocument();
+    elsewhere.tokens.business.address = picture(9000);
+    expect(validateLayoutDocument(elsewhere).error).toBe('string too long at document.tokens.business.address');
+  });
+
+  it('a design no till could be given is refused when it is saved', () => {
+    const bad = withLogo('x'.repeat(20000));
+    const create = (configuration) => createLicenseSchema.validate({ clientId: 'c', sector: 'retail', licenseType: 'LIFETIME', configuration }).error?.message;
+    expect(updateConfigurationSchema.validate({ layoutDocument: bad }).error.message).toMatch(/^Ce design ne peut pas être enregistré/);
+    expect(create({ layoutDocument: bad })).toMatch(/^Ce design/);
+    expect(create({ rawConfig: { layoutDocument: bad } })).toMatch(/^Ce design/);
+    for (const layoutDocument of [withLogo(picture(50000)), null]) {
+      expect(updateConfigurationSchema.validate({ layoutDocument }).error).toBeUndefined();
+      expect(create({ layoutDocument })).toBeUndefined();
+    }
+    expect(create({ businessName: 'x' })).toBeUndefined();
+  });
+});
+
 describe('ThemeCustomizer layout', () => {
   let originalExistsSync;
   let originalMkdirSync;

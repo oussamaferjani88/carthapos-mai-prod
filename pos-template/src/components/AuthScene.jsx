@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { getLocale } from '@/lib/i18n';
 import { authStyleOf } from '@/theme/authStyles';
 import AuthArt from './AuthArt';
+import CarthaLogo from './CarthaLogo';
 import './auth-scene.css';
 
 function Clock({ style, compact }) {
@@ -24,6 +25,9 @@ function Clock({ style, compact }) {
   );
 }
 
+/** CarthaPOS, above the shop's name whatever the model; black and white like the logo. */
+const Brand = () => <div className="auth-brand" data-testid="auth-brand"><CarthaLogo named className="size-9" hole="var(--auth-hole)" /></div>;
+
 export default function AuthScene({ config, className = '', children }) {
   const style = authStyleOf(config);
   const name = config?.theme?.businessName || config?.businessName || 'CarthaPOS';
@@ -31,8 +35,13 @@ export default function AuthScene({ config, className = '', children }) {
   const { layout } = style;
   const shop = (
     <div className="auth-shop">
-      {logo ? <img src={logo} alt="" className="auth-logo" /> : null}
-      <p className="auth-name">{name}</p>
+      <Brand />
+      {logo || name !== 'CarthaPOS' ? (
+        <div className="auth-who-shop">
+          {logo ? <img src={logo} alt="" className="auth-logo" /> : null}
+          {name !== 'CarthaPOS' ? <p className="auth-name">{name}</p> : null}
+        </div>
+      ) : null}
     </div>
   );
 
@@ -42,7 +51,13 @@ export default function AuthScene({ config, className = '', children }) {
         <AuthArt art={style.art} name={name} />
         <div className="auth-words">{shop}<Clock style={style.time} compact={!['start', 'end', 'bare'].includes(layout)} /></div>
       </div>
-      <div className="auth-ask"><div className="auth-card">{children}</div></div>
+      <div className="auth-ask">
+        <div className="auth-card">
+          {/* Where a small window hides the shop's side. */}
+          <div className="auth-small"><Brand />{name !== 'CarthaPOS' ? <p className="auth-name">{name}</p> : null}</div>
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

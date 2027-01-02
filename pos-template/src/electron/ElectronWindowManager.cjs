@@ -25,11 +25,8 @@ class ElectronWindowManager {
    */
   createMainWindow(options = {}) {
     try {
-      // Use business name from config
-      const businessName = this.appConfig?.theme?.businessName || 
-                          this.appConfig?.license?.clientName || 
-                          'POS System';
-      const windowTitle = businessName;
+      // The page completes it with the business name (src/lib/appName.js).
+      const windowTitle = 'CarthaPOS';
       
       console.log('🏪 Creating window with title:', windowTitle);
       console.log('📋 Current app config:', JSON.stringify(this.appConfig, null, 2));

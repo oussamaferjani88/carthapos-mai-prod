@@ -17,8 +17,15 @@ const LIMITS = {
   maxBytes: 1024 * 1024, // serialized JSON, UTF-8
   maxDepth: 20, // nesting levels of objects/arrays, the root counts as 1
   maxArrayLength: 2000,
-  maxStringLength: 10000
+  maxStringLength: 10000,
+  // The shop's logo is a picture written as text. The editor takes files up to 600 KB
+  // (MAX_BRAND_LOGO_BYTES in utils/brandUpload.ts), a third more once written as text.
+  maxLogoLength: 1000000
 };
+
+/** The one long text of a design. Refusing it would cost the client their whole layout. */
+const LOGO_PATH = 'document.tokens.business.logo';
+const LOGO_PICTURE = /^data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
 
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -31,6 +38,7 @@ const isPlainObject = (value) =>
  */
 function checkTree(value, depth, where) {
   if (typeof value === 'string') {
+    if (where === LOGO_PATH && value.length < LIMITS.maxLogoLength && LOGO_PICTURE.test(value)) return null;
     return value.length >= LIMITS.maxStringLength ? `string too long at ${where}` : null;
   }
   if (value === null || typeof value === 'number' || typeof value === 'boolean') {
@@ -96,7 +104,9 @@ function validateLayoutDocument(document) {
   if (pagesError) return { ok: false, error: pagesError };
 
   const bytes = Buffer.byteLength(JSON.stringify(document), 'utf8');
-  if (bytes >= LIMITS.maxBytes) {
+  // The logo has its own limit, above.
+  const logo = document.tokens?.business?.logo;
+  if (bytes - (typeof logo === 'string' ? logo.length : 0) >= LIMITS.maxBytes) {
     return { ok: false, error: `layout document is ${bytes} bytes (max ${LIMITS.maxBytes - 1})` };
   }
   return { ok: true, schemaVersion, bytes };

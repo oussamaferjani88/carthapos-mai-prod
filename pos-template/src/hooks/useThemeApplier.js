@@ -1,3 +1,4 @@
+import { appName } from '@/lib/appName';
 import { useEffect } from 'react';
 
 import { fontStackFor } from '../vendor/pos-ui/features/pos-builder/widgets/tokens';
@@ -118,10 +119,8 @@ export const useThemeApplier = (theme = {}) => {
       }
     }
 
-    // Update page title
-    if (theme.appTitle) {
-      document.title = theme.appTitle;
-    }
+    // The window's title: always the program's name, whatever the design's own title.
+    document.title = appName(theme.businessName);
 
     // Apply business name to relevant elements
     if (theme.businessName) {

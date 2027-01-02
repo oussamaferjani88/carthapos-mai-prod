@@ -1214,7 +1214,7 @@
     "nameError": "Un nom commercial est requis (80 caractères max).",
     "appTitle": "Titre de l’application",
     "appTitlePlaceholder": "ex. Chez Amine POS",
-    "appTitleHint": "Titre affiché dans la fenêtre et le lanceur du POS.",
+    "appTitleHint": "Titre affiché en haut de la caisse. Le programme, lui, s’appelle toujours CarthaPOS-nom du commerce.",
     "logo": "Logo",
     "logoAdd": "Choisir un fichier",
     "logoRemove": "Retirer",

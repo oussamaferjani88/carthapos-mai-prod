@@ -19,6 +19,9 @@ const { bootPos } = require('./posHarness.cjs');
 const FIXTURES = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), 'fixtures');
 const MODELS = fs.readdirSync(FIXTURES).filter((f) => /^model-.*\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(FIXTURES, f), 'utf8')));
 const ONLY = process.env.WALK_MODEL;
+// A real shop has a logo, and a heavy one once cost it the whole design at delivery.
+const LOGO = `data:image/png;base64,${Buffer.alloc(580000, 7).toString('base64')}`;
+for (const { layoutDocument } of MODELS) layoutDocument.tokens.business.logo = LOGO;
 
 /** The button that pays the ticket, per ticket style. */
 const PAY = ['cash-pad-pay', 'cart-pay', 'ticket-charge', 'order-pay', 'minimal-pay'];

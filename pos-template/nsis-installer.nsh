@@ -16,6 +16,17 @@
 ; compiled in and uses that.
 ; The uninstaller finds the name in resources\boutique.txt.
 Var shopName
+; What Windows shows (shortcuts, list of programs): "CarthaPOS-<business>", the same as the title
+; of the window (src/lib/appName.js).
+Var appLabel
+
+!macro setAppLabel
+  ${If} $shopName == "CarthaPOS"
+    StrCpy $appLabel "CarthaPOS"
+  ${Else}
+    StrCpy $appLabel "CarthaPOS-$shopName"
+  ${EndIf}
+!macroend
 
 !define /ifndef CARTHA_ROOT HKLM
 !define CARTHA_SHOPS "Software\CarthaPOS\Caisses"
@@ -30,9 +41,9 @@ Var shopName
 !undef APP_FILENAME
 !define APP_FILENAME "$shopName"
 !undef SHORTCUT_NAME
-!define SHORTCUT_NAME "$shopName"
+!define SHORTCUT_NAME "$appLabel"
 !undef UNINSTALL_DISPLAY_NAME
-!define UNINSTALL_DISPLAY_NAME "$shopName (CarthaPOS)"
+!define UNINSTALL_DISPLAY_NAME "$appLabel"
 
 ; Closes the till installed in `folder`, once the person agrees. The path goes through the
 ; environment: a name with an apostrophe would break the PowerShell command.
@@ -86,6 +97,7 @@ Var shopName
         StrCpy $shopName $R1
       ${EndIf}
     ${EndIf}
+    !insertmacro setAppLabel
   !macroend
 !else
   ; The shop's name, before anything asks for the folder.
@@ -129,6 +141,7 @@ Var shopName
         StrCpy $shopName $R0
       ${EndIf}
     ${EndIf}
+    !insertmacro setAppLabel
   !macroend
 
   Var keptData

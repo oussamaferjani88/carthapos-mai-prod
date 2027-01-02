@@ -131,6 +131,37 @@ export function readFileBytes(file: Blob): Promise<Uint8Array> {
   });
 }
 
+/** A logo is shown at 200 px at most, and printed at 384: twice that is plenty. */
+export const LOGO_MAX_SIDE = 512;
+/** A picture lighter than this is kept as it is. */
+const LOGO_LIGHT_BYTES = 120_000;
+
+/**
+ * A photo straight from a phone is made smaller instead of being refused or travelling whole
+ * with every copy of the design. Drawings (SVG), light files and anything the browser cannot
+ * draw come back untouched: `brandLogoFromBytes` stays the judge.
+ */
+export async function lighterLogo(file: File): Promise<Blob> {
+  if (file.type === 'image/svg+xml' || !(ALLOWED_LOGO_MIME as readonly string[]).includes(file.type)) return file;
+  if (file.size <= LOGO_LIGHT_BYTES || typeof createImageBitmap !== 'function') return file;
+  try {
+    const picture = await createImageBitmap(file);
+    const scale = Math.min(1, LOGO_MAX_SIDE / Math.max(picture.width, picture.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(picture.width * scale));
+    canvas.height = Math.max(1, Math.round(picture.height * scale));
+    const pen = canvas.getContext('2d');
+    if (!pen) return file;
+    pen.imageSmoothingQuality = 'high';
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    picture.close();
+    const smaller = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.92));
+    return smaller && smaller.size < file.size ? smaller : file;
+  } catch {
+    return file;
+  }
+}
+
 /** True only for a well-formed IMAGE data URI. Anything else renders as a chip. */
 export function isImageDataUri(value: string): boolean {
   return /^data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value);

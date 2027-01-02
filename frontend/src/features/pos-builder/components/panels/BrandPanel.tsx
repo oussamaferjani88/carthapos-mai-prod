@@ -15,6 +15,7 @@ import {
   brandLogoFromBytes,
   businessInitials,
   isImageDataUri,
+  lighterLogo,
   logoMimeLabel,
   readFileBytes,
 } from '../../utils/brandUpload';
@@ -201,8 +202,9 @@ export function BrandPanel({ part = 'all' }: BrandPanelProps = {}) {
   const onLogoPicked = async (file: File | undefined) => {
     setLogoError(null);
     if (!file) return;
-    const bytes = await readFileBytes(file);
-    const result = brandLogoFromBytes({ name: file.name, type: file.type, bytes });
+    const picture = await lighterLogo(file);
+    const bytes = await readFileBytes(picture);
+    const result = brandLogoFromBytes({ name: file.name, type: picture.type, bytes });
     if (result.status === 'error') {
       setLogoError(t(`brand.errors.${result.error}`));
       return;
